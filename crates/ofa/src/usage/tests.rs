@@ -20,6 +20,7 @@ mod footer_fit;
 mod hover;
 mod keychain_access;
 mod labels;
+mod new_providers;
 #[cfg(unix)]
 mod opencode_auth;
 mod provider_data;

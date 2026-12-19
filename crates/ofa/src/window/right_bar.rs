@@ -23,7 +23,7 @@ pub(crate) fn drawer_width(item: Item) -> Option<f32> {
     match item {
         Item::Notes => Some(0.45),
         Item::Databases | Item::Kubernetes | Item::ArgoCd => Some(0.5),
-        Item::Grafana => Some(0.6),
+        Item::Grafana | Item::Security => Some(0.6),
         Item::Project => Some(0.5),
         Item::Linear | Item::Orchestrator => Some(0.6),
         Item::Claude | Item::Cleanup => Some(0.45),
@@ -99,6 +99,7 @@ impl HerdrWindow {
             }
             Item::ArgoCd => self.open_drawer(item, window, cx, |view, cx| view.show_argocd(cx)),
             Item::Grafana => self.open_drawer(item, window, cx, |view, cx| view.show_grafana(cx)),
+            Item::Security => self.open_drawer(item, window, cx, |view, cx| view.show_security(cx)),
             Item::Orchestrator => self.open_drawer(item, window, cx, |_, _| {}),
             Item::Linear => self.open_drawer(item, window, cx, |view, cx| {
                 view.show_source(Provider::Linear, cx);

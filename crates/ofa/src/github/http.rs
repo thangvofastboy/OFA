@@ -113,8 +113,8 @@ pub(crate) fn graphql(
 /// A query of aliased fields, each answered as its own `repository`: an error
 /// whose path starts at one alias fails only that one, as GitHub reports a
 /// repository it would not show beside ones it did. An exhausted quota, or an
-/// error no alias claims, fails the whole request. Pull request lookups are
-/// its only caller, so failures are logged under their context.
+/// error no alias claims, fails the whole request. Failures are logged under
+/// the `pull_request` context, Security tab reads' included.
 pub(crate) fn graphql_aliases(
     token: &SecretString,
     query: &str,
@@ -220,6 +220,26 @@ pub(crate) fn mutation(
         return Err(query_error(errors, repository, kind, exchange.reset));
     }
     Ok(result)
+}
+
+/// Whether api.github.com answers `path` (which starts with `/`) for this
+/// token: `Ok` when it does, its refusal otherwise. The bounded body is read
+/// and dropped. A check, never retried; no cooldown follows from it.
+pub(crate) fn rest_check(
+    context: &'static str,
+    token: &SecretString,
+    path: &str,
+    timeout: Duration,
+) -> Result<()> {
+    let reply = agent(timeout)
+        .get(format!("https://api.github.com{path}"))
+        .header("User-Agent", "Herdr-GPUI")
+        .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .header("Authorization", authorization(token)?)
+        .call()
+        .map_err(log::network(context))?;
+    response::<Value>(context, reply).map(drop)
 }
 
 /// The `owner/repo` a request names, so a refusal can say which repository

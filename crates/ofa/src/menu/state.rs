@@ -96,6 +96,9 @@ pub(crate) struct MenuState {
     /// was opened for: a branch that moved since must be reviewed again.
     pub(super) merge_method: Option<crate::pull_request::MergeMethod>,
     pub(super) merge_target: Option<crate::pr_actions::Target>,
+    /// A command opened the merge or queue dialog, which then confirms only
+    /// by a click.
+    pub(super) asked_by_command: bool,
     pub(super) target: Option<WorkspaceTarget>,
     pub input: Option<DialogInput>,
     pub(crate) error: Option<String>,
@@ -340,6 +343,7 @@ impl MenuState {
             git_selected: None,
             merge_method: None,
             merge_target: None,
+            asked_by_command: false,
             target: None,
             input: None,
             error: None,
@@ -430,6 +434,7 @@ impl MenuState {
         self.git_selected = None;
         self.merge_method = None;
         self.merge_target = None;
+        self.asked_by_command = false;
         self.target = None;
         self.input = None;
         self.error = None;

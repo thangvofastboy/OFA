@@ -24,8 +24,10 @@ mod check_links;
 mod fetch;
 mod fork_branch;
 mod lookup;
+mod merge_queue;
 mod responses;
 mod routing;
+mod stack;
 mod upstream;
 mod workspace_directory;
 

@@ -386,6 +386,18 @@ pub(crate) fn run() -> std::process::ExitCode {
     } else {
         crate::saved_texts::SavedTexts::default()
     };
+    // Nor with the user's unsent chat drafts.
+    let chat_drafts = if mode == LaunchMode::Normal {
+        crate::chat::drafts::Drafts::load()
+    } else {
+        crate::chat::drafts::Drafts::default()
+    };
+    // Nor with the user's favorite agents.
+    let agent_favorites = if mode == LaunchMode::Normal {
+        crate::agent_favorites::AgentFavorites::load()
+    } else {
+        crate::agent_favorites::AgentFavorites::default()
+    };
     // Nor with the user's worktree notes, which they would overwrite.
     let worktree_notes = if mode == LaunchMode::Normal {
         crate::worktree_notes::Notes::load()
@@ -428,6 +440,8 @@ pub(crate) fn run() -> std::process::ExitCode {
             group_layouts.install(cx);
             worktree_notes.install(cx);
             saved_texts.install(cx);
+            chat_drafts.install(cx);
+            agent_favorites.install(cx);
             palette_frecency.install(cx);
             search_exclusions.install(cx);
             dispatch_history.install(cx);

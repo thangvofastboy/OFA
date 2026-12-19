@@ -95,9 +95,10 @@ fun CompactHeader(
     title: String,
     subtitle: String,
     online: Boolean,
-    usage: String?,
+    meters: HeaderMeters?,
     menu: () -> Unit,
     computers: ComputerMenu? = null,
+    compact: Boolean = false,
     actions: @Composable RowScope.() -> Unit,
 ) {
     Row(
@@ -105,12 +106,12 @@ fun CompactHeader(
             .fillMaxWidth()
             .background(Palette.canvas)
             .windowInsetsPadding(WindowInsets.statusBars)
-            .height(52.dp)
+            .height(if (compact) 40.dp else 52.dp)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = menu, modifier = Modifier.size(44.dp)) {
-            Icon(Icons.Rounded.Menu, stringResource(R.string.sidebar), Modifier.size(24.dp), tint = Palette.text)
+        IconButton(onClick = menu, modifier = Modifier.size(if (compact) 36.dp else 44.dp)) {
+            Icon(Icons.Rounded.Menu, stringResource(R.string.sidebar), Modifier.size(if (compact) 20.dp else 24.dp), tint = Palette.text)
         }
         val switchable = computers != null && computers.rows.size > 1
         // Keyed on switchable, so the menu starts closed whenever the switcher appears or goes.
@@ -120,33 +121,21 @@ fun CompactHeader(
         val statusText = stringResource(if (online) R.string.computer_online else R.string.computer_offline)
         val switchLabel = stringResource(R.string.switch_computer)
         Box(Modifier.weight(1f).padding(start = 2.dp)) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (switchable) Modifier
-                            .heightIn(min = 48.dp)
-                            .clickable(role = Role.Button, onClickLabel = switchLabel) { switching = true }
-                            .semantics {
-                                stateDescription = if (switching) expandedText else collapsedText
-                            }
-                        else Modifier
-                    ),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Palette.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (switchable) Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(20.dp), tint = Palette.muted)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            if (compact) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (switchable) Modifier
+                                .heightIn(min = 36.dp)
+                                .clickable(role = Role.Button, onClickLabel = switchLabel) { switching = true }
+                                .semantics {
+                                    stateDescription = if (switching) expandedText else collapsedText
+                                }
+                            else Modifier
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Box(
                         Modifier
                             .size(7.dp)
@@ -156,13 +145,61 @@ fun CompactHeader(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontSize = 11.sp,
-                        color = Palette.muted,
+                        title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Palette.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (switchable) Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(18.dp), tint = Palette.muted)
+                }
+            } else {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (switchable) Modifier
+                                .heightIn(min = 48.dp)
+                                .clickable(role = Role.Button, onClickLabel = switchLabel) { switching = true }
+                                .semantics {
+                                    stateDescription = if (switching) expandedText else collapsedText
+                                }
+                            else Modifier
+                        ),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Palette.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (switchable) Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(20.dp), tint = Palette.muted)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (online) Palette.good else Palette.bad)
+                                .semantics { contentDescription = statusText }
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 11.sp,
+                            color = Palette.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
             if (switchable) SaasMenu(expanded = switching, onDismissRequest = { switching = false }) {
@@ -205,40 +242,72 @@ fun CompactHeader(
         // A narrow phone keeps its width for the title and the actions; the
         // usage is on the Overview tab too.
         val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-        usage?.takeIf { width >= WIDE_HEADER_DP.dp }?.let {
-            Text(
-                it,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = Palette.accent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
+        meters?.takeIf { width >= WIDE_HEADER_DP.dp }?.let { meters ->
+            Row(
+                Modifier
                     .padding(horizontal = 4.dp)
-                    .widthIn(max = 140.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Palette.surfaceContainerHigh)
                     .border(Hairline, RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
+                    .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 2.dp else 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                meters.name?.let {
+                    Text(it, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 64.dp))
+                }
+                meters.bars.forEach { (tag, percent) ->
+                    val spoken = stringResource(
+                        R.string.meter_used,
+                        meterLabel(tag)?.let { stringResource(it) } ?: tag,
+                        percent.toInt(),
+                    )
+                    Column(
+                        Modifier.semantics { contentDescription = spoken },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(tag, fontSize = 9.sp, color = Palette.muted, maxLines = 1)
+                        Meter(percent, Modifier.width(22.dp), thickness = 4)
+                    }
+                }
+            }
         }
         actions()
     }
 }
 
-/** The current profile's usage in a few characters: `work · 5h 34% · 7d 12%`. */
-fun usageHeadline(overview: Overview?): String? {
+/** The header's usage: the current profile's name and `(tag, percent)` bars. */
+data class HeaderMeters(val name: String?, val bars: List<Pair<String, Float>>)
+
+/** The current profile's 5h/7d quota first, else the status bar's usage, then the context. */
+fun headerMeters(overview: Overview?): HeaderMeters? {
     val profiles = overview?.profiles
     val current = profiles?.list?.firstOrNull { it.name == profiles.current }
-    if (current != null && (current.fiveHour != null || current.sevenDay != null)) {
-        return listOfNotNull(
+    val usage = if (current != null && (current.fiveHour != null || current.sevenDay != null)) {
+        HeaderMeters(
             current.name,
-            current.fiveHour?.let { "5h ${it.toInt()}%" },
-            current.sevenDay?.let { "7d ${it.toInt()}%" },
-        ).joinToString(" · ")
+            listOfNotNull(
+                current.fiveHour?.let { "5h" to it.toFloat() },
+                current.sevenDay?.let { "7d" to it.toFloat() },
+            ),
+        )
+    } else {
+        overview?.usage?.providers?.firstOrNull { it.windows.isNotEmpty() }?.windows
+            ?.let { windows -> HeaderMeters(null, windows.take(2).map { shortTitle(it.title) to it.used }) }
     }
-    val windows = overview?.usage?.providers?.firstOrNull { it.windows.isNotEmpty() }?.windows ?: return null
-    return windows.take(2).joinToString(" · ") { "${shortTitle(it.title)} ${it.used.toInt()}%" }
+    val context = overview?.contextPercent?.let { "ctx" to it }
+    if (usage == null && context == null) return null
+    return HeaderMeters(usage?.name, usage?.bars.orEmpty() + listOfNotNull(context))
+}
+
+/** What a screen reader says for a bar's short tag; null for a tag read as it is. */
+fun meterLabel(tag: String): Int? = when (tag) {
+    "5h" -> R.string.meter_5h
+    "7d" -> R.string.meter_7d
+    "1d" -> R.string.meter_1d
+    "30d" -> R.string.meter_30d
+    "ctx" -> R.string.meter_ctx
+    else -> null
 }
 
 private fun shortTitle(title: String) = when (title) {
@@ -273,6 +342,7 @@ fun GlassTabs(
     selected: Int,
     haze: HazeState,
     modifier: Modifier = Modifier,
+    badges: Map<Int, Int> = emptyMap(),
     select: (Int) -> Unit,
 ) {
     val shape = RoundedCornerShape(50)
@@ -306,22 +376,34 @@ fun GlassTabs(
         items.forEachIndexed { index, (icon, label) ->
             val on = index == selected
             val itemShape = RoundedCornerShape(50)
+            val badgeCount = badges[index] ?: 0
             Box(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(itemShape)
                     .background(if (on) Palette.accentSoft else Color.Transparent)
+                    .then(if (on) Modifier.border(1.dp, Palette.accent.copy(alpha = 0.45f), itemShape) else Modifier)
                     // Read as a tab, with whether it is the one shown.
                     .selectable(selected = on, role = Role.Tab) { select(index) },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    icon,
-                    contentDescription = stringResource(label),
-                    modifier = Modifier.size(22.dp),
-                    tint = if (on) Palette.accent else Palette.muted,
-                )
+                Box(contentAlignment = Alignment.TopEnd) {
+                    Icon(
+                        icon,
+                        contentDescription = stringResource(label),
+                        modifier = Modifier.size(22.dp).padding(1.dp),
+                        tint = if (on) Palette.accent else Palette.muted,
+                    )
+                    if (badgeCount > 0) {
+                        Box(
+                            Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Palette.bad),
+                        )
+                    }
+                }
             }
         }
     }
@@ -342,7 +424,7 @@ fun ThemeDialog(dismiss: () -> Unit) {
                         Modifier
                             .fillMaxWidth()
                             .clip(MaterialTheme.shapes.small)
-                            .selectable(selected = theme == Palette.theme, role = Role.RadioButton) { Palette.choose(context, theme) }
+                            .selectable(selected = theme.key == Palette.theme.key, role = Role.RadioButton) { Palette.choose(context, theme) }
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -353,7 +435,7 @@ fun ThemeDialog(dismiss: () -> Unit) {
                         ) { Box(Modifier.size(12.dp).clip(CircleShape).background(theme.accent)) }
                         Spacer(Modifier.width(12.dp))
                         Text(theme.name, modifier = Modifier.weight(1f))
-                        if (theme == Palette.theme) Icon(Icons.Default.Check, null, tint = Palette.accent)
+                        if (theme.key == Palette.theme.key) Icon(Icons.Default.Check, null, tint = Palette.accent)
                     }
                 }
             }

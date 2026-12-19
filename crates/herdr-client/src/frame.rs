@@ -133,6 +133,10 @@ impl FrameReader {
         }
         let message = decode_payload(&self.bytes[4..])?;
         self.bytes.clear();
+        // One graphics frame must not pin up to 32 MiB for the connection's life.
+        if self.bytes.capacity() > MAX_FRAME_SIZE {
+            self.bytes = Vec::new();
+        }
         self.target = 4;
         self.started = None;
         Ok(Some(message))

@@ -19,16 +19,21 @@ const SLIDE: Duration = Duration::from_millis(180);
 
 impl HerdrWindow {
     fn claude_heading(&self, text: &'static str) -> Div {
+        self.claude_title(tr(text))
+    }
+
+    /// A section's heading, already in the user's language.
+    pub(super) fn claude_title(&self, text: impl Into<SharedString>) -> Div {
         div()
             .pt(px(10.))
             .pb(px(4.))
             .text_xs()
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(rgb(self.theme.subtext()))
-            .child(tr(text))
+            .child(text.into())
     }
 
-    fn claude_note(&self, text: impl Into<SharedString>) -> Div {
+    pub(super) fn claude_note(&self, text: impl Into<SharedString>) -> Div {
         div()
             .text_xs()
             .text_color(rgb(self.theme.muted))
@@ -324,6 +329,126 @@ impl HerdrWindow {
             )
     }
 
+    fn render_claude_conversation(
+        &self,
+        chat: &[crate::remote::chat::ChatEntry],
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let theme = &self.theme;
+        let last_reply = chat.iter().rev().find_map(|entry| match entry {
+            crate::remote::chat::ChatEntry::Assistant { text } => Some(text.clone()),
+            _ => None,
+        });
+        let section = div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(self.claude_heading(trk("Conversation")))
+                    .when_some(last_reply, |row, text| {
+                        row.child(self.claude_button(
+                            "claude-drawer-copy-reply",
+                            trk("Copy reply"),
+                            true,
+                            cx,
+                            move |_, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                            },
+                        ))
+                    }),
+            )
+            .child(
+                div().flex().flex_wrap().gap(px(4.)).children(
+                    ["/status", "/compact", "/clear"]
+                        .into_iter()
+                        .enumerate()
+                        .map(|(idx, cmd)| {
+                            div()
+                                .id(("claude-quick-cmd", idx))
+                                .px(px(8.))
+                                .py(px(2.))
+                                .rounded(px(corners::control()))
+                                .border_1()
+                                .border_color(rgb(theme.active))
+                                .bg(rgb(theme.background))
+                                .text_xs()
+                                .cursor_pointer()
+                                .hover(|s| s.bg(rgb(theme.hover())))
+                                .child(cmd)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.send_quick_text(cmd, cx);
+                                }))
+                        }),
+                ),
+            );
+        if chat.is_empty() {
+            return section.child(self.claude_note(tr("No chat messages recorded yet.")));
+        }
+        let preview_turns: Vec<_> = chat
+            .iter()
+            .filter(|e| {
+                matches!(
+                    e,
+                    crate::remote::chat::ChatEntry::User { .. }
+                        | crate::remote::chat::ChatEntry::Assistant { .. }
+                        | crate::remote::chat::ChatEntry::Tool { .. }
+                )
+            })
+            .rev()
+            .take(6)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        section.children(preview_turns.into_iter().map(|entry| {
+            let (tag, color, preview) = match entry {
+                crate::remote::chat::ChatEntry::User { text } => (
+                    tr("You"),
+                    theme.primary(),
+                    text.chars().take(160).collect::<String>(),
+                ),
+                crate::remote::chat::ChatEntry::Assistant { text } => (
+                    tr("Agent"),
+                    theme.foreground,
+                    text.chars().take(220).collect::<String>(),
+                ),
+                crate::remote::chat::ChatEntry::Tool { name, outcome, .. } => {
+                    (tr("Tool"), theme.muted, format!("{name} ({outcome})"))
+                }
+                crate::remote::chat::ChatEntry::Note { text } => {
+                    (tr("Note"), theme.muted, text.chars().take(120).collect())
+                }
+            };
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .px(px(8.))
+                .py(px(5.))
+                .rounded(px(corners::control()))
+                .border_1()
+                .border_color(rgb(theme.active))
+                .bg(rgb(theme.background))
+                .child(
+                    div()
+                        .text_xs()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgb(color))
+                        .child(tag),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(rgb(theme.subtext()))
+                        .child(preview),
+                )
+        }))
+    }
+
     fn render_claude_body(&self, drawer: &ClaudeDrawer, cx: &mut Context<Self>) -> Div {
         let body = div().flex().flex_col().gap(px(6.)).px(px(12.)).pb(px(12.));
         match &drawer.session {
@@ -335,21 +460,30 @@ impl HerdrWindow {
                 .child(self.claude_note(tr("Reading the session…"))),
             Shown::None(none) => body
                 .child(self.render_claude_environment(drawer))
-                .child(
-                    div()
-                        .debug_selector(|| "claude-drawer-no-session".into())
-                        .pt(px(10.))
-                        .child(match none {
-                            NoSession::Unreadable => tr("The session's files could not be read"),
-                            NoSession::NoPane
-                            | NoSession::NotClaude
-                            | NoSession::NoTranscript => tr("No Claude Code session in this pane"),
-                        }),
-                )
+                .when(!drawer.chat.is_empty(), |col| {
+                    col.child(self.render_claude_conversation(&drawer.chat, cx))
+                })
+                .when(drawer.chat.is_empty(), |col| {
+                    col.child(
+                        div()
+                            .debug_selector(|| "claude-drawer-no-session".into())
+                            .pt(px(10.))
+                            .child(match none {
+                                NoSession::Unreadable => tr("The session's files could not be read"),
+                                NoSession::NoPane
+                                | NoSession::NotClaude
+                                | NoSession::NoTranscript => {
+                                    tr("No Claude Code session in this pane")
+                                }
+                            }),
+                    )
+                })
                 .child(self.render_claude_changes(drawer.pr.as_ref(), cx)),
             Shown::Session(gathered) => body
                 .child(self.render_claude_environment(drawer))
                 .child(self.render_claude_context(drawer, gathered))
+                .children(self.render_claude_activity(&gathered.activity))
+                .child(self.render_claude_conversation(&drawer.chat, cx))
                 .child(self.render_claude_connectors(drawer, gathered, cx))
                 .child(self.render_claude_changes(drawer.pr.as_ref(), cx)),
         }
@@ -460,12 +594,7 @@ impl HerdrWindow {
                         .size_full()
                         .bg(hsla(0., 0., 0., 0.32))
                         .occlude()
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, _, _, cx| {
-                                this.close_claude_drawer(cx);
-                            }),
-                        ),
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()),
                 )
                 .child(panel)
                 .into_any_element(),

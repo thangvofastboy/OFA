@@ -14,6 +14,8 @@ use gpui::{prelude::*, *};
 use herdr_client::ConnectTarget;
 use std::sync::Arc;
 
+mod fix;
+
 /// Events waiting for the tick; a view cannot emit more than a few per frame.
 const MAX_EVENTS: usize = 16;
 
@@ -279,6 +281,19 @@ impl HerdrWindow {
         };
         if !popup.in_strip {
             self.close_browser_tab(popup.tab, window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Closes an open popup without a window handle, e.g. when switching the
+    /// active device so the previous device's drawer never stays behind.
+    pub(crate) fn dismiss_orchestrator_popup(&mut self, cx: &mut Context<Self>) {
+        let Some(popup) = self.orchestrator_popup.take() else {
+            return;
+        };
+        if !popup.in_strip {
+            Store::update(cx, |store| store.close(popup.tab));
+            self.forget_browser_tabs(|tab| tab == popup.tab);
         }
         cx.notify();
     }
@@ -606,6 +621,7 @@ impl HerdrWindow {
                 cx,
             ),
             Event::OpenReviewAt { path } => self.open_review_at(&path, window, cx),
+            Event::FixAlert { prompt } => self.fix_alert(id, prompt, window, cx),
             Event::OpenRun {
                 endpoint, pane_id, ..
             } => {

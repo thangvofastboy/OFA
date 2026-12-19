@@ -8,24 +8,30 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -46,16 +52,20 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
+import kotlinx.coroutines.launch
 
 // A monospace cell is about 0.6 of the font size wide.
 internal const val CELL_WIDTH = 0.6f
 private const val MIN_SP = 5f
 private const val MAX_SP = 28f
 private const val PLAIN_SP = 12f
-private const val FOLLOW_SLACK_PX = 24
+private const val PREFETCH_TOP_THRESHOLD = 35
+
+private val sharedRowCache = AnsiRowCache()
 
 /** Where `query` appears in `text`, ignoring case; nothing for an empty query. */
 fun findAll(text: String, query: String): List<IntRange> {
@@ -79,7 +89,15 @@ private fun highlight(row: AnnotatedString, query: String): AnnotatedString {
 }
 
 /** The prepared frame, built off the UI thread. */
-internal data class Frame(val rows: List<AnnotatedString>, val cols: Int, val background: Color, val revision: String) {
+internal data class Frame(
+    val rows: List<AnnotatedString>,
+    val cols: Int,
+    val background: Color,
+    val foreground: Color,
+    val revision: String,
+    val scrollOffset: Int = 0,
+    val scrollMax: Int = 0,
+) {
     /** Each row's text, for finding the agent's input box and its numbered answers. */
     val lines: List<String> = rows.map { it.text }
 }
@@ -92,8 +110,8 @@ private fun saveZoom(context: Context, zoom: Float) =
     context.getSharedPreferences("look", Context.MODE_PRIVATE).edit { putFloat("zoom", zoom) }
 
 /**
- * The screen. Two fingers zoom the font; past the size that fits the width,
- * the screen pans sideways rather than wrapping rows.
+ * Virtualized terminal screen backed by [LazyListState], client-side scrollback caching,
+ * smart auto-hiding scrollbars, and clean wrap-mode suppression of horizontal scrolling.
  */
 @Composable
 internal fun TermCanvas(
@@ -104,11 +122,18 @@ internal fun TermCanvas(
     query: String,
     modifier: Modifier,
     scrollHistory: (Int) -> Unit,
+    historyState: PaneHistoryState = PaneHistoryState(),
+    onNeedMoreHistory: (() -> Unit)? = null,
+    paneKey: String? = null,
+    topClearance: Dp = 4.dp,
+    onJumpToBottom: (() -> Unit)? = null,
     /** A tap on a character: its row in `frame`, its UTF-16 offset, and the row's text. */
     tap: (Int, Int, String) -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val onHistory by rememberUpdatedState(scrollHistory)
+    val onNeedMore by rememberUpdatedState(onNeedMoreHistory)
     // One lambda for the screen's life: a new one each frame would make every
     // row recompose and lay out again, changed or not.
     val onTap by rememberUpdatedState(tap)
@@ -118,10 +143,7 @@ internal fun TermCanvas(
         modifier
             .fillMaxWidth()
             .background(frame?.background ?: Color.Black)
-            // Restarted with the zoom state a Settings reset makes, so a pinch
-            // after the reset moves the new state rather than the old one.
             .pointerInput(Prefs.zoomResets) {
-                // Seen before scrolling and selection, so a pinch is not also a drag.
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val before = zoom
@@ -135,7 +157,6 @@ internal fun TermCanvas(
                             }
                         }
                     } while (event.changes.any { it.pressed })
-                    // Taps, scrolls and selections end here too; only a pinch is saved.
                     if (zoom != before) saveZoom(context, zoom)
                 }
             }
@@ -149,73 +170,190 @@ internal fun TermCanvas(
         val style = remember(size) {
             TextStyle(fontFamily = FontFamily.Monospace, fontSize = size.sp, lineHeight = (size * 1.2f).sp)
         }
-        // The newest lines are at the bottom: follow them as the screen grows,
-        // unless the user has scrolled up to read, until they come back down.
-        val rows = rememberScrollState()
-        var following by remember { mutableStateOf(true) }
-        LaunchedEffect(rows) {
-            // Only an upward scroll stops following, at once, so a frame landing
-            // mid-swipe does not pull the screen down; the app's own scrolls go
-            // down and never turn it off.
-            snapshotFlow { Triple(rows.isScrollInProgress, rows.value, rows.lastScrolledBackward) }.collect { (moving, value, back) ->
-                val atBottom = value >= rows.maxValue - FOLLOW_SLACK_PX
-                if (moving && back && !atBottom) following = false else if (!moving && atBottom) following = true
+        val listState = rememberLazyListState()
+        val colsScroll = rememberScrollState()
+        var following by remember(paneKey) { mutableStateOf(true) }
+        var draggingScrollbar by remember { mutableStateOf(false) }
+        var historyOffset by remember(paneKey) { mutableIntStateOf(0) }
+        val trackAndSendHistory by rememberUpdatedState { lines: Int ->
+            historyOffset = clampHistoryOffset(historyOffset, lines)
+            onHistory(lines)
+        }
+        val isDraggingBar by rememberUpdatedState(draggingScrollbar)
+
+        val liveRows = remember(frame, hideInput, query) {
+            keptRows(frame.rows.size, if (hideInput) inputBox(frame.lines) else null).map { index ->
+                index to frame.rows[index].let { if (query.isEmpty()) it else highlight(it, query) }
             }
         }
-        LaunchedEffect(rows) {
-            // Not during a drag: the drag's higher priority would cancel this effect for good.
-            snapshotFlow { rows.maxValue }.collect { if (following && !rows.isScrollInProgress) rows.scrollTo(it) }
+        val cachedRows = remember(historyState.historyRows, query) {
+            if (query.isEmpty()) {
+                historyState.historyRows
+            } else {
+                historyState.historyRows.map { highlight(it, query) }
+            }
         }
-        // What the screen's own scroll did not use, past its top or bottom, goes
-        // to the computer as lines: down the screen is up into history.
+        val histCount = cachedRows.size
+        val totalItems = histCount + liveRows.size
+
+        // Preserve user's scroll position when older rows are prepended or live lines roll into history.
+        var lastHistCount by remember(paneKey) { mutableIntStateOf(histCount) }
+        LaunchedEffect(histCount) {
+            val delta = histCount - lastHistCount
+            lastHistCount = histCount
+            if (delta > 0 && !following) {
+                val target = (listState.firstVisibleItemIndex + delta).coerceIn(0, (totalItems - 1).coerceAtLeast(0))
+                listState.scrollToItem(target, listState.firstVisibleItemScrollOffset)
+            }
+        }
+
+        // Sync bottom-follow state cleanly without recomposing parent on every pixel delta.
+        LaunchedEffect(listState, paneKey) {
+            snapshotFlow { Triple(listState.isScrollInProgress, listState.canScrollForward, listState.lastScrolledBackward) }.collect { (moving, canForward, back) ->
+                val atBottom = !canForward
+                if (moving && back && !atBottom) {
+                    following = false
+                } else if (!moving && atBottom && frame.scrollOffset == 0) {
+                    following = true
+                }
+            }
+        }
+        LaunchedEffect(totalItems, frame.revision, following, isDraggingBar) {
+            if (following && !listState.isScrollInProgress && !isDraggingBar && totalItems > 0 && frame.scrollOffset == 0) {
+                listState.scrollToItem(totalItems - 1)
+            }
+        }
+
+        // Prefetch older scrollback automatically when the user scrolls near the top of local cache.
+        val nearTop by remember { derivedStateOf { listState.firstVisibleItemIndex < PREFETCH_TOP_THRESHOLD } }
+        LaunchedEffect(nearTop, paneKey, historyState.hasMoreRemote) {
+            if (nearTop && historyState.hasMoreRemote) {
+                onNeedMore?.invoke()
+            }
+        }
+
+        // Jump to search hit cleanly inside LazyColumn.
+        LaunchedEffect(query) {
+            if (query.isEmpty()) return@LaunchedEffect
+            val inHistory = cachedRows.indexOfFirst { findAll(it.text, query).isNotEmpty() }
+            val hitIndex = if (inHistory >= 0) {
+                inHistory
+            } else {
+                val inLive = liveRows.indexOfFirst { findAll(it.second.text, query).isNotEmpty() }
+                if (inLive >= 0) histCount + inLive else -1
+            }
+            if (hitIndex >= 0) {
+                following = false
+                listState.scrollToItem(hitIndex)
+            }
+        }
+
         val linePx = with(density) { (size * 1.2f).sp.toPx() }.coerceAtLeast(1f)
-        val history = remember(linePx) {
+        val historyNestedScroll = remember(linePx) {
             object : NestedScrollConnection {
                 var carried = 0f
 
                 override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                    // Fling too, so a flick keeps scrolling the history.
                     if (available.y == 0f) return Offset.Zero
                     carried += available.y
                     val lines = (carried / linePx).toInt()
                     if (lines != 0) {
                         carried -= lines * linePx
-                        onHistory(lines)
+                        trackAndSendHistory(lines)
                     }
                     return Offset(0f, available.y)
                 }
             }
         }
-        // Long-press selects across rows and offers Copy; hold the screen
-        // (Actions) first so a new frame does not drop the selection.
-        Box(Modifier.nestedScroll(history)) {
-        SelectionContainer {
-            // Each kept row with its index in the frame, which a tap reports.
-            val shown = remember(frame, hideInput, query) {
-                keptRows(frame.rows.size, if (hideInput) inputBox(frame.lines) else null).map { index ->
-                    index to frame.rows[index].let { if (query.isEmpty()) it else highlight(it, query) }
-                }
-            }
-            // A new search shows its first match, roughly where its row sits.
-            LaunchedEffect(query) {
-                val first = shown.indexOfFirst { findAll(it.second.text, query).isNotEmpty() }
-                if (query.isNotEmpty() && first >= 0) {
-                    following = false
-                    rows.scrollTo(rows.maxValue * first / shown.size.coerceAtLeast(1))
-                }
-            }
-            // By default rows never wrap, as on the computer: a TUI's boxes keep their
-            // shape and a screen wider than the phone pans sideways. With Wrap on, long
-            // rows break to the screen's width instead and nothing pans.
-            // Fit's estimate of a glyph's width can be a few pixels short; a fitted
-            // screen clips that rather than catching diagonal swipes.
-            val pans = !wrap && (!fit || size > fitted + 0.01f)
-            Column(Modifier.verticalScroll(rows).then(if (pans) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
-                // Keyed by row, so an unchanged row is skipped rather than
-                // compared against whatever row now sits in its slot.
-                shown.forEach { (index, row) -> key(index) { TermRow(row, index, style, wrap, rowTap) } }
+
+        val pans = shouldPanHorizontally(wrap, fit, size, fitted)
+        LaunchedEffect(pans) {
+            if (!pans && colsScroll.value != 0) colsScroll.scrollTo(0)
+        }
+        val paneContentWidth = if (pans) {
+            with(density) { (frame.cols.coerceAtLeast(1) * CELL_WIDTH * size.sp.toPx()).toDp() }.coerceAtLeast(maxWidth)
+        } else {
+            maxWidth
+        }
+
+        val showJumpButton by remember(historyOffset, frame.scrollOffset) {
+            derivedStateOf {
+                (!following && listState.canScrollForward) || historyOffset > 0 || frame.scrollOffset > 0
             }
         }
+
+        Box(Modifier.fillMaxSize()) {
+            val scrollHostModifier = if (pans) {
+                Modifier.fillMaxSize().nestedScroll(historyNestedScroll).horizontalScroll(colsScroll)
+            } else {
+                Modifier.fillMaxSize().nestedScroll(historyNestedScroll)
+            }
+            Box(scrollHostModifier) {
+                SelectionContainer {
+                    LazyColumn(
+                        state = listState,
+                        modifier = if (pans) Modifier.fillMaxHeight().width(paneContentWidth) else Modifier.fillMaxSize(),
+                    ) {
+                        itemsIndexed(
+                            items = cachedRows,
+                            key = { index, _ -> "h:$index" },
+                            contentType = { _, _ -> "row" },
+                        ) { _, row ->
+                            Text(
+                                text = row,
+                                style = style,
+                                softWrap = wrap,
+                                maxLines = if (wrap) Int.MAX_VALUE else 1,
+                            )
+                        }
+                        itemsIndexed(
+                            items = liveRows,
+                            key = { _, item -> "l:${item.first}" },
+                            contentType = { _, _ -> "row" },
+                        ) { _, (frameRowIdx, row) ->
+                            TermRow(row, frameRowIdx, style, wrap, rowTap)
+                        }
+                    }
+                }
+            }
+            TermLazyVerticalScrollbar(
+                listState = listState,
+                totalItems = totalItems,
+                historyOffset = historyOffset,
+                onScrollViewportItem = { target ->
+                    following = totalItems > 0 && target >= totalItems - 2
+                },
+                onScrollHistory = { lines -> trackAndSendHistory(lines) },
+                onDragStateChanged = { draggingScrollbar = it },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(top = topClearance, bottom = 8.dp),
+            )
+            if (pans) {
+                TermHorizontalScrollbar(
+                    scrollState = colsScroll,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, end = 26.dp, bottom = 1.dp),
+                )
+            }
+            TermJumpBottomButton(
+                visible = showJumpButton,
+                onClick = {
+                    following = true
+                    scope.launch {
+                        if (totalItems > 0) listState.scrollToItem(totalItems - 1)
+                    }
+                    if (historyOffset > 0 || frame.scrollOffset > 0) {
+                        if (onJumpToBottom != null) onJumpToBottom() else onHistory(-5_000)
+                        historyOffset = 0
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 28.dp, bottom = 10.dp),
+            )
         }
     }
 }
@@ -224,36 +362,34 @@ internal fun TermCanvas(
 internal fun keptRows(count: Int, hidden: IntRange?): List<Int> = (0 until count).filter { hidden == null || it !in hidden }
 
 /**
- * One row of the screen. A tap on it is reported without being consumed, so
- * a long press still selects and a swipe still scrolls: only one finger that
- * stays within touch slop and lifts before a long press counts, and only
- * when nothing else took the gesture.
+ * One live row of the screen. A tap on it is reported without being consumed, so
+ * a long press still selects and a swipe still scrolls.
  */
 @Composable
 private fun TermRow(row: AnnotatedString, index: Int, style: TextStyle, wrap: Boolean, tap: (Int, Int, String) -> Unit) {
     val onTap by rememberUpdatedState(tap)
-    // Read only when tapped, so a new layout does not recompose the row.
     val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
     Text(
         row,
-        // Final pass: by then the scroll (Main) and the pinch (Initial) have consumed what they took.
-        Modifier.pointerInput(index) {
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
-                if (down.isConsumed) return@awaitEachGesture
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Final)
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-                    if (event.changes.any { it.isConsumed } || event.changes.count { it.pressed } > 1) return@awaitEachGesture
-                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
-                    if (change.pressed) continue
-                    if (change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
-                    val shown = layout[0] ?: return@awaitEachGesture
-                    charAt(shown, change.position)?.let { onTap(index, it, shown.layoutInput.text.text) }
-                    return@awaitEachGesture
+        Modifier
+            .fillMaxWidth()
+            .pointerInput(index) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (down.isConsumed) return@awaitEachGesture
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Final)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                        if (event.changes.count { it.pressed } > 1) return@awaitEachGesture
+                        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
+                        if (change.pressed) continue
+                        if (change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
+                        val shown = layout[0] ?: return@awaitEachGesture
+                        charAt(shown, change.position)?.let { onTap(index, it, shown.layoutInput.text.text) }
+                        return@awaitEachGesture
+                    }
                 }
-            }
-        },
+            },
         style = style,
         softWrap = wrap,
         maxLines = if (wrap) Int.MAX_VALUE else 1,
@@ -261,44 +397,70 @@ private fun TermRow(row: AnnotatedString, index: Int, style: TextStyle, wrap: Bo
     )
 }
 
-/**
- * The character under `position`, or null on an empty row. The layout gives
- * the caret boundary nearest the finger, which is after a glyph tapped on its
- * right half, or the start of the next line when Wrap breaks a row.
- */
 private fun charAt(layout: TextLayoutResult, position: Offset): Int? {
     val text = layout.layoutInput.text.text
     if (text.isEmpty()) return null
     var offset = layout.getOffsetForPosition(position).coerceAtMost(text.length - 1)
     val box = layout.getBoundingBox(offset)
     if (offset > 0 && (position.x < box.left || position.y < box.top)) offset--
-    // Stepped back into an emoji: its first half names the character.
     if (offset > 0 && Character.isLowSurrogate(text[offset])) offset--
-    // Past the end of a short row or wrapped line: nothing is under the finger.
-    if (position.x > layout.getBoundingBox(offset).right) return null
+    val endBox = layout.getBoundingBox(offset)
+    if (position.x > endBox.right + (endBox.width * 0.5f)) return null
     return offset
 }
 
-/** The screen as styled text; the cursor is drawn reversed in the theme's cursor color. */
+/** The screen as styled text; reuses cached `AnnotatedString`s for unchanged rows. */
 internal fun render(screen: Screen): Frame {
     val colors = screen.colors
+    val colorsHash = colors.hashCode()
     val grid = parseAnsi(screen.ansi, screen.rows, colors.ansi)
     val rows = grid.rows.mapIndexed { index, runs ->
-        buildAnnotatedString {
-            runs.forEach { run ->
-                pushStyle(span(run.style, colors))
-                append(run.text)
-                pop()
+        val rawSignature = buildString {
+            runs.forEach { r ->
+                append(r.text)
+                append('\u0001')
+                append(r.style.fg ?: -1)
+                append(':')
+                append(r.style.bg ?: -1)
+                append(':')
+                var flags = 0
+                if (r.style.bold) flags = flags or 1
+                if (r.style.dim) flags = flags or 2
+                if (r.style.italic) flags = flags or 4
+                if (r.style.underline) flags = flags or 8
+                if (r.style.reversed) flags = flags or 16
+                if (r.style.hidden) flags = flags or 32
+                if (r.style.strike) flags = flags or 64
+                append(flags)
+                append('\u0002')
             }
-            val cursor = grid.cursor?.takeIf { it.first == index } ?: return@buildAnnotatedString
-            // ponytail: one char per column, so a wide glyph earlier in the row shifts the cursor right.
-            // Bounded by the grid: the position comes from the computer's escape codes.
+        }
+        val baseRow = sharedRowCache.getOrPut(colorsHash, rawSignature) {
+            buildAnnotatedString {
+                runs.forEach { run ->
+                    pushStyle(span(run.style, colors))
+                    append(run.text)
+                    pop()
+                }
+            }
+        }
+        val cursor = grid.cursor?.takeIf { it.first == index } ?: return@mapIndexed baseRow
+        buildAnnotatedString {
+            append(baseRow)
             val column = cursor.second.coerceIn(0, maxOf(screen.cols - 1, 0))
             while (length <= column) append(' ')
             addStyle(SpanStyle(color = Color(colors.background), background = Color(colors.cursor)), column, column + 1)
         }
     }
-    return Frame(rows, screen.cols, Color(colors.background), screen.revision)
+    return Frame(
+        rows = rows,
+        cols = screen.cols,
+        background = Color(colors.background),
+        foreground = Color(colors.foreground),
+        revision = screen.revision,
+        scrollOffset = screen.scrollOffset,
+        scrollMax = screen.scrollMax,
+    )
 }
 
 private fun span(style: Style, colors: TermColors): SpanStyle {

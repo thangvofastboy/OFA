@@ -185,16 +185,17 @@ fn a_failure_message_and_bidi_overrides_are_escaped() {
 fn the_last_removal_says_which_way_its_total_may_be_off() {
     let text = |at_least, up_to, exact| {
         run(&State::Report {
-            last_removal: Some(Removed {
+            last_removal: Some(Box::new(Removed {
                 at_least,
                 freed: Size {
                     bytes: 2 << 20,
                     exact,
                 },
                 pending: 0,
+                report: None,
                 skipped: 0,
                 up_to,
-            }),
+            })),
             report: Box::new(Overview::new(&empty(), &[])),
         })
         .0

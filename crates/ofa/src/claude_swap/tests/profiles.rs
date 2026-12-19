@@ -4,6 +4,7 @@ use usage::from_state;
 fn profile(name: &str, five: Option<f64>, seven: Option<f64>, disabled: bool) -> Profile {
     Profile {
         disabled,
+        email: None,
         five_hour: five,
         limits: Vec::new(),
         name: name.into(),
@@ -22,8 +23,13 @@ fn usage_comes_from_the_cache_entry_keyed_by_the_profile() {
     let disabled = json!(["spare"]);
     let work = from_state("work".into(), Some(&disabled), Some(&cache));
     assert_eq!(
-        (work.five_hour, work.seven_day, work.disabled),
-        (Some(42.5), Some(10.), false)
+        (
+            work.five_hour,
+            work.seven_day,
+            work.disabled,
+            work.email.as_deref()
+        ),
+        (Some(42.5), Some(10.), false, Some("a@x.com"))
     );
     let spare = from_state("spare".into(), Some(&disabled), Some(&cache));
     assert!(spare.disabled && spare.five_hour.is_none());
@@ -168,4 +174,20 @@ fn the_installed_swap_js_wins_over_older_cached_versions() {
         find_swap_js(home.path(), None),
         Some(newest.join("swap.js"))
     );
+}
+
+#[test]
+fn sort_for_display_places_current_then_lowest_usage_then_disabled() {
+    let all = [
+        profile("disabled", Some(1.), Some(1.), true),
+        profile("busy", Some(75.), Some(30.), false),
+        profile("fresh", Some(12.), Some(10.), false),
+        profile("unknown", None, None, false),
+        profile("active", Some(60.), Some(50.), false),
+    ];
+    let names: Vec<_> = sort_for_display(&all, Some("active"))
+        .into_iter()
+        .map(|p| p.name.as_str())
+        .collect();
+    assert_eq!(names, ["active", "fresh", "busy", "unknown", "disabled"]);
 }

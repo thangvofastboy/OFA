@@ -25,11 +25,17 @@ mod agent_rows;
 #[cfg(test)]
 mod configured_rows;
 #[cfg(test)]
+mod creation_row;
+#[cfg(test)]
 mod device_footer;
 #[cfg(test)]
 mod device_footer_setting;
 #[cfg(test)]
 mod devices_layout;
+#[cfg(test)]
+mod draft_marks;
+#[cfg(test)]
+mod favorite_agents;
 #[cfg(test)]
 mod host_agents;
 #[cfg(test)]
@@ -486,6 +492,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         selection_follow: Default::default(),
         find: None,
         copy_mode: None,
+        creations: Default::default(),
         find_memory: Default::default(),
         flash: None,
         configured_terminal_size: crate::config::Config::default().terminal.size,
@@ -586,6 +593,8 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         links: Default::default(),
         terminal_mouse: None,
         scrollbar_drag: None,
+        scrollbar_hide_task: None,
+        scrollbar_visibility: Default::default(),
         split_drag: None,
         split_cursor: None,
         pending_images: Vec::new(),
@@ -630,6 +639,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         sidebar_split_modified: false,
         sidebar_preferences: None,
         sidebar_modified: false,
+        agent_favorites: Default::default(),
         agent_sort: Default::default(),
         agent_sort_modified: false,
         avatars: None,

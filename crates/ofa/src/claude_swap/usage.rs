@@ -22,6 +22,7 @@ const LABEL_7D: &str = "7 ngày";
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Profile {
     pub(crate) disabled: bool,
+    pub(crate) email: Option<String>,
     /// Percent of the 5-hour window used, when the cache has it.
     pub(crate) five_hour: Option<f64>,
     pub(crate) name: String,
@@ -75,10 +76,14 @@ pub(super) fn from_state(name: String, disabled: Option<&Value>, cache: Option<&
         .and_then(Value::as_array)
         .is_some_and(|list| list.iter().any(|item| item.as_str() == Some(&name)));
     let prefix = format!("{name}|");
-    let hit = cache
+    let matched = cache
         .and_then(Value::as_object)
-        .and_then(|cache| cache.iter().find(|(key, _)| key.starts_with(&prefix)))
-        .map(|(_, hit)| hit);
+        .and_then(|cache| cache.iter().find(|(key, _)| key.starts_with(&prefix)));
+    let email = matched
+        .and_then(|(key, _)| key.split_once('|').map(|(_, email)| email.trim()))
+        .filter(|email| !email.is_empty())
+        .map(|email| email.chars().take(MAX_NOTE).collect::<String>());
+    let hit = matched.map(|(_, hit)| hit);
     let limit = |label: &str| -> Option<f64> {
         hit?.get("limits")?
             .as_array()?
@@ -111,6 +116,7 @@ pub(super) fn from_state(name: String, disabled: Option<&Value>, cache: Option<&
         .filter(|note| !note.trim().is_empty());
     Profile {
         disabled: is_disabled,
+        email,
         five_hour: limit(LABEL_5H),
         seven_day: limit(LABEL_7D),
         limits,
@@ -136,4 +142,33 @@ pub(crate) fn least_used<'a>(profiles: &'a [Profile], skip: &[String]) -> Option
         .iter()
         .filter(|profile| !profile.disabled && !skip.contains(&profile.name))
         .min_by(|a, b| rank(a).cmp(&rank(b)).then_with(|| a.name.cmp(&b.name)))
+}
+
+/// Orders profiles for display: active profile first, then enabled profiles by
+/// lowest 5-hour/7-day usage (unknown after known), and disabled profiles last.
+pub(crate) fn sort_for_display<'a>(
+    profiles: &'a [Profile],
+    current: Option<&str>,
+) -> Vec<&'a Profile> {
+    let mut ordered: Vec<&'a Profile> = profiles.iter().collect();
+    ordered.sort_by(|a, b| {
+        let a_cur = current == Some(a.name.as_str());
+        let b_cur = current == Some(b.name.as_str());
+        b_cur
+            .cmp(&a_cur)
+            .then_with(|| a.disabled.cmp(&b.disabled))
+            .then_with(|| a.five_hour.is_none().cmp(&b.five_hour.is_none()))
+            .then_with(|| {
+                a.five_hour
+                    .unwrap_or(0.)
+                    .total_cmp(&b.five_hour.unwrap_or(0.))
+            })
+            .then_with(|| {
+                a.seven_day
+                    .unwrap_or(0.)
+                    .total_cmp(&b.seven_day.unwrap_or(0.))
+            })
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    ordered
 }

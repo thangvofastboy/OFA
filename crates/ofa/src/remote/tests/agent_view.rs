@@ -451,28 +451,50 @@ fn focus_takes_exactly_one_of_a_workspace_tab_or_pane() {
 #[test]
 fn only_commands_that_open_or_move_can_be_run_from_a_phone() {
     let phone = phone(true);
-    for name in [
+    let safe_commands = [
         "workspace",
         "tab",
         "split_right",
         "split_down",
         "next_tab",
         "previous_tab",
-    ] {
+        "toggle_sidebar",
+        "toggle_status_bar",
+        "toggle_zen_mode",
+        "toggle_ide_mode",
+        "toggle_interface",
+        "increase_font_size",
+        "decrease_font_size",
+        "zoom",
+        "palette",
+        "settings",
+        "themes",
+        "open_orchestrator",
+    ];
+    for name in safe_commands {
         assert_eq!(
             phone.post("/api/command", &json!({ "command": name })),
             200,
             "{name}"
         );
     }
-    for name in ["close_tab", "close_pane", "quit", ""] {
+    for name in [
+        "close_tab",
+        "close_pane",
+        "close_workspace",
+        "close_window",
+        "remove_worktree",
+        "detach",
+        "quit",
+        "",
+    ] {
         assert_eq!(
             phone.post("/api/command", &json!({ "command": name })),
             400,
             "{name}"
         );
     }
-    assert_eq!(phone.calls.taken().len(), 6);
+    assert_eq!(phone.calls.taken().len(), safe_commands.len());
     let locked = self::phone(false);
     assert_eq!(
         locked.post("/api/command", &json!({ "command": "tab" })),

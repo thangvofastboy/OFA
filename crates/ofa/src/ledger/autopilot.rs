@@ -308,21 +308,27 @@ impl Store {
         outcome: &str,
         at: DateTime<Utc>,
     ) -> Result<usize> {
-        let transaction = self.connection.transaction()?;
+        let transaction = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut expired = 0;
-        let sql = "UPDATE autopilot_proposals SET status = 'expired', decided_at = ?2, \
-                   outcome = ?3 WHERE company = ?1 AND status = 'pending'";
         let outcome = bounded(outcome);
         match keys {
             None => {
-                expired +=
-                    transaction.execute(sql, params![company, at.timestamp_millis(), outcome])?;
+                expired += transaction.execute(
+                    "UPDATE autopilot_proposals SET status = 'expired', decided_at = ?2, \
+                     outcome = ?3 WHERE company = ?1 AND status = 'pending'",
+                    params![company, at.timestamp_millis(), outcome],
+                )?;
             }
             Some(keys) => {
-                let sql = format!("{sql} AND dedupe_key = ?4");
+                let mut statement = transaction.prepare_cached(
+                    "UPDATE autopilot_proposals SET status = 'expired', decided_at = ?2, \
+                     outcome = ?3 WHERE company = ?1 AND status = 'pending' AND dedupe_key = ?4",
+                )?;
                 for key in keys {
-                    expired += transaction
-                        .execute(&sql, params![company, at.timestamp_millis(), outcome, key])?;
+                    expired +=
+                        statement.execute(params![company, at.timestamp_millis(), outcome, key])?;
                 }
             }
         }

@@ -20,11 +20,13 @@ pub(crate) enum Tab {
     Skills,
     Companies,
     Notes,
+    Lessons,
     Files,
     Databases,
     Kubernetes,
     ArgoCd,
     Grafana,
+    Security,
 }
 
 impl Tab {
@@ -36,11 +38,13 @@ impl Tab {
         Self::Skills,
         Self::Companies,
         Self::Notes,
+        Self::Lessons,
         Self::Files,
         Self::Databases,
         Self::Kubernetes,
         Self::ArgoCd,
         Self::Grafana,
+        Self::Security,
     ];
 
     pub(crate) fn label(self) -> &'static str {
@@ -52,11 +56,13 @@ impl Tab {
             Self::Skills => trk("Skills"),
             Self::Companies => trk("Companies"),
             Self::Notes => trk("Notes"),
+            Self::Lessons => trk("Lessons"),
             Self::Files => trk("Files"),
             Self::Databases => trk("Databases"),
             Self::Kubernetes => trk("Kubernetes"),
             Self::ArgoCd => trk("Argo CD"),
             Self::Grafana => trk("Grafana"),
+            Self::Security => trk("Security"),
         }
     }
 
@@ -67,6 +73,7 @@ impl Tab {
             Self::Kubernetes => right_bar.kubernetes,
             Self::ArgoCd => right_bar.argocd,
             Self::Grafana => right_bar.grafana,
+            Self::Security => right_bar.security,
             _ => true,
         }
     }
@@ -118,6 +125,40 @@ impl Sort {
         }
         .then_with(tie)
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum LinearViewMode {
+    #[default]
+    Issues,
+    Projects,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LinearFilters<'a> {
+    pub(crate) team_keys: &'a HashSet<String>,
+    pub(crate) assignee: Option<&'a str>,
+    pub(crate) project: Option<&'a str>,
+}
+
+impl Default for LinearFilters<'_> {
+    fn default() -> Self {
+        static EMPTY_TEAMS: std::sync::OnceLock<HashSet<String>> = std::sync::OnceLock::new();
+        Self {
+            team_keys: EMPTY_TEAMS.get_or_init(HashSet::new),
+            assignee: None,
+            project: None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ProjectSummary {
+    pub(crate) name: String,
+    pub(crate) teams: Vec<String>,
+    pub(crate) open: usize,
+    pub(crate) in_progress: usize,
+    pub(crate) total: usize,
 }
 
 /// Narrowing beyond the search text.
@@ -401,11 +442,142 @@ fn closed(item: &Item) -> bool {
 }
 
 /// The Issues tab: open issues, children under their parents.
+#[cfg(test)]
 pub(crate) fn issue_rows(
     items: &[Item],
     runs: &Runs<'_>,
     query: &str,
     filters: Filters,
+    sort: Sort,
+    collapsed: &HashSet<String>,
+) -> Vec<ItemRow> {
+    issue_rows_filtered(
+        items,
+        runs,
+        query,
+        filters,
+        &LinearFilters::default(),
+        sort,
+        collapsed,
+    )
+}
+
+pub(crate) fn matches_linear_filters(item: &Item, lf: &LinearFilters<'_>) -> bool {
+    if item.key.source.provider != Provider::Linear {
+        return true;
+    }
+    if !lf.team_keys.is_empty() {
+        let team = item
+            .linear
+            .as_ref()
+            .and_then(|meta| meta.team_key.as_deref())
+            .unwrap_or(item.key.source.repository.as_str());
+        if !lf.team_keys.contains(team) {
+            return false;
+        }
+    }
+    if let Some(assignee) = lf.assignee {
+        let actual = item
+            .linear
+            .as_ref()
+            .and_then(|meta| meta.assignee.as_deref());
+        if assignee == "__unassigned__" {
+            if actual.is_some() {
+                return false;
+            }
+        } else if actual != Some(assignee) {
+            return false;
+        }
+    }
+    if let Some(project) = lf.project {
+        let actual = item
+            .linear
+            .as_ref()
+            .and_then(|meta| meta.project.as_deref());
+        if project == "__none__" {
+            if actual.is_some() {
+                return false;
+            }
+        } else if actual != Some(project) {
+            return false;
+        }
+    }
+    true
+}
+
+/// Groups Linear items by project, respecting team/assignee/search filters.
+pub(crate) fn linear_projects(
+    items: &[Item],
+    lf: &LinearFilters<'_>,
+    query: &str,
+) -> Vec<ProjectSummary> {
+    let mut map: HashMap<String, ProjectSummary> = HashMap::new();
+    let needle = query.trim().to_lowercase();
+    let no_project_filters = LinearFilters {
+        team_keys: lf.team_keys,
+        assignee: lf.assignee,
+        project: None,
+    };
+    for item in items {
+        if item.key.source.provider != Provider::Linear || closed(item) {
+            continue;
+        }
+        if !matches_linear_filters(item, &no_project_filters) {
+            continue;
+        }
+        let Some(project) = item
+            .linear
+            .as_ref()
+            .and_then(|meta| meta.project.as_deref())
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+        else {
+            continue;
+        };
+        if !needle.is_empty() && !project.to_lowercase().contains(&needle) {
+            continue;
+        }
+        let entry = map
+            .entry(project.to_owned())
+            .or_insert_with(|| ProjectSummary {
+                name: project.to_owned(),
+                teams: Vec::new(),
+                open: 0,
+                in_progress: 0,
+                total: 0,
+            });
+        let team = item
+            .linear
+            .as_ref()
+            .and_then(|meta| meta.team_key.as_deref())
+            .unwrap_or(item.key.source.repository.as_str());
+        if !entry.teams.iter().any(|t| t == team) {
+            entry.teams.push(team.to_owned());
+        }
+        entry.total += 1;
+        if item.state == "in_progress" {
+            entry.in_progress += 1;
+        } else {
+            entry.open += 1;
+        }
+    }
+    let mut list: Vec<ProjectSummary> = map.into_values().collect();
+    list.sort_by(|a, b| {
+        b.in_progress
+            .cmp(&a.in_progress)
+            .then_with(|| b.total.cmp(&a.total))
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    list
+}
+
+/// The Issues tab with optional Linear multi-team/assignee/project filters.
+pub(crate) fn issue_rows_filtered(
+    items: &[Item],
+    runs: &Runs<'_>,
+    query: &str,
+    filters: Filters,
+    linear_filters: &LinearFilters<'_>,
     sort: Sort,
     collapsed: &HashSet<String>,
 ) -> Vec<ItemRow> {
@@ -442,6 +614,7 @@ pub(crate) fn issue_rows(
             && filters
                 .provider
                 .is_none_or(|provider| item.key.source.provider == provider)
+            && matches_linear_filters(item, linear_filters)
             && (!filters.has_run || run.is_some())
             && (!filters.blocked || !item.blocked_by.is_empty() || item.state == "blocked")
     };

@@ -140,7 +140,7 @@ class AlertsTest {
             seen.put(id, pane)?.let { pair = it to pane }
             i++
         }
-        val (x, y) = pair!!
+        val (x, y) = checkNotNull(pair)
         val f = fleet(listOf(a), mapOf(a to done(listOf(agent(x), agent(y)))))
         val first = f.round()
         val left = f.next(listOf(a), mapOf(a to done(listOf(agent(y)))), 0, 2).round(first.kept)

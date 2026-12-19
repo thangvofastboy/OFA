@@ -32,6 +32,7 @@ fn item(native_id: &str, state: &str, updated: &str) -> Item {
         updated_at: Some(at(updated)),
         pull_request,
         activity: None,
+        linear: None,
     }
 }
 

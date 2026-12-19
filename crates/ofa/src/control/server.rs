@@ -7,7 +7,10 @@ mod browser;
 mod claude;
 mod cleanup;
 mod events;
+mod favorite;
 mod hosts;
+mod relay;
+mod security;
 mod settings;
 pub(crate) use settings::caffeine_time_left;
 mod tabs;
@@ -248,6 +251,8 @@ fn named_window(request: &Request) -> Option<u64> {
         Request::Events(call) => call.caller.window,
         Request::Cleanup(call) => call.caller.window,
         Request::Claude(call) => call.caller.window,
+        Request::Favorite(call) => call.caller.window,
+        Request::Security(call) => call.caller.window,
     }
 }
 
@@ -262,6 +267,15 @@ fn serve(incoming: socket::Incoming, state: &mut State, cx: &mut App) {
             | Request::Cleanup(_)
             | Request::Claude(_)
     );
+    // Before anything acts: a relay the app does not allow now asks nothing.
+    if let Some(refused) = incoming
+        .request
+        .via()
+        .and_then(|via| relay::refusal(via, cx))
+    {
+        incoming.respond(refused);
+        return;
+    }
     if let Some(id) = named_window(&incoming.request)
         && !main_windows(cx)
             .iter()
@@ -294,6 +308,8 @@ fn serve(incoming: socket::Incoming, state: &mut State, cx: &mut App) {
         Request::Events(call) => events::serve(call, incoming, &mut state.watches, cx),
         Request::Cleanup(call) => cleanup::serve(call, incoming, &mut state.watches, cx),
         Request::Claude(call) => claude::serve(call, incoming, &mut state.watches, cx),
+        Request::Favorite(call) => incoming.respond(favorite::serve(call, cx)),
+        Request::Security(call) => incoming.respond(security::serve(call, cx)),
     }
 }
 

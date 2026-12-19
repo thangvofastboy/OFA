@@ -27,11 +27,12 @@ fn busy() -> Sample {
             total: 32 << 30,
         }),
         cores: Some(8),
+        load: Some([1.254, 0.85, 0.42]),
         disk: Some(SampleDisk {
             available: 19,
             total: 100,
         }),
-        ..Sample::default()
+        uptime: Some(90_000),
     }
 }
 
@@ -56,6 +57,8 @@ fn the_reading_has_percentages_bytes_and_the_thresholds() {
     assert_eq!(body["memory"]["percent"], 37.5);
     assert_eq!(body["disk"]["percent"], 81.0);
     assert_eq!(body["cores"], 8);
+    assert_eq!(body["load"], serde_json::json!([1.25, 0.85, 0.42]));
+    assert_eq!(body["uptime"], 90_000);
     assert_eq!(body["warn"]["cpu"], 75.0);
     assert_eq!(body["warn"]["memory"], 80.0);
     assert_eq!(body["warn"]["disk"], 80.0);
@@ -70,6 +73,8 @@ fn what_the_machine_cannot_tell_is_null() {
     assert!(body["cpu"].is_null());
     assert!(body["memory"].is_null());
     assert!(body["disk"].is_null());
+    assert!(body["load"].is_null());
+    assert!(body["uptime"].is_null());
     assert!(body["warn"].is_object());
 }
 

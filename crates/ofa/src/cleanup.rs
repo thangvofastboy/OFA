@@ -6,10 +6,13 @@
 //! command that removes lives in `remove`, which accepts only what a scan
 //! offered and checks each item again first.
 
+pub(crate) mod ai_pick;
 mod caches;
 mod docker;
 mod home;
 mod overview;
+mod phone;
+pub(crate) mod polkit;
 mod remove;
 mod report;
 mod scan;
@@ -17,12 +20,18 @@ mod state;
 mod system;
 mod worktrees;
 
+pub(crate) use ai_pick::{AiCandidate, AiPickResult, AiPickSource};
 pub(crate) use caches::CacheSize;
 pub(crate) use docker::{Docker, DockerItems, Unavailable};
 pub(crate) use home::{Entry as HomeEntry, Scope as HomeScope};
 pub(crate) use overview::{
     Availability, Bound, CacheLine, DockerLine, EntryLine, Group, ItemKind, ItemRef, KeptBecause,
-    Mark, Overview, Size, SystemNote, Total, Verdict, WorktreeLine, bound, clip, inside,
+    MAX_ENTRY_LINES, MAX_LINES, Mark, Overview, Size, SystemNote, Total, Verdict, WorktreeLine,
+    bound, clip, inside,
+};
+pub(crate) use phone::{
+    MAX_PHONE_IDS, PHONE_DELAY_SECS, PhoneLine, PhoneRefusal, PhoneRefused, PhoneRequest,
+    PhoneView, ScanRef,
 };
 pub(crate) use remove::{
     Changed, Error as RemoveError, Freed, Item, Outcome, Probed, Progress as RemoveProgress,
@@ -31,7 +40,10 @@ pub(crate) use remove::{
 };
 pub(crate) use report::{FreedByGroup, Group as FreedGroup, MountChange, RunSpace, Snapshot};
 pub(crate) use scan::{Input, Phase, Report, Step, scan};
-pub(crate) use state::{FailureKind, RemovalStage, Removed, State};
+pub(crate) use state::{
+    FailureKind, GroupFreed, MAX_STAYED, RemovalStage, Removed, RunSummary, SpaceChange, State,
+    Stayed,
+};
 pub(crate) use system::{Entry as SystemEntry, Part as SystemPart};
 pub(crate) use worktrees::{Kept, WorktreeState};
 /// What the drawer's tests need to build reports by hand.

@@ -5,6 +5,8 @@ use crate::{
     control::protocol::claude::{Breakdown, FoundBy, Profile, Status, WindowSize},
 };
 
+mod activity;
+
 fn base() -> Status {
     Status {
         breakdown: Breakdown::Split {

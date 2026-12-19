@@ -8,6 +8,7 @@ use super::{
     remove::{Freed, Target},
 };
 use crate::disks::Mount;
+use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     sync::{Arc, Mutex, PoisonError},
@@ -21,10 +22,16 @@ macro_rules! groups {
     ($($group:ident),+ $(,)?) => {
         /// The group of the cleanup an item belongs to, as its report shows
         /// it: the system part of the drawer splits by what each command
-        /// cleans. Declaration order is the order a report lists them.
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        /// cleans. Declaration order is the order a report lists them. On
+        /// the wire each is one snake_case name, a system part by its own.
+        #[derive(
+            Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+        )]
+        #[serde(rename_all = "snake_case")]
         pub(crate) enum Group {
             $($group,)+
+            // Last: serde tries an untagged variant only after the named ones.
+            #[serde(untagged)]
             System(SystemPart),
         }
 

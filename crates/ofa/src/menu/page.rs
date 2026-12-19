@@ -65,6 +65,8 @@ pub(crate) enum Page {
     PrComment,
     /// Choosing a merge method, and confirming it.
     PrMerge,
+    /// Confirming the open pull request joins its base branch's merge queue.
+    PrQueue,
     /// The open pull request's checks and review conversation.
     PrReview,
     RemoveDevice,
@@ -161,6 +163,7 @@ impl Page {
                 | Self::PrReview
                 | Self::PrComment
                 | Self::PrMerge
+                | Self::PrQueue
         )
     }
 

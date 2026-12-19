@@ -1,5 +1,7 @@
+use crate::cleanup::{PhoneRefusal, PhoneRequest, ScanRef};
 use crate::remote::{
     api::{Api, Backend, Failure, Image, host_allowed},
+    cleanup,
     config::Settings,
     devices::Store,
     http::{Method, Request},
@@ -17,8 +19,12 @@ pub(super) const HOST: &str = "127.0.0.1:7878";
 /// Records what the phone asked and answers from fixed data.
 #[derive(Default)]
 pub(super) struct Stub {
+    /// The Clean up drawer was open before the phone asked for it.
+    pub(super) already_open: Mutex<bool>,
     pub(super) calls: Mutex<Vec<String>>,
     pub(super) failure: Mutex<Option<Failure>>,
+    /// What the window says to the next clean up removal or cancel.
+    pub(super) refusal: Mutex<Option<PhoneRefusal>>,
 }
 
 impl Stub {
@@ -69,6 +75,8 @@ impl Backend for Stub {
                 cols: 80,
                 revision: "1:1".to_owned(),
                 rows: 24,
+                scroll_max: 0,
+                scroll_offset: 0,
             })),
         }
     }
@@ -129,7 +137,77 @@ impl Backend for Stub {
     }
 
     fn ask_cleanup(&self) -> Result<Value, Failure> {
-        self.answer("ask_cleanup", json!({ "asked": true }))
+        let mut asked = json!({ "asked": true });
+        if *self.already_open.lock().unwrap() {
+            asked["already_open"] = true.into();
+        }
+        self.answer("ask_cleanup", asked)
+    }
+
+    fn cleanup_view(&self) -> Result<Value, Failure> {
+        self.answer(
+            "cleanup_view",
+            json!({
+                "lines": [],
+                "scan": { "id": 4, "window": "9" },
+                "state": { "state": "report", "report": { "caches": {} }, "last_removal": null },
+            }),
+        )
+    }
+
+    fn cleanup_remove(&self, request: PhoneRequest) -> Result<u64, cleanup::Error> {
+        self.answer(&format!("cleanup_remove {request:?}"), Value::Null)?;
+        match self.refusal.lock().unwrap().take() {
+            Some(refusal) => Err(refusal.into()),
+            None => Ok(10),
+        }
+    }
+
+    fn cleanup_cancel(&self, scan: ScanRef) -> Result<(), cleanup::Error> {
+        self.answer(&format!("cleanup_cancel {scan:?}"), Value::Null)?;
+        match self.refusal.lock().unwrap().take() {
+            Some(refusal) => Err(refusal.into()),
+            None => Ok(()),
+        }
+    }
+
+    fn cleanup_ai_pick(&self) -> Result<Value, cleanup::Error> {
+        if let Some(refusal) = self.refusal.lock().unwrap().take() {
+            return Err(refusal.into());
+        }
+        self.answer(
+            "cleanup_ai_pick",
+            json!({ "ids": [0, 2], "source": "rules", "summary": "Selected 2 safe items." }),
+        )
+        .map_err(Into::into)
+    }
+
+    fn devloop(&self, call: super::super::devloop::Call) -> Result<Value, Failure> {
+        let label = match &call {
+            super::super::devloop::Call::CaffeineGet => "devloop caffeine_get".to_owned(),
+            super::super::devloop::Call::CaffeineSet(m) => format!("devloop caffeine_set {m:?}"),
+            super::super::devloop::Call::ReviewFeedback { notes } => {
+                format!("devloop review_feedback {}", notes.len())
+            }
+            other => format!("devloop {other:?}"),
+        };
+        self.answer(
+            &label,
+            json!({
+                "state": "off",
+                "sent": true,
+                "items": [],
+                "repositories": [],
+                "runs": [],
+                "notes": [],
+                "lessons": [],
+                "checkpoints": [],
+                "plan": [],
+                "sub_agents": [],
+                "shells": [],
+                "files": [],
+            }),
+        )
     }
 }
 
@@ -423,6 +501,7 @@ fn the_apps_failures_become_statuses() {
     for (failure, status, code) in [
         (Failure::Busy, 503, "busy"),
         (Failure::Unavailable, 504, "unavailable"),
+        (Failure::NotFound("gone".into()), 404, "not_found"),
         (Failure::Refused("No".repeat(300)), 409, "refused"),
     ] {
         *f.stub.failure.lock().unwrap() = Some(failure);

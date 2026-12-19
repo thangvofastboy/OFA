@@ -1,6 +1,8 @@
 package io.github.thangvofastboy.ofa.remote
 
 import java.security.MessageDigest
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Names shared by the notifications the watcher posts and the receiver that handles their
@@ -11,12 +13,19 @@ object NotificationContract {
     const val PREFIX = "io.github.thangvofastboy.ofa.remote.notice."
     /** The alerts channel, shared by BubbleService's notices and this receiver's result lines. */
     const val CHANNEL = "alerts"
+    const val CHANNEL_BLOCKED = "alerts_blocked"
+    const val CHANNEL_PROPOSALS = "alerts_proposals"
+    const val CHANNEL_EVENTS = "alerts_events"
     const val EXTRA_ORIGIN = PREFIX + "ORIGIN"
     const val EXTRA_PROPOSAL_ID = PREFIX + "PROPOSAL_ID"
     const val EXTRA_PANE_ID = PREFIX + "PANE_ID"
     const val EXTRA_NOTIFICATION_ID = PREFIX + "NOTIFICATION_ID"
     /** [fingerprint] of the blocked agent, to check it is still the same one before typing. */
     const val EXTRA_FINGERPRINT = PREFIX + "FINGERPRINT"
+    const val EXTRA_NOTICE_KIND = PREFIX + "NOTICE_KIND"
+    const val EXTRA_CHOICE_NUMBER = PREFIX + "CHOICE_NUMBER"
+    const val EXTRA_CHOICE_LABEL = PREFIX + "CHOICE_LABEL"
+    const val EXTRA_QUESTION_JSON = PREFIX + "QUESTION_JSON"
     const val REMOTE_INPUT_REPLY = PREFIX + "REPLY_TEXT"
 }
 
@@ -24,10 +33,11 @@ enum class NoticeAction(val intent: String) {
     APPROVE(NotificationContract.PREFIX + "APPROVE"),
     REJECT(NotificationContract.PREFIX + "REJECT"),
     REPLY(NotificationContract.PREFIX + "REPLY"),
+    CHOOSE(NotificationContract.PREFIX + "CHOOSE"),
     OPEN(NotificationContract.PREFIX + "OPEN"),
 }
 
-enum class NoticeKind { PROPOSAL, BLOCKED }
+enum class NoticeKind { PROPOSAL, BLOCKED, EVENT }
 
 /** One item that can have a notification: a proposal id or a pane id on one computer. */
 data class NoticeKey(val kind: NoticeKind, val origin: String, val item: String)
@@ -60,6 +70,8 @@ data class Notice(
     val fingerprint: String?,
     val actions: List<NoticeAction>,
     val authRequired: Boolean,
+    val quickChoices: List<QuestionChoice> = emptyList(),
+    val question: AgentQuestion? = null,
 )
 
 /**
@@ -73,6 +85,10 @@ data class NoticeRound(val show: List<Notice>, val cancel: Set<Int>, val hidden:
 internal const val MAX_NOTICES_ON_SCREEN = 8
 internal const val MAX_NOTICES_PER_COMPUTER = 4
 internal const val MAX_NOTICE_TEXT = 200
+internal const val MAX_NOTICE_CHOICE_BUTTONS = 2
+internal const val MAX_CHOICE_BUTTON_LABEL = 24
+internal const val MAX_REMOTE_INPUT_CHOICE_LABEL = 32
+internal const val MAX_REMOTE_INPUT_CHOICES = 5
 
 // Above every fixed id BubbleService uses, so an alert never replaces the status notification.
 internal const val FIRST_NOTICE_ID = 0x40000000
@@ -91,7 +107,14 @@ internal fun fingerprint(agent: Agent): String =
 
 internal fun groupOf(origin: String) = NotificationContract.PREFIX + "computer:" + origin
 
-private class Item(val key: NoticeKey, val server: Server, val title: String, val detail: String?, val agent: Agent?)
+private class Item(
+    val key: NoticeKey,
+    val server: Server,
+    val title: String,
+    val detail: String?,
+    val agent: Agent?,
+    val question: AgentQuestion? = null,
+)
 
 /**
  * The notifications after this round. An item is live while its computer's last good poll shows
@@ -110,16 +133,34 @@ fun Fleet.notices(
     locked: Boolean,
     sdkBelow31: Boolean,
     refresh: Set<NoticeKey> = emptySet(),
+    mutedWorkspaces: Set<String> = emptySet(),
+    mutedAgents: Set<String> = emptySet(),
+    quietNow: Boolean = false,
+    questions: Map<Pair<String, String>, String> = emptyMap(),
+    prompts: Map<Pair<String, String>, AgentQuestion> = emptyMap(),
+    filter: NotifyFilter = NotifyFilter(),
 ): NoticeRound {
     val many = servers.size > 1
     val unpolled = servers.filter { !it.refused && it.agents == null }.mapTo(mutableSetOf()) { it.server.origin }
     val live = servers.filter { !it.refused && it.agents != null }.flatMap { state ->
         val origin = state.server.origin
-        state.agents?.agents.orEmpty().filter { it.status == "blocked" }.map {
-            Item(NoticeKey(NoticeKind.BLOCKED, origin, it.paneId), state.server, it.label, it.title, it)
-        } + state.queue.map {
-            Item(NoticeKey(NoticeKind.PROPOSAL, origin, it.id.toString()), state.server, it.label, it.reason, null)
+        val blocked = state.agents?.agents.orEmpty()
+            .filter { it.status == "blocked" && filter.allowsBlocked(it) && !isAgentMuted(it, mutedWorkspaces, mutedAgents) }
+            .map {
+                val prompt = prompts[origin to it.paneId]
+                val questionDetail = questions[origin to it.paneId]?.takeIf(String::isNotBlank)
+                    ?: prompt?.let(::formatQuestionPreview)
+                    ?: it.title
+                Item(NoticeKey(NoticeKind.BLOCKED, origin, it.paneId), state.server, it.label, questionDetail, it, prompt)
+            }
+        val proposals = if (filter.proposals) {
+            state.queue.map {
+                Item(NoticeKey(NoticeKind.PROPOSAL, origin, it.id.toString()), state.server, it.label, it.reason, null)
+            }
+        } else {
+            emptyList()
         }
+        blocked + proposals
     }.distinctBy { it.key }
     val liveKeys = live.mapTo(mutableSetOf()) { it.key }
     val stay = before.filterTo(LinkedHashSet()) { it in liveKeys || it.origin in unpolled }
@@ -127,7 +168,7 @@ fun Fleet.notices(
     val waiting = live.filter { it.key !in stay }.groupBy { it.key.origin }.mapValues { ArrayDeque(it.value) }
     val picked = mutableListOf<Item>()
     var free = MAX_NOTICES_ON_SCREEN - stay.size
-    while (free > 0) {
+    while (free > 0 && !quietNow) {
         val takers = waiting.filter { (origin, queue) -> queue.isNotEmpty() && perComputer.getOrDefault(origin, 0) < MAX_NOTICES_PER_COMPUTER }
         if (takers.isEmpty()) break
         for ((origin, queue) in takers) {
@@ -137,21 +178,47 @@ fun Fleet.notices(
             free--
         }
     }
-    val redrawn = live.filter { it.key in stay && it.key in refresh }
-    val show = (redrawn + picked).map { it.notice(abilities[it.key.origin] ?: Abilities(null, false), many, locked, sdkBelow31) }
+    val redrawn = if (quietNow) emptyList() else live.filter { it.key in stay && it.key in refresh }
+    val show = if (quietNow) {
+        emptyList()
+    } else {
+        (redrawn + picked).map {
+            it.notice(abilities[it.key.origin] ?: Abilities(null, false), many, locked, sdkBelow31, filter.quickActions)
+        }
+    }
     // Two items can share an id; one leaving must not take down the other's notification.
     val keptIds = (liveKeys + stay).mapTo(mutableSetOf()) { noticeId(it) }
     val cancel = before.filter { it !in stay }.mapTo(mutableSetOf()) { noticeId(it) } - keptIds
-    val hidden = waiting.mapValues { it.value.size }.filterValues { it > 0 }
+    val hidden = if (quietNow) emptyMap() else waiting.mapValues { it.value.size }.filterValues { it > 0 }
     return NoticeRound(show, cancel, hidden, stay + picked.map { it.key })
 }
 
-private fun Item.notice(can: Abilities, many: Boolean, locked: Boolean, sdkBelow31: Boolean): Notice {
+private fun Item.notice(
+    can: Abilities,
+    many: Boolean,
+    locked: Boolean,
+    sdkBelow31: Boolean,
+    quickActions: Boolean = true,
+): Notice {
+    if (key.kind == NoticeKind.BLOCKED && agent != null) {
+        return blockedNotice(
+            origin = key.origin,
+            computerLabel = server.label,
+            many = many,
+            agent = agent,
+            detail = detail,
+            question = question,
+            can = can,
+            locked = locked,
+            sdkBelow31 = sdkBelow31,
+            quickActions = quickActions,
+        )
+    }
     val actions = when {
+        !quickActions -> emptyList()
         locked && sdkBelow31 -> emptyList()
         key.kind == NoticeKind.PROPOSAL -> listOfNotNull(NoticeAction.APPROVE.takeIf { can.approve == true }, NoticeAction.REJECT)
-        // Without a state sequence a reply could land in the agent's next prompt.
-        else -> listOfNotNull(NoticeAction.REPLY.takeUnless { can.secretRefused || agent?.stateSeq == null }, NoticeAction.OPEN)
+        else -> listOf(NoticeAction.OPEN)
     }
     return Notice(
         id = noticeId(key),
@@ -162,10 +229,54 @@ private fun Item.notice(can: Abilities, many: Boolean, locked: Boolean, sdkBelow
         title = title.takeUnless { locked }?.clip(MAX_NOTICE_TEXT),
         detail = detail?.takeUnless { locked }?.clip(MAX_NOTICE_TEXT),
         proposalId = key.item.toLongOrNull()?.takeIf { key.kind == NoticeKind.PROPOSAL },
-        paneId = key.item.takeIf { key.kind == NoticeKind.BLOCKED },
-        fingerprint = agent?.let(::fingerprint),
+        paneId = null,
+        fingerprint = null,
         actions = actions,
         authRequired = actions.isNotEmpty(),
+    )
+}
+
+internal fun blockedNotice(
+    origin: String,
+    computerLabel: String?,
+    many: Boolean,
+    agent: Agent,
+    detail: String?,
+    question: AgentQuestion?,
+    can: Abilities,
+    locked: Boolean,
+    sdkBelow31: Boolean,
+    quickActions: Boolean = true,
+): Notice {
+    val key = NoticeKey(NoticeKind.BLOCKED, origin, agent.paneId)
+    val canInteract = quickActions && !(locked && sdkBelow31)
+    // Without a state sequence a reply could land in the agent's next prompt.
+    val canReply = canInteract && !can.secretRefused && agent.stateSeq != null
+    val visibleQuestion = question?.takeIf { canReply && !locked }
+    val quickChoices = visibleQuestion?.choices?.filter { !it.text }?.take(MAX_NOTICE_CHOICE_BUTTONS).orEmpty()
+    val actions = when {
+        !canInteract -> emptyList()
+        quickChoices.size >= 2 -> listOf(NoticeAction.REPLY)
+        else -> listOfNotNull(NoticeAction.REPLY.takeIf { canReply }, NoticeAction.OPEN)
+    }
+    val effectiveDetail = (detail ?: question?.let(::formatQuestionPreview) ?: agent.title)
+        ?.takeUnless { locked }
+        ?.clip(MAX_NOTICE_TEXT)
+    return Notice(
+        id = noticeId(key),
+        kind = NoticeKind.BLOCKED,
+        origin = origin,
+        group = groupOf(origin),
+        computer = computerLabel?.takeIf { many && !locked }?.clip(MAX_NOTICE_TEXT),
+        title = agent.label.takeUnless { locked }?.clip(MAX_NOTICE_TEXT),
+        detail = effectiveDetail,
+        proposalId = null,
+        paneId = agent.paneId,
+        fingerprint = fingerprint(agent),
+        actions = actions,
+        authRequired = actions.isNotEmpty() || quickChoices.isNotEmpty(),
+        quickChoices = quickChoices,
+        question = visibleQuestion,
     )
 }
 
@@ -173,7 +284,136 @@ private fun Item.notice(can: Abilities, many: Boolean, locked: Boolean, sdkBelow
 fun Notice.extras(): Map<String, Any> = buildMap {
     put(NotificationContract.EXTRA_ORIGIN, origin)
     put(NotificationContract.EXTRA_NOTIFICATION_ID, id)
+    put(NotificationContract.EXTRA_NOTICE_KIND, kind.name)
     proposalId?.let { put(NotificationContract.EXTRA_PROPOSAL_ID, it) }
     paneId?.let { put(NotificationContract.EXTRA_PANE_ID, it) }
     fingerprint?.let { put(NotificationContract.EXTRA_FINGERPRINT, it) }
+    question?.let { put(NotificationContract.EXTRA_QUESTION_JSON, encodeQuestion(it)) }
+}
+
+/**
+ * Turns newly arrived [RemoteNotice] entries from `origin` into system [Notice] items.
+ * On the very first sight (`lastSeenId == null`), establishes the high-water mark without emitting
+ * historical notifications so connecting or waking never replays old alerts. Also suppresses
+ * duplicate `needs_attention` alerts for panes already active as `BLOCKED`, and collapses identical
+ * entries within the same batch using a pane-stable notification id.
+ */
+fun remoteEventNotices(
+    origin: String,
+    computerLabel: String?,
+    many: Boolean,
+    items: List<RemoteNotice>,
+    lastSeenId: Long?,
+    locked: Boolean,
+    mutedWorkspaces: Set<String> = emptySet(),
+    mutedAgents: Set<String> = emptySet(),
+    quietNow: Boolean = false,
+    activeBlockedPanes: Set<String> = emptySet(),
+    nowEpochSec: Long = System.currentTimeMillis() / 1000L,
+    secretRefused: Boolean = false,
+    sdkBelow31: Boolean = false,
+    filter: NotifyFilter = NotifyFilter(),
+    favoritePanes: Set<String> = emptySet(),
+): Pair<Long, List<Notice>> {
+    val (nextSeen, freshItems) = advanceEventWatermark(lastSeenId, items, nowEpochSec)
+    if (quietNow || freshItems.isEmpty()) return nextSeen to emptyList()
+    val notices = freshItems
+        .filterNot { item ->
+            !filter.allowsEvent(item, favoritePanes) ||
+                (item.paneId != null && item.paneId in mutedAgents) ||
+                (!item.workspaceId.isNullOrEmpty() && item.workspaceId in mutedWorkspaces) ||
+                (item.kind == "needs_attention" && item.paneId != null && item.paneId in activeBlockedPanes)
+        }
+        .distinctBy { item ->
+            Triple(
+                item.paneId,
+                item.kind,
+                "${normalizeNoticeText(item.title)}|${normalizeNoticeText(item.body)}",
+            )
+        }
+        .takeLast(MAX_NOTICES_PER_COMPUTER)
+        .map { item ->
+            val stableItem = if (!item.paneId.isNullOrEmpty()) "pane:${item.paneId}:${item.kind}" else "evt:${item.id}"
+            val key = NoticeKey(NoticeKind.EVENT, origin, stableItem)
+            val canReply = filter.quickActions && !item.paneId.isNullOrEmpty() && !secretRefused && !(locked && sdkBelow31)
+            val actions = if (!filter.quickActions) {
+                emptyList()
+            } else {
+                buildList {
+                    if (canReply) add(NoticeAction.REPLY)
+                    if (!locked) add(NoticeAction.OPEN)
+                }
+            }
+            Notice(
+                id = noticeId(key),
+                kind = NoticeKind.EVENT,
+                origin = origin,
+                group = groupOf(origin),
+                computer = computerLabel?.takeIf { many && !locked }?.clip(MAX_NOTICE_TEXT),
+                title = item.title.takeUnless { locked }?.clip(MAX_NOTICE_TEXT),
+                detail = item.body?.takeUnless { locked }?.clip(MAX_NOTICE_TEXT),
+                proposalId = null,
+                paneId = item.paneId,
+                fingerprint = null,
+                actions = actions,
+                authRequired = canReply,
+            )
+        }
+    return nextSeen to notices
+}
+
+internal fun choiceButtonLabel(choice: QuestionChoice): String =
+    "${choice.number}. ${choice.label}".clip(MAX_CHOICE_BUTTON_LABEL)
+
+internal fun remoteInputChoiceLabel(choice: QuestionChoice): String =
+    "${choice.number}. ${choice.label}".clip(MAX_REMOTE_INPUT_CHOICE_LABEL)
+
+internal fun remoteInputChoices(question: AgentQuestion, shownButtons: List<QuestionChoice>): List<String> =
+    question.choices
+        .filter { choice -> !choice.text && shownButtons.none { it.number == choice.number && it.label == choice.label } }
+        .take(MAX_REMOTE_INPUT_CHOICES)
+        .map(::remoteInputChoiceLabel)
+
+internal fun encodeQuestion(question: AgentQuestion): String {
+    val lines = JSONArray().apply { question.question.forEach(::put) }
+    val choices = JSONArray().apply {
+        question.choices.forEach { choice ->
+            put(
+                JSONObject()
+                    .put("n", choice.number)
+                    .put("l", choice.label)
+                    .put("t", choice.text),
+            )
+        }
+    }
+    return JSONObject()
+        .put("q", lines)
+        .put("c", choices)
+        .put("s", question.selected)
+        .toString()
+}
+
+internal fun decodeQuestion(raw: String?): AgentQuestion? {
+    if (raw.isNullOrBlank()) return null
+    val root = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+    val linesArray = root.optJSONArray("q") ?: return null
+    val choicesArray = root.optJSONArray("c") ?: return null
+    val choices = (0 until choicesArray.length()).mapNotNull { index ->
+        val obj = choicesArray.optJSONObject(index) ?: return@mapNotNull null
+        val label = obj.optString("l").takeIf(String::isNotEmpty) ?: return@mapNotNull null
+        QuestionChoice(obj.optInt("n"), label, null, obj.optBoolean("t"))
+    }
+    val selected = root.optInt("s", -1)
+    if (choices.isEmpty() || selected !in choices.indices) return null
+    val lines = (0 until linesArray.length()).map { linesArray.optString(it) }
+    return AgentQuestion(lines, choices, selected)
+}
+
+/** Formats an [AgentQuestion] into a concise single-string notification preview. */
+internal fun formatQuestionPreview(question: AgentQuestion): String {
+    val q = question.question.joinToString(" ").trim()
+    val opts = question.choices.take(4).joinToString(" · ") { "${it.number}. ${it.label}" }
+    return listOfNotNull(q.takeIf { it.isNotEmpty() }, opts.takeIf { it.isNotEmpty() })
+        .joinToString("\n")
+        .clip(MAX_NOTICE_TEXT)
 }

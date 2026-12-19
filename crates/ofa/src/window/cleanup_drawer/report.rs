@@ -157,6 +157,8 @@ impl Summary {
             )
             .collect();
         Self {
+            audit: None,
+            by_group: FreedByGroup::default(),
             freed,
             report,
             requested,
@@ -202,6 +204,7 @@ impl HerdrWindow {
     pub(super) fn render_cleanup_summary(&self, summary: &Summary) -> Div {
         let theme = &self.theme;
         let report = &summary.report;
+        let accent: Hsla = crate::menu::accent(theme).into();
         let track: Hsla = rgb(theme.active).into();
         let muted = rgb(theme.muted);
         let color = |group| -> Hsla { rgb(palette::color(theme, group)).into() };
@@ -210,17 +213,42 @@ impl HerdrWindow {
             .debug_selector(|| "cleanup-summary".into())
             .flex()
             .flex_col()
-            .gap(px(4.))
-            .px(px(12.))
-            .py(px(8.))
-            .border_b_1()
+            .gap(px(6.))
+            .mx(px(12.))
+            .my(px(8.))
+            .p(px(10.))
+            .rounded(px(crate::config::corners::control()))
+            .border_1()
             .border_color(rgb(theme.active))
+            .bg(rgb(theme.background))
             .child(
                 div()
-                    .debug_selector(|| "cleanup-freed".into())
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(trf("Freed {}", &[&summary.freed_text()])),
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(
+                        svg()
+                            .path("icons/check.svg")
+                            .size(px(14.))
+                            .flex_none()
+                            .text_color(accent),
+                    )
+                    .child(
+                        div()
+                            .debug_selector(|| "cleanup-freed".into())
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(trf("Freed {}", &[&summary.freed_text()])),
+                    ),
             )
+            .when_some(summary.audit.as_ref(), |col, audit| {
+                col.child(
+                    div()
+                        .debug_selector(|| "cleanup-audit".into())
+                        .text_xs()
+                        .text_color(muted)
+                        .child(audit.line()),
+                )
+            })
             .when(counted, |col| {
                 col.child(bars::stacked(
                     "cleanup-share",

@@ -89,6 +89,7 @@ class FleetWidget : GlanceAppWidget() {
          * the same: the worst that does is force a redraw of data this widget already reads.
          */
         fun refresh(context: Context) {
+            MiniWidget.refresh(context)
             val receiver = ComponentName(context, FleetWidgetReceiver::class.java)
             val ids = AppWidgetManager.getInstance(context).getAppWidgetIds(receiver)
             if (ids.isEmpty()) return

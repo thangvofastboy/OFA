@@ -5,7 +5,7 @@
 //! shares, which has no Linear rows: it is kept in memory and read again on
 //! each sync. `native_id` and `identifier` are Linear's, such as `ENG-12`.
 
-use super::{Item, ItemKey, SourceKey};
+use super::{Item, ItemKey, LinearMeta, SourceKey};
 use chrono::{DateTime, Utc};
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
@@ -40,8 +40,17 @@ const QUERY: &str = "query($filter: IssueFilter!, $after: String) { \
     issues(first: 100, after: $after, orderBy: updatedAt, filter: $filter) { \
     pageInfo { hasNextPage endCursor } \
     nodes { identifier title description url priority createdAt updatedAt \
-    state { type } labels { nodes { name } } creator { name } parent { identifier } \
+    state { name type } assignee { name } project { name } team { key } \
+    labels { nodes { name } } creator { name } parent { identifier } \
     inverseRelations(first: 20) { nodes { type issue { identifier } } } } } }";
+const TEAMS_QUERY: &str = "query { teams(first: 50) { nodes { id key name } } }";
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub(crate) struct TeamSummary {
+    pub(crate) id: String,
+    pub(crate) key: String,
+    pub(crate) name: String,
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -114,6 +123,42 @@ pub(crate) fn resolve_key_from(
 pub(crate) fn valid(value: &str) -> Option<SecretString> {
     (!value.is_empty() && value.len() <= 256 && value.bytes().all(|b| b.is_ascii_graphic()))
         .then(|| value.into())
+}
+
+/// Lists accessible teams for a Linear API key.
+pub(crate) fn list_teams(key: Option<&SecretString>) -> Result<Vec<TeamSummary>, Error> {
+    let key = key.ok_or(Error::MissingKey)?;
+    let agent = agent();
+    let body = serde_json::json!({ "query": TEAMS_QUERY });
+    let (status, bytes) = send(&agent, key, &body)?;
+    match status {
+        401 | 403 => Err(Error::Authentication),
+        429 => Err(Error::RateLimit),
+        _ => parse_teams(&bytes, status),
+    }
+}
+
+pub(super) fn parse_teams(bytes: &[u8], status: u16) -> Result<Vec<TeamSummary>, Error> {
+    #[derive(Deserialize)]
+    struct TeamsReply {
+        data: Option<TeamsData>,
+        errors: Option<Vec<Failure>>,
+    }
+    #[derive(Deserialize)]
+    struct TeamsData {
+        teams: Nodes<TeamSummary>,
+    }
+    let reply: TeamsReply = serde_json::from_slice(bytes).map_err(|error| match status {
+        200 => Error::Json(error),
+        status => Error::Status(status),
+    })?;
+    if let Some(error) = reply.errors.and_then(|errors| errors.into_iter().next()) {
+        return Err(Error::Graphql(error.message.chars().take(200).collect()));
+    }
+    reply
+        .data
+        .map(|data| data.teams.nodes)
+        .ok_or(Error::Status(status))
 }
 
 /// Lists `source`'s team's open issues as `key`.
@@ -293,7 +338,14 @@ struct Identified {
 }
 
 #[derive(Deserialize)]
+struct Keyed {
+    key: String,
+}
+
+#[derive(Deserialize)]
 struct State {
+    #[serde(default)]
+    name: Option<String>,
     #[serde(rename = "type")]
     kind: String,
 }
@@ -317,6 +369,12 @@ struct Node {
     #[serde(rename = "updatedAt")]
     updated_at: DateTime<Utc>,
     state: State,
+    #[serde(default)]
+    assignee: Option<Named>,
+    #[serde(default)]
+    project: Option<Named>,
+    #[serde(default)]
+    team: Option<Keyed>,
     labels: Nodes<Named>,
     creator: Option<Named>,
     parent: Option<Identified>,
@@ -363,6 +421,15 @@ impl Node {
             updated_at: Some(self.updated_at),
             pull_request: None,
             activity: None,
+            linear: Some(LinearMeta {
+                assignee: self.assignee.map(|person| person.name),
+                project: self.project.map(|project| project.name),
+                state_name: self.state.name,
+                team_key: self
+                    .team
+                    .map(|team| team.key)
+                    .or_else(|| Some(source.repository.clone())),
+            }),
         }
     }
 }

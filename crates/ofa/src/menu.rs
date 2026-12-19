@@ -17,6 +17,7 @@ mod open_link;
 mod page;
 mod pr;
 mod pr_actions;
+mod pr_queue;
 mod sessions;
 mod settings;
 mod shortcut_editor;
@@ -29,6 +30,7 @@ mod version_mismatch;
 mod whats_new;
 mod workspace;
 mod workspace_close;
+mod worktree_base;
 mod worktree_note;
 mod worktree_open;
 mod worktree_render;
@@ -57,12 +59,15 @@ pub(crate) use {
     page::{Page, WorkspaceAction},
     state::{MenuState, Removal},
     version_mismatch::Notice as VersionNotice,
+    workspace::{Creation, CreationError, CreationPhase, Creations},
     worktree_shortcut::WorktreeShortcut,
     worktree_source::WorktreeSource,
 };
 
 pub(crate) use devices::enter as enter_key;
 use page::WorkspaceMenuAction;
+#[cfg(unix)]
+pub(crate) use pr_queue::PrChange;
 use state::Submission;
 use workspace::WorkspaceTarget;
 

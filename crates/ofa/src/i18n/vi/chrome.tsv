@@ -323,6 +323,10 @@ Ready	Sẵn sàng
 Show this agent's terminal instead	Hiện terminal của agent này
 The agent is asking something only its terminal can answer.	Agent đang hỏi một điều chỉ trả lời được trong terminal.
 Answer in terminal	Trả lời trong terminal
+The question changed; look again.	Câu hỏi đã đổi; hãy xem lại.
+This choice needs one line of words.	Lựa chọn này cần một dòng chữ.
+The question was already answered.	Câu hỏi đã được trả lời.
+Focus that agent on the computer first.	Hãy chọn agent đó trên máy tính trước.
 Write a message to start.	Viết tin nhắn để bắt đầu.
 Find text in the project's files...	Tìm chữ trong các file của project...
 Exclude from Search	Loại khỏi tìm kiếm
@@ -418,3 +422,53 @@ Updating Herdr {}/{}	Đang cập nhật Herdr {}/{}
 Updating Herdr...	Đang cập nhật Herdr...
 Updating plugins {}/{}	Đang cập nhật plugin {}/{}
 Updating plugins...	Đang cập nhật plugin...
+Favorites	Yêu thích
+Add to favorites	Thêm vào yêu thích
+Remove from favorites	Bỏ khỏi yêu thích
+Start from	Bắt đầu từ
+Search branches...	Tìm nhánh...
+New worktree {}: disconnected	Worktree mới {}: mất kết nối
+New worktree: {}	Worktree mới: {}
+Creating {}...	Đang tạo {}...
+The question changed; check the terminal.	Câu hỏi đã thay đổi; hãy kiểm tra terminal.
+Waiting for your choice	Đang chờ lựa chọn của bạn
+MCP server	Máy chủ MCP
+Allow local AI tools to drive OFA over the Model Context Protocol (`ofa mcp`). Off by default; turn on and reconnect your MCP client.	Cho phép công cụ AI cục bộ điều khiển OFA qua Model Context Protocol (`ofa mcp`). Tắt theo mặc định; hãy bật rồi kết nối lại client MCP.
+Requested by {}	Được yêu cầu bởi {}
+Requested by MCP client	Được yêu cầu bởi client MCP
+Remote server restarted	Đã khởi động lại máy chủ điều khiển từ xa
+Remote server stopped responding	Máy chủ điều khiển từ xa ngừng phản hồi
+Fact	Sự kiện
+Gotcha	Bẫy thường gặp
+Command	Lệnh
+Decision	Quyết định
+Preference	Tuỳ chọn
+Handoff	Bàn giao
+Lesson text…	Nội dung bài học…
+{} lessons	{} bài học
+Open a repository workspace to manage lessons	Mở workspace của kho mã để quản lý bài học
+No lessons recorded for this repository	Chưa có bài học nào được ghi cho kho mã này
+Pinned	Đã ghim
+lessons	bài học
+Lessons	Bài học
+Sign in to GitHub in OFA first	Hãy đăng nhập GitHub trong OFA trước
+{} alerts	{} cảnh báo
+Reading Dependabot alerts…	Đang đọc cảnh báo Dependabot…
+Fix {} in {} on branch {}	Sửa {} trong {} trên nhánh {}
+No GitHub repositories in this view	Không có kho GitHub nào trong chế độ xem này
+Dependabot alerts are off	Cảnh báo Dependabot đang tắt
+No matching alerts	Không có cảnh báo phù hợp
+Fix with agent	Sửa bằng agent
+Moderate	Trung bình
+{} total (+{} -{}), truncated	Tổng {} (+{} -{}), đã rút gọn
+Queue {} for {}	Xếp hàng {} vào {}
+Currently {}	Hiện tại {}
+Add to merge queue	Thêm vào hàng đợi gộp
+Adding to merge queue...	Đang thêm vào hàng đợi gộp…
+Added #{} to merge queue (#{})	Đã thêm #{} vào hàng đợi gộp (#{})
+Added #{} to merge queue	Đã thêm #{} vào hàng đợi gộp
+Queued for merge	Đang xếp hàng gộp
+Plan {}/{}	Kế hoạch {}/{}
+Sub-agents ({})	Agent phụ ({})
+Shells ({})	Shell nền ({})
+Changed files ({})	Tệp đã sửa ({})

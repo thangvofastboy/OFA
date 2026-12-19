@@ -9,6 +9,7 @@ use super::{
     terminal::{self, Colors, Input, Screen, Spot},
 };
 use crate::{
+    agent_prompt::{self, Choose, Prompt},
     i18n::tr,
     terminal::{InputTarget, wheel_target},
     window::HerdrWindow,
@@ -20,15 +21,43 @@ use herdr_client::{
         ClientMouseButton, ClientMouseKind, ClientMousePosition, ClientPaneInputEvent, FrameData,
         PaneSurfaceFrame, PaneSurfacePane, SurfaceRect,
     },
+    scrollback::{SelectionReadParams, TextPoint},
 };
 use serde_json::{Value, json};
 use std::{
     hash::{DefaultHasher, Hash, Hasher},
+    sync::{Arc, Mutex},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 /// The longest pane id the phone may name.
 pub(crate) const MAX_PANE_ID: usize = 128;
+
+/// Formats the screen revision stamp sent to the phone so [`aim`] can recover
+/// the shown pane id even when scroll offset or colons appear in the id.
+pub(super) fn format_revision(
+    projection_revision: u64,
+    surface_revision: u64,
+    theme_hash: u64,
+    pane_id: &str,
+    scroll_offset: u64,
+) -> String {
+    format!("{projection_revision}:{surface_revision}:{theme_hash:x}:{pane_id}:{scroll_offset}")
+}
+
+/// Extracts the pane id encoded by [`format_revision`] (or legacy 4-part revisions
+/// without a trailing scroll offset), returning `""` for whole-tab frames.
+pub(super) fn revision_pane(revision: &str) -> Option<&str> {
+    let tail = revision.splitn(4, ':').nth(3)?;
+    match tail.rsplit_once(':') {
+        Some((pane, offset))
+            if !offset.is_empty() && offset.bytes().all(|b| b.is_ascii_digit()) =>
+        {
+            Some(pane)
+        }
+        _ => Some(tail),
+    }
+}
 
 /// The focused terminal, or `None` when `known` still names its revision.
 /// With `pane_only`, only the focused pane is shown, not the whole tab: its
@@ -41,26 +70,120 @@ pub(crate) fn screen(
     with_frontmost(cx, |view| {
         let frame = view.live.surface.as_deref().ok_or_else(no_terminal)?;
         let colors = colors(&view.theme);
-        let pane = pane_only
-            .then(|| frame.panes.iter().find(|pane| pane.focused))
-            .flatten();
+        let focused = frame.panes.iter().find(|pane| pane.focused);
+        let pane = pane_only.then_some(focused).flatten();
+        let scroll = focused.and_then(|p| p.scroll);
+        let scroll_offset = scroll.map_or(0, |s| s.offset_from_bottom);
+        let scroll_max = scroll.map_or(0, |s| s.max_offset_from_bottom);
         // A theme change repaints the phone too, so the colors are in the revision.
         let mut theme = DefaultHasher::new();
         colors.hash(&mut theme);
-        let revision = format!(
-            "{}:{}:{:x}:{}",
+        let revision = format_revision(
             frame.projection_revision,
             frame.surface_revision,
             theme.finish(),
             pane.map_or("", |pane| pane.pane_id.as_str()),
+            scroll_offset,
         );
         if known == Some(revision.as_str()) {
             return Ok(None);
         }
-        Ok(Some(match pane {
+        let mut rendered = match pane {
             Some(pane) => terminal::render(&crop(&frame.frame, pane.inner_rect), revision, colors),
             None => terminal::render(&frame.frame, revision, colors),
-        }))
+        };
+        rendered.scroll_offset = scroll_offset;
+        rendered.scroll_max = scroll_max;
+        Ok(Some(rendered))
+    })
+    .unwrap_or(Err(Failure::Unavailable))
+}
+
+pub(super) enum ScrollbackPending {
+    Immediate(Value),
+    Pending {
+        end_row: u32,
+        inbox: Arc<Mutex<crate::scrollback::Inbox>>,
+        pane_id: String,
+        request_id: String,
+        start_row: u32,
+    },
+}
+
+/// Non-blocking UI-thread dispatch to read a slice of terminal scrollback above the viewport.
+pub(super) fn queue_scrollback_read(
+    cx: &App,
+    before_row: Option<u32>,
+    lines: u32,
+) -> Result<ScrollbackPending, Failure> {
+    with_frontmost(cx, |view| {
+        let frame = view.live.surface.as_deref().ok_or_else(no_terminal)?;
+        let pane = frame
+            .panes
+            .iter()
+            .find(|pane| pane.focused)
+            .ok_or_else(|| Failure::Refused(tr("No pane has focus.").to_owned()))?;
+        let pane_id = pane.pane_id.clone();
+        if !view.live.supports_selection_read {
+            return Ok(ScrollbackPending::Immediate(json!({
+                "supported": false,
+                "pane_id": pane_id,
+                "start_row": 0,
+                "end_row": 0,
+                "has_more": false,
+                "lines": [],
+            })));
+        }
+        let viewport_top = pane.scroll.map_or(0, |s| {
+            u32::try_from(
+                s.max_offset_from_bottom
+                    .saturating_sub(s.offset_from_bottom),
+            )
+            .unwrap_or(u32::MAX)
+        });
+        let end_row = before_row.map_or(viewport_top, |row| row.min(viewport_top));
+        if end_row == 0 {
+            return Ok(ScrollbackPending::Immediate(json!({
+                "supported": true,
+                "pane_id": pane_id,
+                "start_row": 0,
+                "end_row": 0,
+                "has_more": false,
+                "lines": [],
+            })));
+        }
+        let start_row = end_row.saturating_sub(lines.clamp(1, 400));
+        let endpoint = view.endpoints.get(view.selected_endpoint).ok_or_else(|| {
+            Failure::Refused(tr("OFA is not connected to a terminal.").to_owned())
+        })?;
+        let handle = endpoint.connection.handle.as_ref().ok_or_else(|| {
+            Failure::Refused(tr("OFA is not connected to a terminal.").to_owned())
+        })?;
+        let inbox = endpoint.connection.scrollback.clone();
+        let params = SelectionReadParams {
+            pane_id: pane_id.clone(),
+            anchor: TextPoint {
+                row: start_row,
+                col: 0,
+            },
+            cursor: TextPoint {
+                row: end_row.saturating_sub(1),
+                col: u16::MAX,
+            },
+            content_revision: None,
+        };
+        let request_id = inbox
+            .try_lock()
+            .map_err(|_| Failure::Unavailable)?
+            .send(|| handle.read_selection(&frame.boot_id, &params))
+            .map_err(|err| Failure::Refused(err.to_string()))?;
+        Ok(ScrollbackPending::Pending {
+            end_row,
+            inbox,
+            pane_id,
+            request_id,
+            start_row,
+        })
     })
     .unwrap_or(Err(Failure::Unavailable))
 }
@@ -175,6 +298,73 @@ fn send_to_focused<E: IntoIterator<Item = ClientPaneInputEvent>>(
     .unwrap_or(Err(Failure::Unavailable))
 }
 
+/// The menu the pane `pane_id` waits on, read from the cells the frontmost
+/// window holds. Only its focused pane is read: a phone answers what the
+/// computer shows, and nothing else.
+pub(crate) fn prompt(cx: &App, pane_id: &str) -> Result<Option<Prompt>, Failure> {
+    with_frontmost(cx, |view| {
+        let frame = view.live.surface.as_deref().ok_or_else(no_terminal)?;
+        let pane = focused_pane(frame, pane_id)?;
+        Ok(agent_prompt::on_surface(frame, &pane.pane_id))
+    })
+    .unwrap_or(Err(Failure::Unavailable))
+}
+
+/// The pane screen a phone's answer last went to: boot, pane, and the
+/// pane's content revision. A second answer to the same screen is refused,
+/// as the first one's keys may not have reached the agent yet and would
+/// otherwise be pressed twice, the second time on a question never shown.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Answered(Option<(String, String, u64)>);
+
+impl gpui::Global for Answered {}
+
+/// Answers the menu the focused pane `pane_id` waits on with `choose`. The
+/// screen is read again here, in the same call that sends the keys, so a
+/// question that changed since the phone saw it is refused, not answered.
+pub(crate) fn choose(cx: &mut App, pane_id: &str, choose: Choose) -> Result<Value, Failure> {
+    let last = cx.try_global::<Answered>().cloned().unwrap_or_default();
+    let (seen, sent) = with_frontmost(cx, |view| {
+        let frame = view.live.surface.as_deref().ok_or_else(no_terminal)?;
+        let pane = focused_pane(frame, pane_id)?;
+        let seen = Answered(Some((
+            frame.boot_id.clone(),
+            pane.pane_id.clone(),
+            pane.content_revision,
+        )));
+        let already = || Failure::Refused(tr("The question was already answered.").to_owned());
+        if seen == last {
+            return Err(already());
+        }
+        let shown = agent_prompt::on_surface(frame, &pane.pane_id).ok_or_else(already)?;
+        let plan = agent_prompt::plan(&shown, choose)
+            .map_err(|error| Failure::Refused(error.to_string()))?;
+        let connection = connection(view)?;
+        let sent = agent_prompt::messages(plan)
+            .into_iter()
+            .try_for_each(|events| connection.send_input(&frame.boot_id, &pane.pane_id, events));
+        Ok((seen, sent))
+    })
+    .unwrap_or(Err(Failure::Unavailable))?;
+    // Kept even when a send failed: a typed answer whose Enter did not queue
+    // has its words in already, and a second answer would type them again.
+    cx.set_global(seen);
+    sent.map_err(|error| Failure::Refused(error.to_string()))?;
+    Ok(json!({ "queued": true }))
+}
+
+/// The pane `pane_id` when it is the one the window has focused.
+fn focused_pane<'a>(
+    frame: &'a PaneSurfaceFrame,
+    pane_id: &str,
+) -> Result<&'a PaneSurfacePane, Failure> {
+    frame
+        .panes
+        .iter()
+        .find(|pane| pane.focused && pane.pane_id == pane_id)
+        .ok_or_else(|| Failure::Refused(tr("Focus that agent on the computer first.").to_owned()))
+}
+
 /// The window's link to its daemon.
 fn connection(view: &HerdrWindow) -> Result<&ClientHandle, Failure> {
     view.endpoints
@@ -261,10 +451,10 @@ pub(super) fn aim(
     let pane = pane_only
         .then(|| surface.panes.iter().find(|pane| pane.focused))
         .flatten();
-    // A frame's revision ends with the pane it showed (empty for the whole
-    // tab), after three colon-free parts: once focus moves or pane-only is
-    // toggled, the phone's rows are another frame's.
-    let shown = revision.splitn(4, ':').nth(3);
+    // A frame's revision encodes the pane it showed (empty for the whole
+    // tab) plus scroll offset: once focus moves or pane-only is toggled, the
+    // phone's rows belong to another frame.
+    let shown = revision_pane(revision);
     if shown != Some(pane.map_or("", |pane| pane.pane_id.as_str())) {
         return Err(Reason::Changed);
     }
@@ -305,6 +495,15 @@ pub(crate) fn claude(cx: &App) -> Value {
     with_frontmost(cx, |view| view.claude.full_label())
         .flatten()
         .map_or(Value::Null, Value::from)
+}
+
+/// The last Claude reply's share of its model's window (0..=100), or null.
+pub(crate) fn context_percent(cx: &App) -> Value {
+    with_frontmost(cx, |view| view.claude.context_percent())
+        .flatten()
+        .map_or(Value::Null, |percent| {
+            Value::from(f64::from(percent.round()))
+        })
 }
 
 /// The focused workspace's checkout, when it is one this client may run Git in.

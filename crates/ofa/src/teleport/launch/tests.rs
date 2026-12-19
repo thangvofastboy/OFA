@@ -138,6 +138,10 @@ fn resume_commands_match_herdr_for_every_agent() {
         ("cursor", "c-1", &["cursor-agent", "--resume", "c-1"]),
         ("agy", "a-1", &["agy", "--conversation", "a-1"]),
         ("grok", "g-1", &["grok", "--resume", "g-1"]),
+        ("gemini", "gem-1", &["gemini", "--resume", "gem-1"]),
+        ("aider", "unused", &["aider", "--restore-chat-history"]),
+        ("amp", "t-1", &["amp", "threads", "continue", "t-1"]),
+        ("goose", "gs-1", &["goose", "session", "-r", "-n", "gs-1"]),
         ("letta", "conv-1", &["letta", "--conversation", "conv-1"]),
         (
             "letta",

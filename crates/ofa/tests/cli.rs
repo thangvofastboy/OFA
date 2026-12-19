@@ -344,3 +344,112 @@ fn usage_errors_of_a_json_command_are_json() {
         "{error}"
     );
 }
+
+/// Runs `ofa mcp` with `config` and `state` as its only configuration and
+/// state, feeds it `messages`, closes its input, and returns its answers.
+#[cfg(unix)]
+fn mcp(
+    config: &std::path::Path,
+    state: &std::path::Path,
+    messages: &[serde_json::Value],
+) -> Vec<serde_json::Value> {
+    use std::io::Write as _;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ofa"))
+        .arg("mcp")
+        .env("XDG_CONFIG_HOME", config)
+        .env("XDG_STATE_HOME", state)
+        .env_remove("HERDR_SOCKET_PATH")
+        .env_remove("HERDR_CLIENT_SOCKET_PATH")
+        .env_remove("HERDR_WORKSPACE_ID")
+        .env_remove("HERDR_PANE_ID")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("launch the Cargo-built binary");
+    let mut input = child.stdin.take().unwrap();
+    for message in messages {
+        writeln!(input, "{message}").unwrap();
+    }
+    // The server answers what it read, then exits once its input ends.
+    drop(input);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            panic!("ofa mcp did not exit: {:?}", child.wait_with_output());
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    // Standard output carries only the protocol: one JSON message a line.
+    String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+#[cfg(unix)]
+#[test]
+fn mcp_offers_nothing_while_off_and_relays_marked_calls_once_on() {
+    use serde_json::json;
+    use std::io::{BufRead as _, BufReader, Write as _};
+    let root = tempfile::Builder::new()
+        .prefix("hgc")
+        .tempdir_in("/tmp")
+        .unwrap();
+    let config = root.path().join("c");
+    let state = root.path().join("s");
+    let initialize = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18", "clientInfo": { "name": "Test Client" } } });
+    let list = json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" });
+    let call = json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "window_list", "arguments": {} } });
+
+    let off = mcp(
+        &config,
+        &state,
+        &[initialize.clone(), list.clone(), call.clone()],
+    );
+    assert_eq!(off.len(), 3, "{off:?}");
+    assert_eq!(off[0]["result"]["serverInfo"]["name"], "ofa");
+    assert_eq!(off[1]["result"]["tools"], json!([]));
+    assert_eq!(off[2]["result"]["isError"], true, "{off:?}");
+
+    let settings = config.join("herdr");
+    std::fs::create_dir_all(&settings).unwrap();
+    std::fs::write(
+        settings.join("config-gpui.local.toml"),
+        "[features]\nmcp = true\n",
+    )
+    .unwrap();
+    // A fake app: it records the one request it gets and refuses it.
+    let socket = state.join("herdr").join("gpui");
+    std::fs::create_dir_all(&socket).unwrap();
+    let listener = std::os::unix::net::UnixListener::bind(socket.join("control.sock")).unwrap();
+    let app = thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut request = String::new();
+        BufReader::new(&stream).read_line(&mut request).unwrap();
+        writeln!(
+            &stream,
+            r#"{{"status":"error","code":"unsupported","message":"fake app"}}"#
+        )
+        .unwrap();
+        request
+    });
+    let on = mcp(&config, &state, &[initialize, list, call]);
+    assert_eq!(on.len(), 3, "{on:?}");
+    assert!(!on[1]["result"]["tools"].as_array().unwrap().is_empty());
+    assert_eq!(on[2]["result"]["isError"], true, "{on:?}");
+    assert_eq!(
+        on[2]["result"]["structuredContent"]["error"]["code"],
+        "unsupported"
+    );
+    let request: serde_json::Value = serde_json::from_str(&app.join().unwrap()).unwrap();
+    assert_eq!(request["method"], "window");
+    assert_eq!(
+        request["caller"]["via"],
+        json!({ "mcp": { "client": "Test Client" } })
+    );
+}

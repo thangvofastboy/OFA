@@ -51,7 +51,10 @@ pub(super) fn status(state: &State) -> crate::Result<Output> {
     match state {
         State::Report { .. } => {}
         State::Failed { .. } => output.status = exit::REFUSED,
-        State::Closed | State::Removing { .. } | State::Scanning { .. } => {
+        State::Closed
+        | State::Removing { .. }
+        | State::Scanning { .. }
+        | State::Starting { .. } => {
             output = output.nothing();
         }
     }

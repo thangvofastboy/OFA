@@ -387,6 +387,7 @@ embedded_icons! {
     "sessions.svg",
     "settings.svg",
     "split.svg",
+    "star.svg",
     "status-bar.svg",
     "teleport-back.svg",
     "teleport.svg",

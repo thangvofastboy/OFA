@@ -115,6 +115,8 @@ pub(crate) enum Preference {
     LinearAssignees(Vec<String>),
     /// `[linear] statuses`; empty removes it.
     LinearStatuses(Vec<String>),
+    /// `[linear] teams`; empty removes it.
+    LinearTeams(Vec<String>),
     /// `[terminal] fallback`; empty removes it.
     TerminalFallback(Vec<String>),
     /// `[github] oauth_client_id`; `None` removes it, using the built-in app.
@@ -482,6 +484,7 @@ impl Config {
                 Preference::UsageHideProviders(ids) => (Some("usage"), "hide_providers", list(ids)),
                 Preference::LinearAssignees(items) => (Some("linear"), "assignees", list(items)),
                 Preference::LinearStatuses(items) => (Some("linear"), "statuses", list(items)),
+                Preference::LinearTeams(items) => (Some("linear"), "teams", list(items)),
                 Preference::TerminalFallback(families) => {
                     if families.len() > fonts::MAX_FONT_FALLBACKS {
                         return Err(Error::TooManyFontFallbacks("terminal"));
@@ -538,6 +541,7 @@ impl Config {
                     let name = match view {
                         Interface::Terminal => "terminal",
                         Interface::App => "app",
+                        Interface::Ide => "ide",
                     };
                     (None, "interface", Some(name.into()))
                 }

@@ -306,7 +306,8 @@ class Outbox(private val context: Context, origin: String, private val say: (Str
         }
     }
 
-    private fun queue(text: String, target: Agent) {
+    /** Appends `text` to the offline outbox for `target`, or throws [QueueRefused]. */
+    fun queue(text: String, target: Agent) {
         val now = System.currentTimeMillis()
         prune(now)
         when (val result = enqueue(items, Queued(text, target.paneId, target.workspaceId, target.label, now))) {

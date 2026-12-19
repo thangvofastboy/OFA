@@ -47,6 +47,8 @@ pub(crate) struct Screen {
     pub(crate) cols: u16,
     pub(crate) revision: String,
     pub(crate) rows: u16,
+    pub(crate) scroll_max: u64,
+    pub(crate) scroll_offset: u64,
 }
 
 /// What a phone asks to type into the focused pane.
@@ -96,6 +98,8 @@ pub(crate) fn render(frame: &FrameData, revision: String, colors: Colors) -> Scr
         cols: frame.width,
         revision,
         rows: frame.height,
+        scroll_max: 0,
+        scroll_offset: 0,
     }
 }
 
@@ -273,7 +277,20 @@ fn named_key(name: &str) -> Option<ClientKeyCode> {
         "end" => ClientKeyCode::End,
         "enter" => ClientKeyCode::Enter,
         "esc" => ClientKeyCode::Esc,
+        "f1" => ClientKeyCode::F(1),
+        "f2" => ClientKeyCode::F(2),
+        "f3" => ClientKeyCode::F(3),
+        "f4" => ClientKeyCode::F(4),
+        "f5" => ClientKeyCode::F(5),
+        "f6" => ClientKeyCode::F(6),
+        "f7" => ClientKeyCode::F(7),
+        "f8" => ClientKeyCode::F(8),
+        "f9" => ClientKeyCode::F(9),
+        "f10" => ClientKeyCode::F(10),
+        "f11" => ClientKeyCode::F(11),
+        "f12" => ClientKeyCode::F(12),
         "home" => ClientKeyCode::Home,
+        "insert" => ClientKeyCode::Insert,
         "left" => ClientKeyCode::Left,
         "pagedown" => ClientKeyCode::PageDown,
         "pageup" => ClientKeyCode::PageUp,

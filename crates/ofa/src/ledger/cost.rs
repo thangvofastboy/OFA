@@ -117,8 +117,9 @@ pub(crate) struct RunCost {
 const SUMS: &str = "COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0), \
      COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0), \
      COALESCE(SUM(cost_micro_usd), 0), COUNT(*)";
+// `at >= COALESCE(..)` rather than `?3 IS NULL OR ..` so `cost_samples_at_idx` serves the 60s spend poll.
 const FILTER: &str = "(?1 IS NULL OR repo_uuid = ?1) AND (?2 IS NULL OR run_id = ?2) \
-     AND (?3 IS NULL OR at >= ?3) \
+     AND at >= COALESCE(?3, -9223372036854775808) \
      AND (?4 IS NULL OR (?4 = '' AND host IS NULL) OR host = ?4)";
 
 impl Store {
@@ -126,7 +127,7 @@ impl Store {
     pub(crate) fn cursors(&self) -> Result<HashMap<String, Cursor>> {
         let mut statement = self
             .connection
-            .prepare("SELECT path, offset, modified_at, state_json FROM scan_cursor")?;
+            .prepare_cached("SELECT path, offset, modified_at, state_json FROM scan_cursor")?;
         let rows = statement.query_map([], |row| {
             Ok((
                 row.get::<_, String>(0)?,
@@ -148,7 +149,9 @@ impl Store {
         samples: &[CostSample],
         cursors: &[(String, Cursor)],
     ) -> Result<usize> {
-        let transaction = self.connection.transaction()?;
+        let transaction = self
+            .connection
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let mut added = 0;
         {
             let mut exists =
@@ -221,23 +224,43 @@ impl Store {
     /// The checkouts of dispatched runs on `host`, an SSH destination, or
     /// on this machine for `None`; newest first.
     pub(crate) fn worktrees_on(&self, host: Option<&str>) -> Result<Vec<Worktree>> {
-        let mut statement = self.connection.prepare(
-            "SELECT repo_uuid, run_id, worktree FROM run_meta WHERE worktree IS NOT NULL \
-             AND ((?2 IS NULL AND host IS NULL) OR host = ?2) \
-             ORDER BY updated_at DESC LIMIT ?1",
-        )?;
-        let rows = statement.query_map(params![MAX_WORKTREES as i64, host], |row| {
-            Ok((row.get::<_, String>(0)?, row.get(1)?, row.get(2)?))
-        })?;
-        rows.map(|row| {
-            let (repo, run, path) = row?;
-            Ok(Worktree {
-                repo: parse_repo(repo)?,
-                run,
-                path,
+        let map_row = |row: &Row<'_>| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        };
+        let collected: Vec<(String, String, String)> = match host {
+            Some(host) => {
+                let mut statement = self.connection.prepare_cached(
+                    "SELECT repo_uuid, run_id, worktree FROM run_meta \
+                     WHERE worktree IS NOT NULL AND host = ?2 \
+                     ORDER BY updated_at DESC LIMIT ?1",
+                )?;
+                let rows = statement.query_map(params![MAX_WORKTREES as i64, host], map_row)?;
+                rows.collect::<rusqlite::Result<_>>()?
+            }
+            None => {
+                let mut statement = self.connection.prepare_cached(
+                    "SELECT repo_uuid, run_id, worktree FROM run_meta \
+                     WHERE worktree IS NOT NULL AND host IS NULL \
+                     ORDER BY updated_at DESC LIMIT ?1",
+                )?;
+                let rows = statement.query_map(params![MAX_WORKTREES as i64], map_row)?;
+                rows.collect::<rusqlite::Result<_>>()?
+            }
+        };
+        collected
+            .into_iter()
+            .map(|(repo, run, path)| {
+                Ok(Worktree {
+                    repo: parse_repo(repo)?,
+                    run,
+                    path,
+                })
             })
-        })
-        .collect()
+            .collect()
     }
 
     /// Working directories of samples no run claims yet, read on `host`
@@ -247,12 +270,24 @@ impl Store {
         host: Option<&str>,
         limit: usize,
     ) -> Result<Vec<String>> {
-        let mut statement = self.connection.prepare(
-            "SELECT DISTINCT cwd FROM cost_samples WHERE run_id = '' AND cwd IS NOT NULL \
-             AND ((?2 IS NULL AND host IS NULL) OR host = ?2) LIMIT ?1",
-        )?;
-        let rows = statement.query_map(params![limit as i64, host], |row| row.get(0))?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        match host {
+            Some(host) => {
+                let mut statement = self.connection.prepare_cached(
+                    "SELECT DISTINCT cwd FROM cost_samples WHERE run_id = '' AND cwd IS NOT NULL \
+                     AND host = ?2 LIMIT ?1",
+                )?;
+                let rows = statement.query_map(params![limit as i64, host], |row| row.get(0))?;
+                Ok(rows.collect::<rusqlite::Result<_>>()?)
+            }
+            None => {
+                let mut statement = self.connection.prepare_cached(
+                    "SELECT DISTINCT cwd FROM cost_samples WHERE run_id = '' AND cwd IS NOT NULL \
+                     AND host IS NULL LIMIT ?1",
+                )?;
+                let rows = statement.query_map(params![limit as i64], |row| row.get(0))?;
+                Ok(rows.collect::<rusqlite::Result<_>>()?)
+            }
+        }
     }
 
     /// Gives `worktree`'s run the unattributed samples recorded in `cwd` on
@@ -263,23 +298,30 @@ impl Store {
         cwd: &str,
         worktree: &Worktree,
     ) -> Result<usize> {
-        Ok(self.connection.execute(
-            "UPDATE cost_samples SET repo_uuid = ?2, run_id = ?3 WHERE run_id = '' AND cwd = ?1 \
-             AND ((?4 IS NULL AND host IS NULL) OR host = ?4)",
-            params![
-                cwd,
-                worktree.repo.hyphenated().to_string(),
-                worktree.run,
-                host
-            ],
-        )?)
+        let repo = worktree.repo.hyphenated().to_string();
+        match host {
+            Some(host) => {
+                let mut statement = self.connection.prepare_cached(
+                    "UPDATE cost_samples SET repo_uuid = ?2, run_id = ?3 \
+                     WHERE run_id = '' AND cwd = ?1 AND host = ?4",
+                )?;
+                Ok(statement.execute(params![cwd, repo, worktree.run, host])?)
+            }
+            None => {
+                let mut statement = self.connection.prepare_cached(
+                    "UPDATE cost_samples SET repo_uuid = ?2, run_id = ?3 \
+                     WHERE run_id = '' AND cwd = ?1 AND host IS NULL",
+                )?;
+                Ok(statement.execute(params![cwd, repo, worktree.run])?)
+            }
+        }
     }
 
     /// The SSH destinations of runs dispatched or active since `since`, the
     /// most recently active first, at most `limit`: the hosts worth asking
     /// for their transcripts.
     pub(crate) fn remote_hosts(&self, since: DateTime<Utc>, limit: usize) -> Result<Vec<String>> {
-        let mut statement = self.connection.prepare(
+        let mut statement = self.connection.prepare_cached(
             "SELECT host, MAX(active) AS last FROM (SELECT m.host AS host, \
              MAX(m.updated_at, COALESCE((SELECT MAX(t.at) FROM timeline t \
              WHERE t.repo_uuid = m.repo_uuid AND t.run_id = m.run_id), 0)) AS active \
@@ -293,24 +335,24 @@ impl Store {
     }
 
     pub(crate) fn cost_totals(&self, filter: &CostFilter) -> Result<CostTotals> {
-        let sql = format!("SELECT {SUMS} FROM cost_samples WHERE {FILTER}");
-        Ok(self
+        let mut statement = self
             .connection
-            .query_row(&sql, filter_params(filter), |row| totals(row, 0))?)
+            .prepare_cached(&format!("SELECT {SUMS} FROM cost_samples WHERE {FILTER}"))?;
+        Ok(statement.query_row(filter_params(filter), |row| totals(row, 0))?)
     }
 
     /// The samples of runs dispatched for the company `slug`, from `since`.
     pub(crate) fn company_cost(&self, slug: &str, since: DateTime<Utc>) -> Result<CostTotals> {
-        let sql = format!(
+        let mut statement = self.connection.prepare_cached(&format!(
             "SELECT {SUMS} FROM cost_samples c JOIN run_meta m \
              ON m.repo_uuid = c.repo_uuid AND m.run_id = c.run_id \
              WHERE m.company = ?1 AND c.at >= ?2"
-        );
-        Ok(self
-            .connection
-            .query_row(&sql, params![slug, since.timestamp_millis()], |row| {
+        ))?;
+        Ok(
+            statement.query_row(params![slug, since.timestamp_millis()], |row| {
                 totals(row, 0)
-            })?)
+            })?,
+        )
     }
 
     /// What each member's runs for the company `slug` spent from `since`, as
@@ -320,7 +362,7 @@ impl Store {
         slug: &str,
         since: DateTime<Utc>,
     ) -> Result<Vec<(String, i64)>> {
-        let mut statement = self.connection.prepare(
+        let mut statement = self.connection.prepare_cached(
             "SELECT m.member_id, COALESCE(SUM(c.cost_micro_usd), 0) \
              FROM cost_samples c JOIN run_meta m \
              ON m.repo_uuid = c.repo_uuid AND m.run_id = c.run_id \
@@ -340,7 +382,7 @@ impl Store {
         slug: &str,
         limit: usize,
     ) -> Result<Vec<(Uuid, String, i64)>> {
-        let mut statement = self.connection.prepare(
+        let mut statement = self.connection.prepare_cached(
             "SELECT c.repo_uuid, c.run_id, COALESCE(SUM(c.cost_micro_usd), 0) AS spent \
              FROM cost_samples c JOIN run_meta m \
              ON m.repo_uuid = c.repo_uuid AND m.run_id = c.run_id \
@@ -367,12 +409,11 @@ impl Store {
         filter: &CostFilter,
         limit: usize,
     ) -> Result<Vec<ModelCost>> {
-        let sql = format!(
+        let mut statement = self.connection.prepare_cached(&format!(
             "SELECT model, {SUMS} FROM cost_samples WHERE {FILTER} GROUP BY model \
-             ORDER BY 6 DESC, model LIMIT {limit}"
-        );
-        let mut statement = self.connection.prepare(&sql)?;
-        let rows = statement.query_map(filter_params(filter), |row| {
+             ORDER BY 6 DESC, model LIMIT ?5"
+        ))?;
+        let rows = statement.query_map(filter_limit_params(filter, limit), |row| {
             Ok(ModelCost {
                 model: row.get(0)?,
                 totals: totals(row, 1)?,
@@ -384,15 +425,14 @@ impl Store {
     /// Sums per run, with the run's branch, most expensive first, at most
     /// `limit`. Samples no run claims are summed per repository.
     pub(crate) fn cost_by_run(&self, filter: &CostFilter, limit: usize) -> Result<Vec<RunCost>> {
-        let sql = format!(
+        let mut statement = self.connection.prepare_cached(&format!(
             "SELECT c.repo_uuid, c.run_id, \
              (SELECT branch FROM run_meta m WHERE m.repo_uuid = c.repo_uuid \
               AND m.run_id = c.run_id), c.host, {SUMS} \
              FROM cost_samples c WHERE {FILTER} GROUP BY c.repo_uuid, c.run_id, c.host \
-             ORDER BY 9 DESC LIMIT {limit}"
-        );
-        let mut statement = self.connection.prepare(&sql)?;
-        let rows = statement.query_map(filter_params(filter), |row| {
+             ORDER BY 9 DESC LIMIT ?5"
+        ))?;
+        let rows = statement.query_map(filter_limit_params(filter, limit), |row| {
             Ok((
                 row.get::<_, String>(0)?,
                 row.get::<_, String>(1)?,
@@ -424,6 +464,19 @@ fn filter_params(filter: &CostFilter) -> impl rusqlite::Params + '_ {
             HostScope::Local => "",
             HostScope::Remote(host) => host.as_str(),
         }),
+    )
+}
+
+fn filter_limit_params(filter: &CostFilter, limit: usize) -> impl rusqlite::Params + '_ {
+    (
+        filter.repo.map(|repo| repo.hyphenated().to_string()),
+        filter.run.as_deref(),
+        filter.since.map(|since| since.timestamp_millis()),
+        filter.host.as_ref().map(|host| match host {
+            HostScope::Local => "",
+            HostScope::Remote(host) => host.as_str(),
+        }),
+        count(limit as u64),
     )
 }
 

@@ -5,8 +5,8 @@
 
 use super::{
     Input, Origin, Origins, Result,
-    fetch::{Ask, FIELDS, Head, NUMBER_QUERY, TIMEOUT, Target, target},
-    parse_graphql, parse_numbered,
+    fetch::{Ask, Head, TIMEOUT, Target, number_query, target},
+    parse_graphql, parse_numbered, stack,
 };
 use crate::{Error, github::Tokens};
 use secrecy::SecretString;
@@ -92,6 +92,7 @@ pub(super) fn fetch_batch(
             continue;
         }
         let inputs: Vec<Input> = targets.iter().map(|(input, _)| input.clone()).collect();
+        stack::probe(&token, &cancelled);
         let mut cooldown = None;
         ask(
             targets,
@@ -292,7 +293,7 @@ fn crowded(
     let response = crate::github::graphql(
         "pull_request",
         token,
-        NUMBER_QUERY,
+        number_query(),
         json!({"owner": owner, "repo": repo, "number": number}),
         TIMEOUT,
         cancelled,
@@ -386,6 +387,10 @@ pub(super) fn query(targets: &[(Input, Target)]) -> (String, Value, Vec<(String,
             format!("{}/{}", target.owner, target.repo),
         ));
     }
-    let query = format!("query({}) {{\n{fields}}}{FIELDS}", declarations.join(", "));
+    let query = format!(
+        "query({}) {{\n{fields}}}{}",
+        declarations.join(", "),
+        super::fetch::fields()
+    );
     (query, Value::Object(variables), aliases)
 }

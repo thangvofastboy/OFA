@@ -90,5 +90,6 @@ dependencies {
     implementation(libs.lifecycle.process)
     // Scans the pairing QR through Play services, so the app needs no camera permission.
     implementation(libs.scanner)
+    testImplementation(libs.json)
     testImplementation(libs.junit)
 }

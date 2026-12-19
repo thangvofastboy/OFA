@@ -98,14 +98,15 @@ impl SettingsWindow {
             .child(
                 ui::row(theme, "general-interface", tr("Interface"))
                     .description(tr(
-                        "App shows Claude Code on this machine as a chat, and draws the sidebar and tabs in the interface font with rounded tabs. Only Claude Code shows as a chat for now; other agents keep their terminal.",
+                        "Chat and IDE draw the sidebar and tabs in the interface font with rounded tabs. Chat opens Claude Code on this machine as a chat; IDE keeps its terminal until you press Chat over it. Other agents keep their terminal.",
                     ))
                     .control(ui::segmented(
                         theme,
                         "general-interface-control",
                         &[
                             (Interface::Terminal, tr("Terminal")),
-                            (Interface::App, tr("App")),
+                            (Interface::App, tr("Chat")),
+                            (Interface::Ide, tr("IDE")),
                         ],
                         Some(self.config.interface),
                         true,

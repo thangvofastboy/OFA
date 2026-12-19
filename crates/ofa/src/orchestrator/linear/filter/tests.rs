@@ -6,6 +6,7 @@ fn linear(assignees: &[&str], statuses: &[&str]) -> Linear {
     Linear {
         assignees: assignees.iter().map(|s| (*s).to_owned()).collect(),
         statuses: statuses.iter().map(|s| (*s).to_owned()).collect(),
+        teams: Vec::new(),
     }
 }
 

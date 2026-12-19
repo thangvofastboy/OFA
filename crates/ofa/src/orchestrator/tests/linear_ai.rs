@@ -70,12 +70,11 @@ fn a_missing_program_is_a_spawn_error() {
 #[cfg(unix)]
 #[test]
 fn a_program_that_prints_json_is_read_and_one_that_fails_is_no_answer() {
-    use std::{fs, os::unix::fs::PermissionsExt};
     let dir = tempfile::tempdir().expect("a temp dir");
     let write = |name: &str, body: &str| {
         let path = dir.path().join(name);
-        fs::write(&path, format!("#!/bin/sh\ncat >/dev/null\n{body}\n")).expect("write script");
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("make executable");
+        crate::test_executable::write(&path, format!("#!/bin/sh\ncat >/dev/null\n{body}\n"), 0o755)
+            .expect("write script");
         path
     };
     let good = write("good", r#"printf '["ENG-1"]'"#);

@@ -76,6 +76,14 @@ impl SettingsWindow {
             )
             .child(ui::section(theme, tr("Issue list"), None))
             .child(self.text_row(
+                TextKey::LinearTeams,
+                "linear-teams",
+                tr("Teams"),
+                tr("Team keys to display in the Linear tab, comma separated. Empty uses the repository rule alone."),
+                tr("Use team keys such as ENG, OPS, at most 20."),
+                cx,
+            ))
+            .child(self.text_row(
                 TextKey::LinearAssignees,
                 "linear-assignees",
                 tr("Assigned to"),

@@ -30,16 +30,16 @@ const IMAGE_TIME: Duration = Duration::from_secs(30);
 const MAX_HEADERS: usize = 48;
 const MAX_PATH: usize = 256;
 /// How many requests are served at once; a phone needs one or two.
-const MAX_CONNECTIONS: usize = 16;
+const MAX_CONNECTIONS: usize = 32;
 /// The longest a client may take to send its whole request.
 const REQUEST_TIME: Duration = Duration::from_secs(10);
 /// How long a kept-alive connection may sit idle before this server closes it.
-const IDLE_TIME: Duration = Duration::from_secs(10);
+const IDLE_TIME: Duration = Duration::from_secs(30);
 /// Requests served on one connection before it is closed.
 const MAX_REQUESTS: usize = 100;
 const READ_STEP: Duration = Duration::from_secs(2);
-const WRITE_TIME: Duration = Duration::from_secs(5);
-const POLL: Duration = Duration::from_millis(50);
+const WRITE_TIME: Duration = Duration::from_secs(10);
+const POLL: Duration = Duration::from_millis(100);
 /// The most a request turned away as too large or busy has drained before
 /// its connection closes: a little over the largest upload. A larger body, or
 /// one still coming after [`REQUEST_TIME`], may see a reset instead.
@@ -348,6 +348,7 @@ fn request_line(line: &str) -> std::result::Result<(Method, String), ReadError> 
 fn reason(status: u16) -> &'static str {
     match status {
         200 => "OK",
+        202 => "Accepted",
         400 => "Bad Request",
         401 => "Unauthorized",
         403 => "Forbidden",
@@ -486,7 +487,7 @@ impl Handler {
 /// Connections from one peer address held at once: a phone's browser opens up
 /// to six to one host, the live feed among them, and the app polls beside
 /// it, so one LAN host cannot take every connection.
-pub(crate) const MAX_PER_PEER: usize = 12;
+pub(crate) const MAX_PER_PEER: usize = 24;
 
 /// Tailscale's IPv6 range, fd7a:115c:a1e0::/48: each address is one device.
 const TAILSCALE_V6: [u16; 3] = [0xfd7a, 0x115c, 0xa1e0];

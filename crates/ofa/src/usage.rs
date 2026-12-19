@@ -32,6 +32,7 @@ pub(crate) use panel::{PANEL_GAP, PANEL_WIDTH};
 pub(crate) use probe::Shell;
 pub(crate) use registry::find as find_provider;
 pub(crate) use render::Hint;
+pub(crate) use render::meter;
 pub(crate) use service::Setting;
 pub use settings::{MAX_REFRESH_MINUTES, MIN_REFRESH_MINUTES, UsageConfig};
 

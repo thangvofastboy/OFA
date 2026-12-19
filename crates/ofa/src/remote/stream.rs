@@ -18,11 +18,11 @@ use std::{
 
 /// Between terminal samples for a moment after the phone scrolls, so the
 /// history it swipes through moves smoothly rather than at the idle tick.
-const SCROLL_TICK: Duration = Duration::from_millis(33);
-const SCROLL_FOR: Duration = Duration::from_millis(1500);
+const SCROLL_TICK: Duration = Duration::from_millis(16);
+const SCROLL_FOR: Duration = Duration::from_millis(2000);
 
 /// Feeds open at once; each holds a connection thread.
-pub(super) const MAX_STREAMS: usize = 4;
+pub(super) const MAX_STREAMS: usize = 12;
 
 const HEAD: &str = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\n\
 Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n";
@@ -42,9 +42,9 @@ pub(super) struct Timing {
 
 impl Timing {
     pub(super) const LIVE: Self = Self {
-        tick: Duration::from_millis(200),
+        tick: Duration::from_millis(80),
         slow_every: Duration::from_secs(1),
-        beat_every: Duration::from_secs(15),
+        beat_every: Duration::from_secs(10),
         lifetime: Duration::from_secs(600),
     };
 }
@@ -90,10 +90,24 @@ struct Part {
 }
 
 /// Writes the feed to `out` until it ends, `out` fails, or the lifetime passes.
+#[cfg(test)]
 pub(super) fn run(
     api: &Api,
     device: &str,
     terminal: Terminal,
+    timing: Timing,
+    out: &mut dyn Write,
+    present: &mut dyn FnMut() -> bool,
+) -> io::Result<()> {
+    run_with(api, device, terminal, false, timing, out, present)
+}
+
+/// Writes the feed to `out`, optionally including `event: health` updates.
+pub(super) fn run_with(
+    api: &Api,
+    device: &str,
+    terminal: Terminal,
+    include_health: bool,
     timing: Timing,
     out: &mut dyn Write,
     present: &mut dyn FnMut() -> bool,
@@ -110,12 +124,15 @@ pub(super) fn run(
     let started = Instant::now();
     let mut beat = Instant::now();
     let mut slow_at: Option<Instant> = None;
-    let (mut overview, mut queue, mut agents, mut screen) = (
+    let (mut overview, mut queue, mut agents, mut screen, mut notices) = (
+        Part::default(),
         Part::default(),
         Part::default(),
         Part::default(),
         Part::default(),
     );
+    let mut last_health: Option<String> = None;
+    let mut last_notice_seq: Option<u64> = None;
     let mut revision: Option<String> = None;
     loop {
         // A phone that left (a tab switch reopens the feed) frees its place
@@ -130,6 +147,23 @@ pub(super) fn run(
             publish(out, "overview", api.overview_for(device), &mut overview)?;
             publish(out, "queue", backend.queue(), &mut queue)?;
             publish(out, "agents", backend.agents(), &mut agents)?;
+            let current_notice_seq = super::notices::seq();
+            if last_notice_seq != Some(current_notice_seq) {
+                publish(
+                    out,
+                    "notifications",
+                    Ok(super::notices::snapshot()),
+                    &mut notices,
+                )?;
+                last_notice_seq = Some(current_notice_seq);
+            }
+            if include_health && let Some(reading) = api.health_read(Instant::now()) {
+                let text = reading.to_string();
+                if last_health.as_deref() != Some(text.as_str()) {
+                    send(out, "health", &text)?;
+                    last_health = Some(text);
+                }
+            }
         }
         if let Terminal::On { pane_only } = &terminal {
             match api.backend().screen(revision.as_deref(), *pane_only) {
@@ -150,7 +184,27 @@ pub(super) fn run(
             out.flush()?;
             beat = Instant::now();
         }
-        thread::sleep(pause(timing.tick, api.last_scroll(), Instant::now()));
+        thread::sleep(loop_wait(
+            &terminal,
+            timing,
+            api.last_scroll(),
+            Instant::now(),
+        ));
+    }
+}
+
+/// How long the feed waits before its next iteration: calms idle wakeups
+/// when no live terminal surface is attached while staying responsive to
+/// scrolling and disconnect checks.
+pub(super) fn loop_wait(
+    terminal: &Terminal,
+    timing: Timing,
+    scrolled: Option<Instant>,
+    now: Instant,
+) -> Duration {
+    match terminal {
+        Terminal::On { .. } => pause(timing.tick, scrolled, now),
+        Terminal::Off | Terminal::Refused(_) => timing.slow_every.min(Duration::from_millis(500)),
     }
 }
 

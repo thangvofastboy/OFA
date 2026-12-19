@@ -320,7 +320,11 @@ fn separator_region_paints_only_requested_layer_and_cells(cx: &mut TestAppContex
                         &font("Menlo"),
                         &highlights,
                         &[],
-                        Some(Part { area: &area, layer }),
+                        Some(Part {
+                            area: &area,
+                            layer,
+                            show_scrollbar: true,
+                        }),
                         None,
                         window,
                         cx,

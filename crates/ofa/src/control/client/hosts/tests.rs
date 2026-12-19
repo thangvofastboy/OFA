@@ -179,3 +179,12 @@ fn durations_and_sizes_keep_two_units_at_most() {
     assert_eq!(text::bytes(1536), "1.5 KiB");
     assert_eq!(text::bytes(3 << 30), "3.0 GiB");
 }
+
+#[test]
+fn a_check_log_reads_under_its_name() {
+    assert_eq!(
+        text::log("build", "##[error]boom", true),
+        "build (end of the log, up to its last error)\n\n##[error]boom"
+    );
+    assert_eq!(text::log("lint", "", false), "lint\n\n(empty log)");
+}

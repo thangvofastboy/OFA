@@ -120,6 +120,9 @@ pub(crate) struct HerdrWindow {
     pub(crate) _worktree_notes: Subscription,
     pub(crate) activation_deadline: Option<std::time::Instant>,
     pub(crate) active: bool,
+    /// The favorite agents as last seen, which the agents panel lists first;
+    /// see `agent_favorites`.
+    pub(crate) agent_favorites: std::sync::Arc<crate::agent_favorites::Sets>,
     pub(crate) agent_sort: preferences::AgentSort,
     /// Whether the user chose the sort with the panel toggle, now or in a
     /// stored session. Until then the daemon's `ui.agent_panel_sort` decides,
@@ -174,6 +177,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) configured_terminal_size: f32,
     /// Keyboard copy mode, when it holds the keyboard.
     pub(crate) copy_mode: Option<copy_mode::CopyModeState>,
+    /// Worktrees Herdr is creating in the background, shown in the sidebar.
+    pub(crate) creations: menu::Creations,
     /// Prepared daemon announcement and release notes text.
     pub(crate) daemon_text: crate::release_notes::DaemonText,
     /// Notes waiting for their agents to be ready for them.
@@ -306,6 +311,8 @@ pub(crate) struct HerdrWindow {
     /// Each review tab's state, by its tab.
     pub(crate) reviews: std::collections::HashMap<crate::browser::TabId, crate::review::Review>,
     pub(crate) scrollbar_drag: Option<mouse::ScrollbarDrag>,
+    pub(crate) scrollbar_hide_task: Option<(std::time::Instant, Task<()>)>,
+    pub(crate) scrollbar_visibility: crate::terminal::ScrollbarVisibility,
     pub(crate) selected_endpoint: usize,
     pub(crate) selected_generation: u64,
     /// The terminal cells the pointer is choosing. A release copies them and
@@ -601,6 +608,7 @@ impl HerdrWindow {
         self.sync_host_theme();
         self.save_group_layouts(cx);
         self.poll_browser(window, cx);
+        self.sync_agent_favorites(cx);
         self.poll_remote_browser(window, cx);
         self.offer_browser_skill(window, cx);
         self.poll_sessions(cx);
@@ -616,6 +624,7 @@ impl HerdrWindow {
         self.cancel_stale_image();
         self.poll_file_transfer(cx);
         self.update_workspace_dialog(window, cx);
+        self.poll_creations(cx);
         self.poll_teleport(window, cx);
         self.poll_carry(window, cx);
         self.poll_fan_out(window, cx);

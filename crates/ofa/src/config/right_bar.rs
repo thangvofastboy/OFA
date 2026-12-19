@@ -97,6 +97,7 @@ items! {
     kubernetes: Kubernetes, "icons/fan-out.svg", trk("Kubernetes"), false;
     argocd: ArgoCd, "icons/git-branch.svg", trk("Argo CD"), false;
     grafana: Grafana, "icons/chart.svg", trk("Grafana"), false;
+    security: Security, "icons/lock.svg", trk("Security"), false;
     orchestrator: Orchestrator, "icons/sessions.svg", trk("Orchestrator"), true;
     linear: Linear, "icons/linear.svg", trk("Linear issues"), true;
     companies: Companies, "icons/user.svg", trk("Companies"), true;

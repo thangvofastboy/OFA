@@ -7,16 +7,27 @@
 //! restart: it saves the settings, stops the listener, and starts it again.
 use super::{
     api::{Api, Backend, Failure, Image},
+    chat::{self, ChatFeed},
+    cleanup,
     config::{self, Settings},
     desk,
     devices::Store,
+    devloop,
     http::{self, Handler},
     last_reply::{self, LastReply},
     pane_attach::{Attachable, pane_get},
+    pr::{self, LogSource, MergePlan},
     screen,
     terminal::{Input, Screen},
 };
-use crate::{controls::Command, i18n::tr, navigation::OwnedNavigationTarget};
+use crate::{
+    agent_prompt::{Choose, Prompt},
+    cleanup::{AiCandidate, PhoneRefusal, PhoneRequest, ScanRef},
+    controls::Command,
+    i18n::tr,
+    navigation::OwnedNavigationTarget,
+    pull_request::{Input as PrInput, MergeMethod},
+};
 use gpui::{App, BackgroundExecutor, Global};
 use serde_json::Value;
 use std::{
@@ -56,6 +67,15 @@ pub(super) enum Op {
     AskCleanup,
     Attachable,
     Checkout,
+    /// Answers the menu the pane waits on, after reading it again.
+    Choose {
+        choose: Choose,
+        pane: String,
+    },
+    CleanupAiCandidates,
+    CleanupCancel(ScanRef),
+    CleanupRemove(PhoneRequest),
+    CleanupView,
     Click {
         row: u16,
         offset: u32,
@@ -63,11 +83,23 @@ pub(super) enum Op {
         revision: String,
         pane_only: bool,
     },
+    CreateTab {
+        name: Option<String>,
+    },
     Decide {
         ids: Vec<i64>,
         approve: bool,
     },
-    Focus(OwnedNavigationTarget),
+    DevLoop(devloop::Op),
+    Favorite {
+        favorite: bool,
+        host: Option<String>,
+        pane: String,
+    },
+    Focus {
+        host: Option<String>,
+        target: OwnedNavigationTarget,
+    },
     Overview,
     Queue,
     PasteFile {
@@ -76,9 +108,26 @@ pub(super) enum Op {
     },
     Picture(Image),
     Ports,
+    /// Which job check `index` of the phone's list is.
+    PrLog(usize),
+    /// Checks a phone's merge of the focused pull request.
+    PrMerge {
+        head: String,
+        method: MergeMethod,
+    },
+    /// Says on the computer that a phone merged, and looks the PR up again.
+    PrMerged {
+        device: String,
+        input: PrInput,
+        merged: bool,
+        number: u64,
+    },
+    /// Reads the menu the pane waits on.
+    Prompt(String),
     PullRequest,
     RefreshUsage,
     RenameTab {
+        host: Option<String>,
         name: String,
         tab_id: String,
     },
@@ -90,6 +139,7 @@ pub(super) enum Op {
     Scroll(i16),
     Stop,
     TypeIn {
+        host: Option<String>,
         input: Input,
         pane: Option<String>,
     },
@@ -97,11 +147,25 @@ pub(super) enum Op {
 
 /// What the UI thread answers: JSON for most calls, the terminal for screens.
 pub(super) enum Answer {
+    AiCandidates(Result<(Vec<AiCandidate>, Option<String>), PhoneRefusal>),
     Attachable(Option<Attachable>),
+    /// Whether a phone's cancel stopped a clean up's countdown.
+    Cancelled(Result<(), PhoneRefusal>),
     /// The focused workspace's checkout, when this client may run Git in it.
     Checkout(Option<crate::pull_request::Input>),
+    DevLoop(devloop::Answer),
     Json(Value),
+    /// The job a phone's log read names, for the HTTP thread to read.
+    PrLog(Result<Box<LogSource>, pr::Error>),
+    /// The merge a phone asked for, checked, for the HTTP thread to send.
+    PrMerge(Result<Box<MergePlan>, pr::Error>),
+    /// The menu a pane waits on, if it shows one.
+    Prompt(Option<Prompt>),
     Screen(Option<Screen>),
+    /// Whether a phone's star found its agent.
+    Starred(bool),
+    /// The countdown's seconds of a phone's clean up, or why it was refused.
+    Started(Result<u64, PhoneRefusal>),
 }
 
 pub(super) struct Job {
@@ -121,9 +185,19 @@ pub(crate) struct Running {
     done: Arc<AtomicBool>,
 }
 
+impl Running {
+    /// Whether its thread still serves the port.
+    pub(super) fn serving(&self) -> bool {
+        !self.done.load(Ordering::Acquire) && !self.stop.load(Ordering::Acquire)
+    }
+}
+
 /// Remote control as the app knows it, for the window that shows it.
 #[derive(Debug)]
 pub(crate) struct Remote {
+    /// Saving the last change failed; the watchdog leaves it alone until a
+    /// change saves.
+    pub(crate) apply_failed: bool,
     /// Why it is not serving, when enabled but unable to.
     pub(crate) error: Option<String>,
     pub(crate) generation: u64,
@@ -168,9 +242,7 @@ impl AppBackend {
     fn json(&self, op: Op) -> Result<Value, Failure> {
         match self.call(op)? {
             Answer::Json(value) => Ok(value),
-            Answer::Attachable(_) | Answer::Screen(_) | Answer::Checkout(_) => {
-                Err(Failure::Unavailable)
-            }
+            _ => Err(Failure::Unavailable),
         }
     }
 }
@@ -219,30 +291,135 @@ impl Backend for AppBackend {
         let known = known.map(str::to_owned);
         match self.call(Op::Screen { known, pane_only })? {
             Answer::Screen(screen) => Ok(screen),
-            Answer::Attachable(_) | Answer::Json(_) | Answer::Checkout(_) => {
-                Err(Failure::Unavailable)
-            }
+            _ => Err(Failure::Unavailable),
         }
     }
 
     fn type_in(&self, input: Input, pane: Option<String>) -> Result<Value, Failure> {
-        self.json(Op::TypeIn { input, pane })
+        self.type_in_on(input, pane, None)
+    }
+
+    fn type_in_on(
+        &self,
+        input: Input,
+        pane: Option<String>,
+        host: Option<&str>,
+    ) -> Result<Value, Failure> {
+        self.json(Op::TypeIn {
+            host: host.map(str::to_owned),
+            input,
+            pane,
+        })
     }
 
     fn focus(&self, target: OwnedNavigationTarget) -> Result<Value, Failure> {
-        self.json(Op::Focus(target))
+        self.focus_on(target, None)
+    }
+
+    fn focus_on(
+        &self,
+        target: OwnedNavigationTarget,
+        host: Option<&str>,
+    ) -> Result<Value, Failure> {
+        self.json(Op::Focus {
+            host: host.map(str::to_owned),
+            target,
+        })
     }
 
     fn run(&self, command: Command) -> Result<Value, Failure> {
         self.json(Op::Run(command))
     }
 
+    fn create_tab(&self, name: Option<&str>) -> Result<Value, Failure> {
+        self.json(Op::CreateTab {
+            name: name.map(str::to_owned),
+        })
+    }
+
     fn ask_cleanup(&self) -> Result<Value, Failure> {
         self.json(Op::AskCleanup)
     }
 
+    fn cleanup_view(&self) -> Result<Value, Failure> {
+        self.json(Op::CleanupView)
+    }
+
+    fn cleanup_remove(&self, request: PhoneRequest) -> Result<u64, cleanup::Error> {
+        match self.call(Op::CleanupRemove(request))? {
+            Answer::Started(started) => Ok(started?),
+            _ => Err(Failure::Unavailable.into()),
+        }
+    }
+
+    fn cleanup_cancel(&self, scan: ScanRef) -> Result<(), cleanup::Error> {
+        match self.call(Op::CleanupCancel(scan))? {
+            Answer::Cancelled(cancelled) => Ok(cancelled?),
+            _ => Err(Failure::Unavailable.into()),
+        }
+    }
+
+    fn cleanup_ai_pick(&self) -> Result<Value, cleanup::Error> {
+        let Answer::AiCandidates(candidates) = self.call(Op::CleanupAiCandidates)? else {
+            return Err(Failure::Unavailable.into());
+        };
+        let (candidates, model) = candidates?;
+        Ok(cleanup::run_ai_pick(candidates, model))
+    }
+
+    fn devloop(&self, call: devloop::Call) -> Result<Value, Failure> {
+        devloop::execute(call, &|op| match self.call(Op::DevLoop(op))? {
+            Answer::DevLoop(ans) => Ok(ans),
+            _ => Err(Failure::Unavailable),
+        })
+    }
+
+    fn favorite(&self, pane_id: &str, favorite: bool) -> Result<bool, Failure> {
+        self.favorite_on(pane_id, favorite, None)
+    }
+
+    fn favorite_on(
+        &self,
+        pane_id: &str,
+        favorite: bool,
+        host: Option<&str>,
+    ) -> Result<bool, Failure> {
+        match self.call(Op::Favorite {
+            favorite,
+            host: host.map(str::to_owned),
+            pane: pane_id.to_owned(),
+        })? {
+            Answer::Starred(found) => Ok(found),
+            _ => Err(Failure::Unavailable),
+        }
+    }
+
+    fn prompt(&self, pane_id: &str) -> Result<Option<Prompt>, Failure> {
+        match self.call(Op::Prompt(pane_id.to_owned()))? {
+            Answer::Prompt(prompt) => Ok(prompt),
+            _ => Err(Failure::Unavailable),
+        }
+    }
+
+    fn choose(&self, pane_id: &str, choose: Choose) -> Result<Value, Failure> {
+        self.json(Op::Choose {
+            choose,
+            pane: pane_id.to_owned(),
+        })
+    }
+
     fn rename_tab(&self, tab_id: &str, name: &str) -> Result<Value, Failure> {
+        self.rename_tab_on(tab_id, name, None)
+    }
+
+    fn rename_tab_on(
+        &self,
+        tab_id: &str,
+        name: &str,
+        host: Option<&str>,
+    ) -> Result<Value, Failure> {
         self.json(Op::RenameTab {
+            host: host.map(str::to_owned),
             name: name.to_owned(),
             tab_id: tab_id.to_owned(),
         })
@@ -285,6 +462,35 @@ impl Backend for AppBackend {
         self.json(Op::PullRequest)
     }
 
+    /// Asks the UI thread which job it is; GitHub is read here, off it.
+    fn pr_log(&self, index: usize) -> Result<Value, pr::Error> {
+        match self.call(Op::PrLog(index))? {
+            Answer::PrLog(source) => pr::read_log(&*source?),
+            _ => Err(Failure::Unavailable.into()),
+        }
+    }
+
+    /// Asks the UI thread to check the merge, sends it from here, then has
+    /// the computer say so.
+    fn pr_merge(&self, head: &str, method: MergeMethod, device: &str) -> Result<Value, pr::Error> {
+        let head = head.to_owned();
+        let Answer::PrMerge(plan) = self.call(Op::PrMerge { head, method })? else {
+            return Err(Failure::Unavailable.into());
+        };
+        let plan = plan?;
+        let (input, number) = (plan.input.clone(), plan.number);
+        let (body, merged) = pr::merge(*plan)?;
+        // The merge is done whatever this answers: the flash is best effort.
+        let device = device.to_owned();
+        let _ = self.call(Op::PrMerged {
+            device,
+            input,
+            merged,
+            number,
+        });
+        Ok(body)
+    }
+
     fn attachable(&self) -> Option<Attachable> {
         match self.call(Op::Attachable) {
             Ok(Answer::Attachable(attachable)) => attachable,
@@ -306,10 +512,23 @@ impl Backend for AppBackend {
             return Ok(None);
         };
         let roots = crate::claude_session::allowed_roots(crate::cost::claude_roots(), &home);
-        let read = crate::claude_session::session_of(&pane)
-            .map_err(last_reply::Error::from)
-            .and_then(|session| last_reply::read(&roots, &session));
+        let read = last_reply::read_pane(&pane, &roots, &home);
         last_reply::answer(read)
+    }
+
+    fn chat(&self, pane_id: &str) -> Result<Option<ChatFeed>, Failure> {
+        let Answer::Attachable(Some(focus)) = self.call(Op::Attachable)? else {
+            return Err(Failure::Refused(
+                "Only an agent on this computer can be read".to_owned(),
+            ));
+        };
+        let pane = pane_get(&focus.socket, pane_id)?;
+        let Ok(home) = crate::config::home() else {
+            return Ok(None);
+        };
+        let roots = crate::claude_session::allowed_roots(crate::cost::claude_roots(), &home);
+        let read = chat::read_pane(&pane, &roots, &home);
+        chat::answer(read)
     }
 
     /// Asks the UI thread only for the checkout; Git runs here, off it.
@@ -361,16 +580,29 @@ fn profiles() -> Value {
     let list: Vec<Value> = profiles
         .iter()
         .map(|profile| {
+            let limits: Vec<Value> = profile
+                .limits
+                .iter()
+                .map(|(label, used)| serde_json::json!({ "label": label, "used": used }))
+                .collect();
+            let updated_epoch = profile
+                .updated
+                .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_secs());
             serde_json::json!({
                 "name": profile.name,
+                "email": profile.email,
                 "disabled": profile.disabled,
                 "five_hour": profile.five_hour,
                 "seven_day": profile.seven_day,
+                "limits": limits,
+                "updated_epoch": updated_epoch,
                 "note": profile.note,
             })
         })
         .collect();
-    serde_json::json!({ "current": crate::claude_swap::current(&home), "list": list })
+    let best = crate::claude_swap::least_used(&profiles, &[]).map(|p| p.name.as_str());
+    serde_json::json!({ "current": crate::claude_swap::current(&home), "best": best, "list": list })
 }
 
 /// Answers one call on the UI thread.
@@ -382,30 +614,69 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
             let mut overview = crate::autopilot::overview(cx);
             overview["usage"] = screen::usage(cx);
             overview["claude"] = screen::claude(cx);
+            overview["context_percent"] = screen::context_percent(cx);
             Ok(Answer::Json(overview))
         }
         Op::Queue => Ok(Answer::Json(crate::autopilot::queue(cx))),
         Op::Decide { ids, approve } => crate::autopilot::decide_waiting(&ids, approve, cx)
             .map(Answer::Json)
             .map_err(refused),
+        Op::DevLoop(op) => devloop::run_ui(op, cx).map(Answer::DevLoop),
         Op::Stop => crate::autopilot::stop(cx)
             .map(Answer::Json)
             .map_err(refused),
         Op::Screen { known, pane_only } => {
             screen::screen(cx, known.as_deref(), pane_only).map(Answer::Screen)
         }
-        Op::TypeIn { input, pane: None } => screen::type_in(cx, input).map(Answer::Json),
         Op::TypeIn {
+            input, pane: None, ..
+        } => screen::type_in(cx, input).map(Answer::Json),
+        Op::TypeIn {
+            host,
             input,
             pane: Some(pane),
-        } => desk::type_into(cx, &pane, input).map(Answer::Json),
-        Op::Focus(target) => desk::navigate(cx, target).map(Answer::Json),
+        } => desk::type_into_on(cx, &pane, input, host.as_deref()).map(Answer::Json),
+        Op::Focus { host, target } => {
+            desk::navigate_on(cx, target, host.as_deref()).map(Answer::Json)
+        }
         Op::AskCleanup => desk::ask_cleanup(cx).map(Answer::Json),
-        Op::RenameTab { name, tab_id } => desk::rename_tab(cx, &tab_id, &name).map(Answer::Json),
+        Op::CleanupView => cleanup::read_window(cx).map(Answer::Json),
+        Op::CleanupRemove(request) => cleanup::remove_in_window(cx, request).map(Answer::Started),
+        Op::CleanupAiCandidates => cleanup::ai_candidates_in_window(cx).map(Answer::AiCandidates),
+        Op::CleanupCancel(scan) => cleanup::cancel_in_window(cx, scan).map(Answer::Cancelled),
+        Op::RenameTab { host, name, tab_id } => {
+            desk::rename_tab_on(cx, &tab_id, &name, host.as_deref()).map(Answer::Json)
+        }
+        Op::Favorite {
+            favorite,
+            host,
+            pane,
+        } => Ok(Answer::Starred(crate::autopilot::favorite_on(
+            cx,
+            &pane,
+            host.as_deref(),
+            favorite,
+        ))),
         Op::Run(command) => desk::run(cx, command).map(Answer::Json),
+        Op::CreateTab { name } => desk::create_tab(cx, name.as_deref()).map(Answer::Json),
         Op::Picture(image) => desk::send_image(cx, image).map(Answer::Json),
         Op::Ports => Ok(Answer::Json(screen::ports(cx))),
-        Op::PullRequest => Ok(Answer::Json(super::pr::read(cx))),
+        Op::Prompt(pane) => screen::prompt(cx, &pane).map(Answer::Prompt),
+        Op::Choose { choose, pane } => screen::choose(cx, &pane, choose).map(Answer::Json),
+        Op::PullRequest => Ok(Answer::Json(pr::read(cx))),
+        Op::PrLog(index) => Ok(Answer::PrLog(pr::log_source(cx, index).map(Box::new))),
+        Op::PrMerge { head, method } => Ok(Answer::PrMerge(
+            pr::merge_plan(cx, &head, method).map(Box::new),
+        )),
+        Op::PrMerged {
+            device,
+            input,
+            merged,
+            number,
+        } => {
+            pr::announce(cx, &device, input, merged, number);
+            Ok(Answer::Json(Value::Null))
+        }
         Op::Checkout => Ok(Answer::Checkout(screen::checkout(cx))),
         Op::Attachable => Ok(Answer::Attachable(screen::attachable(cx))),
         Op::PasteFile { path, pane } => desk::paste_file(cx, path, pane).map(Answer::Json),
@@ -463,6 +734,7 @@ pub(crate) fn install(cx: &mut App) {
                 }
             };
             let mut remote = Remote {
+                apply_failed: false,
                 error,
                 generation: 0,
                 path,
@@ -480,6 +752,7 @@ pub(crate) fn install(cx: &mut App) {
                 }
             }
             cx.set_global(remote);
+            super::watchdog::watch(cx);
         });
     })
     .detach();
@@ -529,7 +802,7 @@ pub(crate) fn apply(next: Settings, cx: &mut App) {
 
 /// Once `next` is saved, restarts the listener with it, unless a newer
 /// change came meanwhile.
-fn restart(
+pub(super) fn restart(
     next: Settings,
     previous: Settings,
     generation: u64,
@@ -548,11 +821,13 @@ fn restart(
         Ok(false) => return,
         Err(error) => {
             tracing::warn!(%error, "Remote control settings were not saved");
+            remote.apply_failed = true;
             remote.error = Some(error.to_string());
             remote.settings = previous;
             return;
         }
     }
+    remote.apply_failed = false;
     remote.error = None;
     let previous = remote.running.take().map(|running| {
         running.stop.store(true, Ordering::Release);

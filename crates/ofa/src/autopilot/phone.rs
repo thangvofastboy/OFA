@@ -3,7 +3,7 @@
 //! autopilot global as last read; deciding goes through the same `decide` the
 //! queue window uses, so a phone's approval acts as the user, through the
 //! company's permissions, like a click there.
-use super::{Autopilot, decide, mode, sync::window_facts};
+use super::{Autopilot, decide, mode, sync::windows};
 use crate::{company, i18n::tr, ledger::ProposalStatus};
 use gpui::App;
 use herdr_client::protocol::AgentStatus;
@@ -66,8 +66,58 @@ pub(crate) fn queue(cx: &App) -> Value {
     json!({ "items": items })
 }
 
-/// One agent as the phone lists it.
-pub(super) fn agent_json(agent: &herdr_client::protocol::ClientShellAgent) -> Value {
+/// One tab as the phone lists it, carrying focused/first pane path, label, count, and zoom state.
+pub(super) fn tab_json(
+    tab: &herdr_client::protocol::ClientShellTab,
+    panes: &[herdr_client::protocol::ClientShellPane],
+    focused: bool,
+    host_id: &str,
+    host_label: &str,
+) -> Value {
+    let mut pane_count = 0usize;
+    let mut primary_pane = None;
+    for pane in panes {
+        if pane.tab_id == tab.tab_id {
+            pane_count += 1;
+            if primary_pane.is_none() || pane.focused {
+                primary_pane = Some(pane);
+            }
+        }
+    }
+    let cwd = primary_pane
+        .and_then(|pane| pane.foreground_cwd.as_deref().or(pane.cwd.as_deref()))
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+        .map(short);
+    let pane_label = primary_pane
+        .and_then(|pane| pane.label.as_deref())
+        .map(str::trim)
+        .filter(|label| !label.is_empty())
+        .map(short);
+    json!({
+        "id": short(&tab.tab_id),
+        "workspace_id": short(&tab.workspace_id),
+        "host_id": short(host_id),
+        "host_label": short(host_label),
+        "number": tab.number,
+        "label": short(&tab.label),
+        "status": status_key(tab.agent_status),
+        "focused": focused,
+        "zoomed": tab.zoomed,
+        "pane_count": pane_count,
+        "cwd": cwd,
+        "pane_label": pane_label,
+    })
+}
+
+/// One agent as the phone lists it; `favorite` when it is starred.
+pub(super) fn agent_json(
+    agent: &herdr_client::protocol::ClientShellAgent,
+    favorite: bool,
+    focused: bool,
+    host_id: &str,
+    host_label: &str,
+) -> Value {
     let label = [
         &agent.name,
         &agent.display_agent,
@@ -83,56 +133,115 @@ pub(super) fn agent_json(agent: &herdr_client::protocol::ClientShellAgent) -> Va
         "workspace_id": short(&agent.workspace_id),
         // The phone names the agent's chip after its tab.
         "tab_id": short(&agent.tab_id),
+        "host_id": short(host_id),
+        "host_label": short(host_label),
         "label": label,
         "title": agent.terminal_title_stripped.as_deref().map(short),
         "status": status_key(agent.agent_status),
-        "focused": agent.focused,
+        "focused": focused,
         // Rises with each state change, so the phone can tell the
         // question it answers from a later one in the same pane.
         "state_seq": agent.state_change_seq,
+        "favorite": favorite,
     })
 }
 
-/// The workspaces of this machine's daemons with what their agents are doing,
-/// and each agent pane, so the phone can list them and open one's terminal.
+/// The workspaces of every enabled host in the frontmost window with what their
+/// agents are doing, so the phone can list and directly control agents across
+/// devices.
 pub(crate) fn agents(cx: &App) -> Value {
-    let facts = window_facts(cx);
-    let agents: Vec<Value> = facts
-        .agent_panes
-        .iter()
-        .take(MAX_ITEMS)
-        .map(agent_json)
-        .collect();
-    let workspaces: Vec<Value> = facts
-        .workspaces
-        .iter()
-        .take(MAX_ITEMS)
-        .map(|workspace| {
-            json!({
+    let Some(view) = windows(cx)
+        .into_iter()
+        .find_map(|handle| handle.read(cx).ok())
+    else {
+        return json!({ "workspaces": [], "tabs": [], "agents": [] });
+    };
+    let starred = crate::agent_favorites::AgentFavorites::current(cx);
+    let mut hosts = Vec::new();
+    let mut workspaces = Vec::new();
+    let mut tabs = Vec::new();
+    let mut agents = Vec::new();
+    let selected_host_id = view
+        .endpoints
+        .get(view.selected_endpoint)
+        .map(|endpoint| short(&endpoint.id));
+    for (index, endpoint) in view.endpoints.iter().enumerate() {
+        if !endpoint.enabled {
+            continue;
+        }
+        let selected = index == view.selected_endpoint;
+        hosts.push(json!({
+            "id": short(&endpoint.id),
+            "label": short(&endpoint.label),
+            "remote": endpoint.connection.target.is_remote(),
+            "selected": selected,
+        }));
+        let live = if selected { &view.live } else { &endpoint.live };
+        let Some(snapshot) = live.snapshot.as_deref() else {
+            continue;
+        };
+        let host_key = crate::agent_favorites::host_key(endpoint);
+        for workspace in &snapshot.workspaces {
+            if workspaces.len() >= MAX_ITEMS {
+                break;
+            }
+            workspaces.push(json!({
                 "id": short(&workspace.workspace_id),
+                "host_id": short(&endpoint.id),
+                "host_label": short(&endpoint.label),
                 "label": short(&workspace.label),
                 "branch": workspace.branch.as_deref().map(short),
                 "status": status_key(workspace.agent_status),
-                "focused": workspace.focused,
-            })
+                "focused": selected && workspace.focused,
+            }));
+        }
+        for tab in &snapshot.tabs {
+            if tabs.len() >= MAX_ITEMS {
+                break;
+            }
+            tabs.push(tab_json(
+                tab,
+                &snapshot.panes,
+                selected && tab.focused,
+                &endpoint.id,
+                &endpoint.label,
+            ));
+        }
+        for agent in &snapshot.agents {
+            if agents.len() >= MAX_ITEMS {
+                break;
+            }
+            agents.push(agent_json(
+                agent,
+                starred.contains(&host_key, &agent.pane_id),
+                selected && agent.focused,
+                &endpoint.id,
+                &endpoint.label,
+            ));
+        }
+    }
+    json!({
+        "workspaces": workspaces,
+        "tabs": tabs,
+        "agents": agents,
+        "hosts": hosts,
+        "selected_host_id": selected_host_id,
+    })
+}
+
+/// Stars or unstars the agent the phone names in `pane` on `host_id` (or the
+/// first matching enabled endpoint when `host_id` is omitted).
+pub(crate) fn favorite_on(cx: &mut App, pane: &str, host_id: Option<&str>, favorite: bool) -> bool {
+    windows(cx)
+        .into_iter()
+        .find_map(|handle| {
+            handle
+                .update(cx, |view, _, cx| {
+                    view.star_phone_agent(pane, host_id, favorite, cx)
+                })
+                .ok()
         })
-        .collect();
-    let tabs: Vec<Value> = facts
-        .tabs
-        .iter()
-        .take(MAX_ITEMS)
-        .map(|tab| {
-            json!({
-                "id": short(&tab.tab_id),
-                "workspace_id": short(&tab.workspace_id),
-                "number": tab.number,
-                "label": short(&tab.label),
-                "status": status_key(tab.agent_status),
-                "focused": tab.focused,
-            })
-        })
-        .collect();
-    json!({ "workspaces": workspaces, "tabs": tabs, "agents": agents })
+        .unwrap_or(false)
 }
 
 fn status_key(status: AgentStatus) -> &'static str {

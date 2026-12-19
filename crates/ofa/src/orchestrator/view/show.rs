@@ -40,6 +40,11 @@ impl OrchestratorView {
         self.select_tab(Tab::Grafana, cx);
     }
 
+    /// Shows the Security tab, which the right strip's icon opens.
+    pub(crate) fn show_security(&mut self, cx: &mut Context<Self>) {
+        self.select_tab(Tab::Security, cx);
+    }
+
     /// Shows the issues of one source, which the status bar's GitHub and
     /// Linear icons open.
     pub(crate) fn show_source(

@@ -57,6 +57,8 @@ impl Backend for Feed {
             cols: 2,
             revision: "r1".into(),
             rows: 1,
+            scroll_max: 0,
+            scroll_offset: 0,
         }))
     }
 
@@ -221,4 +223,102 @@ fn a_feed_whose_phone_left_ends_without_waiting_for_a_write_to_fail() {
     });
     assert!(ended.is_ok());
     assert_eq!(checks, 3);
+}
+
+#[test]
+fn health_stream_emits_once_when_unchanged_and_omits_when_off() {
+    use crate::remote::health::Health;
+    use crate::system_load::Sample;
+
+    let api = Api::new(
+        Settings::default(),
+        Arc::new(Store::open(None)),
+        Arc::new(Feed::default()),
+    )
+    .with_health(Health::new(|| {
+        Ok(Sample {
+            cpu: Some(42.0),
+            ..Sample::default()
+        })
+    }));
+    let timing = Timing {
+        tick: Duration::ZERO,
+        slow_every: Duration::ZERO,
+        beat_every: Duration::ZERO,
+        lifetime: Duration::from_secs(60),
+    };
+
+    let mut without = Sink {
+        bytes: Vec::new(),
+        stop_after: 6,
+    };
+    let _ = stream::run_with(
+        &api,
+        "Phone",
+        Terminal::Off,
+        false,
+        timing,
+        &mut without,
+        &mut || true,
+    );
+    assert!(!without.text().contains("event: health\n"));
+
+    let mut with_health = Sink {
+        bytes: Vec::new(),
+        stop_after: 8,
+    };
+    let _ = stream::run_with(
+        &api,
+        "Phone",
+        Terminal::Off,
+        true,
+        timing,
+        &mut with_health,
+        &mut || true,
+    );
+    let text = with_health.text();
+    assert_eq!(text.matches("event: health\n").count(), 1);
+    assert!(text.contains("\"cpu\":42.0"));
+}
+
+#[test]
+fn loop_wait_calms_idle_feeds_without_slowing_terminal_or_scrolling() {
+    let now = std::time::Instant::now();
+    let timing = Timing::LIVE;
+    assert_eq!(
+        stream::loop_wait(&Terminal::On { pane_only: false }, timing, None, now),
+        timing.tick
+    );
+    assert_eq!(
+        stream::loop_wait(
+            &Terminal::On { pane_only: false },
+            timing,
+            Some(now - Duration::from_millis(100)),
+            now
+        ),
+        Duration::from_millis(16)
+    );
+    assert_eq!(
+        stream::loop_wait(&Terminal::Off, timing, None, now),
+        Duration::from_millis(500)
+    );
+    let refused = Response {
+        body: br#"{"error":"terminal_disabled"}"#.to_vec(),
+        headers: Vec::new(),
+        status: 403,
+    };
+    assert_eq!(
+        stream::loop_wait(&Terminal::Refused(refused), timing, None, now),
+        Duration::from_millis(500)
+    );
+    let zero_timing = Timing {
+        tick: Duration::ZERO,
+        slow_every: Duration::ZERO,
+        beat_every: Duration::ZERO,
+        lifetime: Duration::from_secs(60),
+    };
+    assert_eq!(
+        stream::loop_wait(&Terminal::Off, zero_timing, None, now),
+        Duration::ZERO
+    );
 }

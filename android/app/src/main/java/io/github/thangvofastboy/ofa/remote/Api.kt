@@ -19,6 +19,7 @@ import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.Inet6Address
 import java.net.InetAddress
+import java.net.SocketTimeoutException
 import java.net.URI
 import java.text.Normalizer
 
@@ -37,13 +38,15 @@ sealed interface Live {
     data class Queue(val items: List<Proposal>) : Live
     data class AgentList(val agents: Agents) : Live
     data class Terminal(val screen: Screen) : Live
+    data class HealthUpdate(val health: Health) : Live
+    data class Notifications(val seq: Long, val items: List<RemoteNotice>) : Live
     /** The terminal is off, or its secret is wrong; `error` says which. */
     data class TerminalRefused(val error: ApiError) : Live
     /** OFA did not answer for something it sends; the last values still hold. */
     data object Unavailable : Live
 }
 
-/** The commands OFA lets a phone run on the computer's window. */
+/** Safe, non-destructive commands OFA lets a phone run on the computer's window. */
 enum class Desk(val wire: String) {
     Workspace("workspace"),
     Tab("tab"),
@@ -51,6 +54,66 @@ enum class Desk(val wire: String) {
     SplitDown("split_down"),
     NextTab("next_tab"),
     PreviousTab("previous_tab"),
+    MoveTabNext("move_tab_next"),
+    MoveTabPrevious("move_tab_previous"),
+    ReopenClosedTab("reopen_closed_tab"),
+    FocusLeft("focus_left"),
+    FocusRight("focus_right"),
+    FocusUp("focus_up"),
+    FocusDown("focus_down"),
+    NextPane("next_pane"),
+    PreviousPane("previous_pane"),
+    LastPane("last_pane"),
+    Zoom("zoom"),
+    ClearPane("clear_pane"),
+    SwapLeft("swap_left"),
+    SwapRight("swap_right"),
+    SwapUp("swap_up"),
+    SwapDown("swap_down"),
+    ResizeLeft("resize_left"),
+    ResizeRight("resize_right"),
+    ResizeUp("resize_up"),
+    ResizeDown("resize_down"),
+    Back("back"),
+    Forward("forward"),
+    PreviousWorkspace("previous_workspace"),
+    NextWorkspace("next_workspace"),
+    PreviousAgent("previous_agent"),
+    NextAgent("next_agent"),
+    ToggleSidebar("toggle_sidebar"),
+    ToggleStatusBar("toggle_status_bar"),
+    ToggleZenMode("toggle_zen_mode"),
+    ToggleIdeMode("toggle_ide_mode"),
+    ToggleExplorer("toggle_explorer"),
+    ToggleInterface("toggle_interface"),
+    ToggleFullScreen("toggle_full_screen"),
+    IncreaseFontSize("increase_font_size"),
+    DecreaseFontSize("decrease_font_size"),
+    ResetFontSize("reset_font_size"),
+    Find("find"),
+    Palette("palette"),
+    Settings("settings"),
+    Themes("themes"),
+    Sessions("sessions"),
+    DevicesOverview("devices_overview"),
+    AppProcesses("app_processes"),
+    Logs("logs"),
+    NewBrowserTab("new_browser_tab"),
+    OpenOrchestrator("open_orchestrator"),
+    WorktreeNotes("worktree_notes"),
+    CycleWindows("cycle_windows"),
+    FindInFiles("find_in_files"),
+    GoToFile("go_to_file"),
+    GoToSymbol("go_to_symbol"),
+    Keybinds("keybindings"),
+    NewWindow("new_window"),
+    NewWorktree("new_worktree"),
+    OpenWorktree("open_worktree"),
+    ResumePalette("resume_palette"),
+    SplitEditor("split_editor"),
+    WorkspacePicker("workspace_picker"),
+    Reconnect("reconnect"),
+    ReloadConfig("reload_config"),
 }
 
 /** Why the computer did not click where the phone tapped. */
@@ -129,10 +192,12 @@ internal class LineReader(private val source: java.io.Reader, private val max: I
         }
     }
 }
-private const val CONNECT_MS = 5_000
-private const val READ_MS = 10_000
+private const val CONNECT_MS = 8_000
+private const val READ_MS = 15_000
 // A picture of a few megabytes over a slow link.
 private const val UPLOAD_MS = 60_000
+// The computer reads GitHub for a check's log or a merge: up to two 20 s requests.
+private const val GITHUB_MS = 50_000
 /** The largest file the computer takes from the phone. */
 const val MAX_UPLOAD = 8 * 1024 * 1024
 private const val MAX_FILE_NAME = 120
@@ -146,8 +211,13 @@ private const val PERMIT_TTL_NS = 60_000_000_000L
  * a finished call leaves its connection to the pool, and only a failed one is
  * closed. The live feed (`/api/stream`) is one long reply in server-sent events.
  */
-class Api(private val origin: String, private val token: String?) {
+class Api(val origin: String, private val token: String?) {
     private val host = URI(origin).host.removePrefix("[").removeSuffix("]")
+
+    /** Round-trip time of the last successful HTTP request in milliseconds, measured monotonically. */
+    @Volatile
+    var lastRttMs: Long? = null
+        private set
 
     // Android caches a lookup for about two seconds and the feed asks often, so
     // a passed check is reused instead of resolving on every request. The
@@ -174,6 +244,114 @@ class Api(private val origin: String, private val token: String?) {
         post("/api/cleanup/ask", JSONObject())
     }
 
+    /** The computer's clean up view, parsed off the main thread. Never opens or scans; a 404 means an OFA without it. */
+    suspend fun cleanup(secret: String? = null): CleanupView =
+        get("/api/cleanup", secretHeader(secret)).let { withContext(Dispatchers.Default) { it.toCleanupView() } }
+
+    /** Opens the computer's drawer, which scans; a 429 means it was just asked, so the caller goes on to [cleanup]. */
+    suspend fun cleanupOpen(secret: String? = null) {
+        post("/api/cleanup/open", JSONObject(), secretHeader(secret))
+    }
+
+    /** Asks the computer to remove the lines `ids` of `scan` after its countdown; a 409 `changed` means list again. */
+    suspend fun cleanupRemove(scan: CleanupScan, ids: Collection<Long>, secret: String? = null): CleanupStarted =
+        post("/api/cleanup/remove", cleanupRemoveBody(scan, ids), secretHeader(secret)).toCleanupStarted()
+
+    /** Cancels a removal still counting down; a 409 `nothing_pending` means it already went ahead. */
+    suspend fun cleanupCancel(scan: CleanupScan, secret: String? = null) {
+        post("/api/cleanup/cancel", cleanupScanBody(scan), secretHeader(secret))
+    }
+
+    /** Asks AI (or safe desktop rules) to pick phone-eligible cleanup items; 404 means older desktop OFA. */
+    suspend fun cleanupAiPick(secret: String? = null): CleanupAiPick =
+        post("/api/cleanup/ai-pick", JSONObject(), secretHeader(secret)).toCleanupAiPick()
+
+    suspend fun caffeine(): CaffeineMode = get("/api/caffeine").toCaffeineMode()
+
+    suspend fun setCaffeine(mode: CaffeineMode, secret: String? = null): CaffeineMode =
+        post("/api/caffeine", JSONObject().put("mode", mode.wire), secretHeader(secret)).toCaffeineMode()
+
+    suspend fun claudeActivity(pane: String? = null, secret: String? = null): ClaudeActivity {
+        val raw = if (pane == null) {
+            get("/api/claude/activity", secretHeader(secret))
+        } else {
+            post("/api/claude/activity", JSONObject().put("pane", pane), secretHeader(secret))
+        }
+        return withContext(Dispatchers.Default) { raw.toClaudeActivity() }
+    }
+
+    suspend fun cost(refresh: Boolean = false): CostSummary {
+        val raw = if (refresh) {
+            post("/api/cost/refresh", JSONObject())
+        } else {
+            get("/api/cost")
+        }
+        return raw.toCostSummary()
+    }
+
+    suspend fun checkpoints(secret: String? = null): CheckpointList =
+        get("/api/checkpoints", secretHeader(secret)).let { withContext(Dispatchers.Default) { it.toCheckpointList() } }
+
+    suspend fun createCheckpoint(label: String, secret: String? = null): String? =
+        post("/api/checkpoints", JSONObject().put("label", label), secretHeader(secret)).text("id")
+
+    suspend fun checkpointDiff(from: String, secret: String? = null): CheckpointDiff =
+        post("/api/checkpoints/diff", JSONObject().put("from", from), secretHeader(secret))
+            .let { withContext(Dispatchers.Default) { it.toCheckpointDiff() } }
+
+    suspend fun prStack(): List<PrStackItem> =
+        get("/api/pr/stack").let { withContext(Dispatchers.Default) { it.toPrStack() } }
+
+    suspend fun notebook(secret: String? = null): List<NotebookItem> =
+        get("/api/notebook", secretHeader(secret)).let { withContext(Dispatchers.Default) { it.toNotebookList() } }
+
+    suspend fun createNotebookNote(kind: String, title: String, body: String, secret: String? = null): NotebookItem? =
+        post("/api/notebook", JSONObject().put("kind", kind).put("title", title).put("body", body), secretHeader(secret)).toNotebookNote()
+
+    suspend fun toggleNotebookNote(id: String, field: String, secret: String? = null): NotebookItem? =
+        post("/api/notebook/toggle", JSONObject().put("id", id).put("field", field), secretHeader(secret)).toNotebookNote()
+
+    suspend fun deleteNotebookNote(id: String, secret: String? = null) {
+        post("/api/notebook/delete", JSONObject().put("id", id), secretHeader(secret))
+    }
+
+    suspend fun lessons(secret: String? = null): LessonsList =
+        get("/api/lessons", secretHeader(secret)).let { withContext(Dispatchers.Default) { it.toLessonsList() } }
+
+    suspend fun addLesson(text: String, kind: String, secret: String? = null): LessonsList =
+        post("/api/lessons", JSONObject().put("text", text).put("kind", kind), secretHeader(secret)).toLessonsList()
+
+    suspend fun pinLesson(number: Int, pinned: Boolean, secret: String? = null): LessonsList =
+        post("/api/lessons", JSONObject().put("number", number).put("pinned", pinned), secretHeader(secret)).toLessonsList()
+
+    suspend fun securityAlerts(): SecurityOverview =
+        get("/api/security").let { withContext(Dispatchers.Default) { it.toSecurityOverview() } }
+
+    suspend fun qualityGates(): List<GateRunItem> =
+        get("/api/gates").let { withContext(Dispatchers.Default) { it.toGatesOverview() } }
+
+    suspend fun sendReviewFeedback(notes: List<DiffLineComment>, secret: String? = null) {
+        post("/api/review/feedback", reviewFeedbackBody(notes), secretHeader(secret))
+    }
+
+    suspend fun readClipboard(secret: String? = null): ClipboardPayload =
+        get("/api/clipboard", secretHeader(secret)).toClipboardPayload()
+
+    suspend fun writeClipboard(text: String, secret: String? = null) {
+        post("/api/clipboard", JSONObject().put("text", text), secretHeader(secret))
+    }
+
+    suspend fun pcAppState(): PcAppState =
+        get("/api/app/state").toPcAppState()
+
+    suspend fun setPcTheme(theme: String, secret: String? = null) {
+        post("/api/app/theme", JSONObject().put("theme", theme), secretHeader(secret))
+    }
+
+    suspend fun ringPcBell(secret: String? = null) {
+        post("/api/app/bell", JSONObject(), secretHeader(secret))
+    }
+
     /** The one-shot calls, for an OFA that predates the live feed. */
     // Parsed off the main thread: the bubble and the old polling ask often.
     suspend fun overview(): Overview = get("/api/overview").let { withContext(Dispatchers.Default) { it.toOverview() } }
@@ -184,8 +362,26 @@ class Api(private val origin: String, private val token: String?) {
 
     /** The computer's CPU, memory and disk; a 404 means an OFA without the route. */
     suspend fun health(): Health = get("/api/health").toHealth()
+
+    /** Top processes on this computer; a 404 means an OFA without the route. */
+    suspend fun processes(): ProcessList = get("/api/processes").let { withContext(Dispatchers.Default) { it.toProcessList() } }
+
     /** The focused workspace's pull request; null when it has none. */
     suspend fun pullRequest(): PullRequestView? = get("/api/pr").toPullRequest()
+
+    /**
+     * The end of check `index`'s log, as listed by [pullRequest]; a 404 means it has none or the OFA lacks the route.
+     * Gated as the terminal is: a CI log can hold as much as a diff.
+     */
+    suspend fun pullRequestLog(index: Int, secret: String?): CheckLog =
+        get("/api/pr/log/$index", secretHeader(secret), readMs = GITHUB_MS).toCheckLog()
+
+    /**
+     * Merges the focused pull request at `head`, the commit the phone showed, by `method`.
+     * Sent once and never retried: a timeout leaves the outcome to be read from the next [pullRequest].
+     */
+    suspend fun mergePullRequest(head: String, method: String): MergeResult =
+        post("/api/pr/merge", JSONObject().put("head", head).put("method", method), readMs = GITHUB_MS).toMergeResult()
 
     /** The focused terminal, or `null` while it is still at `known`. */
     suspend fun screen(known: String?, paneOnly: Boolean, secret: String?): Screen? {
@@ -208,22 +404,37 @@ class Api(private val origin: String, private val token: String?) {
         post("/api/unpair", JSONObject())
     }
 
+    /** Stars or unstars `paneId`'s agent on the computer; a 404 means the pane is gone or the OFA lacks the route. */
+    suspend fun favorite(paneId: String, favorite: Boolean, hostId: String? = null) {
+        val body = JSONObject().put("pane_id", paneId).put("favorite", favorite)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/agents/favorite", body)
+    }
+
     /** Shows `paneId`'s agent in the terminal; the computer's focus moves with it. */
-    suspend fun focus(paneId: String, secret: String?) {
-        post("/api/terminal/focus", JSONObject().put("pane_id", paneId), secretHeader(secret))
+    suspend fun focus(paneId: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("pane_id", paneId)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/terminal/focus", body, secretHeader(secret))
     }
 
-    suspend fun focusWorkspace(id: String, secret: String?) {
-        post("/api/terminal/focus", JSONObject().put("workspace_id", id), secretHeader(secret))
+    suspend fun focusWorkspace(id: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("workspace_id", id)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/terminal/focus", body, secretHeader(secret))
     }
 
-    suspend fun focusTab(id: String, secret: String?) {
-        post("/api/terminal/focus", JSONObject().put("tab_id", id), secretHeader(secret))
+    suspend fun focusTab(id: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("tab_id", id)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/terminal/focus", body, secretHeader(secret))
     }
 
     /** Renames tab `tabId` on the computer; `name` is already [tabName]-checked. A 404 means an OFA without the route. */
-    suspend fun renameTab(tabId: String, name: String, secret: String?) {
-        post("/api/tabs/rename", JSONObject().put("tab_id", tabId).put("name", name), secretHeader(secret))
+    suspend fun renameTab(tabId: String, name: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("tab_id", tabId).put("name", name)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/tabs/rename", body, secretHeader(secret))
     }
 
     /** Opens a workspace, tab or split on the computer: one of `Desk`'s commands. */
@@ -231,14 +442,70 @@ class Api(private val origin: String, private val token: String?) {
         post("/api/command", JSONObject().put("command", desk.wire), secretHeader(secret))
     }
 
+    /** Opens a new tab in the focused workspace and focuses it, optionally named `name`. */
+    suspend fun createTab(name: String?, secret: String?) {
+        post("/api/command", createTabBody(name), secretHeader(secret))
+    }
+
+    /** Closes `tabId` on the computer (or specified remote `hostId`). */
+    suspend fun closeTab(tabId: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("tab_id", tabId)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/tabs/close", body, secretHeader(secret))
+    }
+
+    /** Opens a new tab in the same workspace and directory as `tabId`. */
+    suspend fun duplicateTab(tabId: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("tab_id", tabId)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/tabs/duplicate", body, secretHeader(secret))
+    }
+
+    /** Closes `paneId` on the computer (or specified remote `hostId`). */
+    suspend fun closeAgent(paneId: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("pane_id", paneId)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/agents/close", body, secretHeader(secret))
+    }
+
+    /** Opens a new tab in the same workspace and directory as `paneId`. */
+    suspend fun duplicateAgent(paneId: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("pane_id", paneId)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/agents/duplicate", body, secretHeader(secret))
+    }
+
+    /** Opens `url` (or a blank browser tab when null) on the PC app; returns true if embedded tab. */
+    suspend fun openPcBrowserTab(url: String?, secret: String?): Boolean {
+        val body = JSONObject()
+        if (!url.isNullOrBlank()) body.put("url", url.trim())
+        return post("/api/app/browser/open", body, secretHeader(secret)).optBoolean("embedded", false)
+    }
+
+    /** Brings the active OFA desktop window to the foreground. */
+    suspend fun focusPcWindow(secret: String?) {
+        post("/api/app/focus", JSONObject(), secretHeader(secret))
+    }
+
     /** Types into `paneId` without moving the computer's focus. */
-    suspend fun typeInto(paneId: String, input: Input, secret: String?) {
-        post("/api/terminal/input", inputBody(input).put("pane_id", paneId), secretHeader(secret))
+    suspend fun typeInto(paneId: String, input: Input, secret: String?, hostId: String? = null) {
+        val body = inputBody(input).put("pane_id", paneId)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/terminal/input", body, secretHeader(secret))
     }
 
     /** Scrolls the focused pane: up into its history when `lines` is positive. */
     suspend fun scroll(lines: Int, secret: String?) {
         post("/api/terminal/scroll", JSONObject().put("lines", lines), secretHeader(secret))
+    }
+
+    /** Reads buffered scrollback lines above the desktop viewport for smooth mobile scrolling. */
+    suspend fun terminalScrollback(lines: Int = 250, beforeRow: Int? = null, secret: String? = null): ScrollbackChunk {
+        val body = JSONObject().put("lines", lines.coerceIn(1, 400))
+        if (beforeRow != null) body.put("before_row", beforeRow)
+        return post("/api/terminal/scrollback", body, secretHeader(secret)).let {
+            withContext(Dispatchers.Default) { it.toScrollbackChunk() }
+        }
     }
 
     /**
@@ -310,8 +577,47 @@ class Api(private val origin: String, private val token: String?) {
         }
     }
 
+    /** Structured chat transcript of `paneId`, or [ChatResult.Unavailable] when none exists. */
+    suspend fun agentChat(paneId: String, knownRev: String?, secret: String?): ChatResult {
+        val path = replyPath(paneId)?.replace("/last-reply", "/chat") ?: return ChatResult.Unavailable
+        val headers = buildMap {
+            knownRev?.let { put("X-OFA-Chat-Rev", it) }
+            putAll(secretHeader(secret))
+        }
+        return try {
+            val body = get(path, headers)
+            if (body.optBoolean("unchanged")) ChatResult.Unchanged
+            else ChatResult.Updated(withContext(Dispatchers.Default) { body.toChatFeed() })
+        } catch (error: ApiError) {
+            if (error.status == 404) ChatResult.Unavailable else throw error
+        }
+    }
+
+    /**
+     * The menu the agent in `paneId` waits on, read from the computer's screen; null when it
+     * shows none. Only the focused pane is read: another answers 409. A 404 `not_found` means
+     * an OFA without the route, which keeps the number chips.
+     */
+    suspend fun question(paneId: String, secret: String?): AgentQuestion? {
+        val path = questionPath(paneId) ?: return null
+        return get(path, secretHeader(secret)).toQuestion()
+    }
+
+    /** Takes `choice` of `question`; 409 when the computer's screen no longer shows that question. */
+    suspend fun answer(paneId: String, question: AgentQuestion, choice: QuestionChoice, text: String?, secret: String?) {
+        val path = questionPath(paneId) ?: return
+        post(path, answerBody(question, choice, text), secretHeader(secret))
+    }
+
     /** This machine's listening ports, and which the phone has opened. */
     suspend fun ports(secret: String?): Ports = get("/api/ports", secretHeader(secret)).toPorts()
+
+    /** Recent PC & agent notifications; empty when running against an older OFA build. */
+    suspend fun notifications(): Pair<Long, List<RemoteNotice>> = try {
+        get("/api/notifications").toNotifications()
+    } catch (error: ApiError) {
+        if (error.status == 404) 0L to emptyList() else throw error
+    }
 
     /** The focused workspace's uncommitted changes, with their diff, parsed off the main thread. */
     suspend fun changes(secret: String?): Changes = withContext(Dispatchers.IO) {
@@ -348,10 +654,11 @@ class Api(private val origin: String, private val token: String?) {
      * OFA ends the feed after a few minutes, so the flow then completes and the
      * caller reconnects. A refused token throws [ApiError] with status 401.
      */
-    fun live(terminal: Boolean, paneOnly: Boolean, secret: String?): Flow<Live> = flow {
+    fun live(terminal: Boolean, paneOnly: Boolean, secret: String?, health: Boolean = false): Flow<Live> = flow {
         val headers = buildMap {
             if (terminal) put("X-OFA-Terminal", "1")
             if (paneOnly) put("X-OFA-Pane", "focused")
+            if (health) put("X-OFA-Health", "1")
             secret?.let { put("X-OFA-Terminal-Secret", it) }
         }
         refuseUnusableToken()
@@ -420,10 +727,11 @@ class Api(private val origin: String, private val token: String?) {
         }
     }
 
-    private suspend fun get(path: String, headers: Map<String, String> = emptyMap()) = request(path, null, headers)
+    private suspend fun get(path: String, headers: Map<String, String> = emptyMap(), readMs: Int = READ_MS) =
+        request(path, null, headers, readMs)
 
-    private suspend fun post(path: String, body: JSONObject, headers: Map<String, String> = emptyMap()) =
-        request(path, body, headers)
+    private suspend fun post(path: String, body: JSONObject, headers: Map<String, String> = emptyMap(), readMs: Int = READ_MS) =
+        request(path, body, headers, readMs)
 
     /**
      * A token [Store] could not open is refused here, without a request: a real refusal counts
@@ -495,30 +803,31 @@ class Api(private val origin: String, private val token: String?) {
     }
 
     /**
-     * OFA closes a kept-alive connection after ten idle seconds; Android's pool
+     * OFA closes a kept-alive connection after idle seconds; Android's pool
      * may still hand that socket out, and the call then fails before OFA ever
-     * reads it. A read is retried once on a fresh connection. A write never
-     * reuses one (`Connection: close`), so it is sent once and never twice.
+     * reads it. A read is retried once on a fresh connection. A write (`POST`)
+     * is retried once only when [NotSent] proves zero bytes left the phone.
      */
-    private suspend fun request(path: String, body: JSONObject?, headers: Map<String, String>): JSONObject =
+    private suspend fun request(path: String, body: JSONObject?, headers: Map<String, String>, readMs: Int = READ_MS): JSONObject =
         withContext(Dispatchers.IO) {
-            // A write never reuses a socket, so its failure is the address's.
-            // A read's first failure is usually a pooled socket OFA closed
-            // while idle, which says nothing about the address; its retry's is.
             try {
-                once(path, body, headers, blames = body != null)
+                once(path, body, headers, blames = body != null, readMs)
             } catch (stale: IOException) {
-                if (body != null) throw stale
-                once(path, null, headers, blames = true)
+                val retryableWrite = body != null && stale is NotSent
+                val retryableRead = body == null && retriesRead(stale, readMs)
+                if (!retryableWrite && !retryableRead) throw stale
+                once(path, body, headers, blames = true, readMs)
             }
         }
 
     /** One request; an I/O failure marks the address unreachable when `blames`. */
-    private fun once(path: String, body: JSONObject?, headers: Map<String, String>, blames: Boolean): JSONObject {
+    private fun once(path: String, body: JSONObject?, headers: Map<String, String>, blames: Boolean, readMs: Int): JSONObject {
             // A lookup that fails sends nothing: a write may then be queued (Outbox).
             refuseUnusableToken()
             val address = beforeSend { checkPermitted() }
+            val startedNs = System.nanoTime()
             val connection = open(path, address, headers)
+            connection.readTimeout = readMs
             try {
                 if (body != null) {
                     connection.setRequestProperty("Connection", "close")
@@ -534,6 +843,7 @@ class Api(private val origin: String, private val token: String?) {
                 if (status !in 200..299) throw failure(connection, status)
                 // Read to the end and close: the connection then returns to the pool.
                 val text = connection.inputStream.use(::readBounded)
+                lastRttMs = ((System.nanoTime() - startedNs) / 1_000_000L).coerceAtLeast(1L)
                 // An empty reply, or a JSON null, is an empty object; anything else must parse, or
                 // a caller would fail later on a missing field with no hint why.
                 if (text.isBlank() || text.trim() == "null") return JSONObject()
@@ -554,12 +864,22 @@ class Api(private val origin: String, private val token: String?) {
     }
 }
 
-private fun decode(name: String, data: String): Live? = runCatching {
+/**
+ * Whether a read that failed with `failure` is sent once more. A pooled socket OFA closed while idle fails
+ * at once, and a silent one after the phone's network moved times out within [READ_MS]; a long read that
+ * timed out (a check's log) would only wait, and keep the computer reading GitHub, as long again.
+ */
+internal fun retriesRead(failure: IOException, readMs: Int): Boolean =
+    failure !is SocketTimeoutException || readMs <= READ_MS
+
+internal fun decode(name: String, data: String): Live? = runCatching {
     when (name) {
         "overview" -> Live.Summary(JSONObject(data).toOverview())
         "queue" -> Live.Queue(JSONObject(data).toProposals())
         "agents" -> Live.AgentList(JSONObject(data).toAgents())
         "screen" -> Live.Terminal(JSONObject(data).toScreen())
+        "health" -> Live.HealthUpdate(JSONObject(data).toHealth())
+        "notifications" -> JSONObject(data).toNotifications().let { (seq, items) -> Live.Notifications(seq, items) }
         "terminal-error" -> JSONObject(data).let {
             Live.TerminalRefused(ApiError(403, it.text("error"), it.text("message") ?: "terminal"))
         }
@@ -605,3 +925,9 @@ fun typing(text: String, enter: Boolean): List<Input> {
     if (enter) out += Input.Key("enter")
     return out
 }
+
+/** Body for `POST /api/command` creating a tab, with an optional name. */
+internal fun createTabBody(name: String?): JSONObject =
+    JSONObject().put("command", Desk.Tab.wire).apply {
+        if (name != null) put("name", name)
+    }

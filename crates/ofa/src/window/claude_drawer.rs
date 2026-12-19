@@ -1,8 +1,10 @@
 //! The Claude session drawer on the window's right: the focused pane's
-//! Claude Code session, its context use and estimated split, its MCP
-//! servers and the branch's pull request. Everything is read off the UI
-//! thread by a refresh task that runs only while the drawer is open and the
-//! app is in front; render draws only what `apply` prepared.
+//! Claude Code session, its context use and estimated split, its plan,
+//! sub-agents, shells and changed files, its MCP servers and the branch's
+//! pull request. Everything is read off the UI thread by a refresh task that
+//! runs only while the drawer is open and the app is in front; render draws
+//! only what `apply` prepared.
+mod activity;
 mod cached;
 mod read;
 mod render;
@@ -153,6 +155,7 @@ pub(crate) enum Applied {
 }
 
 pub(crate) struct ClaudeDrawer {
+    pub(crate) chat: Vec<crate::remote::chat::ChatEntry>,
     pub(crate) connectors: Vec<Connector>,
     pub(crate) context: Option<SessionContext>,
     pub(crate) environment: Environment,
@@ -176,6 +179,7 @@ pub(crate) struct ClaudeDrawer {
 impl ClaudeDrawer {
     fn new(session: Shown) -> Self {
         Self {
+            chat: Vec::new(),
             connectors: Vec::new(),
             context: None,
             environment: Environment::default(),
@@ -199,6 +203,7 @@ impl ClaudeDrawer {
         }
         match read.found {
             Found::Resolved(resolved) => {
+                self.chat = resolved.chat;
                 self.environment.repo = resolved
                     .repo
                     .as_deref()
@@ -221,7 +226,13 @@ impl ClaudeDrawer {
                     }
                 }
             }
-            Found::Tail { transcript, tail } => {
+            Found::Tail {
+                activity,
+                chat,
+                tail,
+                transcript,
+            } => {
+                self.chat = chat;
                 let Shown::Session(gathered) = &mut self.session else {
                     return Applied::Fresh;
                 };
@@ -230,6 +241,9 @@ impl ClaudeDrawer {
                 }
                 if let Some(tail) = tail {
                     gathered.tail = tail;
+                }
+                if let Some(activity) = activity {
+                    gathered.activity = activity;
                 }
             }
         }
@@ -284,6 +298,7 @@ impl ClaudeDrawer {
             Shown::None(NoSession::NoPane)
         };
         self.context = None;
+        self.chat.clear();
         self.connectors.clear();
         self.mcp = Mcp::Idle;
     }

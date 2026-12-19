@@ -11,6 +11,7 @@ use std::path::Path;
 
 pub(in crate::control::client) fn lessons(command: LessonsCommand) -> crate::Result<Output> {
     let (LessonsCommand::Add { repo, .. }
+    | LessonsCommand::Edit { repo, .. }
     | LessonsCommand::Forget { repo, .. }
     | LessonsCommand::List { repo }
     | LessonsCommand::Search { repo, .. }) = &command;
@@ -19,22 +20,27 @@ pub(in crate::control::client) fn lessons(command: LessonsCommand) -> crate::Res
         None => std::env::current_dir()?,
     };
     let id = repository_id(&folder)?;
-    let mut found = lessons::load(id);
-    match command {
-        LessonsCommand::List { .. } => {}
-        LessonsCommand::Search { query, .. } => return describe(&found, Some(&query)),
-        LessonsCommand::Add { text, .. } => {
-            found.add(&text)?;
-            lessons::save(id, &found)?;
-        }
-        LessonsCommand::Forget { which, .. } => {
+    let found = match command {
+        LessonsCommand::List { .. } => lessons::read(id)?,
+        LessonsCommand::Search { query, .. } => return describe(&lessons::read(id)?, Some(&query)),
+        LessonsCommand::Add { kind, text, .. } => lessons::modify(id, |found| {
+            found.add(&text, kind)?;
+            Ok(())
+        })?,
+        LessonsCommand::Edit { number, text, .. } => lessons::modify(id, |found| {
+            found.edit(number, &text)?;
+            Ok(())
+        })?,
+        LessonsCommand::Forget { which, .. } => lessons::modify(id, |found| {
             match which {
                 LessonPick::All => found.clear(),
-                LessonPick::Number(number) => drop(found.forget(number)?),
+                LessonPick::Number(number) => {
+                    found.forget(number)?;
+                }
             }
-            lessons::save(id, &found)?;
-        }
-    }
+            Ok(())
+        })?,
+    };
     describe(&found, None)
 }
 
@@ -61,7 +67,11 @@ fn describe(found: &Lessons, query: Option<&str>) -> crate::Result<Output> {
     } else {
         rows.iter()
             .map(|(number, lesson)| {
-                format!("{number:>3}  {:>2}%  {}", lesson.confidence, lesson.text)
+                let pin = if lesson.pinned { "pinned  " } else { "" };
+                format!(
+                    "{number:>3}  {:>2}%  {:<10}  {pin}{}",
+                    lesson.confidence, lesson.kind, lesson.text
+                )
             })
             .collect::<Vec<_>>()
             .join("\n")
@@ -69,7 +79,7 @@ fn describe(found: &Lessons, query: Option<&str>) -> crate::Result<Output> {
     let data: Vec<_> = rows
         .iter()
         .map(|(number, lesson)| {
-            json!({ "number": number, "text": lesson.text, "confidence": lesson.confidence, "seen": lesson.seen })
+            json!({ "number": number, "text": lesson.text, "kind": lesson.kind, "pinned": lesson.pinned, "confidence": lesson.confidence, "seen": lesson.seen })
         })
         .collect();
     Output::data(text, &data)

@@ -22,6 +22,7 @@ fn scanned() -> Scanned {
         .push(cache("/w/app", "target", CacheSize::Exact(4096)));
     Scanned {
         open: vec![PathBuf::from("/w/app/src")],
+        polkit_installed: false,
         report,
     }
 }
@@ -179,7 +180,7 @@ fn closing_the_drawer_cancels_the_scan(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_scrim_closes_the_drawer_and_stops_the_scan(cx: &mut TestAppContext) {
+fn clicking_outside_keeps_the_drawer_open_until_close_stops_the_scan(cx: &mut TestAppContext) {
     static SLOT: Slot = Slot::new();
     let (view, cx) = drawer_window(cx);
     let (seen, observed) = mpsc::channel::<bool>();
@@ -200,11 +201,18 @@ fn the_scrim_closes_the_drawer_and_stops_the_scan(cx: &mut TestAppContext) {
             );
         })
     });
+    std::thread::sleep(SLIDE + Duration::from_millis(60));
     draw(cx);
     let Some(scrim) = cx.debug_bounds("cleanup-drawer-scrim") else {
         panic!("no scrim");
     };
     cx.simulate_click(scrim.origin + point(px(4.), px(4.)), Modifiers::default());
+    cx.update(|_, cx| assert!(view.read(cx).cleanup_drawer.is_some()));
+
+    let Some(close) = cx.debug_bounds("cleanup-drawer-close") else {
+        panic!("no close");
+    };
+    cx.simulate_click(close.center(), Modifiers::default());
     assert!(observed.recv_timeout(Duration::from_secs(10)).unwrap());
     cx.update(|_, cx| assert!(view.read(cx).cleanup_drawer.is_none()));
 }

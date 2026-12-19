@@ -122,3 +122,27 @@ fn the_theme_button_names_the_theme_in_use(cx: &mut TestAppContext) {
     });
     assert_eq!(label, "Theme: Graphite");
 }
+
+/// A long claude-swap profile name is cut to its width with an ellipsis, so
+/// the model and context after it keep their room.
+#[gpui::test]
+fn a_long_claude_profile_name_is_cut_to_its_width(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let profiles = crate::claude_swap::profiles_dir(home.path());
+    std::fs::create_dir_all(&profiles).unwrap();
+    let name = "work-account-with-a-very-long-profile-name-indeed";
+    std::fs::write(profiles.join(".current"), name).unwrap();
+    std::fs::write(profiles.join(format!("{name}.json")), "{}").unwrap();
+    let (view, cx) = cx.add_window_view(fixture_window);
+    view.update(cx, |view, cx| {
+        view.claude = crate::claude_status::read(home.path());
+        cx.notify();
+    });
+    cx.simulate_resize(size(px(1400.), px(600.)));
+    assert!(status_bar(cx).is_some());
+    let profile = cx.debug_bounds("status-claude-profile").unwrap();
+    assert!(
+        profile.size.width <= px(super::status_bar::PROFILE_WIDTH),
+        "{profile:?}"
+    );
+}

@@ -205,6 +205,8 @@ pub(crate) struct Snapshot {
     pub(crate) claude_available: Option<bool>,
     /// The repository's branches named for items, as each sync read them.
     pub(crate) branches: Arc<Vec<String>>,
+    /// Linear workspace teams accessible with the configured API key.
+    pub(crate) linear_teams: Arc<Vec<linear::TeamSummary>>,
 }
 
 pub(crate) struct Service {
@@ -534,7 +536,8 @@ impl Worker {
         };
         let store = Store::open(&path)?;
         self.snapshot.access = Some(store.access());
-        self.snapshot.sources = sources(&info, self.linear_team(&info).as_deref())
+        let teams = self.linear_teams(&info);
+        self.snapshot.sources = sources_for_teams(&info, &teams)
             .into_iter()
             .map(|(key, supported)| SourceStatus {
                 key,
@@ -611,7 +614,50 @@ impl Worker {
         {
             self.snapshot.branches = Arc::new(branches);
         }
-        let tracked = sources(&info, self.linear_team(&info).as_deref());
+        if !matches!(self.linear_key, Some(Some(_))) {
+            self.linear_key = Some(linear::current_key(|| {
+                crate::linear_key::load().ok().flatten()
+            }));
+        }
+        if let Some(key) = self.linear_key.as_ref().and_then(Option::as_ref)
+            && self.snapshot.linear_teams.is_empty()
+            && let Ok(listed) = linear::list_teams(Some(key))
+        {
+            self.snapshot.linear_teams = Arc::new(listed);
+            self.publish();
+        }
+        let teams = self.linear_teams(&info);
+        let tracked = sources_for_teams(&info, &teams);
+        self.snapshot.sources.retain(|status| {
+            status.key.provider != Provider::Linear
+                || tracked.iter().any(|(key, _)| key == &status.key)
+        });
+        for (key, supported) in &tracked {
+            if !self
+                .snapshot
+                .sources
+                .iter()
+                .any(|status| status.key == *key)
+            {
+                self.snapshot.sources.push(SourceStatus {
+                    key: key.clone(),
+                    state: if *supported {
+                        SyncState::Syncing
+                    } else {
+                        SyncState::Unsupported
+                    },
+                });
+            }
+        }
+        // Drop stale uncached Linear teams removed from selection and republish immediately.
+        let before_uncached = self.uncached.len();
+        self.uncached.retain(|key, _| {
+            key.provider != Provider::Linear || tracked.iter().any(|(k, _)| k == key)
+        });
+        if self.uncached.len() != before_uncached {
+            let _ = self.reload();
+            self.publish();
+        }
         for (key, supported) in tracked {
             if self.cancelled() {
                 return;
@@ -751,6 +797,17 @@ impl Worker {
         self.tracker_rule(info)?.linear_team
     }
 
+    /// All Linear team keys to sync: `[linear] teams` plus any repository rule team.
+    fn linear_teams(&self, info: &RepoInfo) -> Vec<String> {
+        let mut teams = linear::filter::current().teams;
+        if let Some(rule_team) = self.linear_team(info)
+            && !teams.iter().any(|team| team == &rule_team)
+        {
+            teams.push(rule_team);
+        }
+        teams
+    }
+
     fn tracker_rule(&self, info: &RepoInfo) -> Option<crate::company::RepoRule> {
         if self.request.tracker_rules.is_empty() {
             return None;
@@ -814,7 +871,7 @@ fn installed(host: Option<&Host>, cancelled: &AtomicBool) -> Result<Vec<AgentKin
 }
 
 /// The sources a repository has, and whether this build can read each.
-pub(super) fn sources(info: &RepoInfo, linear_team: Option<&str>) -> Vec<(SourceKey, bool)> {
+pub(super) fn sources_for_teams(info: &RepoInfo, teams: &[String]) -> Vec<(SourceKey, bool)> {
     let remote = info.remote.as_ref().map(|remote| {
         let supported = match remote.source.provider {
             Provider::Github => remote.source.host == "github.com",
@@ -822,15 +879,27 @@ pub(super) fn sources(info: &RepoInfo, linear_team: Option<&str>) -> Vec<(Source
         };
         (remote.source.clone(), supported)
     });
+    let mut seen: Vec<&str> = Vec::new();
     remote
         .into_iter()
-        .chain(linear_team.map(|team| {
+        .chain(teams.iter().filter_map(|team| {
+            let trimmed = team.trim();
+            if trimmed.is_empty() || seen.contains(&trimmed) {
+                return None;
+            }
+            seen.push(trimmed);
             let key = SourceKey {
                 provider: Provider::Linear,
                 host: "linear.app".to_owned(),
-                repository: team.to_owned(),
+                repository: trimmed.to_owned(),
             };
-            (key, true)
+            Some((key, true))
         }))
         .collect()
+}
+
+#[cfg(test)]
+pub(super) fn sources(info: &RepoInfo, linear_team: Option<&str>) -> Vec<(SourceKey, bool)> {
+    let list: Vec<String> = linear_team.into_iter().map(str::to_owned).collect();
+    sources_for_teams(info, &list)
 }

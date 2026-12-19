@@ -144,7 +144,13 @@ impl Store {
         private::prepare(path)?;
         let mut connection = Connection::open(path)?;
         connection.busy_timeout(BUSY_TIMEOUT)?;
+        connection.pragma_update(None, "synchronous", "NORMAL")?;
+        connection.pragma_update(None, "temp_store", "MEMORY")?;
+        connection.pragma_update(None, "cache_size", -8000)?;
         let access = migrate(&mut connection)?;
+        if access == Access::ReadWrite {
+            connection.pragma_update(None, "wal_autocheckpoint", 1000)?;
+        }
         Ok(Self { connection, access })
     }
 
@@ -176,7 +182,7 @@ impl Store {
     pub(crate) fn items(&self) -> Result<Vec<Item>> {
         let mut statement = self
             .connection
-            .prepare(&format!("SELECT {ITEM_COLUMNS} FROM issues"))?;
+            .prepare_cached(&format!("SELECT {ITEM_COLUMNS} FROM issues"))?;
         let rows = statement.query_map([], |row| Ok(item_from_row(row)))?;
         rows.filter_map(|row| match row {
             Ok(Err(Error::Provider(_))) => None,
@@ -201,12 +207,11 @@ impl Store {
     }
 
     pub(crate) fn checkpoint(&self, source: &SourceKey) -> Result<Option<Checkpoint>> {
-        self.connection
-            .query_row(
-                "SELECT checkpoint_json FROM source_checkpoints WHERE source = ?1",
-                [source.canonical()],
-                |row| row.get::<_, String>(0),
-            )
+        let mut statement = self
+            .connection
+            .prepare_cached("SELECT checkpoint_json FROM source_checkpoints WHERE source = ?1")?;
+        statement
+            .query_row([source.canonical()], |row| row.get::<_, String>(0))
             .optional()?
             .map(|json| decode("checkpoint_json", &json))
             .transpose()
@@ -225,22 +230,28 @@ impl Store {
         let transaction = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        transaction.execute("DELETE FROM issues WHERE source = ?1", [&key])?;
+        {
+            let mut delete_items =
+                transaction.prepare_cached("DELETE FROM issues WHERE source = ?1")?;
+            delete_items.execute([&key])?;
+        }
         for item in items {
             insert_item(&transaction, &key, item)?;
         }
-        transaction.execute(
-            "INSERT INTO source_checkpoints (source, checkpoint_json) VALUES (?1, ?2) \
-             ON CONFLICT(source) DO UPDATE SET checkpoint_json = excluded.checkpoint_json",
-            params![key, encode("checkpoint_json", checkpoint)?],
-        )?;
+        {
+            let mut save_checkpoint = transaction.prepare_cached(
+                "INSERT INTO source_checkpoints (source, checkpoint_json) VALUES (?1, ?2) \
+                 ON CONFLICT(source) DO UPDATE SET checkpoint_json = excluded.checkpoint_json",
+            )?;
+            save_checkpoint.execute(params![key, encode("checkpoint_json", checkpoint)?])?;
+        }
         transaction.commit()?;
         Ok(())
     }
 
     /// Every non-confidential run, of either owner.
     pub(crate) fn runs(&self) -> Result<Vec<Run>> {
-        let mut statement = self.connection.prepare(&format!(
+        let mut statement = self.connection.prepare_cached(&format!(
             "SELECT {RUN_COLUMNS} FROM runs ORDER BY started_at DESC, id"
         ))?;
         let rows = statement.query_map([], |row| Ok(run_from_row(row)))?;
@@ -248,7 +259,7 @@ impl Store {
     }
 
     pub(crate) fn sessions(&self) -> Result<Vec<HerdrSession>> {
-        let mut statement = self.connection.prepare(
+        let mut statement = self.connection.prepare_cached(
             "SELECT run_id, host, session, workspace_id, pane_id, agent_name, updated_at \
              FROM herdr_sessions",
         )?;
@@ -285,11 +296,11 @@ impl Store {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         refuse_foreign(&transaction, &run.id)?;
         if existing {
-            let found: bool = transaction.query_row(
-                "SELECT EXISTS(SELECT 1 FROM runs WHERE id = ?1)",
-                [&run.id],
-                |row| row.get(0),
-            )?;
+            let found: bool = {
+                let mut exists = transaction
+                    .prepare_cached("SELECT EXISTS(SELECT 1 FROM runs WHERE id = ?1)")?;
+                exists.query_row([&run.id], |row| row.get(0))?
+            };
             if !found {
                 return Err(Error::RunNotFound(run.id.clone()));
             }
@@ -299,16 +310,16 @@ impl Store {
             .as_ref()
             .map(|workspace| encode("workspace_json", workspace))
             .transpose()?;
-        transaction.execute(
-            &format!(
+        {
+            let mut save_run = transaction.prepare_cached(&format!(
                 "INSERT INTO runs ({RUN_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) \
                  ON CONFLICT(id) DO UPDATE SET issue_key = excluded.issue_key, \
                  workspace_json = excluded.workspace_json, agent = excluded.agent, \
                  model = excluded.model, state_json = excluded.state_json, \
                  message = excluded.message, session_id = excluded.session_id, \
                  started_at = excluded.started_at, updated_at = excluded.updated_at"
-            ),
-            params![
+            ))?;
+            save_run.execute(params![
                 run.id,
                 run.item_key,
                 workspace,
@@ -320,30 +331,32 @@ impl Store {
                 time(run.started_at),
                 time(run.updated_at),
                 run.owner.as_str(),
-            ],
-        )?;
+            ])?;
+        }
         match session {
             Some(session) => {
-                transaction.execute(
+                let mut save_session = transaction.prepare_cached(
                     "INSERT INTO herdr_sessions (run_id, host, session, workspace_id, pane_id, \
                      agent_name, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) \
                      ON CONFLICT(run_id) DO UPDATE SET host = excluded.host, \
                      session = excluded.session, workspace_id = excluded.workspace_id, \
                      pane_id = excluded.pane_id, agent_name = excluded.agent_name, \
                      updated_at = excluded.updated_at",
-                    params![
-                        run.id,
-                        session.host,
-                        session.session,
-                        session.workspace_id,
-                        session.pane_id,
-                        session.agent_name,
-                        time(session.updated_at),
-                    ],
                 )?;
+                save_session.execute(params![
+                    run.id,
+                    session.host,
+                    session.session,
+                    session.workspace_id,
+                    session.pane_id,
+                    session.agent_name,
+                    time(session.updated_at),
+                ])?;
             }
             None => {
-                transaction.execute("DELETE FROM herdr_sessions WHERE run_id = ?1", [&run.id])?;
+                let mut delete_session =
+                    transaction.prepare_cached("DELETE FROM herdr_sessions WHERE run_id = ?1")?;
+                delete_session.execute([&run.id])?;
             }
         }
         transaction.commit()?;
@@ -446,50 +459,51 @@ fn has_column(connection: &Connection, table: &str, column: &str) -> Result<bool
 
 fn insert_item(transaction: &Transaction<'_>, source: &str, item: &Item) -> Result<()> {
     let key = &item.key;
-    transaction.execute(
-        &format!(
-            "INSERT INTO issues (canonical_key, source, {ITEM_COLUMNS}) VALUES (?1, ?2, ?3, ?4, \
-             ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20) \
-             ON CONFLICT(canonical_key) DO UPDATE SET source = excluded.source, \
-             provider = excluded.provider, host = excluded.host, \
-             repository = excluded.repository, native_id = excluded.native_id, \
-             identifier = excluded.identifier, title = excluded.title, \
-             description = excluded.description, state = excluded.state, url = excluded.url, \
-             author = excluded.author, labels_json = excluded.labels_json, \
-             parent_id = excluded.parent_id, blocked_by_json = excluded.blocked_by_json, \
-             priority = excluded.priority, created_at = excluded.created_at, \
-             updated_at = excluded.updated_at, pull_request_json = excluded.pull_request_json, \
-             activity_json = excluded.activity_json"
-        ),
-        params![
-            key.canonical(),
-            source,
-            key.source.provider.as_str(),
-            key.source.host,
-            key.source.repository,
-            key.native_id,
-            item.identifier,
-            item.title,
-            item.description,
-            item.state,
-            item.url,
-            item.author,
-            encode("labels_json", &item.labels)?,
-            item.parent_id,
-            encode("blocked_by_json", &item.blocked_by)?,
-            item.priority,
-            item.created_at.map(time),
-            item.updated_at.map(time),
-            item.pull_request
-                .as_ref()
-                .map(|pr| encode("pull_request_json", pr))
-                .transpose()?,
-            item.activity
-                .as_ref()
-                .map(|activity| encode("activity_json", activity))
-                .transpose()?,
-        ],
+    let mut statement = transaction.prepare_cached(
+        "INSERT INTO issues (canonical_key, source, provider, host, repository, native_id, \
+         identifier, title, description, state, url, author, labels_json, parent_id, \
+         blocked_by_json, priority, created_at, updated_at, pull_request_json, activity_json) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, \
+         ?18, ?19, ?20) \
+         ON CONFLICT(canonical_key) DO UPDATE SET source = excluded.source, \
+         provider = excluded.provider, host = excluded.host, \
+         repository = excluded.repository, native_id = excluded.native_id, \
+         identifier = excluded.identifier, title = excluded.title, \
+         description = excluded.description, state = excluded.state, url = excluded.url, \
+         author = excluded.author, labels_json = excluded.labels_json, \
+         parent_id = excluded.parent_id, blocked_by_json = excluded.blocked_by_json, \
+         priority = excluded.priority, created_at = excluded.created_at, \
+         updated_at = excluded.updated_at, pull_request_json = excluded.pull_request_json, \
+         activity_json = excluded.activity_json",
     )?;
+    statement.execute(params![
+        key.canonical(),
+        source,
+        key.source.provider.as_str(),
+        key.source.host,
+        key.source.repository,
+        key.native_id,
+        item.identifier,
+        item.title,
+        item.description,
+        item.state,
+        item.url,
+        item.author,
+        encode("labels_json", &item.labels)?,
+        item.parent_id,
+        encode("blocked_by_json", &item.blocked_by)?,
+        item.priority,
+        item.created_at.map(time),
+        item.updated_at.map(time),
+        item.pull_request
+            .as_ref()
+            .map(|pr| encode("pull_request_json", pr))
+            .transpose()?,
+        item.activity
+            .as_ref()
+            .map(|activity| encode("activity_json", activity))
+            .transpose()?,
+    ])?;
     Ok(())
 }
 
@@ -518,6 +532,7 @@ fn item_from_row(row: &Row<'_>) -> Result<Item> {
         updated_at: optional_time(row, "updated_at")?,
         pull_request: optional_json::<PullRequest>(row, "pull_request_json")?,
         activity: optional_json::<Activity>(row, "activity_json")?,
+        linear: None,
     })
 }
 

@@ -38,4 +38,9 @@ fn app_tabs_stand_apart_where_terminal_tabs_touch(cx: &mut TestAppContext) {
     let (pill, after) = tab_and_next(Interface::App, cx);
     assert!(after.left() > pill.right(), "room between pills");
     assert!(pill.size.height < tab.size.height, "room above and below");
+    assert_eq!(
+        tab_and_next(Interface::Ide, cx),
+        (pill, after),
+        "IDE draws the app's tabs"
+    );
 }

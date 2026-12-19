@@ -21,9 +21,12 @@ use crate::HerdrWindow;
 use crate::browser::Location;
 #[cfg(unix)]
 pub(crate) use crate::cli::control::Placement;
+#[cfg(test)]
+pub(crate) use client::relay;
 pub(crate) use client::run;
 #[cfg(feature = "mockup")]
 pub(crate) use client::send_notes;
+pub(crate) use client::{Context, Output, code as error_code, dispatch, relay_as};
 #[cfg(unix)]
 use gpui::App;
 #[cfg(unix)]
@@ -31,6 +34,7 @@ use protocol::Caller;
 pub use protocol::ErrorCode;
 #[cfg(any(unix, feature = "mockup"))]
 pub(crate) use protocol::NotesTo;
+pub(crate) use protocol::relay::{MAX_CLIENT_NAME, Via};
 pub use protocol::{
     app::{FontSize, Size, Switch},
     events::{Cursor, EventKind},

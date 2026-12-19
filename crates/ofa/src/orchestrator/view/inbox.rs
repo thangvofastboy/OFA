@@ -26,11 +26,13 @@ impl OrchestratorView {
                 Tab::Skills
                     | Tab::Companies
                     | Tab::Notes
+                    | Tab::Lessons
                     | Tab::Files
                     | Tab::Databases
                     | Tab::Kubernetes
                     | Tab::ArgoCd
                     | Tab::Grafana
+                    | Tab::Security
             ))
         .then(|| self.render_preview_pane(window, cx));
         div()
@@ -41,6 +43,7 @@ impl OrchestratorView {
             .child(self.render_header(cx))
             .child(self.render_tabs(cx))
             .child(self.render_search_row(window, cx))
+            .children(self.render_linear_bar(cx))
             .children(self.render_banners(cx))
             .child(
                 div()
@@ -66,6 +69,7 @@ impl OrchestratorView {
                     .children(preview),
             )
             .when(self.sort_open, |el| el.child(self.render_sort_menu(cx)))
+            .children(self.render_linear_menu(cx))
             .into_any_element()
     }
 
@@ -201,10 +205,12 @@ impl OrchestratorView {
                 Tab::Board => Some(self.board.iter().map(Vec::len).sum()),
                 Tab::Skills => Some(self.skills.enabled_count()),
                 Tab::Companies => Some(crate::company::all(cx).len()),
+                Tab::Lessons => Some(self.lesson_panel.found.items().len()),
                 Tab::Files => Some(self.files.as_ref().map_or(0, |listing| listing.files.len())),
                 Tab::Kubernetes => Some(self.kubernetes_count()),
                 Tab::ArgoCd => Some(self.argocd.apps.len()),
                 Tab::Grafana => Some(self.grafana.alerts.len()),
+                Tab::Security => Some(self.security_count()),
                 Tab::Notes | Tab::Databases => None,
             }
         };
@@ -340,11 +346,13 @@ impl OrchestratorView {
             Tab::Skills
             | Tab::Companies
             | Tab::Notes
+            | Tab::Lessons
             | Tab::Files
             | Tab::Databases
             | Tab::Kubernetes
             | Tab::ArgoCd
-            | Tab::Grafana => {}
+            | Tab::Grafana
+            | Tab::Security => {}
             Tab::Board => {}
         }
         row.when(self.tab != Tab::Runs, |row| {

@@ -1,5 +1,5 @@
 //! Explicit actions on the focused branch's pull request: reading its review
-//! conversation, commenting, and merging.
+//! conversation, commenting, merging, and adding it to the merge queue.
 //!
 //! One worker thread owns every request, so the UI thread only queues work and
 //! reads the answer on a later tick. Reading the conversation is cancelled by
@@ -28,6 +28,7 @@ use std::{
     time::Duration,
 };
 
+pub(crate) mod queue;
 #[cfg(test)]
 mod tests;
 
@@ -149,6 +150,8 @@ impl Target {
 pub(crate) enum Action {
     Comment(String),
     Merge(MergeMethod),
+    /// Adding it to its base branch's merge queue, at the head seen.
+    Queue,
 }
 
 impl Action {
@@ -156,7 +159,8 @@ impl Action {
     pub(crate) fn intent(&self) -> Intent {
         match self {
             Self::Comment(_) => Intent::Comment,
-            Self::Merge(_) => Intent::Merge,
+            // Queueing merges it once the queue's checks pass.
+            Self::Merge(_) | Self::Queue => Intent::Merge,
         }
     }
 
@@ -164,6 +168,7 @@ impl Action {
         match self {
             Self::Comment(_) => tr("Posting comment..."),
             Self::Merge(_) => tr("Merging..."),
+            Self::Queue => tr("Adding to the merge queue..."),
         }
     }
 }
@@ -406,7 +411,7 @@ impl Actions {
             Action::Merge(method) if !allowed.contains(&method) => {
                 return Err(Error::PrMergeMethod);
             }
-            action @ Action::Merge(_) => action,
+            action @ (Action::Merge(_) | Action::Queue) => action,
         };
         // A queued read yields to the user's action; it can be reopened.
         if matches!(self.waiting, Some((_, Job::Conversation, _))) {
@@ -590,7 +595,40 @@ pub(super) fn perform(
             )?;
             merged(&response, target)
         }
+        Action::Queue => queue::enqueue(target, send),
     }
+}
+
+/// The phone's merge: its own confirm sheet stands in for the dialog, so it
+/// runs here at once, exactly once, after the same policy check and naming
+/// the same head. Also says whether GitHub merged it rather than queued it.
+/// Blocks: never call it on the UI thread.
+pub(crate) fn merge_now(
+    target: &Target,
+    method: MergeMethod,
+    allowed: &[MergeMethod],
+    gate: Gate,
+    token: &SecretString,
+) -> crate::Result<(Outcome, bool)> {
+    if !target.writable {
+        return Err(Error::PrActionTarget);
+    }
+    if !allowed.contains(&method) {
+        return Err(Error::PrMergeMethod);
+    }
+    let grant = gate.check(Intent::Merge)?;
+    let mut merged = false;
+    let outcome = perform(
+        target,
+        &grant,
+        Action::Merge(method),
+        |context, query, variables| {
+            let response = crate::github::mutation(context, token, query, variables, API_TIMEOUT)?;
+            merged = response["data"]["mergePullRequest"]["pullRequest"]["state"] == "MERGED";
+            Ok(response)
+        },
+    )?;
+    Ok((outcome, merged))
 }
 
 /// The comment exists once GitHub answered without errors, so an odd reply

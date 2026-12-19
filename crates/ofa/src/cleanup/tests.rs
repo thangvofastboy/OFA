@@ -6,6 +6,7 @@ use std::{
     process::Command,
 };
 
+mod ai_pick;
 mod bounds;
 mod caches;
 mod docker;
@@ -21,6 +22,7 @@ mod home_remove;
 mod overview;
 #[cfg(unix)]
 mod pathspec;
+mod polkit;
 mod progress;
 mod remove;
 mod remove_lists;

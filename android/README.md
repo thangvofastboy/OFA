@@ -31,8 +31,8 @@ và các giới hạn bảo mật xem `docs/remote.md`.
   (⋮ → Trang web), chọn đáp án khi agent hỏi, gợi ý ✨ từ ô nhập của agent, đổi
   model/effort/advisor, xem context của phiên Claude.
 - Thay đổi (⋮ → Thay đổi): các tệp agent đã sửa mà chưa commit, số dòng +/− và diff.
-  Tab Agent nhóm agent theo trạng thái: Cần bạn, Đang chạy, Xong, Rảnh. Tìm chữ trên
-  màn hình terminal (Thao tác → Tìm).
+  Tab Agent nhóm agent theo trạng thái: Cần bạn, Đang chạy, Xong, Rảnh. Trong terminal,
+  **Thao tác → Tìm** đếm kết quả trên màn hình và trong lịch sử đã tải của pane đang xem.
 - Văn bản đã lưu (🔖 cạnh ô nhập): lưu các câu hay gõ, chạm để chèn vào ô nhập,
   hoặc nút gửi để gửi ngay.
 - Ngôn ngữ (Cài đặt → Ngôn ngữ): Theo máy, Tiếng Việt hoặc English, đổi ngay không

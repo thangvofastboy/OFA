@@ -102,18 +102,90 @@ impl HerdrWindow {
         }
         let theme = &self.theme;
         let selected = self.menu.swap_selected.as_deref();
+        let current_name = self.menu.swap_current.as_deref();
+        let enabled_count = profiles.iter().filter(|p| !p.disabled).count();
+        let best_name = claude_swap::least_used(profiles, &[])
+            .map(|p| p.name.clone())
+            .filter(|name| Some(name.as_str()) != current_name);
+        let ordered = claude_swap::sort_for_display(profiles, current_name);
+
+        let header = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(8.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(
+                        ui.heading(tr("Profiles (claude-swap)"))
+                            .text_color(rgb(theme.ink(theme.primary()))),
+                    )
+                    .child(
+                        div()
+                            .px(px(6.))
+                            .py(px(1.))
+                            .rounded(px(crate::config::corners::control()))
+                            .bg(rgb(theme.active))
+                            .text_size(ui.small())
+                            .text_color(ui.muted())
+                            .child(format!("{enabled_count}/{}", profiles.len())),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .children(best_name.clone().map(|best| {
+                        let target = best.clone();
+                        div()
+                            .id("swap-auto-best")
+                            .px(px(8.))
+                            .py(px(2.))
+                            .rounded(px(crate::config::corners::control()))
+                            .border_1()
+                            .border_color(rgb(theme.ink(theme.palette[2])))
+                            .text_size(ui.small())
+                            .text_color(rgb(theme.ink(theme.palette[2])))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(rgb(theme.active)))
+                            .child(tr("Best quota"))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.switch_swap_profile(target.clone(), cx);
+                            }))
+                    }))
+                    .child(
+                        div()
+                            .id("swap-refresh")
+                            .px(px(6.))
+                            .py(px(2.))
+                            .rounded(px(crate::config::corners::control()))
+                            .text_size(ui.small())
+                            .text_color(ui.muted())
+                            .cursor_pointer()
+                            .hover(|s| s.bg(rgb(theme.active)))
+                            .child(tr("Refresh"))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.load_swap_profiles(cx);
+                            })),
+                    ),
+            );
+
         Some(
             ui.block()
                 .debug_selector(|| "swap-profiles".into())
-                .child(
-                    ui.heading(tr("Profiles (claude-swap)"))
-                        .text_color(rgb(theme.ink(theme.primary()))),
-                )
-                .children(profiles.iter().map(|profile| {
+                .child(header)
+                .children(ordered.into_iter().map(|profile| {
                     let name = profile.name.clone();
                     let chosen = selected == Some(profile.name.as_str());
-                    let current = self.menu.swap_current.as_deref() == Some(profile.name.as_str());
-                    let switch = (chosen && !current && !profile.disabled).then(|| {
+                    let current = current_name == Some(profile.name.as_str());
+                    let is_best = best_name.as_deref() == Some(profile.name.as_str());
+                    let switch = (!current && !profile.disabled).then(|| {
                         let target = name.clone();
                         div()
                             .id(SharedString::from(format!("swap-switch-{name}")))
@@ -121,15 +193,21 @@ impl HerdrWindow {
                                 let name = name.clone();
                                 move || format!("swap-switch-{name}")
                             })
+                            .flex_none()
                             .px(px(8.))
                             .py(px(2.))
                             .rounded(px(crate::config::corners::control()))
                             .border_1()
-                            .border_color(rgb(theme.active))
+                            .border_color(if is_best {
+                                rgb(theme.ink(theme.palette[2]))
+                            } else {
+                                rgb(theme.active)
+                            })
                             .bg(rgb(theme.surface))
+                            .text_size(ui.small())
                             .cursor_pointer()
                             .hover(|style| style.bg(rgb(theme.active)))
-                            .child(tr("Switch to this profile"))
+                            .child(tr("Use"))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
                                 this.switch_swap_profile(target.clone(), cx);
@@ -143,16 +221,21 @@ impl HerdrWindow {
                         })
                         .flex()
                         .flex_col()
-                        .gap(px(4.))
-                        .px(px(6.))
-                        .py(px(4.))
+                        .gap(px(5.))
+                        .px(px(8.))
+                        .py(px(6.))
                         .rounded(px(crate::config::corners::control()))
+                        .border_1()
+                        .border_color(if current {
+                            rgb(theme.ink(theme.palette[2]))
+                        } else {
+                            rgb(theme.active)
+                        })
                         .cursor_pointer()
                         .when(chosen, |row| row.bg(rgb(theme.active)))
                         .when(!chosen, |row| row.hover(|s| s.bg(rgb(theme.active))))
-                        .child(self.swap_summary(profile, chosen, current, ui))
+                        .child(self.swap_summary(profile, chosen, current, is_best, switch, ui))
                         .when(chosen, |row| row.child(self.swap_detail(profile, ui)))
-                        .children(switch)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.menu.swap_selected = (this.menu.swap_selected.as_deref()
@@ -165,69 +248,146 @@ impl HerdrWindow {
         )
     }
 
-    /// The profile's name and what is left of its 5H and 7D windows, each in
-    /// a fixed column so every row's numbers line up under the one above.
-    fn swap_summary(&self, profile: &Profile, chosen: bool, current: bool, ui: &Ui) -> Div {
+    /// The profile's status dot, name, optional email, compact 5H/7D meters and Use button.
+    fn swap_summary(
+        &self,
+        profile: &Profile,
+        chosen: bool,
+        current: bool,
+        is_best: bool,
+        switch: Option<Stateful<Div>>,
+        ui: &Ui,
+    ) -> Div {
         let theme = &self.theme;
-        let part = |label: &'static str, used: Option<f64>| {
-            div()
-                .w(px(64.))
-                .flex_none()
-                .flex()
-                .justify_between()
-                .children(
-                    used.filter(|_| !profile.disabled)
-                        .map(|used| {
-                            [
-                                div().text_color(ui.muted()).child(label),
-                                div()
-                                    .text_color(ui.severity_color(used as f32))
-                                    .child(format!("{}%", left(used))),
-                            ]
-                        })
-                        .into_iter()
-                        .flatten(),
-                )
+        let dot_color = if profile.disabled {
+            ui.muted()
+        } else if current {
+            rgb(theme.ink(theme.palette[2]))
+        } else if let Some(used) = profile.five_hour.or(profile.seven_day) {
+            ui.severity_color(used as f32)
+        } else {
+            ui.muted()
+        };
+        let mini_meter = |tag: &'static str, used: Option<f64>| {
+            used.filter(|_| !profile.disabled).map(|used| {
+                let left_pct = left(used);
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .text_size(ui.small())
+                            .text_color(ui.muted())
+                            .child(tag),
+                    )
+                    .child(
+                        div()
+                            .w(px(34.))
+                            .child(ui.bar(100. - used as f32, used as f32, None)),
+                    )
+                    .child(
+                        div()
+                            .w(px(30.))
+                            .flex()
+                            .justify_end()
+                            .text_size(ui.small())
+                            .text_color(ui.severity_color(used as f32))
+                            .child(format!("{left_pct}%")),
+                    )
+            })
         };
         let empty = profile.five_hour.is_none() && profile.seven_day.is_none();
         div()
             .flex()
             .items_center()
-            .gap(px(12.))
+            .gap(px(10.))
+            .child(div().size(px(7.)).rounded_full().flex_none().bg(dot_color))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
-                    .truncate()
-                    .when(chosen || current, |name| {
-                        name.font_weight(FontWeight::SEMIBOLD)
-                    })
-                    .when(current, |name| {
-                        name.text_color(rgb(theme.ink(theme.primary())))
-                    })
-                    .child(profile.name.clone()),
-            )
-            .child(
-                div()
-                    .w(px(56.))
-                    .flex_none()
-                    .text_size(ui.small())
-                    .text_color(rgb(theme.ink(theme.palette[2])))
-                    .when(current, |tag| tag.child(tr("in use"))),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    .text_size(ui.small())
                     .flex()
-                    .gap(px(12.))
-                    .text_color(ui.muted())
-                    .when(profile.disabled, |row| row.child(tr("disabled")))
-                    .when(!profile.disabled && empty, |row| row.child(tr("no usage")))
+                    .flex_col()
+                    .gap(px(1.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .truncate()
+                                    .when(chosen || current, |name| {
+                                        name.font_weight(FontWeight::SEMIBOLD)
+                                    })
+                                    .when(current, |name| {
+                                        name.text_color(rgb(theme.ink(theme.primary())))
+                                    })
+                                    .when(profile.disabled, |name| name.text_color(ui.muted()))
+                                    .child(profile.name.clone()),
+                            )
+                            .when(current, |row| {
+                                row.child(
+                                    div()
+                                        .flex_none()
+                                        .px(px(5.))
+                                        .rounded(px(4.))
+                                        .bg(rgb(theme.active))
+                                        .text_size(ui.small())
+                                        .text_color(rgb(theme.ink(theme.palette[2])))
+                                        .child(tr("in use")),
+                                )
+                            })
+                            .when(!current && is_best, |row| {
+                                row.child(
+                                    div()
+                                        .flex_none()
+                                        .px(px(5.))
+                                        .rounded(px(4.))
+                                        .bg(rgb(theme.active))
+                                        .text_size(ui.small())
+                                        .text_color(rgb(theme.ink(theme.palette[2])))
+                                        .child(tr("best")),
+                                )
+                            }),
+                    )
+                    .children(profile.email.clone().map(|email| {
+                        div()
+                            .truncate()
+                            .text_size(ui.small())
+                            .text_color(ui.muted())
+                            .child(email)
+                    })),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .when(profile.disabled, |row| {
+                        row.child(
+                            div()
+                                .text_size(ui.small())
+                                .text_color(ui.muted())
+                                .child(tr("disabled")),
+                        )
+                    })
+                    .when(!profile.disabled && empty, |row| {
+                        row.child(
+                            div()
+                                .text_size(ui.small())
+                                .text_color(ui.muted())
+                                .child(tr("no usage")),
+                        )
+                    })
                     .when(!profile.disabled && !empty, |row| {
-                        row.child(part(SHORT_5H, profile.five_hour))
-                            .child(part(SHORT_7D, profile.seven_day))
-                    }),
+                        row.children(mini_meter(SHORT_5H, profile.five_hour))
+                            .children(mini_meter(SHORT_7D, profile.seven_day))
+                    })
+                    .children(switch),
             )
     }
 

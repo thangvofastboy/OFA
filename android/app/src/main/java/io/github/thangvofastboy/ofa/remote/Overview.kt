@@ -7,10 +7,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Difference
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +27,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,8 +43,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -47,6 +53,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -73,6 +80,14 @@ class OverviewActions(
     val openSwitcher: () -> Unit = {},
     val newAgent: () -> Unit = {},
     val openTerminal: () -> Unit = {},
+    val openChatTab: () -> Unit = {},
+    val openAgents: () -> Unit = {},
+    val assignTask: () -> Unit = {},
+    val openCleanup: () -> Unit = {},
+    val openPcControl: () -> Unit = {},
+    val openDevLoop: (DevLoopSection) -> Unit = {},
+    val pullClipboard: () -> Unit = {},
+    val pushClipboard: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,12 +100,18 @@ fun OverviewTab(
     refreshing: Boolean,
     actions: OverviewActions,
     api: Api,
+    /** The terminal's secret key, which a check's log needs as the terminal does. */
+    secret: String? = null,
     /** Wakes the computer while it cannot be reached; null when it has no way to be woken. */
     wakeBar: (@Composable () -> Unit)? = null,
     retry: (() -> Unit)? = null,
+    liveHealth: HealthReading? = null,
 ) {
-    val health = rememberHealth(api, online = offline == null)
-    val cleanup = rememberCleanupAsk(api, overview?.cleanupRequest == true)
+    val polledHealth = rememberHealth(api, online = offline == null && liveHealth == null)
+    val health = liveHealth ?: polledHealth
+    val pickOnPhone = overview?.phoneCleanup == CleanupSetting.ConfirmOnPhone
+    // The ask, which leaves the picking to the computer, only where the phone may not pick.
+    val cleanup = rememberCleanupAsk(api, overview?.cleanupRequest == true && !pickOnPhone)
     val pullRequest = rememberPullRequest(api, online = offline == null)
     val working = agents.workspaces.count { it.status == "working" }
     val blocked = agents.workspaces.count { it.status == "blocked" }
@@ -103,95 +124,13 @@ fun OverviewTab(
     ) {
         LazyColumn(
             contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 8.dp + bottomClearance()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(UiPrefs.density.listGapDp.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             offline?.let { item { Banner(it, retry = retry) } }
             wakeBar?.let { item { it() } }
 
-            // Glanceable Dashboard Card: Company, Mode & Live Metrics in a single compact card
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Palette.surfaceContainer),
-                    border = Hairline,
-                ) {
-                    Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                overview?.company ?: stringResource(R.string.company),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            overview?.mode?.let { mode ->
-                                Box(
-                                    Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(Palette.accentSoft)
-                                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                                ) {
-                                    Text(
-                                        mode,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Palette.accent,
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(10.dp))
-
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CompactStat(stringResource(R.string.waiting), "$count", if (count > 0) Palette.warn else Palette.text, Modifier.weight(1f))
-                            Box(Modifier.width(1.dp).height(24.dp).background(Palette.outlineVariant))
-                            CompactStat(stringResource(R.string.working), "$working", if (working > 0) Palette.good else Palette.text, Modifier.weight(1f))
-                            Box(Modifier.width(1.dp).height(24.dp).background(Palette.outlineVariant))
-                            CompactStat(stringResource(R.string.blocked), "$blocked", if (blocked > 0) Palette.bad else Palette.text, Modifier.weight(1f))
-                        }
-
-                        if (agents.workspaces.isNotEmpty()) {
-                            Spacer(Modifier.height(10.dp))
-                            AgentBar(working, blocked, agents.workspaces.size - working - blocked)
-                        }
-                    }
-                }
-            }
-
-            health?.let { item { HealthCard(it, offline != null, cleanup) } }
-            pullRequest?.let { item { PullRequestCard(it, offline != null) } }
-
-            // Quick Actions Hub: Instant one-tap access to primary developer actions
-            item {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    QuickActionPill(stringResource(R.string.new_agent), Icons.Rounded.SmartToy, actions.newAgent)
-                    QuickActionPill(stringResource(R.string.tab_terminal), Icons.Default.Edit, actions.openTerminal)
-                    QuickActionPill(stringResource(R.string.browser), Icons.Rounded.Public, actions.openBrowser)
-                    QuickActionPill(stringResource(R.string.changes), Icons.Rounded.Difference, actions.openChanges)
-                    QuickActionPill(stringResource(R.string.quick_switch), Icons.Rounded.SwapHoriz, actions.openSwitcher)
-                    QuickActionPill(stringResource(R.string.refresh), Icons.Default.Refresh, actions.refreshUsage)
-                }
-            }
-
-            // Proposals waiting for approval
+            // Proposals waiting for approval always stay prominent above customizable cards.
             if (queue.isNotEmpty()) {
                 item {
                     Text(
@@ -206,43 +145,136 @@ fun OverviewTab(
                 items(queue, key = { it.id }) { ProposalCard(it, overview?.approve == true, actions.approve, actions.reject) }
             }
 
-            // Usage summary card
-            item { UsageCard(overview?.usage, refreshing, actions.refreshUsage) }
+            val hidden = UiPrefs.hiddenCards
+            UiPrefs.cardOrder.filterNot { it in hidden }.forEach { card ->
+                when (card) {
+                    OverviewCard.Summary -> item(key = "card_summary") {
+                        HudCard(accentEdge = Palette.accent) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    overview?.company ?: stringResource(R.string.company),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                overview?.mode?.let { mode ->
+                                    Box(
+                                        Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(Palette.accentSoft)
+                                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                                    ) {
+                                        Text(
+                                            mode,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Palette.accent,
+                                        )
+                                    }
+                                }
+                            }
 
-            // Profiles
-            overview?.profiles?.takeIf { it.list.isNotEmpty() }?.let { item { ProfilesCard(it, actions.switchProfile) } }
+                            Spacer(Modifier.height(10.dp))
 
-            // Combined Session Details Card: plan, session, digest, phone
-            val hasDetails = overview?.claude != null || overview?.summary != null || overview?.digest != null || overview?.device != null
-            if (hasDetails) {
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Palette.surfaceContainer),
-                        border = Hairline,
-                    ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            overview.claude?.let { Labelled(stringResource(R.string.claude_session), it) }
-                            overview.summary?.let { Labelled(stringResource(R.string.plan), it) }
-                            overview.digest?.let { Labelled(stringResource(R.string.digest), it) }
-                            overview.device?.let { Labelled(stringResource(R.string.this_phone), it) }
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                CompactStat(stringResource(R.string.waiting), "$count", if (count > 0) Palette.warn else Palette.text, Modifier.weight(1f))
+                                Box(Modifier.width(1.dp).height(24.dp).background(Palette.outlineVariant))
+                                CompactStat(stringResource(R.string.working), "$working", if (working > 0) Palette.good else Palette.text, Modifier.weight(1f))
+                                Box(Modifier.width(1.dp).height(24.dp).background(Palette.outlineVariant))
+                                CompactStat(stringResource(R.string.blocked), "$blocked", if (blocked > 0) Palette.bad else Palette.text, Modifier.weight(1f))
+                            }
+
+                            if (agents.workspaces.isNotEmpty()) {
+                                Spacer(Modifier.height(10.dp))
+                                AgentBar(working, blocked, agents.workspaces.size - working - blocked)
+                            }
                         }
                     }
-                }
-            }
-
-            // Compact Emergency Stop button
-            item {
-                Button(
-                    onClick = actions.stop,
-                    colors = ButtonDefaults.buttonColors(containerColor = Palette.bad, contentColor = Palette.theme.on(Palette.bad)),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().height(44.dp).padding(top = 2.dp),
-                ) {
-                    Icon(Icons.Default.Warning, null, Modifier.size(16.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.stop_button), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    OverviewCard.Progress -> item(key = "card_progress") {
+                        MachineProgressCard(
+                            agents = agents,
+                            waiting = count,
+                            onOpenAgents = actions.openAgents,
+                            onAssignTask = actions.assignTask,
+                        )
+                    }
+                    OverviewCard.Reports -> item(key = "card_reports") {
+                        AnalyticsReportCard(
+                            overview = overview,
+                            agents = agents,
+                            onOpenFullReport = { actions.openDevLoop(DevLoopSection.Reports) },
+                        )
+                    }
+                    OverviewCard.Health -> health?.let { item(key = "card_health") { HealthCard(it, offline != null, cleanup, onOpenCleanup = actions.openCleanup) } }
+                    OverviewCard.PullRequest -> pullRequest?.let { item(key = "card_pr") { PullRequestCard(it, offline != null, api, secret) } }
+                    OverviewCard.QuickActions -> item(key = "card_actions") {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            QuickActionPill(stringResource(R.string.dispatch_quick_action), Icons.Rounded.RocketLaunch, actions.assignTask)
+                            QuickActionPill(stringResource(R.string.new_agent), Icons.Rounded.SmartToy, actions.newAgent)
+                            QuickActionPill(stringResource(R.string.tab_chat), Icons.Rounded.Forum, actions.openChatTab)
+                            QuickActionPill(stringResource(R.string.tab_terminal), Icons.Default.Edit, actions.openTerminal)
+                            QuickActionPill(stringResource(R.string.browser), Icons.Rounded.Public, actions.openBrowser)
+                            QuickActionPill(stringResource(R.string.changes), Icons.Rounded.Difference, actions.openChanges)
+                            QuickActionPill(stringResource(R.string.dev_section_activity), Icons.Rounded.Timeline, { actions.openDevLoop(DevLoopSection.Activity) })
+                            QuickActionPill(stringResource(R.string.dev_section_reports), Icons.Rounded.BarChart, { actions.openDevLoop(DevLoopSection.Reports) })
+                            QuickActionPill(stringResource(R.string.dev_tools_title), Icons.Rounded.Build, { actions.openDevLoop(DevLoopSection.CostAndAwake) })
+                            if (offline == null) QuickActionPill(stringResource(R.string.pc_control_title), Icons.Rounded.Computer, actions.openPcControl)
+                            if (offline == null) {
+                                QuickActionPill(stringResource(R.string.clipboard_pull), Icons.Rounded.ContentPaste, actions.pullClipboard)
+                                QuickActionPill(stringResource(R.string.clipboard_push), Icons.Rounded.ContentCopy, actions.pushClipboard)
+                            }
+                            QuickActionPill(stringResource(R.string.quick_switch), Icons.Rounded.SwapHoriz, actions.openSwitcher)
+                            QuickActionPill(stringResource(R.string.refresh), Icons.Default.Refresh, actions.refreshUsage)
+                            if (offline == null) QuickActionPill(stringResource(R.string.cleanup_title), Icons.Rounded.CleaningServices, actions.openCleanup)
+                        }
+                    }
+                    OverviewCard.Usage -> item(key = "card_usage") { UsageCard(overview?.usage, refreshing, actions.refreshUsage) }
+                    OverviewCard.Profiles -> overview?.profiles?.takeIf { it.list.isNotEmpty() }?.let {
+                        item(key = "card_profiles") { ProfilesCard(it, actions.switchProfile) }
+                    }
+                    OverviewCard.Details -> {
+                        val hasDetails = overview?.claude != null || overview?.summary != null || overview?.digest != null || overview?.device != null
+                        if (hasDetails) {
+                            item(key = "card_details") {
+                                HudCard {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        overview.claude?.let { Labelled(stringResource(R.string.claude_session), it) }
+                                        overview.summary?.let { Labelled(stringResource(R.string.plan), it) }
+                                        overview.digest?.let { Labelled(stringResource(R.string.digest), it) }
+                                        overview.device?.let { Labelled(stringResource(R.string.this_phone), it) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    OverviewCard.Stop -> item(key = "card_stop") {
+                        Button(
+                            onClick = actions.stop,
+                            colors = ButtonDefaults.buttonColors(containerColor = Palette.bad, contentColor = Palette.theme.on(Palette.bad)),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().height(44.dp).padding(top = 2.dp),
+                        ) {
+                            Icon(Icons.Default.Warning, null, Modifier.size(16.dp))
+                            Spacer(Modifier.size(8.dp))
+                            Text(stringResource(R.string.stop_button), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        }
+                    }
                 }
             }
         }
@@ -267,6 +299,128 @@ private fun AgentBar(working: Int, blocked: Int, idle: Int) {
 }
 
 @Composable
+private fun MachineProgressCard(
+    agents: Agents,
+    waiting: Int,
+    onOpenAgents: () -> Unit,
+    onAssignTask: () -> Unit,
+) {
+    val mix = remember(agents.agents) { agentMix(agents.agents.map { it.status }) }
+    val flow = remember(mix, waiting) { agentFlow(mix, waiting) }
+    val activePct = remember(mix) { percentOf(mix.working + mix.done, mix.total) }
+    val segments = listOf(
+        ChartSegment(stringResource(R.string.working), mix.working, Palette.good),
+        ChartSegment(stringResource(R.string.blocked), mix.blocked, Palette.bad),
+        ChartSegment(stringResource(R.string.linear_state_done), mix.done, Palette.accent),
+        ChartSegment(stringResource(R.string.group_idle), mix.idle, Palette.line),
+    )
+    val flowNodes = flow.map { sc ->
+        when (sc.stage) {
+            FlowStage.Queued -> FlowNode("queued", stringResource(R.string.flow_queued), sc.count, Palette.warn, sc.count > 0)
+            FlowStage.Running -> FlowNode("running", stringResource(R.string.working), sc.count, Palette.good, sc.count > 0)
+            FlowStage.Blocked -> FlowNode("blocked", stringResource(R.string.blocked), sc.count, Palette.bad, sc.count > 0)
+            FlowStage.Done -> FlowNode("done", stringResource(R.string.linear_state_done), sc.count, Palette.accent, sc.count > 0)
+        }
+    }
+    HudCard(accentEdge = Palette.accent) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.studio_card_progress).uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                letterSpacing = 1.sp,
+                fontWeight = FontWeight.Bold,
+                color = Palette.muted,
+                modifier = Modifier.weight(1f),
+            )
+            GlassChip(
+                stringResource(R.string.dispatch_quick_action),
+                onClick = onAssignTask,
+                leading = { Icon(Icons.Rounded.RocketLaunch, null, Modifier.size(14.dp), tint = Palette.good) },
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        WorkFlowDiagram(nodes = flowNodes, onSelect = { onOpenAgents() })
+        if (mix.total > 0) {
+            Spacer(Modifier.height(12.dp))
+            ProgressDonutChart(
+                segments = segments,
+                centerValue = "$activePct%",
+                centerLabel = "${mix.total} ${stringResource(R.string.tab_agents).lowercase()}",
+            )
+        }
+    }
+}
+
+@Composable
+private fun AnalyticsReportCard(
+    overview: Overview?,
+    agents: Agents,
+    onOpenFullReport: () -> Unit,
+) {
+    val otherLabel = stringResource(R.string.reports_runtime_other)
+    val mix = remember(agents.agents) { agentMix(agents.agents.map { it.status }) }
+    val runtimes = remember(agents.agents, otherLabel) { runtimeBreakdown(agents.agents, otherLabel) }
+    val workspaces = remember(agents.workspaces, agents.tabs, agents.agents) {
+        workspaceBreakdown(agents.workspaces, agents.tabs, agents.agents)
+    }
+    val donePct = percentOf(mix.done, mix.total)
+    val activePct = percentOf(mix.working, mix.total)
+    val hasWindows = overview?.usage?.providers?.any { it.windows.isNotEmpty() } == true
+
+    HudCard(accentEdge = Palette.accent) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.reports_title).uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                letterSpacing = 1.sp,
+                fontWeight = FontWeight.Bold,
+                color = Palette.muted,
+                modifier = Modifier.weight(1f),
+            )
+            GlassChip(
+                stringResource(R.string.reports_full_action),
+                onClick = onOpenFullReport,
+                leading = { Icon(Icons.Rounded.BarChart, null, Modifier.size(14.dp), tint = Palette.accent) },
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CompactStat(stringResource(R.string.reports_completion_rate), "$donePct%", Palette.accent, Modifier.weight(1f))
+            Box(Modifier.width(1.dp).height(24.dp).background(Palette.outlineVariant))
+            CompactStat(stringResource(R.string.reports_utilization), "$activePct%", Palette.good, Modifier.weight(1f))
+            Box(Modifier.width(1.dp).height(24.dp).background(Palette.outlineVariant))
+            CompactStat(stringResource(R.string.reports_tabs_per_ws), "${agents.tabs.size}/${agents.workspaces.size}", Palette.text, Modifier.weight(1f))
+        }
+        if (runtimes.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.reports_runtime_breakdown), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+            Spacer(Modifier.height(6.dp))
+            RuntimeBreakdownChart(runtimes)
+        }
+        if (workspaces.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.reports_workspace_activity), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+            Spacer(Modifier.height(6.dp))
+            WorkspaceActivityChart(workspaces)
+        }
+        if (hasWindows) {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.reports_usage_quota), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+            Spacer(Modifier.height(6.dp))
+            UsageQuotaChart(overview.usage)
+        }
+        if (runtimes.isEmpty() && workspaces.isEmpty() && !hasWindows) {
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.reports_empty), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+        }
+    }
+}
+
+@Composable
 private fun UsageCard(usage: Usage?, refreshing: Boolean, refresh: () -> Unit) {
     // Ticks once a minute so the countdowns move without asking the computer.
     var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
@@ -282,7 +436,7 @@ private fun UsageCard(usage: Usage?, refreshing: Boolean, refresh: () -> Unit) {
             if (refreshing) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             } else {
-                IconButton(onClick = refresh, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = refresh, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.Refresh, stringResource(R.string.refresh), tint = Palette.muted)
                 }
             }
@@ -310,22 +464,9 @@ private fun UsageCard(usage: Usage?, refreshing: Boolean, refresh: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                Meter(window.used / 100f)
+                Meter(window.used, Modifier.fillMaxWidth())
             }
         }
-    }
-}
-
-/** A thin bar, amber past 70% and red past 90%, as the status bar colors usage. */
-@Composable
-private fun Meter(fraction: Float) {
-    val color = when {
-        fraction >= 0.9f -> Palette.bad
-        fraction >= 0.7f -> Palette.warn
-        else -> Palette.good
-    }
-    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Palette.surfaceContainerHighest)) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(color))
     }
 }
 
@@ -343,57 +484,13 @@ fun countdown(seconds: Long): String {
 }
 
 @Composable
-private fun ProfilesCard(profiles: Profiles, switch: (String) -> Unit) {
-    Panel {
-        Text(stringResource(R.string.profiles).uppercase(), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
-        profiles.list.forEach { profile ->
-            val current = profile.name == profiles.current
-            Spacer(Modifier.height(6.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
-                    .background(if (current) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                    .clickable(enabled = !current && !profile.disabled) { switch(profile.name) }
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        profile.name,
-                        fontWeight = if (current) FontWeight.SemiBold else null,
-                        color = if (profile.disabled) Palette.muted else Palette.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val quota = listOfNotNull(
-                        profile.fiveHour?.let { "5h ${it.toInt()}%" },
-                        profile.sevenDay?.let { "7d ${it.toInt()}%" },
-                        profile.note,
-                    )
-                    if (quota.isNotEmpty()) {
-                        Text(quota.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = 1)
-                    }
-                }
-                if (current) Icon(Icons.Default.Check, null, tint = Palette.accent)
-            }
-        }
-    }
-}
-
-@Composable
 fun Dot(color: Color) {
     Box(Modifier.size(8.dp).clip(CircleShape).background(color))
 }
 
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Palette.surfaceContainer),
-        border = Hairline,
-    ) { Column(Modifier.padding(14.dp)) { content() } }
+    HudCard(modifier = modifier, content = { content() })
 }
 
 @Composable

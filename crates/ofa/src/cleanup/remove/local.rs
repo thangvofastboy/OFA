@@ -132,6 +132,7 @@ pub(in crate::cleanup) fn remove_with(
 ) -> Outcome {
     let Selection {
         items,
+        remember_polkit,
         skipped,
         workspaces,
     } = selection;
@@ -182,9 +183,9 @@ pub(in crate::cleanup) fn remove_with(
     }
     remove_system(
         system,
-        local,
-        total,
+        (local, total),
         tools.system,
+        remember_polkit,
         cancelled,
         &mut progress,
         &mut outcome,
@@ -552,9 +553,9 @@ use super::system::remove as remove_system;
 #[cfg(not(target_os = "linux"))]
 fn remove_system(
     items: Vec<Item>,
-    _: usize,
-    _: usize,
+    _: (usize, usize),
     _: Privileged<'_>,
+    _: bool,
     _: &AtomicBool,
     _: &mut impl FnMut(Message),
     outcome: &mut Outcome,

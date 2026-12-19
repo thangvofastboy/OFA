@@ -104,6 +104,7 @@ impl HerdrWindow {
                 path: setup.checkout.path,
                 root: setup.checkout.root,
             }),
+            follow: true,
             force: false,
             requested: false,
         };

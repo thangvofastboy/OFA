@@ -65,7 +65,11 @@ pub(crate) fn move_session(
         | AgentKind::Kilo
         | AgentKind::Cursor
         | AgentKind::Antigravity
-        | AgentKind::Grok => Err(Error::SessionMissing {
+        | AgentKind::Grok
+        | AgentKind::Gemini
+        | AgentKind::Aider
+        | AgentKind::Amp
+        | AgentKind::Goose => Err(Error::SessionMissing {
             agent: agent.binary(),
         }),
     }

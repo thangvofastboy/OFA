@@ -33,6 +33,8 @@ pub(in crate::settings_window) enum TextKey {
     LinearAssignees,
     /// `[linear] statuses`: workflow state names, comma separated.
     LinearStatuses,
+    /// `[linear] teams`: team keys, comma separated.
+    LinearTeams,
     /// A new `[pane_keys]` entry, typed `key = sends`; empty once saved.
     PaneKey,
     /// `[colors] <key>`, typed `#rrggbb`; empty follows the theme.
@@ -74,6 +76,7 @@ impl TextKey {
         Self::GrafanaUrl,
         Self::LinearAssignees,
         Self::LinearStatuses,
+        Self::LinearTeams,
         Self::PaneKey,
         Self::ThemeSchedule,
         Self::ThemeName,
@@ -109,6 +112,7 @@ impl TextKey {
             Self::HideProviders => list(&config.usage.hide_providers),
             Self::LinearAssignees => list(&config.linear.assignees),
             Self::LinearStatuses => list(&config.linear.statuses),
+            Self::LinearTeams => list(&config.linear.teams),
             Self::TerminalFallback => list(config.terminal.fallbacks.as_deref().unwrap_or(&[])),
             Self::PaneKey => String::new(),
             Self::Color(key, scope) => key
@@ -242,6 +246,9 @@ impl TextKey {
             Self::LinearStatuses => (items.len() <= linear::MAX_ENTRIES
                 && items.iter().all(|item| linear::valid_status(item)))
             .then_some(Preference::LinearStatuses(items)),
+            Self::LinearTeams => (items.len() <= linear::MAX_ENTRIES
+                && items.iter().all(|item| linear::valid_team_key(item)))
+            .then_some(Preference::LinearTeams(items)),
             Self::GrafanaUrl if text.is_empty() => Some(Preference::GrafanaUrl(None)),
             Self::GrafanaUrl => crate::config::grafana::Grafana {
                 url: text.to_owned(),
@@ -282,6 +289,7 @@ impl TextKey {
             Self::HideProviders => "gemini",
             Self::LinearAssignees => "ada@example.com, grace@example.com",
             Self::LinearStatuses => "In Progress, Todo",
+            Self::LinearTeams => "ENG, OPS",
             Self::TerminalFallback => "Symbols Nerd Font Mono",
             Self::DefaultShell => "$SHELL",
             Self::GitHubClientId => "Iv23li…",
@@ -305,6 +313,7 @@ impl TextKey {
             Self::HideProviders => "settings-usage-hide-providers",
             Self::LinearAssignees => "settings-linear-assignees",
             Self::LinearStatuses => "settings-linear-statuses",
+            Self::LinearTeams => "settings-linear-teams",
             Self::TerminalFallback => "settings-terminal-fallback",
             Self::DefaultShell => "settings-default-shell",
             Self::GitHubClientId => "settings-github-client-id",

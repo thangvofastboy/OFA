@@ -478,6 +478,7 @@ pub(super) const CATALOG: &[Entry] = &[
     right_bar(RightBarItem::Kubernetes),
     right_bar(RightBarItem::ArgoCd),
     right_bar(RightBarItem::Grafana),
+    right_bar(RightBarItem::Security),
     right_bar(RightBarItem::Orchestrator),
     right_bar(RightBarItem::Linear),
     right_bar(RightBarItem::Companies),
@@ -508,6 +509,7 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     // One per `[features]` flag; a test checks none is missing.
     // keep-sorted start
+    feature(Feature::Mcp),
     feature(Feature::SidebarHoverMenu),
     // keep-sorted end
     entry(

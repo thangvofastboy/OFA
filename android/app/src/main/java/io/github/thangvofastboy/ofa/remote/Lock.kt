@@ -43,6 +43,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 
 /**
  * Whether this phone can answer the lock's prompt: a fingerprint, a face, or
@@ -50,6 +51,26 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
  */
 fun canUnlock(context: Context): Boolean =
     BiometricManager.from(context).canAuthenticate(BIOMETRIC_WEAK or DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
+
+private fun canShowPrompt(activity: FragmentActivity): Boolean =
+    !activity.isFinishing && !activity.isDestroyed && !activity.supportFragmentManager.isStateSaved
+
+/**
+ * Runs `then` once the phone's own unlock answers, when the app lock is on; at once when it is
+ * off, or when the phone has nothing to answer with, as [Locked] lets the user in then too.
+ */
+fun confirmWithLock(activity: FragmentActivity, title: String, then: () -> Unit) {
+    if (!Prefs.lock(activity) || !canUnlock(activity)) return then()
+    if (!canShowPrompt(activity)) return
+    val callback = object : BiometricPrompt.AuthenticationCallback() {
+        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = then()
+    }
+    val info = BiometricPrompt.PromptInfo.Builder()
+        .setTitle(title)
+        .setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
+        .build()
+    runCatching { BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback).authenticate(info) }
+}
 
 /** How long the app may sit in the background before it asks again. */
 private const val GRACE_MS = 30_000L
@@ -62,7 +83,7 @@ private const val GRACE_MS = 30_000L
 @Composable
 fun Locked(content: @Composable () -> Unit) {
     // The prompt needs a FragmentActivity, which MainActivity is.
-    val activity = LocalActivity.current as FragmentActivity
+    val activity = LocalActivity.current as? FragmentActivity ?: return content()
     // A phone that lost its screen lock since the setting went on is not locked out.
     var locked by remember { mutableStateOf(Prefs.lock(activity) && canUnlock(activity)) }
     var away by remember { mutableLongStateOf(0L) }
@@ -115,7 +136,10 @@ private fun Cover(activity: FragmentActivity, unlocked: () -> Unit) {
     // A field under the cover keeps no focus to come back to typing into.
     LaunchedEffect(Unit) { focus.clearFocus(force = true) }
 
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
     fun prompt() {
+        if (!canShowPrompt(activity)) return
         val callback = object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = unlocked()
 
@@ -136,9 +160,9 @@ private fun Cover(activity: FragmentActivity, unlocked: () -> Unit) {
             .setTitle(activity.getString(R.string.lock_title))
             .setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
             .build()
-        BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback).authenticate(info)
+        runCatching { BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback).authenticate(info) }
     }
-    LaunchedEffect(Unit) { prompt() }
+    LaunchedEffect(lifecycle) { lifecycle.withResumed { prompt() } }
     Dialog(
         onDismissRequest = { activity.moveTaskToBack(true) },
         properties = DialogProperties(

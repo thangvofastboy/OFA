@@ -68,6 +68,21 @@ pub(super) fn checks(checks: &[CheckInfo]) -> String {
         .join("\n")
 }
 
+/// A check's log excerpt under its name, saying when part of it is left out.
+pub(super) fn log(check: &str, excerpt: &str, truncated: bool) -> String {
+    let shown = if excerpt.is_empty() {
+        "(empty log)"
+    } else {
+        excerpt
+    };
+    let note = if truncated {
+        " (end of the log, up to its last error)"
+    } else {
+        ""
+    };
+    format!("{check}{note}\n\n{shown}")
+}
+
 pub(super) fn comments(comments: &[CommentInfo]) -> String {
     if comments.is_empty() {
         return "No comments yet".into();

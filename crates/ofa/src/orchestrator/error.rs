@@ -93,6 +93,14 @@ pub enum Error {
     NotWebAddress,
     #[error("Show this repository's host to dispatch elsewhere")]
     HostNotShown,
+    #[error(
+        "Fix with agent opens the fan-out dialog of this repository's workspace: it must be open in a Git checkout here or on an SSH host, from Linux or macOS"
+    )]
+    FanOutUnavailable,
+    #[error(
+        "This window's last fan-out is still open for comparison; keep a lane or close it first"
+    )]
+    FanOutBusy,
     #[error("That host cannot take this repository")]
     HostCannotTake,
     #[error("Setting up the other host failed: {0}")]

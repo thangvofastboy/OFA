@@ -14,11 +14,13 @@ impl OrchestratorView {
             Tab::Skills => self.load_skills(cx),
             Tab::Companies => self.ensure_companies(cx),
             Tab::Notes => self.ensure_notes(cx),
+            Tab::Lessons => self.reload_lessons(cx),
             Tab::Databases => self.ensure_databases(cx),
             Tab::Files => self.reload_files(cx),
             Tab::Kubernetes => self.ensure_kubernetes(cx),
             Tab::ArgoCd => self.ensure_argocd(cx),
             Tab::Grafana => self.ensure_grafana(cx),
+            Tab::Security => self.ensure_security(cx),
             Tab::Issues | Tab::PullRequests | Tab::Runs | Tab::Board => {}
         }
         self.tab = tab;

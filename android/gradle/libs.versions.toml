@@ -10,6 +10,8 @@ exifinterface = "1.4.2"
 fragment = "1.9.1"
 glance = "1.2.0"
 haze = "2.1.0"
+# The real org.json for JVM unit tests; android.jar's copy is stubbed out.
+json = "20250517"
 junit = "4.13.2"
 kotlin = "2.4.21"
 lifecycle = "2.11.1"
@@ -26,6 +28,7 @@ coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-androi
 exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }
+json = { module = "org.json:json", version.ref = "json" }
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }

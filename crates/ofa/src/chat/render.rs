@@ -1,10 +1,14 @@
 //! Drawing a chat: the agent's header, its conversation as a list that
 //! keeps to the newest message, and the box to write in.
-use super::{Key, Row, Target, transcript::Outcome};
+use super::{
+    Key, Row, Target,
+    diff::{Diff, Sign},
+    transcript::Outcome,
+};
 use crate::{
     HerdrWindow,
     fonts::StyledFont,
-    i18n::tr,
+    i18n::{tr, trf},
     icons::{AgentIcon, tint_rgba},
 };
 use gpui::{prelude::*, *};
@@ -39,7 +43,7 @@ impl HerdrWindow {
         }
     }
 
-    fn chat_button(&self, label: &'static str, selector: &'static str) -> Stateful<Div> {
+    pub(super) fn chat_button(&self, label: &'static str, selector: &'static str) -> Stateful<Div> {
         let theme = &self.theme;
         let button = div()
             .id(selector)
@@ -106,7 +110,67 @@ impl HerdrWindow {
             )
     }
 
-    fn chat_row(&self, row: &Row) -> AnyElement {
+    /// Opens or closes a tool row's diff, measuring only that row again.
+    fn toggle_chat_diff(&mut self, seq: u64, cx: &mut Context<Self>) {
+        let Some(key) = self.chats.shown.as_ref().map(|target| target.key.clone()) else {
+            return;
+        };
+        let Some(chat) = self.chats.chats.get_mut(&key) else {
+            return;
+        };
+        if !chat.expanded.remove(&seq) {
+            chat.expanded.insert(seq);
+        }
+        // Found by its number now: a read may have moved it since the click.
+        if let Some(index) = chat
+            .rows
+            .iter()
+            .position(|row| matches!(row, Row::Tool { seq: at, .. } if *at == seq))
+        {
+            self.chats.list.splice(index..index + 1, 1);
+        }
+        cx.notify();
+    }
+
+    /// An open diff: removed lines red, added green, and what was left out.
+    fn chat_diff(&self, diff: &Diff) -> Div {
+        let theme = &self.theme;
+        let left_out = (diff.added + diff.removed).saturating_sub(diff.lines.len());
+        div()
+            .debug_selector(|| "chat-diff".into())
+            .flex()
+            .flex_col()
+            .py(px(4.))
+            .text_font(&self.config.terminal)
+            .children(diff.lines.iter().map(|(sign, text)| {
+                let (mark, color) = match sign {
+                    Sign::Added => ('+', theme.ink(theme.palette[2])),
+                    Sign::Removed => ('\u{2212}', theme.ink(theme.palette[1])),
+                };
+                div()
+                    .px(px(8.))
+                    .truncate()
+                    .bg(rgb(color).opacity(0.12))
+                    .text_color(rgb(color))
+                    .child(format!("{mark} {text}"))
+            }))
+            .when(diff.clipped && left_out > 0, |column| {
+                column.child(
+                    div()
+                        .px(px(8.))
+                        .text_color(rgb(theme.muted))
+                        .child(trf("{} more lines", &[&left_out])),
+                )
+            })
+    }
+
+    fn chat_row(
+        &self,
+        row: &Row,
+        index: usize,
+        expanded: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = &self.theme;
         let bubble = |text: String, mine: bool, faded: bool| {
             div()
@@ -142,14 +206,16 @@ impl HerdrWindow {
             Row::Tool {
                 name,
                 detail,
+                diff,
                 outcome,
+                seq,
             } => {
                 let (mark, color) = match outcome {
                     Outcome::Running => ("\u{2026}", theme.muted),
                     Outcome::Done => ("\u{2713}", theme.ink(theme.palette[2])),
                     Outcome::Failed => ("\u{2717}", theme.ink(theme.palette[1])),
                 };
-                div()
+                let line = div()
                     .w_full()
                     .px(px(10.))
                     .py(px(4.))
@@ -180,7 +246,34 @@ impl HerdrWindow {
                             .text_font(&self.config.terminal)
                             .child(detail.clone()),
                     )
-                    .into_any_element()
+                    .when_some(diff.as_ref(), |line, diff| {
+                        line.child(
+                            div()
+                                .flex_none()
+                                .text_font(&self.config.terminal)
+                                .child(format!("+{} \u{2212}{}", diff.added, diff.removed)),
+                        )
+                    });
+                match diff {
+                    // A row stays one line until its diff is opened.
+                    Some(diff) if !diff.lines.is_empty() => {
+                        let seq = *seq;
+                        div()
+                            .flex()
+                            .flex_col()
+                            .child(
+                                line.id(("chat-tool", index))
+                                    .debug_selector(|| "chat-tool-diff".into())
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.toggle_chat_diff(seq, cx);
+                                    })),
+                            )
+                            .when(expanded, |column| column.child(self.chat_diff(diff)))
+                            .into_any_element()
+                    }
+                    _ => line.into_any_element(),
+                }
             }
             Row::Note(text) => div()
                 .w_full()
@@ -208,7 +301,10 @@ impl HerdrWindow {
         });
         let blocked = target.status == AgentStatus::Blocked;
         let field = div().flex_1().min_w_0().child(composer);
-        let body = if blocked {
+        let question = blocked.then(|| self.chat_question(target)).flatten();
+        let body = if let Some(prompt) = question {
+            self.chat_question_card(prompt, field, cx)
+        } else if blocked {
             div()
                 .debug_selector(|| "chat-blocked".into())
                 .flex_1()
@@ -241,8 +337,10 @@ impl HerdrWindow {
                         .on_click(cx.listener(|this, _, _, cx| this.send_chat(cx))),
                 )
         };
+        // Shrinks in a short window so a question card's menu scrolls instead
+        // of pushing the composer off screen.
         div()
-            .flex_none()
+            .min_h_0()
             .w_full()
             .flex()
             .justify_center()
@@ -265,7 +363,8 @@ impl HerdrWindow {
     }
 
     /// `terminal` with a button over its corner that shows its agent as a
-    /// chat again, when the user switched that agent to its terminal.
+    /// chat again, when the user switched that agent to its terminal. It
+    /// sits at the foot: the top corner holds the pane's close button.
     pub(crate) fn with_chat_return(
         &mut self,
         terminal: AnyElement,
@@ -280,11 +379,11 @@ impl HerdrWindow {
             .flex()
             .child(terminal)
             .child(
-                div().absolute().top(px(8.)).right(px(12.)).child(
+                div().absolute().bottom(px(8.)).right(px(12.)).child(
                     self.chat_button(tr("Chat"), "chat-return")
                         .bg(rgb(self.theme.background))
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            this.chats.terminal.remove(&key);
+                            this.chats.wants_chat.insert(key.clone(), true);
                             this.poll_chats(window, cx);
                         })),
                 ),
@@ -314,13 +413,21 @@ impl HerdrWindow {
         } else {
             list(
                 self.chats.list.clone(),
-                cx.processor(|this, index: usize, _, _| {
+                cx.processor(|this, index: usize, _, cx| {
                     this.chats
                         .shown
                         .as_ref()
                         .and_then(|target| this.chats.chats.get(&target.key))
-                        .and_then(|chat| chat.rows.get(index))
-                        .map_or_else(|| div().into_any_element(), |row| this.chat_row(row))
+                        .and_then(|chat| {
+                            let row = chat.rows.get(index)?;
+                            let open =
+                                matches!(row, Row::Tool { seq, .. } if chat.expanded.contains(seq));
+                            Some((row, open))
+                        })
+                        .map_or_else(
+                            || div().into_any_element(),
+                            |(row, open)| this.chat_row(row, index, open, cx),
+                        )
                 }),
             )
             .flex_1()

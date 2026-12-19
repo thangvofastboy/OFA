@@ -33,7 +33,7 @@ fn invalid(message: impl Into<String>) -> Response {
 
 /// Brings the window forward, where the user confirms. Deferred: activating
 /// a window updates it, which cannot happen inside this update.
-pub(super) fn bring_forward(window: &Window, cx: &mut App) {
+pub(in crate::control::server) fn bring_forward(window: &Window, cx: &mut App) {
     let handle = window.window_handle();
     cx.activate(true);
     cx.defer(move |cx| {
@@ -128,7 +128,7 @@ pub(super) fn script(
             "Starting the {} script of {repo} in a new tab; OFA asks first about a script it has not seen",
             kind.name()
         )),
-        Err(crate::Error::WorktreeScriptsBusy) => {
+        Err(crate::Error::WorktreeScripts(crate::worktree_scripts::Error::Busy)) => {
             Response::error(ErrorCode::Busy, "Another worktree script is still starting")
         }
         Err(error) => Response::error(ErrorCode::Failed, crate::checkpoint::describe(&error)),
@@ -140,7 +140,7 @@ fn launch(view: &HerdrWindow, caller: &Caller, kind: ScriptKind) -> Result<Launc
     selected_workspace(view, caller)?;
     let found = find(view, caller)?;
     let Some(tree) = &found.workspace.worktree else {
-        return Err(invalid(crate::Error::WorktreeScriptsNotGit.to_string()));
+        return Err(invalid(crate::worktree_scripts::Error::NotGit.to_string()));
     };
     // The menu offers the setup script on linked worktrees alone.
     if kind == ScriptKind::Setup && !tree.is_linked_worktree {
@@ -158,6 +158,7 @@ fn launch(view: &HerdrWindow, caller: &Caller, kind: ScriptKind) -> Result<Launc
         repo: tree.label.clone(),
         repo_key: tree.key.clone(),
         checkout: None,
+        follow: true,
         force: false,
         requested: true,
     })

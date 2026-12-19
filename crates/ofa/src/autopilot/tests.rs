@@ -88,6 +88,7 @@ pub(super) fn issue(number: u32, labels: &[&str]) -> Item {
         created_at: None,
         updated_at: None,
         pull_request: None,
+        linear: None,
         activity: None,
     }
 }

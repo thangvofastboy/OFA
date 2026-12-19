@@ -68,8 +68,8 @@ impl HerdrWindow {
             ))
     }
 
-    /// The row being worked on: a beating dot, its line, the program it
-    /// runs, if any, and a bar easing from `from` to `to`.
+    /// The row being worked on: a beating dot, its line, percentage badge,
+    /// the program it runs, if any, and a bar easing from `from` to `to`.
     pub(super) fn render_cleanup_live(
         &self,
         label: String,
@@ -78,6 +78,7 @@ impl HerdrWindow {
     ) -> Div {
         let theme = &self.theme;
         let accent: Hsla = crate::menu::accent(theme).into();
+        let pct = (to.clamp(0., 1.) * 100.).round() as u32;
         div()
             .flex()
             .flex_col()
@@ -92,17 +93,34 @@ impl HerdrWindow {
                     .child(
                         div()
                             .debug_selector(|| "cleanup-progress-label".into())
+                            .flex_1()
                             .min_w_0()
                             .truncate()
                             .text_color(rgb(theme.muted))
                             .child(label),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .px(px(6.))
+                            .py(px(1.))
+                            .rounded(px(corners::control()))
+                            .bg(rgb(theme.active))
+                            .text_xs()
+                            .text_color(rgb(theme.subtext()))
+                            .child(format!("{pct}%")),
                     ),
             )
             .when_some(command, |col, command| {
                 col.child(
                     div()
                         .debug_selector(|| "cleanup-command".into())
-                        .pl(px(16.))
+                        .px(px(8.))
+                        .py(px(4.))
+                        .rounded(px(corners::control()))
+                        .bg(rgb(theme.background))
+                        .border_1()
+                        .border_color(rgb(theme.active))
                         .text_xs()
                         .text_color(rgb(theme.subtext()))
                         .truncate()
@@ -120,8 +138,14 @@ impl HerdrWindow {
 
     /// What a removal in progress shows above the groups.
     /// `shown` is where its bar was last drawn going.
-    pub(super) fn render_cleanup_removal(&self, removal: &Removal, shown: &Cell<Eased>) -> Div {
+    pub(super) fn render_cleanup_removal(
+        &self,
+        removal: &Removal,
+        shown: &Cell<Eased>,
+        cx: &mut Context<Self>,
+    ) -> Div {
         match removal {
+            Removal::Pending(pending) => self.render_cleanup_starting(pending, cx),
             Removal::Running { progress, .. } => {
                 let step = progress
                     .lock()
@@ -185,16 +209,26 @@ impl HerdrWindow {
         cx: &mut Context<Self>,
     ) -> Div {
         let theme = &self.theme;
+        let danger = crate::menu::danger(theme);
         let armed = drawer.removal.is_none() && listing.any_chosen();
         let size = listing.chosen_size().text();
+        let count = listing.chosen_count();
         div()
             .flex()
             .flex_none()
-            .justify_end()
+            .items_center()
+            .justify_between()
+            .gap(px(8.))
             .px(px(12.))
             .py(px(8.))
             .border_t_1()
             .border_color(rgb(theme.active))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(theme.subtext()))
+                    .child(trf("{} item(s) selected", &[&count])),
+            )
             .child(
                 div()
                     .id("cleanup-delete")
@@ -203,8 +237,10 @@ impl HerdrWindow {
                     .py(px(6.))
                     .rounded(px(corners::control()))
                     .border_1()
-                    .border_color(rgb(theme.active))
+                    .border_color(if armed { danger } else { rgb(theme.active) })
+                    .text_color(if armed { danger } else { rgb(theme.foreground) })
                     .bg(rgb(theme.active))
+                    .font_weight(FontWeight::SEMIBOLD)
                     .when(armed, |button| {
                         button
                             .cursor_pointer()
@@ -221,10 +257,17 @@ impl HerdrWindow {
     pub(super) fn render_cleanup_confirm(&self, listing: &Listing, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let danger = crate::menu::danger(theme);
-        let prompts = self
-            .cleanup_drawer
-            .as_ref()
-            .map_or(0, |drawer| drawer.prompts);
+        let accent: Hsla = crate::menu::accent(theme).into();
+        let (prompts, remember_polkit, polkit_installed) =
+            self.cleanup_drawer
+                .as_ref()
+                .map_or((0, false, false), |drawer| {
+                    (
+                        drawer.prompts,
+                        drawer.remember_polkit,
+                        drawer.polkit_installed,
+                    )
+                });
         let button = |id: &'static str| {
             div()
                 .id(id)
@@ -275,13 +318,56 @@ impl HerdrWindow {
             .when(prompts > 0, |card| {
                 card.child(
                     div()
-                        .debug_selector(|| "cleanup-confirm-prompts".into())
-                        .child(trf(
-                            "Up to {} administrator password prompt(s) follow, one per command.",
-                            &[&prompts],
-                        )),
+                        .flex()
+                        .flex_col()
+                        .gap(px(6.))
+                        .p(px(8.))
+                        .rounded(px(corners::control()))
+                        .bg(rgb(theme.background))
+                        .border_1()
+                        .border_color(rgb(theme.active))
+                        .child(
+                            div()
+                                .debug_selector(|| "cleanup-confirm-prompts".into())
+                                .text_xs()
+                                .child(tr(
+                                    "One administrator password prompt follows for all selected system items.",
+                                )),
+                        )
+                        .when(cfg!(target_os = "linux"), |box_col| {
+                            box_col.child(
+                                div()
+                                    .id("cleanup-remember-polkit")
+                                    .debug_selector(|| "cleanup-remember-polkit".into())
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(8.))
+                                    .text_xs()
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.toggle_remember_polkit(cx);
+                                    }))
+                                    .child(crate::toggles::checkbox(theme, 14., remember_polkit))
+                                    .child(div().flex_1().min_w_0().child(tr(
+                                        "Don't ask again (install OFA Polkit policy)",
+                                    ))),
+                            )
+                        }),
                 )
             })
+            .when(
+                prompts == 0 && listing.has_chosen_system_items() && polkit_installed,
+                |card| {
+                    card.child(
+                        div()
+                            .text_xs()
+                            .text_color(accent)
+                            .child(tr(
+                                "Using saved OFA Polkit authorization — no password prompt needed.",
+                            )),
+                    )
+                },
+            )
             .child(div().text_xs().text_color(rgb(theme.muted)).child(tr(
                 "Each item is checked again just before it goes; any that changed are skipped.",
             )))

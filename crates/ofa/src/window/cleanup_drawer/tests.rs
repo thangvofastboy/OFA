@@ -7,6 +7,7 @@ use crate::{
 use core::prelude::v1::test;
 use std::{path::Path, time::Instant};
 
+mod ai_pick;
 mod answers_kept;
 mod cached;
 mod control;
@@ -21,6 +22,8 @@ mod open_checkouts;
 mod other_drawers;
 mod palette;
 mod phases;
+mod phone_lines;
+mod phone_start;
 mod remove_flow;
 mod report;
 mod root_flow;
@@ -146,6 +149,7 @@ fn offered() -> Scanned {
     }
     Scanned {
         open: vec![PathBuf::from("/w/app/src")],
+        polkit_installed: false,
         report,
     }
 }

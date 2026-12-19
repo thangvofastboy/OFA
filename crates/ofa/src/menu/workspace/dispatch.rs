@@ -63,7 +63,10 @@ impl HerdrWindow {
                 branch: (!text.is_empty()).then(|| text.to_owned()),
                 label: name,
             };
-            Job::worktree(origin, destination, target.base_ref()?, naming)
+            // `base_ref` still validates a linked checkout's branch.
+            let base = target.base_ref()?;
+            let base = self.form_base().unwrap_or(base);
+            Job::worktree(origin, destination, base, naming)
         } else {
             let label = chosen_label(text, self.menu.suggested_name.as_deref()).map(str::to_owned);
             Job::workspace(origin, destination, label)

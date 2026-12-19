@@ -12,16 +12,19 @@ mod company;
 mod db;
 mod discord;
 mod docs;
+mod favorite;
 mod gate;
 mod guard;
 mod hosts;
 mod lessons;
+mod mcp;
 mod message;
 mod notebook;
 mod persona;
 mod remote;
 mod review;
 mod routine;
+mod security;
 mod settings;
 mod skills;
 mod tabs;
@@ -40,10 +43,12 @@ pub use company::{CompanyCommand, OrgCommand};
 pub use db::DbCommand;
 pub use discord::DiscordCommand;
 pub use docs::DocsCommand;
+pub use favorite::FavoriteCommand;
 pub use gate::GateCommand;
 pub use guard::GuardCommand;
 pub use hosts::{HostCommand, PortsCommand, PrCommand};
 pub use lessons::{LessonPick, LessonsCommand};
+pub use mcp::{McpClient, McpCommand};
 pub use message::MessageCommand;
 pub use notebook::NotebookCommand;
 pub use persona::PersonaCommand;
@@ -52,6 +57,7 @@ pub use remote::RemoteCommand;
 pub use review::MAX_NOTE;
 pub use review::{ReviewCommand, ReviewShows};
 pub use routine::RoutineCommand;
+pub use security::SecurityCommand;
 pub use settings::{
     CaffeineCommand, ConfigCommand, IntegrationsCommand, KeybindsCommand, SoundCommand,
     ThemeCommand, UpdateCommand,
@@ -59,6 +65,7 @@ pub use settings::{
 pub use skills::{SkillTarget, SkillsCommand};
 use std::ffi::OsString;
 pub use tabs::{CodeCommand, FileAt, Items, OrchestratorCommand, TabCommand};
+pub(crate) use work::MAX_TEXT;
 pub use work::{CheckpointCommand, FanOut, NotesCommand, WaitFor};
 
 /// What to do, and how the answer is printed.
@@ -149,6 +156,10 @@ pub enum ControlCommand {
     Cleanup(CleanupCommand),
     /// The Claude Code session of a pane, or the Claude session drawer.
     Claude(ClaudeCommand),
+    /// Star or unstar an agent, or list the starred ones.
+    Favorite(FavoriteCommand),
+    /// The Dependabot alerts the app's Security tab last read.
+    Security(SecurityCommand),
     /// Remote control from a phone: status answered here, or the window.
     Remote(RemoteCommand),
     /// Saved database connections: listed here, or one opened in the app.
@@ -205,6 +216,8 @@ pub enum ControlCommand {
     Lessons(LessonsCommand),
     Docs(DocsCommand),
     Message(MessageCommand),
+    /// Serve OFA's commands to an MCP client, or print the setup for one.
+    Mcp(McpCommand),
 }
 
 /// The words that start a control command, with a one-line summary each,
@@ -304,6 +317,14 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "The Claude Code session of a pane: context, memory, skills, connectors; or open its drawer",
     ),
     (
+        "favorite",
+        "Star an agent so the agents panel and the phone list it first, or list the starred",
+    ),
+    (
+        "security",
+        "The Dependabot alerts the orchestrator's Security tab last read",
+    ),
+    (
         "remote",
         "Remote control from a phone: status, and the window that pairs one",
     ),
@@ -353,7 +374,7 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ),
     (
         "lessons",
-        "What earlier runs learned about this repository: list, add, forget",
+        "What earlier runs learned about this repository: list, add, edit, forget",
     ),
     (
         "skills",
@@ -370,6 +391,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     (
         "message",
         "Ask to type a line into another agent's pane; the user confirms in the app",
+    ),
+    (
+        "mcp",
+        "Serve these commands to an AI client over MCP, or print the setup for one",
     ),
 ];
 
@@ -538,6 +563,8 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "autopilot" => ControlCommand::Autopilot(autopilot::autopilot(args)?),
         "cleanup" => ControlCommand::Cleanup(cleanup::cleanup(args)?),
         "claude" => ControlCommand::Claude(claude::claude(args)?),
+        "favorite" => ControlCommand::Favorite(favorite::favorite(args)?),
+        "security" => ControlCommand::Security(security::security(args)?),
         "remote" => ControlCommand::Remote(remote::remote(args)?),
         "db" => ControlCommand::Db(db::db(args)?),
         "notebook" => ControlCommand::Notebook(notebook::notebook(args)?),
@@ -625,6 +652,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "lessons" => ControlCommand::Lessons(lessons::lessons(args)?),
         "skills" => ControlCommand::Skills(skills::skills(args)?),
         "message" => ControlCommand::Message(message::message(args)?),
+        "mcp" => ControlCommand::Mcp(mcp::mcp(args)?),
         _ => return Err(CliError::UnknownOption(family.into())),
     })
 }

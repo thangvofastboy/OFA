@@ -6,7 +6,7 @@
 use super::parse::parse;
 use crate::Error;
 use crate::i18n::{tr, trk};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 /// Where a workspace's checkout lives, which decides how its GitHub
@@ -64,10 +64,31 @@ pub(crate) struct PullRequest {
     /// The merge methods the repository allows, in GitHub's own order.
     #[serde(skip)]
     pub merge_methods: Vec<MergeMethod>,
+    /// Its entry in the base branch's merge queue, while it has one.
+    #[serde(
+        default,
+        rename = "mergeQueueEntry",
+        deserialize_with = "super::stack::lenient"
+    )]
+    pub queue: Option<super::QueueEntry>,
+    /// Whether its base branch merges through a merge queue.
+    #[serde(
+        default,
+        rename = "isMergeQueueEnabled",
+        deserialize_with = "super::stack::flag"
+    )]
+    pub merge_queue: bool,
+    /// The GitHub stack it is a layer of; see [`PullRequest::stack`].
+    #[serde(default, deserialize_with = "super::stack::lenient")]
+    pub(super) stack: Option<super::Stack>,
+    #[serde(default, deserialize_with = "super::stack::lenient")]
+    pub(super) stack_entry: Option<super::stack::Entry>,
 }
 
-/// How a pull request is merged: GitHub's `PullRequestMergeMethod`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// How a pull request is merged: GitHub's `PullRequestMergeMethod`. Its
+/// lowercase name is the `--method` and control-protocol spelling.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum MergeMethod {
     Merge,
     Squash,

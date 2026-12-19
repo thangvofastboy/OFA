@@ -20,6 +20,12 @@ const RUN_ROW: f32 = 34.;
 
 impl OrchestratorView {
     pub(super) fn render_list(&self, cx: &mut Context<Self>) -> AnyElement {
+        if self.is_linear_mode()
+            && self.tab == Tab::Issues
+            && self.linear_ui.view_mode == super::rows::LinearViewMode::Projects
+        {
+            return self.render_linear_projects(cx);
+        }
         let look = &self.look;
         let (count, head): (usize, &[(&'static str, Option<f32>)]) = match self.tab {
             Tab::Issues => (
@@ -51,11 +57,13 @@ impl OrchestratorView {
             Tab::Skills => return self.render_skills(cx),
             Tab::Companies => return self.render_companies(cx),
             Tab::Notes => return self.render_notes(cx),
+            Tab::Lessons => return self.render_lessons(cx),
             Tab::Files => return self.render_files(cx),
             Tab::Databases => return self.render_databases(cx),
             Tab::Kubernetes => return self.render_kubernetes(cx),
             Tab::ArgoCd => return self.render_argocd(cx),
             Tab::Grafana => return self.render_grafana(cx),
+            Tab::Security => return self.render_security(cx),
         };
         let list = if count == 0 {
             self.render_empty(cx).into_any_element()
@@ -104,6 +112,12 @@ impl OrchestratorView {
     pub(super) fn render_empty(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let look = &self.look;
         let what = match self.tab {
+            Tab::Issues
+                if self.is_linear_mode()
+                    && self.linear_ui.view_mode == super::rows::LinearViewMode::Projects =>
+            {
+                tr("projects")
+            }
             Tab::Issues => tr("open issues"),
             Tab::PullRequests => tr("pull requests"),
             Tab::Runs => tr("runs"),
@@ -111,11 +125,12 @@ impl OrchestratorView {
             Tab::Skills => tr("skills"),
             Tab::Companies => tr("companies"),
             Tab::Notes => tr("notes"),
+            Tab::Lessons => tr("lessons"),
             Tab::Files => tr("files"),
             Tab::Databases => tr("connections"),
             Tab::Kubernetes => tr("pods"),
             Tab::ArgoCd => tr("applications"),
-            Tab::Grafana => tr("alerts"),
+            Tab::Grafana | Tab::Security => tr("alerts"),
         };
         let loading = self.snapshot.error.is_none()
             && (self.snapshot.repo.is_none()
@@ -163,11 +178,13 @@ impl OrchestratorView {
             | Tab::Skills
             | Tab::Companies
             | Tab::Notes
+            | Tab::Lessons
             | Tab::Files
             | Tab::Databases
             | Tab::Kubernetes
             | Tab::ArgoCd
-            | Tab::Grafana => div().into_any_element(),
+            | Tab::Grafana
+            | Tab::Security => div().into_any_element(),
         }
     }
 
@@ -283,6 +300,10 @@ impl OrchestratorView {
                         .when(self.unread(item), |el| el.font_weight(FontWeight::SEMIBOLD))
                         .child(item.title.clone()),
                 )
+                .when_some(
+                    item.linear.as_ref().and_then(|meta| meta.project.as_ref()),
+                    |el, project| el.child(look.chip(project.clone())),
+                )
                 .children(
                     item.labels
                         .iter()
@@ -300,7 +321,13 @@ impl OrchestratorView {
                 .truncate()
                 .text_size(look.small())
                 .text_color(rgb(theme.subtext()))
-                .child(item.author.clone().unwrap_or_default()),
+                .child(
+                    item.linear
+                        .as_ref()
+                        .and_then(|meta| meta.assignee.clone())
+                        .or_else(|| item.author.clone())
+                        .unwrap_or_default(),
+                ),
         )
         .child(
             div()

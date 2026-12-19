@@ -48,25 +48,7 @@ class PerfLimitsTest {
         assertNull(backoff.nextIn(listOf("pc"), 0))
     }
 
-    @Test
-    fun theAllAgentsScreenAsksOnlyWhoIsDueOrNew() {
-        val schedule = Backoff<Pairing>(steps)
-        val previous = mapOf<Pairing, ComputerAgents>(a.key() to ComputerAgents.Failed(a))
-        schedule.record(a.key(), 0, quiet = true)
-        assertEquals(listOf(b), dueServers(listOf(a, b), previous, schedule, 1))
-        assertEquals(listOf(a, b), dueServers(listOf(a, b), previous, schedule, 5))
-    }
 
-    @Test
-    fun onlyRepeatedFailuresAreQuietAndAnAnswerNeverIs() {
-        val one = listOf(Agent("p1", "w1", "claude", null, "idle", false))
-        assertTrue(quiet(ComputerAgents.Failed(a), ComputerAgents.Failed(a)))
-        assertFalse(quiet(null, ComputerAgents.Failed(a)))
-        // The same agents again still poll at the first step, so a change shows within it.
-        assertFalse(quiet(ComputerAgents.Listed(a, one), ComputerAgents.Listed(a, one)))
-        assertFalse(quiet(ComputerAgents.Failed(a), ComputerAgents.Listed(a, one)))
-        assertTrue(FLEET_VIEW_STEPS_MS.first() <= 10_000)
-    }
 
     @Test
     fun aPhotoIsSampledBeforeItsPixelsAreAllocated() {

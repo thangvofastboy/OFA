@@ -417,6 +417,14 @@ impl HerdrWindow {
                                 cx,
                             ))
                     });
+                let creating = super::creation_row::lines(
+                    self,
+                    (endpoint.id.as_str(), id.as_str()),
+                    (under_left, content_x),
+                    font,
+                    theme,
+                    cx,
+                );
                 let element = Cell::new(
                     rows,
                     RowData::Workspace(WorkspaceRow {
@@ -557,7 +565,7 @@ impl HerdrWindow {
                 .when(carried, |row| row.cursor_grabbing());
                 // The note and ports ride under their row as one list item, so
                 // the drop preview still measures one height per workspace.
-                let element = if note_line.is_none() && ports.is_none() {
+                let element = if note_line.is_none() && ports.is_none() && creating.is_none() {
                     element
                         .when(gap > 0., |row| row.mt(px(gap)))
                         .when(shift != px(0.), |row| row.top(shift))
@@ -580,7 +588,8 @@ impl HerdrWindow {
                                 .relative()
                                 .children(trunk)
                                 .children(note_line)
-                                .children(ports),
+                                .children(ports)
+                                .children(creating),
                         )
                         .into_any_element()
                 };

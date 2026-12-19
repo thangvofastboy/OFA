@@ -9,9 +9,10 @@
 //! folders refused) and reads only a bounded tail; lines that do not parse
 //! are skipped, and the answer has its control characters removed and its
 //! length clipped.
-use super::api::Failure;
+use super::{api::Failure, chat::antigravity};
 use crate::claude_session::{self, Root, Session, locate};
 use serde_json::Value;
+use std::path::Path;
 
 /// How much of the end of a transcript is read. One line (a tool result, an
 /// API blob) is a few hundred KiB at most, and the reply sits near the end.
@@ -74,6 +75,19 @@ pub(super) fn read(roots: &[Root], session: &Session) -> Result<LastReply, Error
     let located = locate::find(roots, session)?;
     let bytes = locate::tail(&located.transcript, TAIL)?;
     parse(&bytes).ok_or(Error::NoReply)
+}
+
+/// The last reply of `pane`, supporting both Claude Code and Antigravity CLI.
+pub(super) fn read_pane(
+    pane: &Value,
+    claude_roots: &[Root],
+    home: &Path,
+) -> Result<LastReply, Error> {
+    match claude_session::session_of(pane) {
+        Ok(session) => read(claude_roots, &session),
+        Err(claude_session::Error::NotClaude) => antigravity::read_last_reply(home, pane),
+        Err(err) => Err(err.into()),
+    }
 }
 
 /// The text of the last main-thread assistant reply after the last prompt,
@@ -176,7 +190,7 @@ fn clean(text: &str) -> String {
 }
 
 /// `text` cut to [`MAX_TEXT`] bytes at a character boundary, and whether it was.
-fn clip(mut text: String) -> (String, bool) {
+pub(super) fn clip(mut text: String) -> (String, bool) {
     if text.len() <= MAX_TEXT {
         return (text, false);
     }

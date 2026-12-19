@@ -7,6 +7,7 @@ mod fetch;
 mod lookup;
 mod model;
 mod parse;
+mod stack;
 mod store;
 
 #[cfg(test)]
@@ -20,11 +21,11 @@ pub(crate) use {
         Input, MergeMethod, Origin, Outcome, PullRequest, ReviewDecision, State, clean,
         repository_input, workspace_input,
     },
+    stack::{QueueEntry, Stack, Verdict},
     store::Shared,
 };
 
 pub(crate) use fetch::{by_number, local_repository, repository_key};
-#[cfg(unix)]
 pub(crate) use model::MergeState;
 #[cfg(any(test, all(feature = "integration-test", target_os = "macos")))]
 pub(crate) use model::{fixture, fixture_with};
