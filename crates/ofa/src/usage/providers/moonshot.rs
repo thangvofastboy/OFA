@@ -73,6 +73,7 @@ fn fetch(probe: &mut Probe, key: &Secret) -> Result<Report> {
 }
 
 /// Parses Moonshot's `/v1/users/me/balance` JSON response.
+#[cfg(test)]
 pub(crate) fn parse_balance(body: &str) -> Result<Report> {
     parse_balance_in(body, "USD")
 }
@@ -105,12 +106,14 @@ pub(crate) fn parse_balance_in(body: &str, currency: &str) -> Result<Report> {
         ),
     ];
 
-    Ok(Report::new(Provider(&Moonshot), Account::default(), Vec::new())
-        .with_balances([Balance::new(tr("Balance"), available, unit)])
-        .with_sections([Section::Facts {
-            title: tr("Credits").into(),
-            facts,
-        }]))
+    Ok(
+        Report::new(Provider(&Moonshot), Account::default(), Vec::new())
+            .with_balances([Balance::new(tr("Balance"), available, unit)])
+            .with_sections([Section::Facts {
+                title: tr("Credits").into(),
+                facts,
+            }]),
+    )
 }
 
 #[derive(Deserialize)]

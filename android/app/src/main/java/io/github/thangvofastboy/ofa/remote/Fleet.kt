@@ -164,7 +164,8 @@ fun FleetAgentsTab(
                     trailing = { StatusPill("${proposals.size}", Palette.warn) },
                 )
             }
-            items(proposals, key = { "q:${it.first.origin}|${it.third.id}" }) { (server, canApprove, proposal) ->
+            val uniqueProposals = proposals.distinctBy { it.first.origin to it.third.id }
+            items(uniqueProposals, key = { "q:${it.first.origin}|${it.third.id}" }) { (server, canApprove, proposal) ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         StatusPill(server.label, Palette.accent)
@@ -250,7 +251,8 @@ fun FleetAgentsTab(
                     trailing = { StatusPill("${pinnedEntries.size}", Palette.warn) },
                 )
             }
-            items(pinnedEntries, key = { "pin:${it.server.origin}|${it.agent.paneId}" }) { entry ->
+            val uniquePinned = pinnedEntries.distinctBy { it.server.origin to it.agent.paneId }
+            items(uniquePinned, key = { "pin:${it.server.origin}|${it.agent.paneId}" }) { entry ->
                 FleetCommandRow(
                     entry = entry,
                     pinned = true,
@@ -275,7 +277,8 @@ fun FleetAgentsTab(
                     )
                 }
             }
-            items(members, key = { "${it.server.origin}|${it.agent.paneId}" }) { entry ->
+            val uniqueMembers = members.distinctBy { it.server.origin to it.agent.paneId }
+            items(uniqueMembers, key = { "${it.server.origin}|${it.agent.paneId}" }) { entry ->
                 FleetCommandRow(
                     entry = entry,
                     pinned = false,

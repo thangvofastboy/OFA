@@ -436,7 +436,6 @@ MCP server	Máy chủ MCP
 Allow local AI tools to drive OFA over the Model Context Protocol (`ofa mcp`). Off by default; turn on and reconnect your MCP client.	Cho phép công cụ AI cục bộ điều khiển OFA qua Model Context Protocol (`ofa mcp`). Tắt theo mặc định; hãy bật rồi kết nối lại client MCP.
 Requested by {}	Được yêu cầu bởi {}
 Requested by MCP client	Được yêu cầu bởi client MCP
-Merged #{} from {}	Đã gộp #{} từ {}
 Remote server restarted	Đã khởi động lại máy chủ điều khiển từ xa
 Remote server stopped responding	Máy chủ điều khiển từ xa ngừng phản hồi
 Fact	Sự kiện
@@ -458,7 +457,6 @@ Reading Dependabot alerts…	Đang đọc cảnh báo Dependabot…
 Fix {} in {} on branch {}	Sửa {} trong {} trên nhánh {}
 No GitHub repositories in this view	Không có kho GitHub nào trong chế độ xem này
 Dependabot alerts are off	Cảnh báo Dependabot đang tắt
-Alerts are not available for this token	Không thể đọc cảnh báo với token này
 No matching alerts	Không có cảnh báo phù hợp
 Fix with agent	Sửa bằng agent
 Moderate	Trung bình

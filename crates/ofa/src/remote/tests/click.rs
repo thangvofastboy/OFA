@@ -5,7 +5,7 @@ use super::terminal::{KEY, LAN, fixture, keyed, open, request, with_key};
 use crate::remote::{
     config::Settings,
     http::Method,
-    screen::{Reason, aim, click_answer},
+    screen::{Reason, aim, click_answer, format_revision, revision_pane},
     terminal::{Spot, column_at},
 };
 use crate::terminal::InputTarget;
@@ -383,4 +383,40 @@ fn a_tap_under_a_popup_clicks_nothing() {
     }));
 
     assert_eq!(aim(&tab, 2, 2, "abcd", PROGRAM, true), Err(Reason::Popup));
+}
+
+#[test]
+fn five_part_revisions_with_scroll_offset_and_colons_route_taps_to_the_pane() {
+    let whole_rev = format_revision(7, 11, 0xabcd, "", 0);
+    let scrolled_whole_rev = format_revision(7, 11, 0xabcd, "", 42);
+    let pane_rev = format_revision(7, 11, 0xabcd, "program", 0);
+    let colon_pane_rev = format_revision(7, 11, 0xabcd, "host:9:pane-1", 15);
+
+    assert_eq!(revision_pane(&whole_rev), Some(""));
+    assert_eq!(revision_pane(&scrolled_whole_rev), Some(""));
+    assert_eq!(revision_pane(&pane_rev), Some("program"));
+    assert_eq!(revision_pane(&colon_pane_rev), Some("host:9:pane-1"));
+    assert_eq!(revision_pane("malformed"), None);
+
+    let tab = tab();
+    let expected = Ok((
+        InputTarget::Pane("program".to_owned()),
+        press_and_release(2, 2),
+    ));
+    assert_eq!(
+        aim(&tab, 7, 12, "          abcd", &whole_rev, false),
+        expected
+    );
+    assert_eq!(
+        aim(&tab, 7, 12, "          abcd", &scrolled_whole_rev, false),
+        expected
+    );
+    assert_eq!(aim(&tab, 2, 2, "abcd", &pane_rev, true), expected);
+
+    // Moving focus to another pane with a 5-part revision is still rejected as Changed.
+    let stale_shell_rev = format_revision(7, 11, 0xabcd, "shell", 3);
+    assert_eq!(
+        aim(&tab, 2, 2, "abcd", &stale_shell_rev, true),
+        Err(Reason::Changed)
+    );
 }

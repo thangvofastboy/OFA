@@ -146,10 +146,32 @@ fn only_known_keys_and_plain_text_reach_a_pane() {
         json!({ "key": "char", "char": "c" }),
         json!({ "key": "char", "char": "C", "ctrl": true }),
         json!({ "key": "enter", "ctrl": true }),
+        json!({ "key": "f0" }),
         json!({ "key": "f13" }),
         json!({}),
     ] {
         assert!(typed(refused.clone()).is_err(), "{refused}");
+    }
+}
+
+#[test]
+fn function_and_insert_keys_reach_a_pane() {
+    let typed = |body: Value| parse_input(&body);
+    assert_eq!(
+        typed(json!({ "key": "insert" })),
+        Ok(Input::Key {
+            code: ClientKeyCode::Insert,
+            control: false,
+        })
+    );
+    for number in 1..=12u8 {
+        assert_eq!(
+            typed(json!({ "key": format!("f{number}") })),
+            Ok(Input::Key {
+                code: ClientKeyCode::F(number),
+                control: false,
+            })
+        );
     }
 }
 

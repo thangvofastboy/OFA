@@ -391,7 +391,11 @@ impl AgentKind {
             Self::Antigravity => flag("--conversation"),
             Self::Codex => argv.extend(["resume".to_owned(), reference.to_owned()]),
             Self::Aider => argv.push("--restore-chat-history".to_owned()),
-            Self::Amp => argv.extend(["threads".to_owned(), "continue".to_owned(), reference.to_owned()]),
+            Self::Amp => argv.extend([
+                "threads".to_owned(),
+                "continue".to_owned(),
+                reference.to_owned(),
+            ]),
             Self::Goose => argv.extend([
                 "session".to_owned(),
                 "-r".to_owned(),

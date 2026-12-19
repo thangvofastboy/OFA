@@ -371,23 +371,25 @@ private fun TermRow(row: AnnotatedString, index: Int, style: TextStyle, wrap: Bo
     val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
     Text(
         row,
-        Modifier.pointerInput(index) {
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
-                if (down.isConsumed) return@awaitEachGesture
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Final)
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-                    if (event.changes.any { it.isConsumed } || event.changes.count { it.pressed } > 1) return@awaitEachGesture
-                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
-                    if (change.pressed) continue
-                    if (change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
-                    val shown = layout[0] ?: return@awaitEachGesture
-                    charAt(shown, change.position)?.let { onTap(index, it, shown.layoutInput.text.text) }
-                    return@awaitEachGesture
+        Modifier
+            .fillMaxWidth()
+            .pointerInput(index) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (down.isConsumed) return@awaitEachGesture
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Final)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                        if (event.changes.count { it.pressed } > 1) return@awaitEachGesture
+                        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
+                        if (change.pressed) continue
+                        if (change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
+                        val shown = layout[0] ?: return@awaitEachGesture
+                        charAt(shown, change.position)?.let { onTap(index, it, shown.layoutInput.text.text) }
+                        return@awaitEachGesture
+                    }
                 }
-            }
-        },
+            },
         style = style,
         softWrap = wrap,
         maxLines = if (wrap) Int.MAX_VALUE else 1,
@@ -402,7 +404,8 @@ private fun charAt(layout: TextLayoutResult, position: Offset): Int? {
     val box = layout.getBoundingBox(offset)
     if (offset > 0 && (position.x < box.left || position.y < box.top)) offset--
     if (offset > 0 && Character.isLowSurrogate(text[offset])) offset--
-    if (position.x > layout.getBoundingBox(offset).right) return null
+    val endBox = layout.getBoundingBox(offset)
+    if (position.x > endBox.right + (endBox.width * 0.5f)) return null
     return offset
 }
 

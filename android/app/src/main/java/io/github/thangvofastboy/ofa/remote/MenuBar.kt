@@ -40,6 +40,8 @@ fun NavKeysRow(send: (List<Input>) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
     ) {
-        items(NAV_KEYS, key = { it.id }) { key -> GlassChip(key.label, { send(key.inputs()) }, monospace = true) }
+        items(NAV_KEYS, key = { it.id }) { key ->
+            SpecialKeyCap(key.label, { send(key.inputs()) }, emphasized = isEmphasizedSpecialKey(key.id))
+        }
     }
 }

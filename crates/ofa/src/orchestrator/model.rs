@@ -146,8 +146,18 @@ impl Item {
             updated_at: None,
             pull_request: None,
             activity: None,
+            linear: None,
         }
     }
+}
+
+/// Linear-specific metadata read directly from GraphQL (never stored in SQLite).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct LinearMeta {
+    pub(crate) assignee: Option<String>,
+    pub(crate) project: Option<String>,
+    pub(crate) state_name: Option<String>,
+    pub(crate) team_key: Option<String>,
 }
 
 /// Provider-reported engagement counts.
@@ -178,6 +188,7 @@ pub(crate) struct Item {
     pub(crate) updated_at: Option<DateTime<Utc>>,
     pub(crate) pull_request: Option<PullRequest>,
     pub(crate) activity: Option<Activity>,
+    pub(crate) linear: Option<LinearMeta>,
 }
 
 /// A source's sync position. `pr_details` holds agent-launcher's opaque PR

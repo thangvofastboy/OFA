@@ -78,9 +78,15 @@ internal fun TermVerticalScrollbar(
     val scrollHistory by rememberUpdatedState(onScrollHistory)
     val notifyDragging by rememberUpdatedState(onDragStateChanged)
 
-    val viewportUpPx = (scrollState.maxValue - scrollState.value).coerceAtLeast(0)
-    val atBottom = isAtVerticalBottom(historyOffset, scrollState.value, scrollState.maxValue)
-    val shouldReveal = shouldRevealVerticalScrollbar(historyOffset, viewportUpPx, revealThresholdPx, dragging)
+    val atBottom by remember(scrollState, historyOffset) {
+        derivedStateOf { isAtVerticalBottom(historyOffset, scrollState.value, scrollState.maxValue) }
+    }
+    val shouldReveal by remember(scrollState, historyOffset, revealThresholdPx, dragging) {
+        derivedStateOf {
+            val viewportUpPx = (scrollState.maxValue - scrollState.value).coerceAtLeast(0)
+            shouldRevealVerticalScrollbar(historyOffset, viewportUpPx, revealThresholdPx, dragging)
+        }
+    }
     LaunchedEffect(shouldReveal, atBottom, dragging, scrollState.isScrollInProgress) {
         if (shouldReveal) {
             revealed = true
@@ -399,11 +405,16 @@ internal fun TermHorizontalScrollbar(
     val minThumbPx = with(density) { 28.dp.toPx() }
     val revealThresholdPx = with(density) { SCROLLBAR_SHOW_VIEWPORT_DP.dp.roundToPx() }
     var revealed by remember { mutableStateOf(false) }
-    val shouldReveal = shouldRevealHorizontalScrollbar(scrollState.value, scrollState.isScrollInProgress, revealThresholdPx)
-    LaunchedEffect(shouldReveal, scrollState.value, scrollState.isScrollInProgress) {
+    val shouldReveal by remember(scrollState, revealThresholdPx) {
+        derivedStateOf { shouldRevealHorizontalScrollbar(scrollState.value, scrollState.isScrollInProgress, revealThresholdPx) }
+    }
+    val atStart by remember(scrollState) {
+        derivedStateOf { scrollState.value <= 0 }
+    }
+    LaunchedEffect(shouldReveal, atStart, scrollState.isScrollInProgress) {
         if (shouldReveal) {
             revealed = true
-        } else if (revealed && scrollState.value <= 0 && !scrollState.isScrollInProgress) {
+        } else if (revealed && atStart && !scrollState.isScrollInProgress) {
             delay(SCROLLBAR_IDLE_HIDE_MS)
             revealed = false
         }

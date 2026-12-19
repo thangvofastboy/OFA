@@ -33,3 +33,58 @@ fn an_agent_says_whether_it_is_a_favorite() {
         false
     );
 }
+
+#[test]
+fn a_tab_carries_pane_count_cwd_label_and_zoom_state() {
+    let snapshot = crate::sidebar::layout_tests::snapshot(1);
+    let mut tab = snapshot.tabs[0].clone();
+    tab.zoomed = true;
+    let first_pane = herdr_client::protocol::ClientShellPane {
+        pane_id: "p_1".into(),
+        workspace_id: tab.workspace_id.clone(),
+        tab_id: tab.tab_id.clone(),
+        label: Some("first".into()),
+        cwd: Some("/tmp/first".into()),
+        foreground_cwd: None,
+        focused: false,
+        right_click_passthrough: false,
+    };
+    let focused_pane = herdr_client::protocol::ClientShellPane {
+        pane_id: "p_2".into(),
+        workspace_id: tab.workspace_id.clone(),
+        tab_id: tab.tab_id.clone(),
+        label: Some("server".into()),
+        cwd: Some("/tmp/base".into()),
+        foreground_cwd: Some("/home/user/OFA".into()),
+        focused: true,
+        right_click_passthrough: false,
+    };
+    let other_pane = herdr_client::protocol::ClientShellPane {
+        pane_id: "p_3".into(),
+        workspace_id: tab.workspace_id.clone(),
+        tab_id: "other_tab".into(),
+        label: Some("ignored".into()),
+        cwd: Some("/tmp/other".into()),
+        foreground_cwd: None,
+        focused: true,
+        right_click_passthrough: false,
+    };
+
+    let rich = crate::autopilot::phone::tab_json(
+        &tab,
+        &[first_pane, focused_pane, other_pane],
+        true,
+        "local",
+        "Local",
+    );
+    assert_eq!(rich["pane_count"], 2);
+    assert_eq!(rich["cwd"], "/home/user/OFA");
+    assert_eq!(rich["pane_label"], "server");
+    assert_eq!(rich["zoomed"], true);
+    assert_eq!(rich["focused"], true);
+
+    let empty = crate::autopilot::phone::tab_json(&tab, &[], false, "local", "Local");
+    assert_eq!(empty["pane_count"], 0);
+    assert!(empty["cwd"].is_null());
+    assert!(empty["pane_label"].is_null());
+}

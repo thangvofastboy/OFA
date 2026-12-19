@@ -27,7 +27,7 @@
 
 mod api;
 mod assets;
-mod chat;
+pub(crate) mod chat;
 mod cleanup;
 mod config;
 mod desk;
@@ -39,6 +39,7 @@ mod http;
 mod last_reply;
 mod lockout;
 mod network;
+pub(crate) mod notices;
 mod pane_attach;
 mod panel;
 mod pr;

@@ -39,13 +39,14 @@ sealed interface Live {
     data class AgentList(val agents: Agents) : Live
     data class Terminal(val screen: Screen) : Live
     data class HealthUpdate(val health: Health) : Live
+    data class Notifications(val seq: Long, val items: List<RemoteNotice>) : Live
     /** The terminal is off, or its secret is wrong; `error` says which. */
     data class TerminalRefused(val error: ApiError) : Live
     /** OFA did not answer for something it sends; the last values still hold. */
     data object Unavailable : Live
 }
 
-/** The commands OFA lets a phone run on the computer's window. */
+/** Safe, non-destructive commands OFA lets a phone run on the computer's window. */
 enum class Desk(val wire: String) {
     Workspace("workspace"),
     Tab("tab"),
@@ -53,6 +54,66 @@ enum class Desk(val wire: String) {
     SplitDown("split_down"),
     NextTab("next_tab"),
     PreviousTab("previous_tab"),
+    MoveTabNext("move_tab_next"),
+    MoveTabPrevious("move_tab_previous"),
+    ReopenClosedTab("reopen_closed_tab"),
+    FocusLeft("focus_left"),
+    FocusRight("focus_right"),
+    FocusUp("focus_up"),
+    FocusDown("focus_down"),
+    NextPane("next_pane"),
+    PreviousPane("previous_pane"),
+    LastPane("last_pane"),
+    Zoom("zoom"),
+    ClearPane("clear_pane"),
+    SwapLeft("swap_left"),
+    SwapRight("swap_right"),
+    SwapUp("swap_up"),
+    SwapDown("swap_down"),
+    ResizeLeft("resize_left"),
+    ResizeRight("resize_right"),
+    ResizeUp("resize_up"),
+    ResizeDown("resize_down"),
+    Back("back"),
+    Forward("forward"),
+    PreviousWorkspace("previous_workspace"),
+    NextWorkspace("next_workspace"),
+    PreviousAgent("previous_agent"),
+    NextAgent("next_agent"),
+    ToggleSidebar("toggle_sidebar"),
+    ToggleStatusBar("toggle_status_bar"),
+    ToggleZenMode("toggle_zen_mode"),
+    ToggleIdeMode("toggle_ide_mode"),
+    ToggleExplorer("toggle_explorer"),
+    ToggleInterface("toggle_interface"),
+    ToggleFullScreen("toggle_full_screen"),
+    IncreaseFontSize("increase_font_size"),
+    DecreaseFontSize("decrease_font_size"),
+    ResetFontSize("reset_font_size"),
+    Find("find"),
+    Palette("palette"),
+    Settings("settings"),
+    Themes("themes"),
+    Sessions("sessions"),
+    DevicesOverview("devices_overview"),
+    AppProcesses("app_processes"),
+    Logs("logs"),
+    NewBrowserTab("new_browser_tab"),
+    OpenOrchestrator("open_orchestrator"),
+    WorktreeNotes("worktree_notes"),
+    CycleWindows("cycle_windows"),
+    FindInFiles("find_in_files"),
+    GoToFile("go_to_file"),
+    GoToSymbol("go_to_symbol"),
+    Keybinds("keybindings"),
+    NewWindow("new_window"),
+    NewWorktree("new_worktree"),
+    OpenWorktree("open_worktree"),
+    ResumePalette("resume_palette"),
+    SplitEditor("split_editor"),
+    WorkspacePicker("workspace_picker"),
+    Reconnect("reconnect"),
+    ReloadConfig("reload_config"),
 }
 
 /** Why the computer did not click where the phone tapped. */
@@ -131,8 +192,8 @@ internal class LineReader(private val source: java.io.Reader, private val max: I
         }
     }
 }
-private const val CONNECT_MS = 3_000
-private const val READ_MS = 10_000
+private const val CONNECT_MS = 8_000
+private const val READ_MS = 15_000
 // A picture of a few megabytes over a slow link.
 private const val UPLOAD_MS = 60_000
 // The computer reads GitHub for a check's log or a merge: up to two 20 s requests.
@@ -280,6 +341,17 @@ class Api(val origin: String, private val token: String?) {
         post("/api/clipboard", JSONObject().put("text", text), secretHeader(secret))
     }
 
+    suspend fun pcAppState(): PcAppState =
+        get("/api/app/state").toPcAppState()
+
+    suspend fun setPcTheme(theme: String, secret: String? = null) {
+        post("/api/app/theme", JSONObject().put("theme", theme), secretHeader(secret))
+    }
+
+    suspend fun ringPcBell(secret: String? = null) {
+        post("/api/app/bell", JSONObject(), secretHeader(secret))
+    }
+
     /** The one-shot calls, for an OFA that predates the live feed. */
     // Parsed off the main thread: the bubble and the old polling ask often.
     suspend fun overview(): Overview = get("/api/overview").let { withContext(Dispatchers.Default) { it.toOverview() } }
@@ -373,6 +445,46 @@ class Api(val origin: String, private val token: String?) {
     /** Opens a new tab in the focused workspace and focuses it, optionally named `name`. */
     suspend fun createTab(name: String?, secret: String?) {
         post("/api/command", createTabBody(name), secretHeader(secret))
+    }
+
+    /** Closes `tabId` on the computer (or specified remote `hostId`). */
+    suspend fun closeTab(tabId: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("tab_id", tabId)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/tabs/close", body, secretHeader(secret))
+    }
+
+    /** Opens a new tab in the same workspace and directory as `tabId`. */
+    suspend fun duplicateTab(tabId: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("tab_id", tabId)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/tabs/duplicate", body, secretHeader(secret))
+    }
+
+    /** Closes `paneId` on the computer (or specified remote `hostId`). */
+    suspend fun closeAgent(paneId: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("pane_id", paneId)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/agents/close", body, secretHeader(secret))
+    }
+
+    /** Opens a new tab in the same workspace and directory as `paneId`. */
+    suspend fun duplicateAgent(paneId: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("pane_id", paneId)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/agents/duplicate", body, secretHeader(secret))
+    }
+
+    /** Opens `url` (or a blank browser tab when null) on the PC app; returns true if embedded tab. */
+    suspend fun openPcBrowserTab(url: String?, secret: String?): Boolean {
+        val body = JSONObject()
+        if (!url.isNullOrBlank()) body.put("url", url.trim())
+        return post("/api/app/browser/open", body, secretHeader(secret)).optBoolean("embedded", false)
+    }
+
+    /** Brings the active OFA desktop window to the foreground. */
+    suspend fun focusPcWindow(secret: String?) {
+        post("/api/app/focus", JSONObject(), secretHeader(secret))
     }
 
     /** Types into `paneId` without moving the computer's focus. */
@@ -499,6 +611,13 @@ class Api(val origin: String, private val token: String?) {
 
     /** This machine's listening ports, and which the phone has opened. */
     suspend fun ports(secret: String?): Ports = get("/api/ports", secretHeader(secret)).toPorts()
+
+    /** Recent PC & agent notifications; empty when running against an older OFA build. */
+    suspend fun notifications(): Pair<Long, List<RemoteNotice>> = try {
+        get("/api/notifications").toNotifications()
+    } catch (error: ApiError) {
+        if (error.status == 404) 0L to emptyList() else throw error
+    }
 
     /** The focused workspace's uncommitted changes, with their diff, parsed off the main thread. */
     suspend fun changes(secret: String?): Changes = withContext(Dispatchers.IO) {
@@ -684,21 +803,20 @@ class Api(val origin: String, private val token: String?) {
     }
 
     /**
-     * OFA closes a kept-alive connection after ten idle seconds; Android's pool
+     * OFA closes a kept-alive connection after idle seconds; Android's pool
      * may still hand that socket out, and the call then fails before OFA ever
-     * reads it. A read is retried once on a fresh connection. A write never
-     * reuses one (`Connection: close`), so it is sent once and never twice.
+     * reads it. A read is retried once on a fresh connection. A write (`POST`)
+     * is retried once only when [NotSent] proves zero bytes left the phone.
      */
     private suspend fun request(path: String, body: JSONObject?, headers: Map<String, String>, readMs: Int = READ_MS): JSONObject =
         withContext(Dispatchers.IO) {
-            // A write never reuses a socket, so its failure is the address's.
-            // A read's first failure is usually a pooled socket OFA closed
-            // while idle, which says nothing about the address; its retry's is.
             try {
                 once(path, body, headers, blames = body != null, readMs)
             } catch (stale: IOException) {
-                if (body != null || !retriesRead(stale, readMs)) throw stale
-                once(path, null, headers, blames = true, readMs)
+                val retryableWrite = body != null && stale is NotSent
+                val retryableRead = body == null && retriesRead(stale, readMs)
+                if (!retryableWrite && !retryableRead) throw stale
+                once(path, body, headers, blames = true, readMs)
             }
         }
 
@@ -761,6 +879,7 @@ internal fun decode(name: String, data: String): Live? = runCatching {
         "agents" -> Live.AgentList(JSONObject(data).toAgents())
         "screen" -> Live.Terminal(JSONObject(data).toScreen())
         "health" -> Live.HealthUpdate(JSONObject(data).toHealth())
+        "notifications" -> JSONObject(data).toNotifications().let { (seq, items) -> Live.Notifications(seq, items) }
         "terminal-error" -> JSONObject(data).let {
             Live.TerminalRefused(ApiError(403, it.text("error"), it.text("message") ?: "terminal"))
         }

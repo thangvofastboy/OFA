@@ -98,6 +98,7 @@ fun CompactHeader(
     meters: HeaderMeters?,
     menu: () -> Unit,
     computers: ComputerMenu? = null,
+    compact: Boolean = false,
     actions: @Composable RowScope.() -> Unit,
 ) {
     Row(
@@ -105,12 +106,12 @@ fun CompactHeader(
             .fillMaxWidth()
             .background(Palette.canvas)
             .windowInsetsPadding(WindowInsets.statusBars)
-            .height(52.dp)
+            .height(if (compact) 40.dp else 52.dp)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = menu, modifier = Modifier.size(44.dp)) {
-            Icon(Icons.Rounded.Menu, stringResource(R.string.sidebar), Modifier.size(24.dp), tint = Palette.text)
+        IconButton(onClick = menu, modifier = Modifier.size(if (compact) 36.dp else 44.dp)) {
+            Icon(Icons.Rounded.Menu, stringResource(R.string.sidebar), Modifier.size(if (compact) 20.dp else 24.dp), tint = Palette.text)
         }
         val switchable = computers != null && computers.rows.size > 1
         // Keyed on switchable, so the menu starts closed whenever the switcher appears or goes.
@@ -120,33 +121,21 @@ fun CompactHeader(
         val statusText = stringResource(if (online) R.string.computer_online else R.string.computer_offline)
         val switchLabel = stringResource(R.string.switch_computer)
         Box(Modifier.weight(1f).padding(start = 2.dp)) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (switchable) Modifier
-                            .heightIn(min = 48.dp)
-                            .clickable(role = Role.Button, onClickLabel = switchLabel) { switching = true }
-                            .semantics {
-                                stateDescription = if (switching) expandedText else collapsedText
-                            }
-                        else Modifier
-                    ),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Palette.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (switchable) Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(20.dp), tint = Palette.muted)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            if (compact) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (switchable) Modifier
+                                .heightIn(min = 36.dp)
+                                .clickable(role = Role.Button, onClickLabel = switchLabel) { switching = true }
+                                .semantics {
+                                    stateDescription = if (switching) expandedText else collapsedText
+                                }
+                            else Modifier
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Box(
                         Modifier
                             .size(7.dp)
@@ -156,13 +145,61 @@ fun CompactHeader(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontSize = 11.sp,
-                        color = Palette.muted,
+                        title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Palette.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (switchable) Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(18.dp), tint = Palette.muted)
+                }
+            } else {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (switchable) Modifier
+                                .heightIn(min = 48.dp)
+                                .clickable(role = Role.Button, onClickLabel = switchLabel) { switching = true }
+                                .semantics {
+                                    stateDescription = if (switching) expandedText else collapsedText
+                                }
+                            else Modifier
+                        ),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Palette.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (switchable) Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(20.dp), tint = Palette.muted)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (online) Palette.good else Palette.bad)
+                                .semantics { contentDescription = statusText }
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 11.sp,
+                            color = Palette.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
             if (switchable) SaasMenu(expanded = switching, onDismissRequest = { switching = false }) {
@@ -212,7 +249,7 @@ fun CompactHeader(
                     .clip(RoundedCornerShape(50))
                     .background(Palette.surfaceContainerHigh)
                     .border(Hairline, RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 2.dp else 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {

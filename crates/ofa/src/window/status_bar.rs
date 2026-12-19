@@ -220,6 +220,11 @@ impl HerdrWindow {
         self.send_to_agent(events, cx);
     }
 
+    /// Sends a short command line (e.g. `/compact`, `/status`) + Enter to the focused agent.
+    pub(crate) fn send_quick_text(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.send_to_agent(command_input(text), cx);
+    }
+
     fn send_to_claude_agent(
         &mut self,
         events: [herdr_client::protocol::ClientPaneInputEvent; 2],

@@ -1,8 +1,13 @@
 package io.github.thangvofastboy.ofa.remote
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -23,9 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.thangvofastboy.ofa.remote.widget.EXTRA_ORIGIN
+import io.github.thangvofastboy.ofa.remote.widget.EXTRA_PANE_ID
 import io.github.thangvofastboy.ofa.remote.widget.EXTRA_TAB
 import io.github.thangvofastboy.ofa.remote.widget.FleetWidget
 import io.github.thangvofastboy.ofa.remote.widget.deepLink
+import io.github.thangvofastboy.ofa.remote.widget.noticeLink
 import java.io.IOException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CoroutineStart
@@ -55,11 +62,17 @@ internal enum class AppShortcut(val action: String) {
  * A widget row's or app shortcut's request to open a computer, unchecked: any app can send these extras.
  * A class, not a data class, so each arrival is a new value even when the extras repeat.
  */
-private class LinkRequest(val origin: String?, val tab: String?, val shortcut: AppShortcut? = null)
+private class LinkRequest(
+    val origin: String?,
+    val tab: String?,
+    val paneId: String? = null,
+    val shortcut: AppShortcut? = null,
+)
 
 class MainActivity : FragmentActivity() {
     // Held here, not in the composition, so a link that arrives while the app is locked waits for the unlock.
     private var link by mutableStateOf<LinkRequest?>(null)
+    private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language.wrap(newBase))
 
@@ -81,9 +94,10 @@ class MainActivity : FragmentActivity() {
             val shortcut = AppShortcut.fromAction(intent.action)
             val origin = intent.getStringExtra(EXTRA_ORIGIN)
             val tab = intent.getStringExtra(EXTRA_TAB)
+            val paneId = intent.getStringExtra(EXTRA_PANE_ID)
             when {
-                shortcut != null -> LinkRequest(origin, tab, shortcut)
-                origin != null -> LinkRequest(origin, tab)
+                shortcut != null -> LinkRequest(origin, tab, paneId, shortcut)
+                origin != null -> LinkRequest(origin, tab, paneId)
                 else -> null
             }
         }.getOrNull()
@@ -96,11 +110,18 @@ class MainActivity : FragmentActivity() {
         Palette.load(applicationContext)
         UiPrefs.load(applicationContext)
         Prefs.load(applicationContext)
+        Notifier.ensureChannels(applicationContext)
         val store = Store(applicationContext)
         // A restore after the process died gets the same intent back; its link was already used.
         if (savedInstanceState == null) link = linkOf(intent)
-        // The bubble the user turned on comes back with the app after a reboot or a kill.
-        if (Prefs.bubble(this) && android.provider.Settings.canDrawOverlays(this)) BubbleService.start(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            Prefs.alerts &&
+            !Prefs.askedNotify(this) &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            Prefs.markAskedNotify(this)
+            notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         setContent {
             OfaTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -157,10 +178,16 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
         ApiPool.forget(origin)
         change({ store -> store.remove(origin) })
     }
+    LaunchedEffect(servers.size) {
+        BubbleService.sync(appContext, hasComputers = servers.isNotEmpty())
+    }
     // The link this composition starts with sets the first route; later ones come through the effect below.
     val firstLink = remember { link }
     val lastOrigin = remember { store.lastOrigin() }
     fun routeFromLink(request: LinkRequest, list: List<Server>, launchCount: Int): Route? {
+        noticeLink(list, request.origin, request.tab, request.paneId)?.let {
+            return Route.Home(it.server, startTab = it.tab, focusPane = it.paneId, launch = launchCount)
+        }
         deepLink(list, request.origin, request.tab)?.let {
             return Route.Home(it.server, startTab = it.tab, launch = launchCount)
         }
@@ -177,7 +204,7 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
             firstLink?.let { routeFromLink(it, servers, 0) }
                 ?: if (UiPrefs.startDestination == StartDestination.LastComputer && servers.isNotEmpty()) {
                     val chosen = servers.firstOrNull { it.origin == lastOrigin } ?: servers.first()
-                    Route.Home(chosen)
+                    Route.Home(chosen, startTab = Prefs.defaultComputerTab.tabIndex)
                 } else {
                     Route.Hub(HubTab.System)
                 },
@@ -209,7 +236,7 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
         is Route.Hub -> HubScreen(
             servers = servers,
             initialTab = current.tab,
-            onOpenComputer = { route = Route.Home(it) },
+            onOpenComputer = { route = Route.Home(it, startTab = Prefs.defaultComputerTab.tabIndex) },
             onOpenAgent = { server, pane -> route = Route.Home(server, startTab = TERMINAL_TAB, focusPane = pane) },
             onOpenChat = { server, pane -> route = Route.Home(server, startTab = CHAT_TAB, focusPane = pane) },
             onOpenCleanup = { route = Route.Home(it, openCleanup = true, launch = ++launches) },

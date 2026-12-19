@@ -93,6 +93,7 @@ STATE	TRẠNG THÁI
 TITLE · AUTHOR · BRANCH	TIÊU ĐỀ · TÁC GIẢ · NHÁNH
 ACTIVITY	HOẠT ĐỘNG
 open issues	issue đang mở
+projects	dự án
 pull requests	pull request
 runs	lượt chạy
 No {} yet	Chưa có {}

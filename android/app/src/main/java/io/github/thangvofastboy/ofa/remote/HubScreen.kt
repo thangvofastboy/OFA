@@ -176,9 +176,12 @@ fun HubScreen(
     val savedRefusals = remember { HashSet<RefusalKey>() }
     val cleared = remember { HashSet<Pairing>() }
 
+    NetworkReconnectEffect { retry++ }
+
     LaunchedEffect(lifecycle) {
         savedRefusals += readSavedRefusals(context)
         val previous = HashMap<Pairing, MachineTelemetry>()
+        val misses = HashMap<Pairing, Int>()
         val schedule = Backoff<Pairing>(MONITOR_STEPS_MS)
         var handled = retry
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -219,10 +222,12 @@ fun HubScreen(
                     fetched.forEach { result ->
                         val k = result.server.key()
                         val prev = previous[k]
-                        val quietFail = result.link == MachineLink.Offline && prev?.link == MachineLink.Offline
+                        val (nextResult, nextMisses) = reconcileMachinePoll(prev, result, misses[k] ?: 0)
+                        misses[k] = nextMisses
+                        val quietFail = nextResult.link == MachineLink.Offline && prev?.link == MachineLink.Offline
                         schedule.record(k, now, quietFail)
-                        previous[k] = result
-                        if (result.link == MachineLink.Refused && k !in cleared) {
+                        previous[k] = nextResult
+                        if (nextResult.link == MachineLink.Refused && k !in cleared) {
                             refusedKeys += k
                         }
                     }

@@ -6,6 +6,7 @@ mod gate_failure;
 mod handle;
 mod hosts;
 mod members;
+mod metadata_lookup;
 mod migrate;
 mod review;
 mod routine_fires;

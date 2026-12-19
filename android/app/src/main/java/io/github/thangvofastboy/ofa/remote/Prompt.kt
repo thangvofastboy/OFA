@@ -91,29 +91,37 @@ fun inputSuggestion(lines: List<String>): String? {
     return TRY.matchEntire(text)?.groupValues?.get(1) ?: text
 }
 
-/** Claude Code's own commands, with a word on each, for the `/` list. */
+/** Claude Code and Antigravity commands, with a word on each, for the `/` list. */
 private val COMMANDS = listOf(
     "/add-dir" to "Add a working directory",
     "/agents" to "Manage subagents",
+    "/boost" to "Deep-thinking execution mode",
     "/clear" to "Start a new conversation",
     "/compact" to "Summarize the conversation to free context",
     "/config" to "Open settings",
     "/context" to "Show what fills the context",
     "/cost" to "Show this session's cost",
+    "/diff" to "Inspect workspace changes",
     "/doctor" to "Check the installation",
     "/export" to "Export the conversation",
+    "/goal" to "Run thoroughly until goal completes",
+    "/grill-me" to "Interactive design interview",
     "/help" to "List the commands",
     "/hooks" to "Manage hooks",
     "/init" to "Write a CLAUDE.md for this project",
+    "/learn" to "Capture pattern for future tasks",
     "/mcp" to "Manage MCP servers",
     "/memory" to "Edit memory files",
     "/model" to "Choose the model and effort",
     "/permissions" to "Manage tool permissions",
+    "/plan" to "Switch to step-by-step planning",
     "/plugin" to "Manage plugins",
     "/resume" to "Resume an earlier conversation",
     "/review" to "Review a pull request",
     "/rewind" to "Go back to an earlier point",
+    "/schedule" to "Set a recurring cron or timer",
     "/status" to "Show the session's status",
+    "/teamwork" to "Coordinate multi-agent swarm",
     "/usage" to "Show plan usage",
 )
 

@@ -22,6 +22,7 @@ mod inbox;
 mod kubernetes;
 mod lessons;
 mod linear_actions;
+mod linear_bar;
 mod list;
 mod look;
 mod markdown;
@@ -243,6 +244,7 @@ pub(crate) struct OrchestratorView {
     /// The draft a new issue asked Claude for, while it is awaited.
     linear_draft: Option<u64>,
     linear_search: Option<u64>,
+    linear_ui: linear_bar::State,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -291,6 +293,8 @@ impl OrchestratorView {
             error,
             ..Snapshot::default()
         };
+        let mut linear_ui = linear_bar::State::default();
+        linear_ui.seed_from_config();
         Self {
             service,
             request,
@@ -366,6 +370,7 @@ impl OrchestratorView {
             linear_waiting: None,
             linear_draft: None,
             linear_search: None,
+            linear_ui,
             _subscriptions: vec![subscription, files_subscription],
         }
     }
@@ -593,14 +598,21 @@ impl OrchestratorView {
         self.stand_ins = stand_ins(&self.snapshot);
         let items = &self.snapshot.items;
         let runs = Runs::new(&self.snapshot.runs, &self.snapshot.sessions, &self.live);
-        self.issue_rows = rows::issue_rows(
+        let lf = rows::LinearFilters {
+            team_keys: &self.linear_ui.selected_teams,
+            assignee: self.linear_ui.assignee.as_deref(),
+            project: self.linear_ui.project.as_deref(),
+        };
+        self.issue_rows = rows::issue_rows_filtered(
             items,
             &runs,
             &self.query,
             self.filters,
+            &lf,
             self.sort,
             &self.collapsed,
         );
+        self.linear_ui.project_rows = rows::linear_projects(items, &lf, &self.query);
         self.pull_request_rows = rows::pull_request_rows(
             items,
             &runs,

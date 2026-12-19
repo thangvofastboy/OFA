@@ -310,6 +310,7 @@ private fun StudioSwitchRow(title: String, checked: Boolean, onCheckedChange: (B
 private fun overviewCardTitle(card: OverviewCard): Int = when (card) {
     OverviewCard.Summary -> R.string.studio_card_summary
     OverviewCard.Progress -> R.string.studio_card_progress
+    OverviewCard.Reports -> R.string.studio_card_reports
     OverviewCard.Health -> R.string.show_load
     OverviewCard.PullRequest -> R.string.studio_card_pr
     OverviewCard.QuickActions -> R.string.actions

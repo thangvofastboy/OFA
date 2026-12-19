@@ -23,7 +23,12 @@ fn usage_comes_from_the_cache_entry_keyed_by_the_profile() {
     let disabled = json!(["spare"]);
     let work = from_state("work".into(), Some(&disabled), Some(&cache));
     assert_eq!(
-        (work.five_hour, work.seven_day, work.disabled, work.email.as_deref()),
+        (
+            work.five_hour,
+            work.seven_day,
+            work.disabled,
+            work.email.as_deref()
+        ),
         (Some(42.5), Some(10.), false, Some("a@x.com"))
     );
     let spare = from_state("spare".into(), Some(&disabled), Some(&cache));

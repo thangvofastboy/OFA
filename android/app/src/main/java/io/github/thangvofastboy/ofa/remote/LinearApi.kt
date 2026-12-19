@@ -48,6 +48,16 @@ data class LinearTeam(
     val activeCycle: LinearCycle?,
 )
 
+data class LinearProject(
+    val id: String,
+    val name: String,
+    val state: String,
+    val progress: Double,
+    val targetDate: String?,
+    val leadName: String?,
+    val teamIds: List<String>,
+)
+
 data class LinearIssue(
     val id: String,
     val identifier: String,
@@ -62,11 +72,22 @@ data class LinearIssue(
     val updatedAt: String?,
     val teamId: String,
     val teamKey: String,
+    val projectId: String? = null,
+    val projectName: String? = null,
 )
 
 data class LinearWorkspace(
     val viewer: LinearViewer?,
     val teams: List<LinearTeam>,
+    val projects: List<LinearProject> = emptyList(),
+)
+
+data class LinearProjectSummary(
+    val project: LinearProject,
+    val total: Int,
+    val active: Int,
+    val done: Int,
+    val percent: Int,
 )
 
 data class LinearProgress(
@@ -122,9 +143,14 @@ fun filterLinearIssues(
     stateType: String?,
     mineOnly: Boolean,
     viewerName: String?,
+    teamIds: Set<String> = emptySet(),
+    assigneeFilter: String? = null,
+    projectId: String? = null,
+    priority: Int? = null,
 ): List<LinearIssue> {
     val needle = query.trim().lowercase()
     return issues.filter { issue ->
+        if (teamIds.isNotEmpty() && issue.teamId !in teamIds) return@filter false
         if (stateType != null) {
             val matchesType = when (stateType) {
                 "backlog" -> issue.state.type == "backlog" || issue.state.type == "triage"
@@ -132,19 +158,66 @@ fun filterLinearIssues(
             }
             if (!matchesType) return@filter false
         }
-        if (mineOnly && !viewerName.isNullOrBlank()) {
-            if (!issue.assigneeName.equals(viewerName, ignoreCase = true)) return@filter false
+        val effectiveAssignee = when {
+            assigneeFilter != null -> assigneeFilter
+            mineOnly -> "__mine__"
+            else -> null
         }
+        when (effectiveAssignee) {
+            null -> {}
+            "__mine__" -> if (!viewerName.isNullOrBlank() && !issue.assigneeName.equals(viewerName, ignoreCase = true)) return@filter false
+            "__unassigned__" -> if (!issue.assigneeName.isNullOrBlank()) return@filter false
+            else -> if (!issue.assigneeName.equals(effectiveAssignee, ignoreCase = true)) return@filter false
+        }
+        when (projectId) {
+            null -> {}
+            "__none__" -> if (issue.projectId != null) return@filter false
+            else -> if (issue.projectId != projectId) return@filter false
+        }
+        if (priority != null && issue.priority != priority) return@filter false
         if (needle.isNotEmpty()) {
             val hit = issue.identifier.lowercase().contains(needle) ||
                 issue.title.lowercase().contains(needle) ||
                 (issue.description?.lowercase()?.contains(needle) == true) ||
                 (issue.assigneeName?.lowercase()?.contains(needle) == true) ||
+                (issue.projectName?.lowercase()?.contains(needle) == true) ||
                 issue.labels.any { it.lowercase().contains(needle) }
             if (!hit) return@filter false
         }
         true
     }
+}
+
+fun summarizeLinearProjects(
+    projects: List<LinearProject>,
+    issues: List<LinearIssue>,
+    teamIds: Set<String> = emptySet(),
+    query: String = "",
+): List<LinearProjectSummary> {
+    val needle = query.trim().lowercase()
+    val byProj = issues
+        .filter { teamIds.isEmpty() || it.teamId in teamIds }
+        .filter { it.projectId != null }
+        .groupBy { it.projectId!! }
+    val matchingProjects = projects.filter { proj ->
+        val matchesTeam = teamIds.isEmpty() || proj.teamIds.any { it in teamIds } || proj.id in byProj
+        val matchesQuery = needle.isEmpty() ||
+            proj.name.lowercase().contains(needle) ||
+            (proj.leadName?.lowercase()?.contains(needle) == true)
+        matchesTeam && matchesQuery
+    }
+    return matchingProjects.map { proj ->
+        val list = byProj[proj.id].orEmpty()
+        val done = list.count { it.state.type == "completed" }
+        val active = list.count { it.state.type == "started" }
+        val nonCanceled = list.count { it.state.type != "canceled" }
+        val pct = if (nonCanceled > 0) {
+            ((done * 100.0) / nonCanceled).roundToInt().coerceIn(0, 100)
+        } else {
+            (proj.progress * 100.0).roundToInt().coerceIn(0, 100)
+        }
+        LinearProjectSummary(proj, list.size, active, done, pct)
+    }.sortedWith(compareByDescending<LinearProjectSummary> { it.active }.thenByDescending { it.total }.thenBy { it.project.name.lowercase() })
 }
 
 fun earliestStateOfType(states: List<LinearWorkflowState>, type: String): LinearWorkflowState? =
@@ -182,11 +255,18 @@ class LinearApi(private val apiKey: String) {
         val query = """
             query {
               viewer { id name email }
-              teams(first: 25) {
+              teams(first: 50) {
                 nodes {
                   id key name
                   states { nodes { id name type color position } }
                   activeCycle { id name number progress startsAt endsAt }
+                }
+              }
+              projects(first: 50) {
+                nodes {
+                  id name state progress targetDate
+                  lead { name }
+                  teams(first: 10) { nodes { id } }
                 }
               }
             }
@@ -221,31 +301,50 @@ class LinearApi(private val apiKey: String) {
                 activeCycle = cycle,
             )
         }
-        return LinearWorkspace(viewer, teams)
+        val projects = data.optJSONObject("projects")?.objects("nodes").orEmpty().mapNotNull { p ->
+            val id = p.text("id") ?: return@mapNotNull null
+            val name = p.text("name") ?: return@mapNotNull null
+            LinearProject(
+                id = id,
+                name = name,
+                state = p.text("state") ?: "started",
+                progress = p.optDouble("progress", 0.0).takeUnless(Double::isNaN) ?: 0.0,
+                targetDate = p.text("targetDate"),
+                leadName = p.optJSONObject("lead")?.text("name"),
+                teamIds = p.optJSONObject("teams")?.objects("nodes").orEmpty().mapNotNull { it.text("id") },
+            )
+        }
+        return LinearWorkspace(viewer, teams, projects)
     }
 
-    suspend fun fetchIssues(teamId: String, includeClosed: Boolean = true): List<LinearIssue> {
+    suspend fun fetchIssues(teamId: String, includeClosed: Boolean = true): List<LinearIssue> =
+        fetchIssuesForTeams(listOf(teamId), includeClosed)
+
+    suspend fun fetchIssuesForTeams(teamIds: List<String>, includeClosed: Boolean = true): List<LinearIssue> {
+        if (teamIds.isEmpty()) return emptyList()
         val filter = if (includeClosed) {
-            "filter: { team: { id: { eq: \$teamId } } }"
+            "filter: { team: { id: { in: \$teamIds } } }"
         } else {
-            "filter: { team: { id: { eq: \$teamId } }, state: { type: { nin: [\"completed\", \"canceled\"] } } }"
+            "filter: { team: { id: { in: \$teamIds } }, state: { type: { nin: [\"completed\", \"canceled\"] } } }"
         }
         val query = """
-            query(${"$"}teamId: ID!) {
+            query(${"$"}teamIds: [ID!]!) {
               issues(first: 100, orderBy: updatedAt, $filter) {
                 nodes {
                   id identifier title description priority url updatedAt
                   state { id name type color position }
                   assignee { name }
                   creator { name }
+                  project { id name }
                   labels { nodes { name } }
                   team { id key }
                 }
               }
             }
         """.trimIndent()
-        val data = post(query, JSONObject().put("teamId", teamId))
-        return data.optJSONObject("issues")?.objects("nodes").orEmpty().map { it.toLinearIssue(teamId) }
+        val vars = JSONObject().put("teamIds", org.json.JSONArray(teamIds))
+        val data = post(query, vars)
+        return data.optJSONObject("issues")?.objects("nodes").orEmpty().map { it.toLinearIssue(teamIds.first()) }
     }
 
     suspend fun updateIssueState(issueId: String, stateId: String): Boolean {
@@ -347,6 +446,7 @@ private fun JSONObject.toWorkflowState() = LinearWorkflowState(
 private fun JSONObject.toLinearIssue(fallbackTeamId: String): LinearIssue {
     val stateObj = optJSONObject("state")
     val teamObj = optJSONObject("team")
+    val projectObj = optJSONObject("project")
     return LinearIssue(
         id = text("id") ?: "",
         identifier = text("identifier") ?: "",
@@ -361,6 +461,8 @@ private fun JSONObject.toLinearIssue(fallbackTeamId: String): LinearIssue {
         updatedAt = text("updatedAt"),
         teamId = teamObj?.text("id") ?: fallbackTeamId,
         teamKey = teamObj?.text("key") ?: "",
+        projectId = projectObj?.text("id"),
+        projectName = projectObj?.text("name"),
     )
 }
 

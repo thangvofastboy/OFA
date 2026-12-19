@@ -281,3 +281,12 @@ layer {} is blocked by {}	lớp {} bị chặn bởi {}
 not every layer below could be read	không đọc được hết các lớp bên dưới
 The stack has 1 open layer below this one, which may merge with it	Stack còn 1 lớp đang mở bên dưới lớp này, có thể được merge cùng nó
 The stack has {} open layers below this one, which may merge with it	Stack còn {} lớp đang mở bên dưới lớp này, có thể được merge cùng nó
+All teams	Tất cả team
+{} teams	{} team
+Assignee	Người làm
+Unassigned	Chưa giao
+No project	Không có project
+{} active	{} đang chạy
+{} issues	{} issue
+All assignees	Mọi người
+All projects	Mọi project

@@ -300,6 +300,22 @@ private fun FleetProgressFlowCard(
                 onSelectMachine = { origin -> onDispatch(origin) },
             )
         }
+        val otherLabel = stringResource(R.string.reports_runtime_other)
+        val fleetRuntimes = remember(machines, otherLabel) {
+            val allAgents = machines.filter { it.link == MachineLink.Online }.flatMap { it.agents?.agents.orEmpty() }
+            runtimeBreakdown(allAgents, otherLabel)
+        }
+        if (fleetRuntimes.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                stringResource(R.string.reports_runtime_breakdown),
+                style = MaterialTheme.typography.labelSmall,
+                color = Palette.muted,
+                letterSpacing = 0.5.sp,
+            )
+            Spacer(Modifier.height(6.dp))
+            RuntimeBreakdownChart(fleetRuntimes)
+        }
     }
 }
 

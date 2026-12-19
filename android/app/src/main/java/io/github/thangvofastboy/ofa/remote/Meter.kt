@@ -20,7 +20,7 @@ fun usageLevel(percent: Float): Level = when {
 
 /** A thin bar coloured by [level], `percent` in 0..100. */
 @Composable
-internal fun Meter(percent: Float, modifier: Modifier = Modifier.fillMaxWidth(), thickness: Int = 6) {
+internal fun Meter(percent: Float, modifier: Modifier = Modifier, thickness: Int = 6) {
     val color = when (usageLevel(percent)) {
         Level.Bad -> Palette.bad
         Level.Warn -> Palette.warn

@@ -194,6 +194,10 @@ The listing is kept in memory and read again on each sync, and is never written
 to the database agent-launcher shares as a whole. The autopilot never picks a
 Linear issue up.
 
+With the Linear filter selected, use **Projects** to search by project name.
+Selecting a project opens **Issues** filtered to that project and clears the
+project search so it does not hide issues with different titles.
+
 You can start an agent on a Linear issue by hand with Dispatch. Because a run
 points at an issue row, OFA first keeps that one issue, with `provider =
 linear`, in the shared database; nothing else of the listing is written.

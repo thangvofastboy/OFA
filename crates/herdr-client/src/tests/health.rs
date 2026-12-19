@@ -5,12 +5,18 @@ fn health_probes_quiet_hosts_and_any_complete_message_satisfies_probe() {
     let now = Instant::now();
     let mut health = Health::new(now);
     assert!(!health.tick(now).unwrap());
-    assert!(health.tick(now + Duration::from_secs(5)).unwrap());
-    assert!(!health.tick(now + Duration::from_secs(14)).unwrap());
-    assert!(health.tick(now + Duration::from_secs(15)).is_err());
-    health.received(now + Duration::from_secs(15));
-    assert!(!health.tick(now + Duration::from_secs(16)).unwrap());
-    assert!(health.tick(now + Duration::from_secs(20)).unwrap());
+    let probe_at = now + Duration::from_secs(5);
+    assert!(health.tick(probe_at).unwrap());
+    assert!(
+        !health
+            .tick(probe_at + limits::PING_TIMEOUT - Duration::from_secs(1))
+            .unwrap()
+    );
+    let timeout_at = probe_at + limits::PING_TIMEOUT;
+    assert!(health.tick(timeout_at).is_err());
+    health.received(timeout_at);
+    assert!(!health.tick(timeout_at + Duration::from_secs(1)).unwrap());
+    assert!(health.tick(timeout_at + Duration::from_secs(5)).unwrap());
 }
 
 #[test]

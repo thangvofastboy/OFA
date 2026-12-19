@@ -163,19 +163,25 @@ fun MarkdownText(
                         2 -> MaterialTheme.typography.labelLarge
                         else -> MaterialTheme.typography.labelMedium
                     }
+                    val formatted = remember(block.text, codeBg, codeFg) {
+                        formatInlineMarkdown(block.text, codeBg, codeFg)
+                    }
                     Text(
-                        text = formatInlineMarkdown(block.text, codeBg, codeFg),
+                        text = formatted,
                         style = style,
                         fontWeight = FontWeight.SemiBold,
                         color = Palette.text,
                     )
                 }
                 is MarkdownBlock.Bullet -> {
+                    val formatted = remember(block.text, codeBg, codeFg) {
+                        formatInlineMarkdown(block.text, codeBg, codeFg)
+                    }
                     Row(Modifier.fillMaxWidth()) {
                         Text("• ", style = MaterialTheme.typography.bodyMedium, color = Palette.accent, fontWeight = FontWeight.Bold)
                         SelectionContainer {
                             Text(
-                                text = formatInlineMarkdown(block.text, codeBg, codeFg),
+                                text = formatted,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Palette.text,
                             )
@@ -183,9 +189,12 @@ fun MarkdownText(
                     }
                 }
                 is MarkdownBlock.Paragraph -> {
+                    val formatted = remember(block.text, codeBg, codeFg) {
+                        formatInlineMarkdown(block.text, codeBg, codeFg)
+                    }
                     SelectionContainer {
                         Text(
-                            text = formatInlineMarkdown(block.text, codeBg, codeFg),
+                            text = formatted,
                             style = MaterialTheme.typography.bodyMedium,
                             color = Palette.text,
                         )

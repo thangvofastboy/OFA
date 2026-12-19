@@ -82,6 +82,10 @@ data class Tab(
     val focused: Boolean,
     val hostId: String? = null,
     val hostLabel: String? = null,
+    val paneCount: Int = 0,
+    val cwd: String? = null,
+    val paneLabel: String? = null,
+    val zoomed: Boolean = false,
 )
 
 data class Agents(
@@ -236,6 +240,10 @@ fun JSONObject.toAgents() = Agents(
             focused = it.optBoolean("focused"),
             hostId = it.text("host_id"),
             hostLabel = it.text("host_label"),
+            paneCount = it.optInt("pane_count", 0).coerceAtLeast(0),
+            cwd = it.text("cwd"),
+            paneLabel = it.text("pane_label"),
+            zoomed = it.optBoolean("zoomed", false),
         )
     }.filter { it.id.isNotEmpty() },
     hosts = objects("hosts").mapNotNull {
@@ -429,4 +437,36 @@ fun JSONObject.toChatFeed(): ChatFeed {
         }
     }
     return ChatFeed(revision = text("revision") ?: "", messages = items)
+}
+
+data class RemoteNotice(
+    val id: Long,
+    val kind: String,
+    val title: String,
+    val body: String?,
+    val agent: String?,
+    val paneId: String?,
+    val tabId: String?,
+    val workspaceId: String?,
+    val createdEpoch: Long,
+)
+
+fun JSONObject.toNotifications(): Pair<Long, List<RemoteNotice>> {
+    val seq = optLong("seq", 0L)
+    val items = objects("items").mapNotNull { item ->
+        val id = item.long("id") ?: return@mapNotNull null
+        val title = item.text("title") ?: return@mapNotNull null
+        RemoteNotice(
+            id = id,
+            kind = item.text("kind") ?: "custom",
+            title = title,
+            body = item.text("body"),
+            agent = item.text("agent"),
+            paneId = item.text("pane_id"),
+            tabId = item.text("tab_id"),
+            workspaceId = item.text("workspace_id"),
+            createdEpoch = item.optLong("created_epoch", 0L),
+        )
+    }
+    return seq to items
 }

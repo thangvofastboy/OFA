@@ -96,6 +96,153 @@ enum class AgentRuntime(val command: String, val label: String) {
     Qwen("qwen", "Qwen Code"),
     Grok("grok", "Grok CLI"),
     Antigravity("agy", "Antigravity"),
+    // Added for Herdr 0.9.5 built-in agent integrations
+    Devin("devin", "Devin"),
+    Droid("droid", "Factory Droid"),
+    Hermes("hermes", "Hermes"),
+    Qoder("qodercli", "Qoder"),
+    Mastra("mastracode", "MastraCode"),
+    Pi("pi", "Pi"),
+    Omp("omp", "Omp"),
+}
+
+/** Identifies the CLI runtime of an agent from its label and pane title. */
+fun detectAgentRuntime(label: String, title: String?): AgentRuntime? {
+    val hay = "$label ${title.orEmpty()}".lowercase()
+    fun matches(term: String): Boolean =
+        if (term.length <= 2) Regex("""\b${Regex.escape(term)}\b""").containsMatchIn(hay) else term in hay
+    return AgentRuntime.entries.firstOrNull { runtime ->
+        matches(runtime.command.lowercase()) || matches(runtime.label.lowercase())
+    }
+}
+
+data class RuntimeStat(val label: String, val count: Int, val working: Int, val blocked: Int)
+
+fun runtimeBreakdown(agents: List<Agent>, otherLabel: String = "Other"): List<RuntimeStat> {
+    if (agents.isEmpty()) return emptyList()
+    return agents
+        .groupBy { detectAgentRuntime(it.label, it.title)?.label ?: otherLabel }
+        .map { (label, group) ->
+            RuntimeStat(
+                label = label,
+                count = group.size,
+                working = group.count { it.status == "working" },
+                blocked = group.count { it.status == "blocked" },
+            )
+        }
+        .sortedWith(compareByDescending<RuntimeStat> { it.count }.thenBy { it.label.lowercase() })
+}
+
+data class WorkspaceStat(val label: String, val tabs: Int, val mix: AgentMix)
+
+fun workspaceBreakdown(workspaces: List<Workspace>, tabs: List<Tab>, agents: List<Agent>): List<WorkspaceStat> {
+    if (workspaces.isEmpty()) return emptyList()
+    val tabsByWs = tabs.groupBy { it.hostId to it.workspaceId }
+    val agentsByWs = agents.groupBy { it.hostId to it.workspaceId }
+    return workspaces.map { ws ->
+        val key = ws.hostId to ws.id
+        WorkspaceStat(
+            label = ws.label,
+            tabs = tabsByWs[key].orEmpty().size,
+            mix = agentMix(agentsByWs[key].orEmpty().map { it.status }),
+        )
+    }.sortedWith(compareByDescending<WorkspaceStat> { it.mix.total }.thenByDescending { it.tabs }.thenBy { it.label.lowercase() })
+}
+
+data class DispatchSummary(
+    val total: Int,
+    val running: Int,
+    val blocked: Int,
+    val done: Int,
+    val sent: Int,
+    val idle: Int,
+)
+
+fun summarizeDispatches(
+    records: List<DispatchRecord>,
+    agentsByOrigin: Map<String, List<Agent>>,
+): DispatchSummary {
+    var running = 0
+    var blocked = 0
+    var done = 0
+    var sent = 0
+    var idle = 0
+    records.forEach { rec ->
+        when (trackState(rec, agentsByOrigin[rec.origin].orEmpty())) {
+            TrackState.Running -> running++
+            TrackState.Blocked -> blocked++
+            TrackState.Done -> done++
+            TrackState.Sent -> sent++
+            TrackState.Idle -> idle++
+        }
+    }
+    return DispatchSummary(records.size, running, blocked, done, sent, idle)
+}
+
+data class CostPaceReport(
+    val todayMicro: Long,
+    val monthMicro: Long,
+    val dailyAvgMicro: Long,
+    val todaySharePct: Int,
+    val paceRatioPct: Int,
+)
+
+fun costPace(cost: CostSummary, dayOfMonth: Int): CostPaceReport {
+    val day = dayOfMonth.coerceIn(1, 31)
+    val today = cost.todayMicro.coerceAtLeast(0L)
+    val month = cost.monthMicro.coerceAtLeast(0L)
+    val dailyAvg = month / day
+    val share = if (month <= 0L) 0 else ((today * 100L) / month).toInt().coerceIn(0, 100)
+    val pace = if (dailyAvg <= 0L) 0 else ((today * 100L) / dailyAvg).toInt().coerceAtLeast(0)
+    return CostPaceReport(today, month, dailyAvg, share, pace)
+}
+
+data class GateSummary(val total: Int, val passed: Int, val failed: Int, val pending: Int)
+
+fun summarizeGates(runs: List<GateRunItem>): GateSummary {
+    var passed = 0
+    var failed = 0
+    var pending = 0
+    runs.forEach { run ->
+        listOf(run.e2e, run.codeReview).forEach { state ->
+            when (state.lowercase()) {
+                "passed", "pass" -> passed++
+                "failed", "fail", "error" -> failed++
+                else -> pending++
+            }
+        }
+    }
+    return GateSummary(passed + failed + pending, passed, failed, pending)
+}
+
+data class PrCheckSummary(val prs: Int, val passed: Long, val failed: Long, val pending: Long)
+
+fun summarizePrChecks(items: List<PrStackItem>): PrCheckSummary = PrCheckSummary(
+    prs = items.size,
+    passed = items.sumOf { it.checksPassed.coerceAtLeast(0L) },
+    failed = items.sumOf { it.checksFailed.coerceAtLeast(0L) },
+    pending = items.sumOf { it.checksPending.coerceAtLeast(0L) },
+)
+
+/** Normalizes a URL typed on mobile before sending it to `POST /api/app/browser/open`. */
+fun normalizePcBrowserUrl(raw: String): String? {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty() || trimmed.any { it.isISOControl() || it.isWhitespace() }) return null
+    val lower = trimmed.lowercase()
+    if (lower.startsWith("http://") || lower.startsWith("https://")) return trimmed
+    if ("://" in trimmed) return null
+    val slashIdx = trimmed.indexOf('/')
+    val authority = if (slashIdx >= 0) trimmed.substring(0, slashIdx) else trimmed
+    val colonIdx = authority.indexOf(':')
+    if (colonIdx >= 0 && !authority.startsWith("[")) {
+        val afterColon = authority.substring(colonIdx + 1)
+        // Reject non-http URI schemes like `javascript:alert(1)` or `data:...`; allow `host:port`.
+        if (afterColon.isEmpty() || afterColon.any { !it.isDigit() }) return null
+    }
+    return when {
+        lower.startsWith("localhost") || lower.startsWith("127.0.0.1") || lower.startsWith("[::1]") -> "http://$trimmed"
+        else -> "https://$trimmed"
+    }
 }
 
 /** How the agent should approach a custom task; the instruction goes to the agent as written. */

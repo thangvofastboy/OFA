@@ -142,4 +142,99 @@ class WorkStatsTest {
         assertEquals(MAX_DISPATCH_RECORDS, list.size)
         assertEquals(25L, list.first().id)
     }
+
+    @Test
+    fun detectsHerdr095RuntimesAndComputesBreakdowns() {
+        assertEquals(AgentRuntime.Claude, detectAgentRuntime("claude-1", "Refactor"))
+        assertEquals(AgentRuntime.Devin, detectAgentRuntime("agent", "running devin"))
+        assertEquals(AgentRuntime.Droid, detectAgentRuntime("droid", null))
+        assertEquals(AgentRuntime.Hermes, detectAgentRuntime("hermes", "task"))
+        assertEquals(AgentRuntime.Qoder, detectAgentRuntime("qodercli", null))
+        assertEquals(AgentRuntime.Mastra, detectAgentRuntime("mastracode", null))
+        assertEquals(AgentRuntime.Pi, detectAgentRuntime("pi agent", null))
+        assertEquals(AgentRuntime.Omp, detectAgentRuntime("omp", null))
+        // Short command `pi` must not match inside unrelated words like "api".
+        assertEquals(null, detectAgentRuntime("api-server", "running api"))
+
+        val agents = listOf(
+            Agent("p1", "w1", "claude-1", null, "working", true),
+            Agent("p2", "w1", "claude-2", null, "blocked", false),
+            Agent("p3", "w2", "hermes", null, "done", false),
+            Agent("p4", "w2", "zsh", null, "idle", false),
+        )
+        val runtimes = runtimeBreakdown(agents, "Other")
+        assertEquals("Claude Code", runtimes[0].label)
+        assertEquals(2, runtimes[0].count)
+        assertEquals(1, runtimes[0].working)
+        assertEquals(1, runtimes[0].blocked)
+        assertEquals(setOf("Hermes", "Other"), runtimes.drop(1).map { it.label }.toSet())
+
+        val workspaces = listOf(
+            Workspace("w1", "alpha", "main", "working", true),
+            Workspace("w2", "beta", "dev", "idle", false),
+        )
+        val tabs = listOf(
+            Tab("t1", "w1", 1, "one", "working", true),
+            Tab("t2", "w1", 2, "two", "idle", false),
+            Tab("t3", "w2", 1, "three", "done", false),
+        )
+        val wsStats = workspaceBreakdown(workspaces, tabs, agents)
+        assertEquals(listOf("alpha", "beta"), wsStats.map { it.label })
+        assertEquals(2, wsStats[0].tabs)
+        assertEquals(1, wsStats[0].mix.working)
+        assertEquals(1, wsStats[0].mix.blocked)
+        assertEquals(1, wsStats[1].tabs)
+        assertEquals(1, wsStats[1].mix.done)
+    }
+
+    @Test
+    fun summarizesDispatchesCostPaceGatesPrChecksAndPcUrls() {
+        val agentsByOrigin = mapOf(
+            "http://a" to listOf(
+                Agent("p1", "w1", "c", null, "working", true),
+                Agent("p2", "w1", "c", null, "done", false),
+            ),
+        )
+        val records = listOf(
+            DispatchRecord(1, "http://a", "A", "t1", "claude", "p1", emptySet(), 1L),
+            DispatchRecord(2, "http://a", "A", "t2", "claude", "p2", emptySet(), 2L),
+            DispatchRecord(3, "http://a", "A", "t3", "claude", null, emptySet(), 3L),
+        )
+        val ds = summarizeDispatches(records, agentsByOrigin)
+        assertEquals(DispatchSummary(total = 3, running = 1, blocked = 0, done = 1, sent = 1, idle = 0), ds)
+
+        val pace = costPace(CostSummary(true, "$2.00", "$10.00", "1k", "5k", 2_000_000L, 10_000_000L), dayOfMonth = 10)
+        assertEquals(1_000_000L, pace.dailyAvgMicro)
+        assertEquals(20, pace.todaySharePct)
+        assertEquals(200, pace.paceRatioPct)
+
+        val zeroPace = costPace(CostSummary(false, "$0.00", "$0.00", "0", "0", 0L, 0L), dayOfMonth = 0)
+        assertEquals(0, zeroPace.todaySharePct)
+        assertEquals(0, zeroPace.paceRatioPct)
+
+        val gates = summarizeGates(
+            listOf(
+                GateRunItem("r1", "main", null, "passed", "ok", "failed", "bad"),
+                GateRunItem("r2", "dev", null, "pending", "wait", "passed", "ok"),
+            ),
+        )
+        assertEquals(GateSummary(total = 4, passed = 2, failed = 1, pending = 1), gates)
+
+        val prs = summarizePrChecks(
+            listOf(
+                PrStackItem("w1", "a", 1, "t1", "open", "b1", "main", null, "", "", 3, 1, 2, ""),
+                PrStackItem("w2", "b", 2, "t2", "open", "b2", "b1", 1, "", "", 2, 0, 1, ""),
+            ),
+        )
+        assertEquals(PrCheckSummary(prs = 2, passed = 5, failed = 1, pending = 3), prs)
+
+        assertEquals("http://localhost:3000", normalizePcBrowserUrl("localhost:3000"))
+        assertEquals("http://127.0.0.1:8080/api", normalizePcBrowserUrl("127.0.0.1:8080/api"))
+        assertEquals("https://example.com", normalizePcBrowserUrl("example.com"))
+        assertEquals("https://example.com/a", normalizePcBrowserUrl(" https://example.com/a "))
+        assertEquals(null, normalizePcBrowserUrl(""))
+        assertEquals(null, normalizePcBrowserUrl("javascript:alert(1)"))
+        assertEquals(null, normalizePcBrowserUrl("ftp://files.local"))
+        assertEquals(null, normalizePcBrowserUrl("https://bad url.com"))
+    }
 }

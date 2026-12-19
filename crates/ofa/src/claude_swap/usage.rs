@@ -158,8 +158,16 @@ pub(crate) fn sort_for_display<'a>(
             .cmp(&a_cur)
             .then_with(|| a.disabled.cmp(&b.disabled))
             .then_with(|| a.five_hour.is_none().cmp(&b.five_hour.is_none()))
-            .then_with(|| a.five_hour.unwrap_or(0.).total_cmp(&b.five_hour.unwrap_or(0.)))
-            .then_with(|| a.seven_day.unwrap_or(0.).total_cmp(&b.seven_day.unwrap_or(0.)))
+            .then_with(|| {
+                a.five_hour
+                    .unwrap_or(0.)
+                    .total_cmp(&b.five_hour.unwrap_or(0.))
+            })
+            .then_with(|| {
+                a.seven_day
+                    .unwrap_or(0.)
+                    .total_cmp(&b.seven_day.unwrap_or(0.))
+            })
             .then_with(|| a.name.cmp(&b.name))
     });
     ordered

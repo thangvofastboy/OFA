@@ -21,6 +21,7 @@ enum class StartDestination(val key: String) {
 enum class OverviewCard(val key: String) {
     Summary("summary"),
     Progress("progress"),
+    Reports("reports"),
     Health("health"),
     PullRequest("pr"),
     QuickActions("actions"),

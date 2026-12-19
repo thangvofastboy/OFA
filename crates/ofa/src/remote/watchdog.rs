@@ -30,7 +30,7 @@ pub(super) const MAX_ATTEMPTS: u32 = 6;
 const INITIAL_BACKOFF: Duration = Duration::from_secs(5);
 const MAX_BACKOFF: Duration = Duration::from_secs(60);
 /// How long the probe waits to connect, send, and read.
-const PROBE_TIME: Duration = Duration::from_secs(3);
+const PROBE_TIME: Duration = Duration::from_secs(5);
 
 /// What one look at remote control found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

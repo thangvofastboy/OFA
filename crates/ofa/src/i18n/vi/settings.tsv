@@ -857,3 +857,6 @@ Turn remote control on, pick the network, scan the code, and choose what a phone
 Focus a pane to split first.	Hãy chọn một pane để chia trước.
 Yin and yang, glowing	Âm dương phát sáng
 Yin and yang, rings of light	Âm dương vòng sáng
+Teams	Các team
+Team keys to display in the Linear tab, comma separated. Empty uses the repository rule alone.	Mã các team hiển thị trong tab Linear, cách nhau bởi dấu phẩy. Để trống sẽ chỉ dùng quy tắc của repository.
+Use team keys such as ENG, OPS, at most 20.	Dùng mã team như ENG, OPS, tối đa 20 mục.

@@ -757,10 +757,11 @@ impl LiveState {
                     // A dropped event may have invalidated an already displayed pane.
                     self.notifications_lost = true;
                 }
-                self.notifications.push_back(
-                    crate::notifications::Notice::new(notification, received)
-                        .with_snapshot(self.snapshot.as_deref()),
-                );
+                let agent_name = notification.agent.clone();
+                let notice = crate::notifications::Notice::new(notification, received)
+                    .with_snapshot(self.snapshot.as_deref());
+                crate::remote::notices::record(&notice, agent_name.as_deref());
+                self.notifications.push_back(notice);
             }
             ClientEvent::Message(ServerMessage::ReloadSoundConfig) => {
                 self.reload_sound = true;

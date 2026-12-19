@@ -144,3 +144,34 @@ suspend fun pollMachine(server: Server, api: Api): MachineTelemetry = coroutineS
         ramHistory = cache.ramHistory.samples(),
     )
 }
+
+/**
+ * Prevents brief network hiccups from flapping an Online machine to Offline: a single transient
+ * Offline poll keeps [prev] (`misses = 1`), and two consecutive misses mark it Offline while
+ * preserving its last known telemetry/agents snapshot. Refusals (401) surface immediately.
+ */
+fun reconcileMachinePoll(
+    prev: MachineTelemetry?,
+    fresh: MachineTelemetry,
+    consecutiveMisses: Int,
+): Pair<MachineTelemetry, Int> = when (fresh.link) {
+    MachineLink.Online, MachineLink.Refused -> fresh to 0
+    MachineLink.Offline -> {
+        val misses = consecutiveMisses + 1
+        if (prev?.link == MachineLink.Online && misses < 2) {
+            prev to misses
+        } else {
+            val carried = fresh.copy(
+                health = prev?.health ?: fresh.health,
+                overview = prev?.overview ?: fresh.overview,
+                agents = prev?.agents ?: fresh.agents,
+                queue = prev?.queue ?: fresh.queue,
+                rttMs = prev?.rttMs ?: fresh.rttMs,
+                cpuHistory = prev?.cpuHistory ?: fresh.cpuHistory,
+                ramHistory = prev?.ramHistory ?: fresh.ramHistory,
+            )
+            carried to misses
+        }
+    }
+    MachineLink.Checking -> fresh to consecutiveMisses
+}

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,6 +57,119 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import java.util.Calendar
+import java.util.Locale
+
+@Composable
+internal fun ReportsPanel(
+    overview: Overview?,
+    agents: Agents,
+    cost: CostSummary?,
+    dispatchRecords: List<DispatchRecord>,
+    serverOrigin: String,
+    gates: List<GateRunItem>,
+    prStack: List<PrStackItem>,
+) {
+    val otherLabel = stringResource(R.string.reports_runtime_other)
+    val mix = remember(agents.agents) { agentMix(agents.agents.map { it.status }) }
+    val runtimes = remember(agents.agents, otherLabel) { runtimeBreakdown(agents.agents, otherLabel) }
+    val workspaces = remember(agents.workspaces, agents.tabs, agents.agents) {
+        workspaceBreakdown(agents.workspaces, agents.tabs, agents.agents)
+    }
+    val agentsByOrigin = remember(serverOrigin, agents.agents) {
+        if (serverOrigin.isEmpty()) emptyMap() else mapOf(serverOrigin to agents.agents)
+    }
+    val dispatchSummary = remember(dispatchRecords, agentsByOrigin) {
+        summarizeDispatches(dispatchRecords, agentsByOrigin)
+    }
+    val gateSummary = remember(gates) { summarizeGates(gates) }
+    val prSummary = remember(prStack) { summarizePrChecks(prStack) }
+    val dayOfMonth = remember { Calendar.getInstance().get(Calendar.DAY_OF_MONTH) }
+    val pace = remember(cost, dayOfMonth) { cost?.let { costPace(it, dayOfMonth) } }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (cost != null && pace != null) {
+            val dailyAvgText = String.format(Locale.US, "$%.2f", pace.dailyAvgMicro / 1_000_000.0)
+            SectionCard(stringResource(R.string.reports_cost_pace)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatTile(stringResource(R.string.dev_cost_today), cost.todayUsd, cost.todayTokens, Modifier.weight(1f))
+                    StatTile(stringResource(R.string.dev_cost_month), cost.monthUsd, cost.monthTokens, Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatTile(stringResource(R.string.reports_daily_avg), dailyAvgText, "${pace.paceRatioPct}%", Modifier.weight(1f))
+                    StatTile(stringResource(R.string.reports_today_share), "${pace.todaySharePct}%", "${dayOfMonth}d", Modifier.weight(1f))
+                }
+            }
+        }
+        if (mix.total > 0) {
+            SectionCard(stringResource(R.string.studio_card_progress)) {
+                val activePct = percentOf(mix.working + mix.done, mix.total)
+                ProgressDonutChart(
+                    segments = listOf(
+                        ChartSegment(stringResource(R.string.working), mix.working, Palette.good),
+                        ChartSegment(stringResource(R.string.blocked), mix.blocked, Palette.bad),
+                        ChartSegment(stringResource(R.string.linear_state_done), mix.done, Palette.accent),
+                        ChartSegment(stringResource(R.string.group_idle), mix.idle, Palette.line),
+                    ),
+                    centerValue = "$activePct%",
+                    centerLabel = "${mix.total} ${stringResource(R.string.tab_agents).lowercase()}",
+                )
+            }
+        }
+        if (runtimes.isNotEmpty()) {
+            SectionCard(stringResource(R.string.reports_runtime_breakdown)) {
+                RuntimeBreakdownChart(runtimes)
+            }
+        }
+        if (workspaces.isNotEmpty()) {
+            SectionCard(stringResource(R.string.reports_workspace_activity)) {
+                WorkspaceActivityChart(workspaces)
+            }
+        }
+        if (overview?.usage?.providers?.any { it.windows.isNotEmpty() } == true) {
+            SectionCard(stringResource(R.string.reports_usage_quota)) {
+                UsageQuotaChart(overview.usage)
+            }
+        }
+        if (dispatchSummary.total > 0) {
+            SectionCard(stringResource(R.string.reports_dispatch_summary)) {
+                SegmentedRatioBar(
+                    listOf(
+                        ChartSegment(stringResource(R.string.working), dispatchSummary.running, Palette.good),
+                        ChartSegment(stringResource(R.string.blocked), dispatchSummary.blocked, Palette.bad),
+                        ChartSegment(stringResource(R.string.linear_state_done), dispatchSummary.done, Palette.accent),
+                        ChartSegment(stringResource(R.string.reports_pending), dispatchSummary.sent + dispatchSummary.idle, Palette.line),
+                    ),
+                )
+            }
+        }
+        if (gateSummary.total > 0) {
+            SectionCard(stringResource(R.string.reports_gates_summary)) {
+                SegmentedRatioBar(
+                    listOf(
+                        ChartSegment(stringResource(R.string.reports_passed), gateSummary.passed, Palette.good),
+                        ChartSegment(stringResource(R.string.reports_failed), gateSummary.failed, Palette.bad),
+                        ChartSegment(stringResource(R.string.reports_pending), gateSummary.pending, Palette.warn),
+                    ),
+                )
+            }
+        }
+        if (prSummary.prs > 0 && (prSummary.passed + prSummary.failed + prSummary.pending) > 0L) {
+            SectionCard(stringResource(R.string.reports_pr_checks)) {
+                SegmentedRatioBar(
+                    listOf(
+                        ChartSegment(stringResource(R.string.reports_passed), prSummary.passed.toInt(), Palette.good),
+                        ChartSegment(stringResource(R.string.reports_failed), prSummary.failed.toInt(), Palette.bad),
+                        ChartSegment(stringResource(R.string.reports_pending), prSummary.pending.toInt(), Palette.warn),
+                    ),
+                )
+            }
+        }
+        if (cost == null && mix.total == 0 && workspaces.isEmpty() && dispatchSummary.total == 0 && gateSummary.total == 0 && prSummary.prs == 0) {
+            EmptyHint(stringResource(R.string.reports_empty))
+        }
+    }
+}
 
 @Composable
 internal fun ActivityPanel(activity: ClaudeActivity?) {

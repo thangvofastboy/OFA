@@ -33,6 +33,32 @@ use std::{
 /// The longest pane id the phone may name.
 pub(crate) const MAX_PANE_ID: usize = 128;
 
+/// Formats the screen revision stamp sent to the phone so [`aim`] can recover
+/// the shown pane id even when scroll offset or colons appear in the id.
+pub(super) fn format_revision(
+    projection_revision: u64,
+    surface_revision: u64,
+    theme_hash: u64,
+    pane_id: &str,
+    scroll_offset: u64,
+) -> String {
+    format!("{projection_revision}:{surface_revision}:{theme_hash:x}:{pane_id}:{scroll_offset}")
+}
+
+/// Extracts the pane id encoded by [`format_revision`] (or legacy 4-part revisions
+/// without a trailing scroll offset), returning `""` for whole-tab frames.
+pub(super) fn revision_pane(revision: &str) -> Option<&str> {
+    let tail = revision.splitn(4, ':').nth(3)?;
+    match tail.rsplit_once(':') {
+        Some((pane, offset))
+            if !offset.is_empty() && offset.bytes().all(|b| b.is_ascii_digit()) =>
+        {
+            Some(pane)
+        }
+        _ => Some(tail),
+    }
+}
+
 /// The focused terminal, or `None` when `known` still names its revision.
 /// With `pane_only`, only the focused pane is shown, not the whole tab: its
 /// width is far closer to a phone's.
@@ -52,8 +78,7 @@ pub(crate) fn screen(
         // A theme change repaints the phone too, so the colors are in the revision.
         let mut theme = DefaultHasher::new();
         colors.hash(&mut theme);
-        let revision = format!(
-            "{}:{}:{:x}:{}:{}",
+        let revision = format_revision(
             frame.projection_revision,
             frame.surface_revision,
             theme.finish(),
@@ -426,10 +451,10 @@ pub(super) fn aim(
     let pane = pane_only
         .then(|| surface.panes.iter().find(|pane| pane.focused))
         .flatten();
-    // A frame's revision ends with the pane it showed (empty for the whole
-    // tab), after three colon-free parts: once focus moves or pane-only is
-    // toggled, the phone's rows are another frame's.
-    let shown = revision.splitn(4, ':').nth(3);
+    // A frame's revision encodes the pane it showed (empty for the whole
+    // tab) plus scroll offset: once focus moves or pane-only is toggled, the
+    // phone's rows belong to another frame.
+    let shown = revision_pane(revision);
     if shown != Some(pane.map_or("", |pane| pane.pane_id.as_str())) {
         return Err(Reason::Changed);
     }

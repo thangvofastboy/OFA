@@ -66,6 +66,50 @@ pub(crate) fn queue(cx: &App) -> Value {
     json!({ "items": items })
 }
 
+/// One tab as the phone lists it, carrying focused/first pane path, label, count, and zoom state.
+pub(super) fn tab_json(
+    tab: &herdr_client::protocol::ClientShellTab,
+    panes: &[herdr_client::protocol::ClientShellPane],
+    focused: bool,
+    host_id: &str,
+    host_label: &str,
+) -> Value {
+    let mut pane_count = 0usize;
+    let mut primary_pane = None;
+    for pane in panes {
+        if pane.tab_id == tab.tab_id {
+            pane_count += 1;
+            if primary_pane.is_none() || pane.focused {
+                primary_pane = Some(pane);
+            }
+        }
+    }
+    let cwd = primary_pane
+        .and_then(|pane| pane.foreground_cwd.as_deref().or(pane.cwd.as_deref()))
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+        .map(short);
+    let pane_label = primary_pane
+        .and_then(|pane| pane.label.as_deref())
+        .map(str::trim)
+        .filter(|label| !label.is_empty())
+        .map(short);
+    json!({
+        "id": short(&tab.tab_id),
+        "workspace_id": short(&tab.workspace_id),
+        "host_id": short(host_id),
+        "host_label": short(host_label),
+        "number": tab.number,
+        "label": short(&tab.label),
+        "status": status_key(tab.agent_status),
+        "focused": focused,
+        "zoomed": tab.zoomed,
+        "pane_count": pane_count,
+        "cwd": cwd,
+        "pane_label": pane_label,
+    })
+}
+
 /// One agent as the phone lists it; `favorite` when it is starred.
 pub(super) fn agent_json(
     agent: &herdr_client::protocol::ClientShellAgent,
@@ -155,16 +199,13 @@ pub(crate) fn agents(cx: &App) -> Value {
             if tabs.len() >= MAX_ITEMS {
                 break;
             }
-            tabs.push(json!({
-                "id": short(&tab.tab_id),
-                "workspace_id": short(&tab.workspace_id),
-                "host_id": short(&endpoint.id),
-                "host_label": short(&endpoint.label),
-                "number": tab.number,
-                "label": short(&tab.label),
-                "status": status_key(tab.agent_status),
-                "focused": selected && tab.focused,
-            }));
+            tabs.push(tab_json(
+                tab,
+                &snapshot.panes,
+                selected && tab.focused,
+                &endpoint.id,
+                &endpoint.label,
+            ));
         }
         for agent in &snapshot.agents {
             if agents.len() >= MAX_ITEMS {

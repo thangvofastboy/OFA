@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -353,6 +354,7 @@ private fun Loading(size: Dp = 28.dp) {
 @Composable
 private fun ColumnScope.AgentStep(server: Server, shared: Shared, sending: SendState, close: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val messages = Messages.current()
     val needsUpdate = stringResource(R.string.needs_update)
@@ -369,8 +371,8 @@ private fun ColumnScope.AgentStep(server: Server, shared: Shared, sending: SendS
     var stoppedAt by remember(server) { mutableStateOf<Int?>(null) }
 
     fun describe(error: Exception): String = when {
-        error is PictureRefused -> context.getString(error.why)
-        error is AgentBlocked -> context.getString(R.string.share_blocked_now)
+        error is PictureRefused -> resources.getString(error.why)
+        error is AgentBlocked -> resources.getString(R.string.share_blocked_now)
         error is ApiError && error.status == 404 -> needsUpdate
         else -> messages.describe(error)
     }
@@ -432,7 +434,7 @@ private fun ColumnScope.AgentStep(server: Server, shared: Shared, sending: SendS
                     is Shared.Pending, is Shared.Refused -> return@launch
                 }
                 val done = if (shared is Shared.Words) R.string.share_sent_text else R.string.share_sent_picture
-                Toast.makeText(context.applicationContext, context.getString(done, agent.label), Toast.LENGTH_LONG).show()
+                Toast.makeText(context.applicationContext, resources.getString(done, agent.label), Toast.LENGTH_LONG).show()
                 close()
             } catch (cancelled: CancellationException) {
                 throw cancelled

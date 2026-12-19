@@ -1,75 +1,18 @@
 package io.github.thangvofastboy.ofa.remote
 
-import androidx.core.content.ContextCompat
-import android.content.pm.PackageManager
-import androidx.core.net.toUri
-import androidx.core.content.edit
-import android.Manifest
 import android.app.Activity
 import android.app.LocaleManager
-import android.content.res.Configuration
-import android.os.LocaleList
-import java.util.Locale
-import androidx.activity.compose.LocalActivity
-import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import android.content.Context
-import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
-import android.provider.Settings
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.rounded.ChatBubble
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.ui.draw.clip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import android.os.LocaleList
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BubbleChart
-import androidx.compose.material.icons.rounded.DoNotDisturbOn
-import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material.icons.rounded.Vibration
-import androidx.compose.material.icons.rounded.ZoomOutMap
-import androidx.compose.material3.Icon
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
+import java.util.Locale
 
 /** The phone's own settings, kept on it. */
 object Prefs {
@@ -91,6 +34,29 @@ object Prefs {
     var voiceLoop by mutableStateOf(false)
         private set
 
+    /** Speech rate multiplier for ReadAloud text-to-speech. */
+    var speechRate by mutableFloatStateOf(1.0f)
+        private set
+
+    /** Background/foreground agent & question system notifications (does not require floating bubble). */
+    var alerts by mutableStateOf(true)
+        private set
+    var notifyBlocked by mutableStateOf(true)
+        private set
+    var notifyProposals by mutableStateOf(true)
+        private set
+    var notifyFinished by mutableStateOf(true)
+        private set
+    var notifyCustom by mutableStateOf(true)
+        private set
+    var notifyOnlyFavorites by mutableStateOf(false)
+        private set
+    var notifyInForeground by mutableStateOf(true)
+        private set
+    var notifyQuickActions by mutableStateOf(true)
+        private set
+    var notifyScreenOff by mutableStateOf(true)
+        private set
     var quietEnabled by mutableStateOf(false)
         private set
     var quietStart by mutableIntStateOf(22)
@@ -102,14 +68,63 @@ object Prefs {
     var mutedAgents by mutableStateOf<Set<String>>(emptySet())
         private set
 
+    /** Background check interval (seconds) when the app is not visible. */
+    var backgroundPollSec by mutableIntStateOf(30)
+        private set
+
+    /** General UX preferences. */
+    var defaultComputerTab by mutableStateOf(DefaultComputerTab.Overview)
+        private set
+    var compactHeaders by mutableStateOf(true)
+        private set
+    var confirmClose by mutableStateOf(true)
+        private set
+
     /** True once the user has dismissed the "hold a tab's name to rename it" hint. */
     var renameHintSeen by mutableStateOf(true)
         private set
 
-    /** The SharedPreferences file; BubbleService listens to it for the app lock. */
+    /** When true, the Terminal tab dropdown shows only favorites, running agents, or unread finished tabs. */
+    var smartTerminalTabs by mutableStateOf(false)
+        private set
+
+    /** When true, Terminal opens with the compact special keys strip expanded. */
+    var terminalKeysDefault by mutableStateOf(false)
+        private set
+
+    /** When true, the Chat tab shows tool call pills (`edit_file`, `read_file`, ...). Default off. */
+    var chatShowTools by mutableStateOf(false)
+        private set
+
+    /** When true, the Chat tab shows system notes and status pills. */
+    var chatShowNotes by mutableStateOf(true)
+        private set
+
+    /** When true, Chat automatically scrolls down when new messages arrive. */
+    var chatAutoScroll by mutableStateOf(true)
+        private set
+
+    /** When true, typing `/` in Chat or Terminal shows slash command suggestions. */
+    var chatSlashSuggestions by mutableStateOf(true)
+        private set
+
+    /** Adaptive refresh speed for the Chat transcript feed. */
+    var chatPollMode by mutableStateOf(ChatPollMode.Normal)
+        private set
+
+    /** The SharedPreferences file; BubbleService listens to it for the app lock and filters. */
     internal const val FILE = "settings"
 
     private fun of(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    fun notifyFilter(): NotifyFilter = NotifyFilter(
+        blocked = notifyBlocked,
+        proposals = notifyProposals,
+        finished = notifyFinished,
+        custom = notifyCustom,
+        onlyFavorites = notifyOnlyFavorites,
+        quickActions = notifyQuickActions,
+    )
 
     fun load(context: Context) {
         val prefs = of(context)
@@ -119,17 +134,88 @@ object Prefs {
         showHealth = prefs.getBoolean("show_health", true)
         readAloud = prefs.getBoolean("read_aloud", false)
         voiceLoop = prefs.getBoolean("voice_loop", false)
+        speechRate = normalizeSpeechRate(prefs.getFloat("speech_rate", 1.0f))
+        alerts = prefs.getBoolean("alerts", true)
+        notifyBlocked = prefs.getBoolean("notify_blocked", true)
+        notifyProposals = prefs.getBoolean("notify_proposals", true)
+        notifyFinished = prefs.getBoolean("notify_finished", true)
+        notifyCustom = prefs.getBoolean("notify_custom", true)
+        notifyOnlyFavorites = prefs.getBoolean("notify_only_favorites", false)
+        notifyInForeground = prefs.getBoolean("notify_in_foreground", true)
+        notifyQuickActions = prefs.getBoolean("notify_quick_actions", true)
+        notifyScreenOff = prefs.getBoolean("notify_screen_off", true)
         quietEnabled = prefs.getBoolean("quiet_enabled", false)
         quietStart = prefs.getInt("quiet_start", 22)
         quietEnd = prefs.getInt("quiet_end", 7)
         mutedWorkspaces = prefs.getStringSet("muted_workspaces", emptySet())?.toSet().orEmpty()
         mutedAgents = prefs.getStringSet("muted_agents", emptySet())?.toSet().orEmpty()
+        backgroundPollSec = normalizeBackgroundPollSec(prefs.getInt("background_poll_sec", 30))
+        defaultComputerTab = DefaultComputerTab.fromKey(prefs.getString("default_computer_tab", null))
+        compactHeaders = prefs.getBoolean("compact_headers", true)
+        confirmClose = prefs.getBoolean("confirm_close", true)
         renameHintSeen = prefs.getBoolean("rename_hint_seen", false)
+        smartTerminalTabs = prefs.getBoolean("smart_terminal_tabs", false)
+        terminalKeysDefault = prefs.getBoolean("terminal_keys_default", false)
+        chatShowTools = prefs.getBoolean("chat_show_tools", false)
+        chatShowNotes = prefs.getBoolean("chat_show_notes", true)
+        chatAutoScroll = prefs.getBoolean("chat_auto_scroll", true)
+        chatSlashSuggestions = prefs.getBoolean("chat_slash_suggestions", true)
+        chatPollMode = ChatPollMode.fromKey(prefs.getString("chat_poll_mode", null))
     }
 
     fun markRenameHintSeen(context: Context) {
         renameHintSeen = true
         of(context).edit { putBoolean("rename_hint_seen", true) }
+    }
+
+    fun setSmartTerminalTabs(context: Context, on: Boolean) {
+        smartTerminalTabs = on
+        of(context).edit { putBoolean("smart_terminal_tabs", on) }
+    }
+
+    fun setTerminalKeysDefault(context: Context, on: Boolean) {
+        terminalKeysDefault = on
+        of(context).edit { putBoolean("terminal_keys_default", on) }
+    }
+
+    fun setChatShowTools(context: Context, on: Boolean) {
+        chatShowTools = on
+        of(context).edit { putBoolean("chat_show_tools", on) }
+    }
+
+    fun setChatShowNotes(context: Context, on: Boolean) {
+        chatShowNotes = on
+        of(context).edit { putBoolean("chat_show_notes", on) }
+    }
+
+    fun setChatAutoScroll(context: Context, on: Boolean) {
+        chatAutoScroll = on
+        of(context).edit { putBoolean("chat_auto_scroll", on) }
+    }
+
+    fun setChatSlashSuggestions(context: Context, on: Boolean) {
+        chatSlashSuggestions = on
+        of(context).edit { putBoolean("chat_slash_suggestions", on) }
+    }
+
+    fun setChatPollMode(context: Context, mode: ChatPollMode) {
+        chatPollMode = mode
+        of(context).edit { putString("chat_poll_mode", mode.key) }
+    }
+
+    fun setDefaultComputerTab(context: Context, tab: DefaultComputerTab) {
+        defaultComputerTab = tab
+        of(context).edit { putString("default_computer_tab", tab.key) }
+    }
+
+    fun setCompactHeaders(context: Context, on: Boolean) {
+        compactHeaders = on
+        of(context).edit { putBoolean("compact_headers", on) }
+    }
+
+    fun setConfirmClose(context: Context, on: Boolean) {
+        confirmClose = on
+        of(context).edit { putBoolean("confirm_close", on) }
     }
 
     fun setKeepAwake(context: Context, on: Boolean) {
@@ -164,6 +250,69 @@ object Prefs {
         if (on && !readAloud) setReadAloud(context, true)
     }
 
+    fun setSpeechRate(context: Context, rate: Float) {
+        val normalized = normalizeSpeechRate(rate)
+        speechRate = normalized
+        of(context).edit { putFloat("speech_rate", normalized) }
+    }
+
+    fun alerts(context: Context) = of(context).getBoolean("alerts", true)
+
+    fun setAlerts(context: Context, on: Boolean) {
+        alerts = on
+        of(context).edit { putBoolean("alerts", on) }
+    }
+
+    fun setNotifyBlocked(context: Context, on: Boolean) {
+        notifyBlocked = on
+        of(context).edit { putBoolean("notify_blocked", on) }
+    }
+
+    fun setNotifyProposals(context: Context, on: Boolean) {
+        notifyProposals = on
+        of(context).edit { putBoolean("notify_proposals", on) }
+    }
+
+    fun setNotifyFinished(context: Context, on: Boolean) {
+        notifyFinished = on
+        of(context).edit { putBoolean("notify_finished", on) }
+    }
+
+    fun setNotifyCustom(context: Context, on: Boolean) {
+        notifyCustom = on
+        of(context).edit { putBoolean("notify_custom", on) }
+    }
+
+    fun setNotifyOnlyFavorites(context: Context, on: Boolean) {
+        notifyOnlyFavorites = on
+        of(context).edit { putBoolean("notify_only_favorites", on) }
+    }
+
+    fun setNotifyInForeground(context: Context, on: Boolean) {
+        notifyInForeground = on
+        of(context).edit { putBoolean("notify_in_foreground", on) }
+    }
+
+    fun setNotifyQuickActions(context: Context, on: Boolean) {
+        notifyQuickActions = on
+        of(context).edit { putBoolean("notify_quick_actions", on) }
+    }
+
+    fun setNotifyScreenOff(context: Context, on: Boolean) {
+        notifyScreenOff = on
+        of(context).edit { putBoolean("notify_screen_off", on) }
+    }
+
+    fun setBackgroundPollSec(context: Context, sec: Int) {
+        val normalized = normalizeBackgroundPollSec(sec)
+        backgroundPollSec = normalized
+        of(context).edit { putInt("background_poll_sec", normalized) }
+    }
+
+    fun askedNotify(context: Context) = of(context).getBoolean("asked_notify", false)
+
+    fun markAskedNotify(context: Context) = of(context).edit { putBoolean("asked_notify", true) }
+
     fun setQuietEnabled(context: Context, on: Boolean) {
         quietEnabled = on
         of(context).edit { putBoolean("quiet_enabled", on) }
@@ -189,6 +338,76 @@ object Prefs {
         of(context).edit { putStringSet("muted_agents", emptySet()).putStringSet("muted_workspaces", emptySet()) }
     }
 
+    /** Resets tunable preferences to defaults without disabling security lock or floating bubble. */
+    fun resetDefaults(context: Context) {
+        keepAwake = false
+        haptics = true
+        enterSends = false
+        showHealth = true
+        readAloud = false
+        voiceLoop = false
+        speechRate = 1.0f
+        alerts = true
+        notifyBlocked = true
+        notifyProposals = true
+        notifyFinished = true
+        notifyCustom = true
+        notifyOnlyFavorites = false
+        notifyInForeground = true
+        notifyQuickActions = true
+        notifyScreenOff = true
+        quietEnabled = false
+        quietStart = 22
+        quietEnd = 7
+        mutedAgents = emptySet()
+        mutedWorkspaces = emptySet()
+        backgroundPollSec = 30
+        defaultComputerTab = DefaultComputerTab.Overview
+        compactHeaders = true
+        confirmClose = true
+        smartTerminalTabs = false
+        terminalKeysDefault = false
+        chatShowTools = false
+        chatShowNotes = true
+        chatAutoScroll = true
+        chatSlashSuggestions = true
+        chatPollMode = ChatPollMode.Normal
+        of(context).edit {
+            putBoolean("keep_awake", false)
+            putBoolean("haptics", true)
+            putBoolean("enter_sends", false)
+            putBoolean("show_health", true)
+            putBoolean("read_aloud", false)
+            putBoolean("voice_loop", false)
+            putFloat("speech_rate", 1.0f)
+            putBoolean("alerts", true)
+            putBoolean("notify_blocked", true)
+            putBoolean("notify_proposals", true)
+            putBoolean("notify_finished", true)
+            putBoolean("notify_custom", true)
+            putBoolean("notify_only_favorites", false)
+            putBoolean("notify_in_foreground", true)
+            putBoolean("notify_quick_actions", true)
+            putBoolean("notify_screen_off", true)
+            putBoolean("quiet_enabled", false)
+            putInt("quiet_start", 22)
+            putInt("quiet_end", 7)
+            putStringSet("muted_agents", emptySet())
+            putStringSet("muted_workspaces", emptySet())
+            putInt("background_poll_sec", 30)
+            putString("default_computer_tab", DefaultComputerTab.Overview.key)
+            putBoolean("compact_headers", true)
+            putBoolean("confirm_close", true)
+            putBoolean("smart_terminal_tabs", false)
+            putBoolean("terminal_keys_default", false)
+            putBoolean("chat_show_tools", false)
+            putBoolean("chat_show_notes", true)
+            putBoolean("chat_auto_scroll", true)
+            putBoolean("chat_slash_suggestions", true)
+            putString("chat_poll_mode", ChatPollMode.Normal.key)
+        }
+    }
+
     /** Back to the fitted size the terminal starts at. */
     fun resetZoom(context: Context) {
         context.getSharedPreferences("look", Context.MODE_PRIVATE).edit { putFloat("zoom", 1f) }
@@ -206,204 +425,6 @@ object Prefs {
     fun bubble(context: Context) = of(context).getBoolean("bubble", false)
 
     fun setBubble(context: Context, on: Boolean) = of(context).edit { putBoolean("bubble", on) }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
-    val context = LocalContext.current
-    val activity = LocalActivity.current
-    val language = remember { Language.get(context) }
-    var lock by remember { mutableStateOf(Prefs.lock(context)) }
-    var bubble by remember { mutableStateOf(Prefs.bubble(context)) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-
-    // Alerts need the notification permission on Android 13 and later; the
-    // bubble still works without it, only silently.
-    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    fun askNotifications() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            notify.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
-
-    // Back from the system's overlay screen with it granted: start the bubble,
-    // and ask for notifications then, as the direct path does.
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && Prefs.bubble(context) && Settings.canDrawOverlays(context)) {
-                // Starting a running bubble again does nothing, so this also
-                // brings back one the system stopped.
-                val was = bubble
-                if (BubbleService.start(context)) {
-                    bubble = true
-                    if (!was) askNotifications()
-                }
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    fun setBubble(on: Boolean) {
-        if (on && !Settings.canDrawOverlays(context)) {
-            Prefs.setBubble(context, true)
-            // Some ROMs have no per-app screen; the list of apps is the fallback.
-            val perApp = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri())
-            val opened = runCatching { context.startActivity(perApp.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess ||
-                runCatching {
-                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }.isSuccess
-            if (!opened) Toast.makeText(context, R.string.bubble_failed, Toast.LENGTH_LONG).show()
-            return
-        }
-        if (on) askNotifications()
-        if (on && !BubbleService.start(context)) {
-            Toast.makeText(context, R.string.bubble_failed, Toast.LENGTH_LONG).show()
-            return
-        }
-        if (!on) BubbleService.stop(context)
-        bubble = on
-        Prefs.setBubble(context, on)
-    }
-
-    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Popup.sheetColor, shape = Popup.sheetShape) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
-        ) {
-            Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge)
-            Group(R.string.settings_general) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Translate, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
-                    Text(stringResource(R.string.language))
-                }
-                Spacer(Modifier.size(10.dp))
-                val names = listOf(stringResource(R.string.language_system), "Tiếng Việt", "English")
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    Language.tags.forEachIndexed { index, tag ->
-                        SegmentedButton(
-                            selected = language == tag,
-                            onClick = { if (language != tag && activity != null) Language.set(activity, tag) },
-                            shape = SegmentedButtonDefaults.itemShape(index, Language.tags.size),
-                        ) { Text(names[index], maxLines = 1) }
-                    }
-                }
-                Spacer(Modifier.size(14.dp))
-                Toggle(R.string.show_load, R.string.show_load_hint, Icons.Rounded.Memory, Prefs.showHealth) { Prefs.setShowHealth(context, it) }
-                Spacer(Modifier.size(14.dp))
-                Toggle(R.string.read_aloud, R.string.read_aloud_hint, Icons.AutoMirrored.Rounded.VolumeUp, Prefs.readAloud) { Prefs.setReadAloud(context, it) }
-                Spacer(Modifier.size(14.dp))
-                Toggle(R.string.voice_loop, R.string.voice_loop_hint, Icons.Rounded.GraphicEq, Prefs.voiceLoop) { Prefs.setVoiceLoop(context, it) }
-            }
-            Group(R.string.settings_notifications) {
-                Toggle(R.string.quiet_hours, R.string.quiet_hours_hint, Icons.Rounded.DoNotDisturbOn, Prefs.quietEnabled) {
-                    Prefs.setQuietEnabled(context, it)
-                }
-                if (Prefs.quietEnabled) {
-                    Spacer(Modifier.size(8.dp))
-                    Row(Modifier.fillMaxWidth()) {
-                        TextButton(onClick = { Prefs.setQuietHours(context, (Prefs.quietStart + 1) % 24, Prefs.quietEnd) }) {
-                            Text(stringResource(R.string.quiet_start_label, formatHourLabel(Prefs.quietStart)))
-                        }
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { Prefs.setQuietHours(context, Prefs.quietStart, (Prefs.quietEnd + 1) % 24) }) {
-                            Text(stringResource(R.string.quiet_end_label, formatHourLabel(Prefs.quietEnd)))
-                        }
-                    }
-                }
-                val mutedCount = Prefs.mutedAgents.size + Prefs.mutedWorkspaces.size
-                if (mutedCount > 0) {
-                    Spacer(Modifier.size(8.dp))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.NotificationsOff, null, Modifier.padding(end = 14.dp).size(22.dp), tint = Palette.muted)
-                        Text(
-                            stringResource(R.string.muted_targets_count, mutedCount),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Palette.muted,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = { Prefs.clearMuted(context) }) {
-                            Text(stringResource(R.string.muted_clear_all))
-                        }
-                    }
-                }
-            }
-            Group(R.string.settings_floating) {
-                if (ChatBubble.supported) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.ChatBubble, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(stringResource(R.string.chat_bubble))
-                            Text(stringResource(R.string.chat_bubble_hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
-                        }
-                        FilledTonalButton(onClick = { openChat(); dismiss() }) { Text(stringResource(R.string.open)) }
-                    }
-                    Spacer(Modifier.size(14.dp))
-                }
-                Toggle(R.string.bubble, R.string.bubble_hint, Icons.Rounded.BubbleChart, bubble, ::setBubble)
-            }
-            Group(R.string.settings_security) {
-                Toggle(R.string.lock, R.string.lock_hint, Icons.Rounded.Fingerprint, lock) {
-                    if (it && !canUnlock(context)) {
-                        Toast.makeText(context, R.string.lock_unavailable, Toast.LENGTH_LONG).show()
-                        return@Toggle
-                    }
-                    lock = it
-                    Prefs.setLock(context, it)
-                    activity?.let { screen -> keepOutOfRecents(screen, it) }
-                }
-            }
-            Group(R.string.settings_terminal) {
-                Toggle(R.string.enter_sends, R.string.enter_sends_hint, Icons.AutoMirrored.Rounded.KeyboardReturn, Prefs.enterSends) { Prefs.setEnterSends(context, it) }
-                Spacer(Modifier.size(14.dp))
-                Toggle(R.string.haptics, R.string.haptics_hint, Icons.Rounded.Vibration, Prefs.haptics) { Prefs.setHaptics(context, it) }
-                Spacer(Modifier.size(14.dp))
-                Toggle(R.string.keep_awake, R.string.keep_awake_hint, Icons.Rounded.LightMode, Prefs.keepAwake) { Prefs.setKeepAwake(context, it) }
-                Spacer(Modifier.size(6.dp))
-                TextButton(onClick = { Prefs.resetZoom(context) }) {
-                    Icon(Icons.Rounded.ZoomOutMap, null, Modifier.size(18.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.reset_zoom))
-                }
-            }
-        }
-    }
-}
-
-/** A titled card of related settings. */
-@Composable
-private fun Group(title: Int, content: @Composable () -> Unit) {
-    Spacer(Modifier.size(18.dp))
-    Text(
-        stringResource(title).uppercase(),
-        style = MaterialTheme.typography.labelMedium,
-        color = Palette.muted,
-        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-    )
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(Palette.raised)
-            .padding(16.dp),
-    ) { content() }
-}
-
-@Composable
-private fun Toggle(title: Int, hint: Int, icon: ImageVector, on: Boolean, change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(stringResource(title))
-            Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
-        }
-        Switch(checked = on, onCheckedChange = change)
-    }
 }
 
 /**

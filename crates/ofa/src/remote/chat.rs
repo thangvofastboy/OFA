@@ -7,13 +7,18 @@
 
 use super::{api::Failure, last_reply::Error};
 use crate::{
-    claude_session::{Root, Session, locate},
+    claude_session::{self, Root, Session, locate},
     notifications::unsafe_char,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::collections::{HashMap, VecDeque};
+use std::{
+    collections::{HashMap, VecDeque},
+    path::Path,
+};
+
+pub(crate) mod antigravity;
 
 const TAIL: u64 = 1024 * 1024;
 const MAX_MESSAGES: usize = 60;
@@ -88,6 +93,18 @@ pub(super) fn read(roots: &[Root], session: &Session) -> Result<ChatFeed, Error>
     let located = locate::find(roots, session)?;
     let bytes = locate::tail(&located.transcript, TAIL)?;
     Ok(parse(&bytes))
+}
+
+pub(crate) fn read_pane(
+    pane: &Value,
+    claude_roots: &[Root],
+    home: &Path,
+) -> Result<ChatFeed, Error> {
+    match claude_session::session_of(pane) {
+        Ok(session) => read(claude_roots, &session),
+        Err(claude_session::Error::NotClaude) => antigravity::read_feed(home, pane),
+        Err(err) => Err(err.into()),
+    }
 }
 
 #[derive(Deserialize)]
@@ -192,6 +209,22 @@ impl Builder {
         let dropped = self.pushed.saturating_sub(self.entries.len() as u64);
         let index = pushed.checked_sub(dropped)?;
         self.entries.get_mut(usize::try_from(index).ok()?)
+    }
+
+    fn push_returning_index(&mut self, entry: ChatEntry) -> u64 {
+        let index = self.pushed;
+        self.push(entry);
+        index
+    }
+
+    fn set_tool_outcome(&mut self, pushed: u64, next: &'static str) {
+        if let Some(ChatEntry::Tool { outcome, .. }) = self.pushed_mut(pushed) {
+            *outcome = next;
+        }
+    }
+
+    fn into_vec(self) -> Vec<ChatEntry> {
+        self.entries.into_iter().collect()
     }
 
     fn push_user(&mut self, body: Body) {

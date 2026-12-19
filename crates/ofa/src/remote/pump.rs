@@ -512,9 +512,7 @@ impl Backend for AppBackend {
             return Ok(None);
         };
         let roots = crate::claude_session::allowed_roots(crate::cost::claude_roots(), &home);
-        let read = crate::claude_session::session_of(&pane)
-            .map_err(last_reply::Error::from)
-            .and_then(|session| last_reply::read(&roots, &session));
+        let read = last_reply::read_pane(&pane, &roots, &home);
         last_reply::answer(read)
     }
 
@@ -529,9 +527,7 @@ impl Backend for AppBackend {
             return Ok(None);
         };
         let roots = crate::claude_session::allowed_roots(crate::cost::claude_roots(), &home);
-        let read = crate::claude_session::session_of(&pane)
-            .map_err(last_reply::Error::from)
-            .and_then(|session| chat::read(&roots, &session));
+        let read = chat::read_pane(&pane, &roots, &home);
         chat::answer(read)
     }
 

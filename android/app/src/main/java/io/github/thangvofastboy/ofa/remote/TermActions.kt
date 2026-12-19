@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.WrapText
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.Fullscreen
@@ -49,6 +50,7 @@ fun TerminalActions(
     keys: () -> Unit,
     switcher: () -> Unit,
     newTab: () -> Unit,
+    pcControl: () -> Unit = {},
     capture: TermCapture,
     say: (String?) -> Unit,
 ) {
@@ -103,6 +105,7 @@ fun TerminalActions(
     }
     SaasMenu(expanded = expanded, onDismissRequest = dismiss) {
         item(R.string.new_tab_action, Icons.Rounded.Tab, act = newTab)
+        item(R.string.pc_control_title, Icons.Rounded.Computer, act = pcControl)
         HorizontalDivider()
         item(R.string.all_keys, Icons.Rounded.Keyboard, act = keys)
         item(R.string.quick_switch, Icons.Rounded.SwapHoriz, act = switcher)

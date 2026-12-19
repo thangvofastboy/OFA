@@ -183,7 +183,7 @@ fn a_kept_alive_response_says_so_and_a_closed_one_does_not() {
     let mut kept = Vec::new();
     write_response_with(&mut kept, &response, true).unwrap();
     let text = String::from_utf8(kept).unwrap();
-    assert!(text.contains("\r\nConnection: keep-alive\r\nKeep-Alive: timeout=10, max=100\r\n"));
+    assert!(text.contains("\r\nConnection: keep-alive\r\nKeep-Alive: timeout=30, max=100\r\n"));
     assert!(text.ends_with("\r\n\r\nok"));
     let mut closed = Vec::new();
     write_response_with(&mut closed, &response, false).unwrap();

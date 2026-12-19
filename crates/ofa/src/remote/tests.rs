@@ -1,6 +1,7 @@
 use super::*;
 
 mod agent_view;
+mod antigravity_chat;
 mod api;
 mod assets;
 mod chat;
@@ -19,7 +20,9 @@ mod health;
 mod http;
 mod last_reply;
 mod network;
+mod notices;
 mod pane_attach;
+mod pc_control;
 mod peer_cap;
 mod phone;
 mod phone_cleanup;

@@ -28,8 +28,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +47,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.HorizontalSplit
 import androidx.compose.material.icons.rounded.NotificationsNone
@@ -82,6 +86,10 @@ class DeskActions(
     val prompt: (Agent, String) -> Unit,
     /** Stars or unstars an agent on the computer. */
     val favorite: (Agent) -> Unit,
+    val duplicateAgent: (Agent) -> Unit = {},
+    val closeAgent: (Agent) -> Unit = {},
+    val duplicateTab: (Tab) -> Unit = {},
+    val closeTab: (Tab) -> Unit = {},
 )
 
 /**
@@ -180,13 +188,28 @@ private fun WorkspaceCard(
         }
         agents.forEach { agent ->
             Spacer(Modifier.size(8.dp))
-            AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompt(agent) }, star = { actions.favorite(agent) })
+            AgentRow(
+                agent = agent,
+                open = { actions.openAgent(agent) },
+                prompt = { prompt(agent) },
+                star = { actions.favorite(agent) },
+                duplicate = { actions.duplicateAgent(agent) },
+                close = { actions.closeAgent(agent) },
+            )
         }
     }
 }
 
 @Composable
-private fun AgentRow(agent: Agent, open: () -> Unit, prompt: () -> Unit, star: () -> Unit, unread: Boolean = false) {
+private fun AgentRow(
+    agent: Agent,
+    open: () -> Unit,
+    prompt: () -> Unit,
+    star: () -> Unit,
+    duplicate: (() -> Unit)? = null,
+    close: (() -> Unit)? = null,
+    unread: Boolean = false,
+) {
     val isFocused = agent.focused
     val shape = RoundedCornerShape(14.dp)
     Row(
@@ -224,11 +247,40 @@ private fun AgentRow(agent: Agent, open: () -> Unit, prompt: () -> Unit, star: (
         }
         val context = androidx.compose.ui.platform.LocalContext.current
         val muted = agent.paneId in Prefs.mutedAgents
-        IconButton(onClick = { Prefs.toggleMutedAgent(context, agent.paneId) }) {
-            if (muted) Icon(Icons.Rounded.NotificationsOff, stringResource(R.string.agent_unmute), tint = Palette.warn)
-            else Icon(Icons.Rounded.NotificationsNone, stringResource(R.string.agent_mute), tint = Palette.muted)
-        }
+        var menuOpen by remember { mutableStateOf(false) }
         IconButton(onClick = prompt) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send_prompt), tint = Palette.muted) }
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Default.MoreVert, stringResource(R.string.more_options), tint = Palette.muted)
+            }
+            SaasMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (muted) R.string.agent_unmute else R.string.agent_mute)) },
+                    leadingIcon = {
+                        Icon(
+                            if (muted) Icons.Rounded.NotificationsNone else Icons.Rounded.NotificationsOff,
+                            null,
+                            tint = if (muted) Palette.warn else Palette.muted,
+                        )
+                    },
+                    onClick = { menuOpen = false; Prefs.toggleMutedAgent(context, agent.paneId) },
+                )
+                if (duplicate != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.duplicate_agent)) },
+                        leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, tint = Palette.muted) },
+                        onClick = { menuOpen = false; duplicate() },
+                    )
+                }
+                if (close != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.close_agent), color = Palette.bad) },
+                        leadingIcon = { Icon(Icons.Rounded.Close, null, tint = Palette.bad) },
+                        onClick = { menuOpen = false; close() },
+                    )
+                }
+            }
+        }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.open_terminal), tint = Palette.muted)
         Spacer(Modifier.size(8.dp))
     }
@@ -394,14 +446,23 @@ fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = empt
                     )
                 }
             }
-            items(members, key = { "${it.hostId.orEmpty()}:${it.paneId}" }) { agent ->
+            val uniqueMembers = members.distinctBy { it.hostId.orEmpty() to it.paneId }
+            items(uniqueMembers, key = { "${it.hostId.orEmpty()}:${it.paneId}" }) { agent ->
                 Column {
                     val ws = workspaceName[agent.hostId to agent.workspaceId]
                     val subtitle = listOfNotNull(ws, agent.hostLabel.takeIf { showHost }).joinToString(" · ")
                     if (subtitle.isNotEmpty()) {
                         Text(subtitle, style = MaterialTheme.typography.labelSmall, color = Palette.muted, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp))
                     }
-                    AgentRow(agent, open = { actions.openAgent(agent) }, prompt = { prompting = agent }, star = { actions.favorite(agent) }, unread = isUnreadDone(agent, seenDone))
+                    AgentRow(
+                        agent = agent,
+                        open = { actions.openAgent(agent) },
+                        prompt = { prompting = agent },
+                        star = { actions.favorite(agent) },
+                        duplicate = { actions.duplicateAgent(agent) },
+                        close = { actions.closeAgent(agent) },
+                        unread = isUnreadDone(agent, seenDone),
+                    )
                 }
             }
         }
@@ -530,13 +591,14 @@ private fun SideRow(
 /** The agents along the top of the terminal: tap one to show its terminal. */
 @Composable
 fun AgentStrip(agents: List<Agent>, tabs: List<Tab>, open: (Agent) -> Unit, holdLabel: String? = null, hold: ((Agent) -> Unit)? = null) {
-    if (agents.isEmpty()) return
+    val uniqueAgents = remember(agents) { agents.distinctBy { it.hostId.orEmpty() to it.paneId } }
+    if (uniqueAgents.isEmpty()) return
     androidx.compose.foundation.lazy.LazyRow(
         contentPadding = PaddingValues(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.padding(vertical = 6.dp),
     ) {
-        items(agents, key = { "${it.hostId.orEmpty()}:${it.paneId}" }) { agent ->
+        items(uniqueAgents, key = { "${it.hostId.orEmpty()}:${it.paneId}" }) { agent ->
             GlassChip(
                 chipLabel(agent, tabs),
                 { open(agent) },

@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.os.Build
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,9 +20,11 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Difference
@@ -104,7 +107,6 @@ enum class SignOut { Expired, Forgotten }
 
 private const val RECONNECT_MS = 1_000L
 private const val RETRY_MS = 3_000L
-private const val QUIET_RETRY_MS = 400L
 private const val POLL_MS = 4_000L
 private const val LIVE_BUFFER = 32
 private const val TERMINAL_POLL_MS = 700L
@@ -161,6 +163,7 @@ fun HomeScreen(
     var legacy by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(startTab) }
     var seenDone by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var alertedBlocked by remember(server.origin) { mutableStateOf<Set<Pair<String, Long?>>?>(null) }
     var confirm by remember { mutableStateOf<Confirm?>(null) }
     var menu by remember { mutableStateOf(false) }
     var actionsOpen by remember { mutableStateOf(false) }
@@ -184,6 +187,7 @@ fun HomeScreen(
     var browserOpen by rememberSaveable { mutableStateOf(false) }
     var changesOpen by rememberSaveable { mutableStateOf(false) }
     var cleanupOpen by rememberSaveable { mutableStateOf(startCleanup) }
+    var pcControlOpen by rememberSaveable { mutableStateOf(false) }
     var devLoopSection by rememberSaveable { mutableStateOf(startDevLoop) }
     // A pane to focus once the terminal answers (after the secret, if one is needed).
     var pendingFocus by remember { mutableStateOf(focusPane) }
@@ -191,10 +195,16 @@ fun HomeScreen(
     LaunchedEffect(browserOpen, changesOpen) {
         if (browserOpen || changesOpen) {
             cleanupOpen = false
+            pcControlOpen = false
             devLoopSection = null
         }
     }
-    LaunchedEffect(cleanupOpen) { if (cleanupOpen) devLoopSection = null }
+    LaunchedEffect(cleanupOpen) {
+        if (cleanupOpen) {
+            devLoopSection = null
+            pcControlOpen = false
+        }
+    }
     // A widget or Hub link to this computer while it is open: switch to its tab or Clean up, keeping drafts and the terminal.
     LaunchedEffect(launch) {
         if (launch == 0) return@LaunchedEffect
@@ -203,6 +213,7 @@ fun HomeScreen(
         browserOpen = false
         changesOpen = false
         cleanupOpen = startCleanup
+        pcControlOpen = false
         devLoopSection = startDevLoop
     }
     var refreshing by remember { mutableStateOf(false) }
@@ -232,9 +243,15 @@ fun HomeScreen(
     val needsUpdate = stringResource(R.string.needs_update)
     val refreshed = stringResource(R.string.usage_refreshing)
     val sentTo = stringResource(R.string.sent_to)
+    val alertBlockedFmt = stringResource(R.string.alert_blocked)
 
     fun say(text: String?) {
-        text?.let { scope.launch { snackbar.showSnackbar(it) } }
+        text?.let {
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                snackbar.showSnackbar(it)
+            }
+        }
     }
 
     // Prompts typed while the computer could not be reached; they are sent only when the user taps.
@@ -264,6 +281,7 @@ fun HomeScreen(
     val wantTerminal = terminalShown(tab, wide)
     val wantHealth = Prefs.showHealth
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    NetworkReconnectEffect { reconnect++ }
     LaunchedEffect(api, wantTerminal, wantHealth, shown.paneOnly, secret.value, legacy, reconnect) {
         if (legacy) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -291,8 +309,98 @@ fun HomeScreen(
                             }
                             is Live.AgentList -> {
                                 received(event.agents)
-                                seenDone = reconcileSeenDone(event.agents.agents, seenDone)
+                                seenDone = reconcileSeenDone(event.agents.agents, seenDone, event.agents.tabs)
                                 ApiPool.update(origin = server.origin, agents = event.agents)
+                                val currentBlocked = event.agents.agents
+                                    .filter { it.status == "blocked" }
+                                    .mapTo(HashSet()) { it.paneId to it.stateSeq }
+                                NoticeLedger.reconcileBlocked(context, server.origin, currentBlocked)
+                                val prevAlerted = alertedBlocked
+                                if (prevAlerted == null) {
+                                    NoticeLedger.seedBlocked(context, server.origin, currentBlocked)
+                                } else if (Prefs.alerts) {
+                                    val filter = Prefs.notifyFilter()
+                                    val quietNow = Prefs.quietEnabled && isQuietHour(currentHourOfDay(), Prefs.quietStart, Prefs.quietEnd)
+                                    val locked = Prefs.lock(context)
+                                    val focusedId = event.agents.agents.firstOrNull { it.focused }?.paneId
+                                    val watching = tab == CHAT_TAB || tab == TERMINAL_TAB
+                                    event.agents.agents
+                                        .filter { it.status == "blocked" && filter.allowsBlocked(it) && (it.paneId to it.stateSeq) !in prevAlerted }
+                                        .filterNot { isAgentMuted(it, Prefs.mutedWorkspaces, Prefs.mutedAgents) }
+                                        .filterNot { watching && it.paneId == focusedId }
+                                        .forEach { agent ->
+                                            if (!NoticeLedger.tryClaimBlocked(context, server.origin, agent.paneId, agent.stateSeq)) {
+                                                return@forEach
+                                            }
+                                            var notifiedOrQuiet = quietNow || !Prefs.notifyInForeground
+                                            if (!quietNow && Prefs.notifyInForeground) {
+                                                val question = if (agent.paneId == focusedId) {
+                                                    try {
+                                                        api.question(agent.paneId, secret.value)
+                                                    } catch (c: CancellationException) {
+                                                        throw c
+                                                    } catch (_: Exception) {
+                                                        null
+                                                    }
+                                                } else {
+                                                    null
+                                                }
+                                                val notice = blockedNotice(
+                                                    origin = server.origin,
+                                                    computerLabel = server.label,
+                                                    many = computers.size > 1,
+                                                    agent = agent,
+                                                    detail = null,
+                                                    question = question,
+                                                    can = Abilities(overview?.approve, ReplyRefusals.contains(server.origin)),
+                                                    locked = locked,
+                                                    sdkBelow31 = Build.VERSION.SDK_INT < Build.VERSION_CODES.S,
+                                                    quickActions = filter.quickActions,
+                                                )
+                                                notifiedOrQuiet = Notifier.postIfFresh(context, notice, locked)
+                                            }
+                                            if (notifiedOrQuiet) {
+                                                say(alertBlockedFmt.format(agent.label))
+                                            }
+                                        }
+                                }
+                                alertedBlocked = currentBlocked
+                            }
+                            is Live.Notifications -> {
+                                val filter = Prefs.notifyFilter()
+                                val quietNow = Prefs.quietEnabled && isQuietHour(currentHourOfDay(), Prefs.quietStart, Prefs.quietEnd)
+                                val locked = Prefs.lock(context)
+                                val activeBlockedPanes = liveAgents.agents.asSequence()
+                                    .filter { it.status == "blocked" }
+                                    .mapTo(HashSet()) { it.paneId }
+                                val favoritePanes = liveAgents.agents.asSequence()
+                                    .filter { it.favorite }
+                                    .mapTo(HashSet()) { it.paneId }
+                                val (nextSeen, freshNotices) = remoteEventNotices(
+                                    origin = server.origin,
+                                    computerLabel = server.label,
+                                    many = computers.size > 1,
+                                    items = event.items,
+                                    lastSeenId = NoticeLedger.lastEventId(context, server.origin),
+                                    locked = locked,
+                                    mutedWorkspaces = Prefs.mutedWorkspaces,
+                                    mutedAgents = Prefs.mutedAgents,
+                                    quietNow = quietNow,
+                                    activeBlockedPanes = activeBlockedPanes,
+                                    secretRefused = ReplyRefusals.contains(server.origin),
+                                    sdkBelow31 = Build.VERSION.SDK_INT < Build.VERSION_CODES.S,
+                                    filter = filter,
+                                    favoritePanes = favoritePanes,
+                                )
+                                NoticeLedger.setLastEventId(context, server.origin, nextSeen)
+                                if (Prefs.alerts && freshNotices.isNotEmpty()) {
+                                    if (Prefs.notifyInForeground) {
+                                        val posted = freshNotices.filter { Notifier.postIfFresh(context, it, locked) }
+                                        posted.lastOrNull()?.title?.let(::say)
+                                    } else {
+                                        freshNotices.lastOrNull()?.title?.let(::say)
+                                    }
+                                }
                             }
                             is Live.HealthUpdate -> {
                                 val nextHistory = (liveHealth?.history ?: HealthHistory()).append(event.health)
@@ -324,8 +432,8 @@ fun HomeScreen(
                     wait = RETRY_MS
                 } catch (failure: Exception) {
                     failures += 1
-                    if (failures > 1) offline = messages.describe(failure)
-                    wait = if (failures > 1) RETRY_MS else QUIET_RETRY_MS
+                    if (failures >= 3) offline = messages.describe(failure)
+                    wait = sseReconnectDelayMs(failures)
                 }
                 // A feed that ends on purpose (OFA ends them after a few minutes) reconnects at once.
                 delay(wait)
@@ -397,6 +505,7 @@ fun HomeScreen(
         browserOpen = false
         changesOpen = false
         cleanupOpen = false
+        pcControlOpen = false
         devLoopSection = null
         // Side by side, the terminal is already in view unless the user is on Overview/Workspaces.
         if (!wide || tab != AGENTS_TAB) tab = TERMINAL_TAB
@@ -407,6 +516,10 @@ fun HomeScreen(
     var newTabOpen by remember { mutableStateOf(false) }
     val tabOpened = stringResource(R.string.new_tab_done)
     val tabOpenedNamed = stringResource(R.string.new_tab_done_named)
+    val tabClosedText = stringResource(R.string.tab_closed)
+    val tabDuplicatedText = stringResource(R.string.tab_duplicated)
+    val agentClosedText = stringResource(R.string.agent_closed)
+    val agentDuplicatedText = stringResource(R.string.agent_duplicated)
     val openNewTab = { if (!tabPending) newTabOpen = true }
     fun createNewTab(name: String?) {
         if (tabPending) return
@@ -420,6 +533,51 @@ fun HomeScreen(
                 }
             } finally {
                 tabPending = false
+            }
+        }
+    }
+    fun duplicateTab(target: Tab) {
+        scope.launch {
+            guarded {
+                api.duplicateTab(target.id, secret.value, target.hostId)
+                say(tabDuplicatedText)
+            }
+        }
+    }
+    fun duplicateAgent(target: Agent) {
+        scope.launch {
+            guarded {
+                api.duplicateAgent(target.paneId, secret.value, target.hostId)
+                val runtime = detectAgentRuntime(target.label, target.title)
+                if (runtime != null) {
+                    delay(NEW_TAB_SETTLE_MS)
+                    inputs.withLock { typing(runtime.command, enter = true).forEach { api.type(it, secret.value) } }
+                }
+                say(agentDuplicatedText)
+            }
+        }
+    }
+    fun requestCloseTab(target: Tab) {
+        if (Prefs.confirmClose) {
+            confirm = Confirm.CloseTab(target)
+        } else {
+            scope.launch {
+                guarded {
+                    api.closeTab(target.id, secret.value, target.hostId)
+                    say(tabClosedText)
+                }
+            }
+        }
+    }
+    fun requestCloseAgent(target: Agent) {
+        if (Prefs.confirmClose) {
+            confirm = Confirm.CloseAgent(target)
+        } else {
+            scope.launch {
+                guarded {
+                    api.closeAgent(target.paneId, secret.value, target.hostId)
+                    say(agentClosedText)
+                }
             }
         }
     }
@@ -485,6 +643,10 @@ fun HomeScreen(
                 }
             }
         },
+        duplicateAgent = ::duplicateAgent,
+        closeAgent = ::requestCloseAgent,
+        duplicateTab = ::duplicateTab,
+        closeTab = ::requestCloseTab,
     )
 
     val clipPulled = stringResource(R.string.clipboard_pulled)
@@ -565,8 +727,9 @@ fun HomeScreen(
         openChatTab = { tab = CHAT_TAB },
         openAgents = { tab = AGENTS_TAB },
         assignTask = { dispatchOpen = true },
-        openCleanup = { browserOpen = false; changesOpen = false; devLoopSection = null; cleanupOpen = true },
-        openDevLoop = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = it },
+        openCleanup = { browserOpen = false; changesOpen = false; pcControlOpen = false; devLoopSection = null; cleanupOpen = true },
+        openPcControl = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; pcControlOpen = true },
+        openDevLoop = { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = it },
         pullClipboard = ::pullClipboard,
         pushClipboard = ::pushClipboard,
     )
@@ -596,7 +759,10 @@ fun HomeScreen(
             keys = keys,
             agents = agents.agents,
             tabs = agents.tabs,
+            workspaces = agents.workspaces,
             openAgent = desk.openAgent,
+            focusTab = desk.focusTab,
+            showHost = agents.hosts.size > 1,
             claude = overview?.claude,
             leaveZen = { view = view.copy(zen = false, focus = false) },
             closeFind = { view = view.copy(find = false) },
@@ -608,7 +774,15 @@ fun HomeScreen(
             online = offline == null,
             retry = { reconnect++ },
             newTab = openNewTab,
-            openActivity = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = DevLoopSection.Activity },
+            openActivity = { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = DevLoopSection.Activity },
+            openAllKeys = { keysOpen = true },
+            seenDone = seenDone,
+            onMarkSeenDone = { seenDone = seenDone + it },
+            onToggleFavoriteAgent = desk.favorite,
+            onDuplicateTab = ::duplicateTab,
+            onCloseTab = ::requestCloseTab,
+            onDuplicateAgent = ::duplicateAgent,
+            onCloseAgent = ::requestCloseAgent,
         ) { onSignedOut(SignOut.Expired) }
     }
     val terminalTab = remember { movableContentOf { terminalContent() } }
@@ -619,6 +793,9 @@ fun HomeScreen(
         topBar = {
             if (!zen) {
                 val headerTitle = server.alias ?: overview?.company ?: server.name
+                val compactHeader = Prefs.compactHeaders && (tab == TERMINAL_TAB || tab == CHAT_TAB) &&
+                    !browserOpen && !changesOpen && !cleanupOpen && !pcControlOpen && devLoopSection == null
+                val headerBtnSize = if (compactHeader) 36.dp else 48.dp
                 CompactHeader(
                     title = headerTitle,
                     subtitle = if (tailscale) "Tailscale · ${server.origin.removePrefix("http://")}" else server.origin,
@@ -628,11 +805,12 @@ fun HomeScreen(
                     computers = computers.takeIf { it.size > 1 }?.let { all ->
                         ComputerMenu(computerRows(all, server.origin, headerTitle), pick = { switchTo(it, tab) }, all = back)
                     },
+                    compact = compactHeader,
                 ) {
                     if (wantTerminal) {
                         Box {
                             // An icon, not a labelled chip: the label pushed the connection line off a narrow header.
-                            IconButton(onClick = { actionsOpen = true }, modifier = Modifier.size(48.dp)) {
+                            IconButton(onClick = { actionsOpen = true }, modifier = Modifier.size(headerBtnSize)) {
                                 Icon(Icons.Rounded.Bolt, stringResource(R.string.actions), Modifier.size(20.dp), tint = Palette.muted)
                             }
                             TerminalActions(
@@ -645,6 +823,7 @@ fun HomeScreen(
                                 keys = { keysOpen = true },
                                 switcher = { switcherOpen = true },
                                 newTab = openNewTab,
+                                pcControl = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; pcControlOpen = true },
                                 capture = capture,
                                 say = ::say,
                             )
@@ -652,7 +831,7 @@ fun HomeScreen(
                     }
                     // Browser and Changes live in the ⋮ menu; the header keeps its room for the connection line.
                     Box {
-                        IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
+                        IconButton(onClick = { menu = true }, modifier = Modifier.size(headerBtnSize)) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
                         SaasMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.browser)) },
@@ -670,9 +849,19 @@ fun HomeScreen(
                                 onClick = { menu = false; browserOpen = false; changesOpen = false; devLoopSection = null; cleanupOpen = true },
                             )
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.reports_title)) },
+                                leadingIcon = { Icon(Icons.Rounded.BarChart, null, tint = Palette.muted) },
+                                onClick = { menu = false; browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = DevLoopSection.Reports },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.dev_tools_title)) },
                                 leadingIcon = { Icon(Icons.Rounded.Build, null, tint = Palette.muted) },
-                                onClick = { menu = false; browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = DevLoopSection.CostAndAwake },
+                                onClick = { menu = false; browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = DevLoopSection.CostAndAwake },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.pc_control_title)) },
+                                leadingIcon = { Icon(Icons.Rounded.Computer, null, tint = Palette.muted) },
+                                onClick = { menu = false; browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; pcControlOpen = true },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.clipboard_pull)) },
@@ -723,6 +912,16 @@ fun HomeScreen(
                 ChangesScreen(api, secret.value, ::say) { changesOpen = false }
             } else if (cleanupOpen) {
                 CleanupScreen(api, secret, server.alias ?: overview?.company ?: server.name, ::say) { cleanupOpen = false }
+            } else if (pcControlOpen) {
+                PcControlScreen(
+                    api = api,
+                    secret = secret.value,
+                    hostName = server.alias ?: overview?.company ?: server.name,
+                    say = ::say,
+                    onPullClipboard = ::pullClipboard,
+                    onPushClipboard = ::pushClipboard,
+                    close = { pcControlOpen = false },
+                )
             } else if (devLoopSection != null) {
                 DevLoopScreen(
                     api = api,
@@ -737,6 +936,10 @@ fun HomeScreen(
                     },
                     say = ::say,
                     close = { devLoopSection = null },
+                    overview = overview,
+                    agents = agents,
+                    dispatchRecords = dispatchHistory.records,
+                    serverOrigin = server.origin,
                 )
             } else if (wide && !zen && (tab == AGENTS_TAB || tab == TERMINAL_TAB)) {
                 SplitPanes(list = { AgentsTab(agents, desk, seenDone = seenDone) }, terminal = { terminalTab() })
@@ -765,9 +968,24 @@ fun HomeScreen(
                         scope.launch { guarded { api.focus(agent.paneId, secret.value, agent.hostId) } }
                     },
                     onOpenTerminal = { tab = TERMINAL_TAB },
-                    onOpenActivity = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = DevLoopSection.Activity },
+                    onOpenActivity = { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = DevLoopSection.Activity },
+                    onOpenAllKeys = { keysOpen = true },
                     onSay = { say(it) },
                     onSignedOut = { onSignedOut(SignOut.Expired) },
+                    workspaces = agents.workspaces,
+                    showHost = agents.hosts.size > 1,
+                    onFocusTab = desk.focusTab,
+                    onRenameTab = desk.rename,
+                    onNewTab = openNewTab,
+                    onDuplicateTab = ::duplicateTab,
+                    onCloseTab = ::requestCloseTab,
+                    onDuplicateAgent = ::duplicateAgent,
+                    onCloseAgent = ::requestCloseAgent,
+                    seenDone = seenDone,
+                    onMarkSeenDone = { seenDone = seenDone + it },
+                    onToggleFavoriteAgent = desk.favorite,
+                    origin = server.origin,
+                    keys = keys,
                 )
                 else -> terminalTab()
             }
@@ -791,6 +1009,7 @@ fun HomeScreen(
                     browserOpen = false
                     changesOpen = false
                     cleanupOpen = false
+                    pcControlOpen = false
                     devLoopSection = null
                     tab = it
                 }
@@ -879,6 +1098,8 @@ fun HomeScreen(
             Confirm.Forget -> Triple(R.string.forget, R.string.forget_body, R.string.forget)
             is Confirm.Approve -> Triple(R.string.approve_title, null, R.string.approve)
             is Confirm.Switch -> Triple(R.string.switch_title, R.string.switch_body, R.string.switch_profile)
+            is Confirm.CloseTab -> Triple(R.string.close_tab_confirm_title, null, R.string.close_tab)
+            is Confirm.CloseAgent -> Triple(R.string.close_agent_confirm_title, null, R.string.close_agent)
         }
         AlertDialog(
             onDismissRequest = { confirm = null },
@@ -890,6 +1111,8 @@ fun HomeScreen(
                     when (asked) {
                         is Confirm.Approve -> asked.proposal.label
                         is Confirm.Switch -> asked.profile + "\n\n" + stringResource(R.string.switch_body)
+                        is Confirm.CloseTab -> stringResource(R.string.close_tab_confirm_body, asked.tab.label.ifEmpty { "#${asked.tab.number}" })
+                        is Confirm.CloseAgent -> stringResource(R.string.close_agent_confirm_body, asked.agent.label)
                         else -> stringResource(body ?: title)
                     },
                 )
@@ -918,6 +1141,14 @@ fun HomeScreen(
                                         // Shown as current at once; the feed confirms it within a second.
                                         overview = overview?.let { it.copy(profiles = it.profiles?.copy(current = asked.profile)) }
                                     }
+                                    is Confirm.CloseTab -> {
+                                        api.closeTab(asked.tab.id, secret.value, asked.tab.hostId)
+                                        say(tabClosedText)
+                                    }
+                                    is Confirm.CloseAgent -> {
+                                        api.closeAgent(asked.agent.paneId, secret.value, asked.agent.hostId)
+                                        say(agentClosedText)
+                                    }
                                 }
                             }
                         }
@@ -940,6 +1171,8 @@ private sealed interface Confirm {
     data object Forget : Confirm
     data class Approve(val proposal: Proposal) : Confirm
     data class Switch(val profile: String) : Confirm
+    data class CloseTab(val tab: Tab) : Confirm
+    data class CloseAgent(val agent: Agent) : Confirm
 }
 
 private fun Server.host(): String = parseTarget(origin)?.host.orEmpty()

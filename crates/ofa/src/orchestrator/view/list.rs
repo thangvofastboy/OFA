@@ -20,6 +20,12 @@ const RUN_ROW: f32 = 34.;
 
 impl OrchestratorView {
     pub(super) fn render_list(&self, cx: &mut Context<Self>) -> AnyElement {
+        if self.is_linear_mode()
+            && self.tab == Tab::Issues
+            && self.linear_ui.view_mode == super::rows::LinearViewMode::Projects
+        {
+            return self.render_linear_projects(cx);
+        }
         let look = &self.look;
         let (count, head): (usize, &[(&'static str, Option<f32>)]) = match self.tab {
             Tab::Issues => (
@@ -106,6 +112,12 @@ impl OrchestratorView {
     pub(super) fn render_empty(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let look = &self.look;
         let what = match self.tab {
+            Tab::Issues
+                if self.is_linear_mode()
+                    && self.linear_ui.view_mode == super::rows::LinearViewMode::Projects =>
+            {
+                tr("projects")
+            }
             Tab::Issues => tr("open issues"),
             Tab::PullRequests => tr("pull requests"),
             Tab::Runs => tr("runs"),
@@ -288,6 +300,10 @@ impl OrchestratorView {
                         .when(self.unread(item), |el| el.font_weight(FontWeight::SEMIBOLD))
                         .child(item.title.clone()),
                 )
+                .when_some(
+                    item.linear.as_ref().and_then(|meta| meta.project.as_ref()),
+                    |el, project| el.child(look.chip(project.clone())),
+                )
                 .children(
                     item.labels
                         .iter()
@@ -305,7 +321,13 @@ impl OrchestratorView {
                 .truncate()
                 .text_size(look.small())
                 .text_color(rgb(theme.subtext()))
-                .child(item.author.clone().unwrap_or_default()),
+                .child(
+                    item.linear
+                        .as_ref()
+                        .and_then(|meta| meta.assignee.clone())
+                        .or_else(|| item.author.clone())
+                        .unwrap_or_default(),
+                ),
         )
         .child(
             div()

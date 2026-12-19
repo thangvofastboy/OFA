@@ -470,7 +470,7 @@ fn noninteractive() -> Command {
 /// The bridge's connection policy. OpenSSH keeps the first value it reads for
 /// an option, so a caller that needs another value passes it before these.
 #[cfg(unix)]
-const POLICY: [&str; 20] = [
+const POLICY: &[&str] = &[
     "-T",
     "-C",
     "-o",
@@ -480,13 +480,15 @@ const POLICY: [&str; 20] = [
     "-o",
     "StrictHostKeyChecking=yes",
     "-o",
-    "ConnectTimeout=10",
+    "ConnectTimeout=15",
     "-o",
     "ConnectionAttempts=1",
     "-o",
     "ServerAliveInterval=15",
     "-o",
-    "ServerAliveCountMax=4",
+    "ServerAliveCountMax=6",
+    "-o",
+    "TCPKeepAlive=yes",
     "-o",
     "ForwardX11=no",
     "-o",

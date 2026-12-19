@@ -1,5 +1,8 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,10 +10,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,8 +26,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Assignment
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Refresh
@@ -30,7 +42,9 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,6 +53,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -49,9 +66,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -81,21 +100,12 @@ fun TasksTab(
     val linearStore = remember { LinearStore(context.applicationContext) }
     var apiKey by remember { mutableStateOf<String?>(null) }
     var keyLoaded by remember { mutableStateOf(false) }
-    var savedTeamId by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(linearStore) {
-        val (loadedKey, loadedTeam) = withContext(Dispatchers.IO) {
-            linearStore.loadKey() to linearStore.selectedTeamId()
-        }
-        savedTeamId = loadedTeam
-        apiKey = loadedKey
-        keyLoaded = true
-    }
+    var viewMode by remember { mutableStateOf("issues") }
 
     val linearApi = remember(apiKey) { apiKey?.let(::LinearApi) }
     var workspace by remember(apiKey) { mutableStateOf<LinearWorkspace?>(null) }
-    var selectedTeamId by remember(apiKey, savedTeamId) { mutableStateOf(savedTeamId) }
-    var loadedTeamId by remember(apiKey) { mutableStateOf<String?>(null) }
+    var selectedTeamIds by remember(apiKey) { mutableStateOf<Set<String>>(emptySet()) }
+    var loadedTeamIds by remember(apiKey) { mutableStateOf<Set<String>?>(null) }
     var issues by remember(apiKey) { mutableStateOf<List<LinearIssue>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
@@ -103,7 +113,14 @@ fun TasksTab(
 
     var query by remember { mutableStateOf("") }
     var stateFilter by remember { mutableStateOf<String?>(null) }
-    var mineOnly by remember { mutableStateOf(false) }
+    var assigneeFilter by remember { mutableStateOf<String?>(null) }
+    var projectFilter by remember { mutableStateOf<String?>(null) }
+    var priorityFilter by remember { mutableStateOf<Int?>(null) }
+
+    var teamsSheetOpen by remember { mutableStateOf(false) }
+    var assigneeSheetOpen by remember { mutableStateOf(false) }
+    var projectSheetOpen by remember { mutableStateOf(false) }
+    var overflowOpen by remember { mutableStateOf(false) }
 
     var detailIssue by remember { mutableStateOf<LinearIssue?>(null) }
     var newIssueOpen by remember { mutableStateOf(false) }
@@ -111,43 +128,68 @@ fun TasksTab(
 
     val dispatchedToast = stringResource(R.string.dispatch_sent_toast)
     val invalidKeyMsg = stringResource(R.string.linear_key_invalid)
+    val savedTeamsToast = stringResource(R.string.linear_teams_saved_toast)
 
-    LaunchedEffect(linearApi, reloadNonce) {
+    LaunchedEffect(linearStore) {
+        val (loadedKey, loadedTeams, loadedMode) = withContext(Dispatchers.IO) {
+            Triple(linearStore.loadKey(), linearStore.selectedTeamIds(), linearStore.viewMode())
+        }
+        apiKey = loadedKey
+        viewMode = loadedMode
+        selectedTeamIds = loadedTeams
+        keyLoaded = true
+    }
+
+    fun applyTeamSelection(next: Set<String>, toast: Boolean = false) {
+        if (next.isEmpty()) return
+        selectedTeamIds = next
+        val currentProject = workspace?.projects?.firstOrNull { it.id == projectFilter }
+        if (currentProject != null && currentProject.teamIds.none { it in next }) {
+            projectFilter = null
+        }
+        scope.launch(Dispatchers.IO) { linearStore.setSelectedTeamIds(next) }
+        if (toast) onSay(savedTeamsToast.format(next.size))
+    }
+
+    LaunchedEffect(linearApi, keyLoaded, reloadNonce) {
+        if (!keyLoaded) return@LaunchedEffect
         val api = linearApi ?: return@LaunchedEffect
         loading = true
         errorText = null
         try {
             val ws = api.fetchWorkspace()
             workspace = ws
-            val chosen = ws.teams.firstOrNull { it.id == selectedTeamId } ?: ws.teams.firstOrNull()
-            if (chosen != null) {
-                selectedTeamId = chosen.id
-                withContext(Dispatchers.IO) { linearStore.setSelectedTeamId(chosen.id) }
-                issues = api.fetchIssues(chosen.id)
-                loadedTeamId = chosen.id
+            val picked = resolveLinearTeamSelection(selectedTeamIds, ws.teams)
+            if (picked.isNotEmpty()) {
+                if (picked != selectedTeamIds) {
+                    selectedTeamIds = picked
+                    withContext(Dispatchers.IO) { linearStore.setSelectedTeamIds(picked) }
+                }
+                loadedTeamIds = picked
+                issues = api.fetchIssuesForTeams(picked.toList())
             } else {
                 issues = emptyList()
-                loadedTeamId = null
+                loadedTeamIds = emptySet()
             }
         } catch (c: CancellationException) {
             throw c
         } catch (e: Exception) {
+            if (issues.isEmpty()) loadedTeamIds = null
             errorText = e.message ?: "Linear error"
         } finally {
             loading = false
         }
     }
 
-    LaunchedEffect(linearApi, selectedTeamId) {
+    LaunchedEffect(linearApi, selectedTeamIds) {
         val api = linearApi ?: return@LaunchedEffect
-        val teamId = selectedTeamId ?: return@LaunchedEffect
-        if (workspace == null || teamId == loadedTeamId) return@LaunchedEffect
+        if (workspace == null || selectedTeamIds == loadedTeamIds || selectedTeamIds.isEmpty()) return@LaunchedEffect
         loading = true
         errorText = null
         try {
-            withContext(Dispatchers.IO) { linearStore.setSelectedTeamId(teamId) }
-            issues = api.fetchIssues(teamId)
-            loadedTeamId = teamId
+            withContext(Dispatchers.IO) { linearStore.setSelectedTeamIds(selectedTeamIds) }
+            issues = api.fetchIssuesForTeams(selectedTeamIds.toList())
+            loadedTeamIds = selectedTeamIds
         } catch (c: CancellationException) {
             throw c
         } catch (e: Exception) {
@@ -164,12 +206,36 @@ fun TasksTab(
         return
     }
 
-    val selectedTeam = remember(workspace, selectedTeamId) {
-        workspace?.teams?.firstOrNull { it.id == selectedTeamId }
+    val allTeams = workspace?.teams.orEmpty()
+    val activeTeams = remember(allTeams, selectedTeamIds) {
+        allTeams.filter { it.id in selectedTeamIds }
     }
+    val primaryTeam = activeTeams.firstOrNull() ?: allTeams.firstOrNull()
     val progress = remember(issues) { summarizeLinearIssues(issues) }
-    val filteredIssues = remember(issues, query, stateFilter, mineOnly, workspace?.viewer?.name) {
-        filterLinearIssues(issues, query, stateFilter, mineOnly, workspace?.viewer?.name)
+    val filteredIssues = remember(issues, query, stateFilter, assigneeFilter, projectFilter, priorityFilter, selectedTeamIds, workspace?.viewer?.name) {
+        filterLinearIssues(
+            issues = issues,
+            query = query,
+            stateType = stateFilter,
+            mineOnly = assigneeFilter == "__mine__",
+            viewerName = workspace?.viewer?.name,
+            teamIds = selectedTeamIds,
+            assigneeFilter = assigneeFilter,
+            projectId = projectFilter,
+            priority = priorityFilter,
+        )
+    }
+    val projectSummaries = remember(workspace?.projects, issues, selectedTeamIds, query) {
+        summarizeLinearProjects(workspace?.projects.orEmpty(), issues, selectedTeamIds, query)
+    }
+    val assigneeNames = remember(issues) {
+        issues.mapNotNull { it.assigneeName?.takeIf(String::isNotBlank) }.distinct().sorted()
+    }
+    val teamScopeSummary = when {
+        activeTeams.isEmpty() -> "Linear"
+        activeTeams.size == 1 -> "${activeTeams[0].key} · ${activeTeams[0].name}"
+        activeTeams.size == allTeams.size && allTeams.size > 1 -> stringResource(R.string.linear_all_teams_count, activeTeams.size)
+        else -> activeTeams.joinToString(", ") { it.key }
     }
 
     PullToRefreshBox(
@@ -178,8 +244,8 @@ fun TasksTab(
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 12.dp + bottomClearance()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(start = 10.dp, top = 6.dp, end = 10.dp, bottom = 12.dp + bottomClearance()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             if (linearApi == null) {
@@ -238,55 +304,99 @@ fun TasksTab(
                     }
                 }
             } else {
-                // Connected Linear Header Actions
-                item(key = "actions") {
+                // Compact Top Bar: Multi-Team button + Issues|Projects segmented toggle + compact actions
+                item(key = "topbar") {
                     Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        if (selectedTeam != null) {
-                            GlassChip(
-                                stringResource(R.string.linear_new_issue),
-                                onClick = { newIssueOpen = true },
-                                leading = { Icon(Icons.Rounded.Add, null, Modifier.size(16.dp), tint = Palette.accent) },
-                            )
+                        val teamBtnLabel = when {
+                            activeTeams.size == 1 -> activeTeams[0].key
+                            activeTeams.size == allTeams.size && allTeams.isNotEmpty() -> stringResource(R.string.linear_all_teams_count, activeTeams.size)
+                            activeTeams.isNotEmpty() -> "${activeTeams.size} teams"
+                            else -> stringResource(R.string.linear_teams_label)
                         }
                         GlassChip(
-                            stringResource(R.string.dispatch_custom_cta),
-                            onClick = { dispatchPayload = DispatchPayload.Custom() },
-                            leading = { Icon(Icons.Rounded.RocketLaunch, null, Modifier.size(15.dp), tint = Palette.good) },
+                            label = "$teamBtnLabel ▾",
+                            onClick = { teamsSheetOpen = true },
+                            selected = allTeams.isNotEmpty(),
+                            leading = { Icon(Icons.Rounded.Groups, null, Modifier.size(15.dp), tint = Palette.accent) },
                         )
-                        GlassChip(
-                            stringResource(R.string.refresh),
-                            onClick = { reloadNonce++ },
-                            leading = { Icon(Icons.Rounded.Refresh, null, Modifier.size(15.dp), tint = Palette.accent) },
-                        )
-                        GlassChip(
-                            stringResource(R.string.linear_disconnect),
-                            onClick = {
-                                scope.launch {
-                                    withContext(Dispatchers.IO) { linearStore.clearKey() }
-                                    apiKey = null
-                                    workspace = null
-                                    issues = emptyList()
+                        SingleChoiceSegmentedButtonRow(Modifier.weight(1f).height(34.dp)) {
+                            listOf("issues" to R.string.linear_view_issues, "projects" to R.string.linear_view_projects).forEachIndexed { idx, (mode, labelRes) ->
+                                SegmentedButton(
+                                    selected = viewMode == mode,
+                                    onClick = {
+                                        viewMode = mode
+                                        scope.launch(Dispatchers.IO) { linearStore.setViewMode(mode) }
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(idx, 2),
+                                    icon = {},
+                                ) {
+                                    Text(
+                                        stringResource(labelRes),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
-                            },
-                            leading = { Icon(Icons.Rounded.LinkOff, null, Modifier.size(15.dp), tint = Palette.bad) },
-                        )
+                            }
+                        }
+                        if (primaryTeam != null) {
+                            GlassIconButton(Icons.Rounded.Add, stringResource(R.string.linear_new_issue), { newIssueOpen = true }, size = 34.dp)
+                        }
+                        Box {
+                            GlassIconButton(Icons.Default.MoreVert, stringResource(R.string.more_options), { overflowOpen = true }, size = 34.dp)
+                            SaasMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.dispatch_custom_cta)) },
+                                    leadingIcon = { Icon(Icons.Rounded.RocketLaunch, null, tint = Palette.good) },
+                                    onClick = { overflowOpen = false; dispatchPayload = DispatchPayload.Custom() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.refresh)) },
+                                    leadingIcon = { Icon(Icons.Rounded.Refresh, null, tint = Palette.accent) },
+                                    onClick = { overflowOpen = false; reloadNonce++ },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.linear_disconnect)) },
+                                    leadingIcon = { Icon(Icons.Rounded.LinkOff, null, tint = Palette.bad) },
+                                    onClick = {
+                                        overflowOpen = false
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) { linearStore.clearKey() }
+                                            apiKey = null
+                                            workspace = null
+                                            issues = emptyList()
+                                        }
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
 
-                // Team selector chips
-                val teams = workspace?.teams.orEmpty()
-                if (teams.isNotEmpty()) {
-                    item(key = "teams") {
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            teams.forEach { team ->
+                if (allTeams.size > 1) {
+                    item(key = "team_chips") {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val allSelected = selectedTeamIds.size == allTeams.size
+                            GlassChip(
+                                label = stringResource(R.string.filter_all),
+                                onClick = { applyTeamSelection(allTeams.mapTo(LinkedHashSet()) { it.id }) },
+                                selected = allSelected,
+                            )
+                            allTeams.forEach { team ->
+                                val teamSelected = team.id in selectedTeamIds
+                                val label = if (allTeams.size <= 3) "${team.key} · ${team.name}" else team.key
                                 GlassChip(
-                                    "${team.key} · ${team.name}",
-                                    onClick = { selectedTeamId = team.id },
-                                    selected = team.id == selectedTeamId,
+                                    label = label,
+                                    onClick = { applyTeamSelection(toggleLinearTeamSelection(selectedTeamIds, team.id)) },
+                                    selected = teamSelected,
                                 )
                             }
                         }
@@ -295,13 +405,13 @@ fun TasksTab(
 
                 errorText?.let { err -> item(key = "err") { Banner(err, retry = { reloadNonce++ }) } }
 
-                // Linear Progress HUD Card
+                // Compact, viewport-fitted Progress + WorkFlow Card (Donut & Priority collapsible)
                 item(key = "progress") {
                     LinearProgressCard(
-                        team = selectedTeam,
+                        scopeLabel = teamScopeSummary,
+                        cycle = if (activeTeams.size == 1) activeTeams[0].activeCycle else null,
                         progress = progress,
                         issues = issues,
-                        viewerName = workspace?.viewer?.name,
                         selectedStageType = stateFilter,
                         onSelectStage = { st -> stateFilter = if (stateFilter == st) null else st },
                     )
@@ -318,19 +428,20 @@ fun TasksTab(
                     }
                 }
 
-                // Search & Filters
+                // Compact Search field
                 item(key = "search") {
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(stringResource(R.string.linear_search_hint)) },
+                        placeholder = { Text(stringResource(R.string.linear_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Palette.muted) },
                         trailingIcon = if (query.isNotEmpty()) {
                             { IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, stringResource(R.string.close), tint = Palette.muted) } }
                         } else null,
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = MaterialTheme.typography.bodySmall,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Palette.accent,
                             unfocusedBorderColor = Palette.outlineVariant,
@@ -340,41 +451,139 @@ fun TasksTab(
                     )
                 }
 
-                item(key = "filters") {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        GlassChip(stringResource(R.string.filter_all), { stateFilter = null }, selected = stateFilter == null)
-                        GlassChip(stringResource(R.string.linear_state_started), { stateFilter = if (stateFilter == "started") null else "started" }, selected = stateFilter == "started")
-                        GlassChip(stringResource(R.string.linear_state_todo), { stateFilter = if (stateFilter == "unstarted") null else "unstarted" }, selected = stateFilter == "unstarted")
-                        GlassChip(stringResource(R.string.linear_state_backlog), { stateFilter = if (stateFilter == "backlog") null else "backlog" }, selected = stateFilter == "backlog")
-                        GlassChip(stringResource(R.string.linear_state_done), { stateFilter = if (stateFilter == "completed") null else "completed" }, selected = stateFilter == "completed")
-                        if (!workspace?.viewer?.name.isNullOrBlank()) {
-                            GlassChip(stringResource(R.string.linear_filter_mine), { mineOnly = !mineOnly }, selected = mineOnly)
+                // Rich Interactive Filters (Assignee, Project, State, Priority, Reset)
+                if (viewMode == "issues") {
+                    item(key = "filters") {
+                        val hasAnyFilter = stateFilter != null || assigneeFilter != null || projectFilter != null || priorityFilter != null
+                        val assigneeLabel = when (assigneeFilter) {
+                            null -> stringResource(R.string.linear_filter_assignee)
+                            "__mine__" -> stringResource(R.string.linear_filter_mine)
+                            "__unassigned__" -> stringResource(R.string.linear_filter_unassigned)
+                            else -> assigneeFilter!!
+                        }
+                        val projectLabel = when (projectFilter) {
+                            null -> stringResource(R.string.linear_filter_project)
+                            "__none__" -> stringResource(R.string.linear_filter_no_project)
+                            else -> workspace?.projects?.firstOrNull { it.id == projectFilter }?.name ?: stringResource(R.string.linear_filter_project)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            GlassChip(
+                                label = assigneeLabel,
+                                onClick = { assigneeSheetOpen = true },
+                                selected = assigneeFilter != null,
+                                leading = { Icon(Icons.Rounded.FilterList, null, Modifier.size(13.dp), tint = if (assigneeFilter != null) Palette.accent else Palette.muted) },
+                            )
+                            GlassChip(
+                                label = projectLabel,
+                                onClick = { projectSheetOpen = true },
+                                selected = projectFilter != null,
+                            )
+                            GlassChip(stringResource(R.string.linear_state_started), { stateFilter = if (stateFilter == "started") null else "started" }, selected = stateFilter == "started")
+                            GlassChip(stringResource(R.string.linear_state_todo), { stateFilter = if (stateFilter == "unstarted") null else "unstarted" }, selected = stateFilter == "unstarted")
+                            GlassChip(stringResource(R.string.linear_state_backlog), { stateFilter = if (stateFilter == "backlog") null else "backlog" }, selected = stateFilter == "backlog")
+                            GlassChip(stringResource(R.string.linear_state_done), { stateFilter = if (stateFilter == "completed") null else "completed" }, selected = stateFilter == "completed")
+                            listOf(1 to "P0", 2 to "P1", 3 to "P2").forEach { (p, tag) ->
+                                GlassChip(tag, { priorityFilter = if (priorityFilter == p) null else p }, selected = priorityFilter == p, monospace = true)
+                            }
+                            if (hasAnyFilter) {
+                                GlassChip(stringResource(R.string.linear_filter_reset), {
+                                    stateFilter = null
+                                    assigneeFilter = null
+                                    projectFilter = null
+                                    priorityFilter = null
+                                })
+                            }
                         }
                     }
-                }
 
-                if (filteredIssues.isEmpty() && !loading) {
-                    item(key = "empty_issues") { Empty(stringResource(R.string.linear_empty)) }
-                }
+                    if (filteredIssues.isEmpty() && !loading) {
+                        item(key = "empty_issues") { Empty(stringResource(R.string.linear_empty)) }
+                    }
 
-                items(filteredIssues, key = { it.id }) { issue ->
-                    LinearIssueCard(
-                        issue = issue,
-                        onClick = { detailIssue = issue },
-                        onDispatch = {
-                            val inProg = selectedTeam?.states?.let { earliestStateOfType(it, "started") }
-                            dispatchPayload = DispatchPayload.Issue(issue, inProg)
-                        },
-                    )
+                    items(filteredIssues, key = { it.id }) { issue ->
+                        LinearIssueCard(
+                            issue = issue,
+                            showTeamKey = activeTeams.size > 1,
+                            onClick = { detailIssue = issue },
+                            onDispatch = {
+                                val teamStates = allTeams.firstOrNull { it.id == issue.teamId }?.states.orEmpty()
+                                val inProg = earliestStateOfType(teamStates, "started")
+                                dispatchPayload = DispatchPayload.Issue(issue, inProg)
+                            },
+                        )
+                    }
+                } else {
+                    if (projectSummaries.isEmpty() && !loading) {
+                        item(key = "empty_projects") { Empty(stringResource(R.string.linear_projects_empty)) }
+                    }
+
+                    items(projectSummaries, key = { it.project.id }) { summary ->
+                        LinearProjectCard(summary) {
+                            projectFilter = summary.project.id
+                            viewMode = "issues"
+                            scope.launch(Dispatchers.IO) { linearStore.setViewMode("issues") }
+                        }
+                    }
                 }
             }
         }
     }
 
+    if (teamsSheetOpen && allTeams.isNotEmpty()) {
+        LinearTeamsSheet(
+            teams = allTeams,
+            selected = selectedTeamIds,
+            onApply = { next ->
+                applyTeamSelection(next, toast = true)
+                teamsSheetOpen = false
+            },
+            onDismiss = { teamsSheetOpen = false },
+        )
+    }
+
+    if (assigneeSheetOpen) {
+        LinearOptionSheet(
+            title = stringResource(R.string.linear_filter_assignee),
+            options = buildList {
+                add(null to stringResource(R.string.filter_all))
+                if (!workspace?.viewer?.name.isNullOrBlank()) {
+                    add("__mine__" to stringResource(R.string.linear_filter_mine))
+                }
+                add("__unassigned__" to stringResource(R.string.linear_filter_unassigned))
+                assigneeNames.forEach { name -> add(name to name) }
+            },
+            current = assigneeFilter,
+            onPick = { assigneeFilter = it; assigneeSheetOpen = false },
+            onDismiss = { assigneeSheetOpen = false },
+        )
+    }
+
+    if (projectSheetOpen) {
+        LinearOptionSheet(
+            title = stringResource(R.string.linear_filter_project),
+            options = buildList {
+                add(null to stringResource(R.string.filter_all))
+                add("__none__" to stringResource(R.string.linear_filter_no_project))
+                workspace?.projects.orEmpty()
+                    .filter { selectedTeamIds.isEmpty() || it.teamIds.any { tid -> tid in selectedTeamIds } }
+                    .forEach { proj -> add(proj.id to proj.name) }
+            },
+            current = projectFilter,
+            onPick = { projectFilter = it; projectSheetOpen = false },
+            onDismiss = { projectSheetOpen = false },
+        )
+    }
+
     detailIssue?.let { issue ->
+        val issueStates = allTeams.firstOrNull { it.id == issue.teamId }?.states.orEmpty()
+        val commentSentText = stringResource(R.string.linear_comment_sent)
         LinearIssueDetailSheet(
             issue = issue,
-            states = selectedTeam?.states.orEmpty(),
+            states = issueStates,
             onChangeState = { nextState ->
                 val api = linearApi ?: return@LinearIssueDetailSheet
                 scope.launch {
@@ -395,7 +604,7 @@ fun TasksTab(
                 scope.launch {
                     try {
                         api.addComment(issue.id, body)
-                        onSay(context.getString(R.string.linear_comment_sent))
+                        onSay(commentSentText)
                     } catch (c: CancellationException) {
                         throw c
                     } catch (e: Exception) {
@@ -404,7 +613,7 @@ fun TasksTab(
                 }
             },
             onDispatch = {
-                val inProg = selectedTeam?.states?.let { earliestStateOfType(it, "started") }
+                val inProg = earliestStateOfType(issueStates, "started")
                 detailIssue = null
                 dispatchPayload = DispatchPayload.Issue(issue, inProg)
             },
@@ -412,13 +621,13 @@ fun TasksTab(
         )
     }
 
-    if (newIssueOpen && selectedTeam != null && linearApi != null) {
+    if (newIssueOpen && primaryTeam != null && linearApi != null) {
         NewLinearIssueDialog(
-            team = selectedTeam,
+            team = primaryTeam,
             onCreate = { title, desc, priority ->
                 scope.launch {
                     try {
-                        val created = linearApi.createIssue(selectedTeam.id, title, desc, priority)
+                        val created = linearApi.createIssue(primaryTeam.id, title, desc, priority)
                         issues = listOf(created) + issues
                         newIssueOpen = false
                     } catch (c: CancellationException) {
@@ -490,13 +699,14 @@ private fun LinearConnectCard(onSave: (String) -> Unit) {
 
 @Composable
 private fun LinearProgressCard(
-    team: LinearTeam?,
+    scopeLabel: String,
+    cycle: LinearCycle?,
     progress: LinearProgress,
     issues: List<LinearIssue>,
-    viewerName: String?,
     selectedStageType: String?,
     onSelectStage: (String) -> Unit,
 ) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val flowStages = remember(progress) { linearFlow(progress) }
     val priorityCounts = remember(issues) { openByPriority(issues) }
     val hasPrioritized = remember(priorityCounts) { (1..4).any { priorityCounts[it] > 0 } }
@@ -516,43 +726,50 @@ private fun LinearProgressCard(
     }
 
     HudCard(accentEdge = Palette.accent) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().clickable { expanded = !expanded },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    team?.let { "${it.key} · ${it.name}" } ?: "Linear",
+                    scopeLabel,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val cycle = team?.activeCycle
-                val meta = listOfNotNull(
-                    viewerName,
-                    cycle?.let { "Cycle ${it.number} (${(it.progress * 100).toInt()}%)" },
+                val sub = listOfNotNull(
+                    "${progress.done}/${progress.total}",
+                    cycle?.let { "Cycle ${it.number} · ${(it.progress * 100).toInt()}%" },
                 ).joinToString(" · ")
-                if (meta.isNotEmpty()) {
-                    Text(meta, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = Palette.muted)
-                }
+                Text(sub, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             StatusPill("${progress.completionPercent}%", Palette.good)
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                null,
+                Modifier.size(18.dp),
+                tint = Palette.muted,
+            )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         WorkFlowDiagram(
             nodes = flowNodes,
             selectedKey = selectedStageType,
             onSelect = onSelectStage,
         )
-        if (progress.total > 0) {
-            Spacer(Modifier.height(12.dp))
+        if (expanded && progress.total > 0) {
+            Spacer(Modifier.height(10.dp))
             ProgressDonutChart(
                 segments = segments,
                 centerValue = "${progress.completionPercent}%",
                 centerLabel = "${progress.done}/${progress.total}",
             )
-        }
-        if (hasPrioritized) {
-            Spacer(Modifier.height(10.dp))
-            PriorityBreakdownChart(priorityCounts)
+            if (hasPrioritized) {
+                Spacer(Modifier.height(8.dp))
+                PriorityBreakdownChart(priorityCounts)
+            }
         }
     }
 }
@@ -566,29 +783,222 @@ private fun stateTone(type: String) = when (type) {
 }
 
 @Composable
-private fun LinearIssueCard(issue: LinearIssue, onClick: () -> Unit, onDispatch: () -> Unit) {
+private fun LinearIssueCard(
+    issue: LinearIssue,
+    showTeamKey: Boolean,
+    onClick: () -> Unit,
+    onDispatch: () -> Unit,
+) {
     val tone = stateTone(issue.state.type)
     HudCard(accentEdge = tone, onClick = onClick) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            StatusPill(issue.identifier, Palette.accent)
-            StatusPill(issue.state.name, tone, dot = true)
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                issue.identifier,
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = Palette.accent,
+                maxLines = 1,
+            )
+            Dot(tone)
+            Text(
+                issue.state.name,
+                style = MaterialTheme.typography.labelSmall,
+                color = tone,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
             if (issue.priority in 1..4) {
                 StatusPill(priorityLabel(issue.priority), if (issue.priority <= 2) Palette.bad else Palette.warn)
             }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = onDispatch, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Rounded.RocketLaunch, stringResource(R.string.dispatch_send), Modifier.size(18.dp), tint = Palette.accent)
+            IconButton(onClick = onDispatch, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Rounded.RocketLaunch, stringResource(R.string.dispatch_send), Modifier.size(16.dp), tint = Palette.accent)
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(issue.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        val meta = buildList {
-            issue.assigneeName?.let { add(it) }
-            addAll(issue.labels.take(3))
-        }
+        Spacer(Modifier.height(3.dp))
+        Text(
+            issue.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val meta = listOfNotNull(
+            issue.teamKey.takeIf { showTeamKey && it.isNotEmpty() },
+            issue.projectName,
+            issue.assigneeName,
+        )
         if (meta.isNotEmpty()) {
+            Spacer(Modifier.height(3.dp))
+            Text(
+                meta.joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall,
+                color = Palette.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LinearProjectCard(summary: LinearProjectSummary, onClick: () -> Unit) {
+    val proj = summary.project
+    val tone = when (proj.state.lowercase()) {
+        "completed" -> Palette.good
+        "started" -> Palette.accent
+        "canceled" -> Palette.bad
+        else -> Palette.warn
+    }
+    HudCard(accentEdge = tone, onClick = onClick) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                proj.name,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            StatusPill("${summary.percent}%", tone)
+        }
+        Spacer(Modifier.height(6.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Palette.surfaceContainerHighest),
+        ) {
+            if (summary.percent > 0) {
+                Box(
+                    Modifier
+                        .fillMaxWidth((summary.percent / 100f).coerceIn(0.04f, 1f))
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(tone),
+                )
+            }
+        }
+        val meta = listOfNotNull(
+            "${summary.done}/${summary.total}",
+            "${summary.active} ${stringResource(R.string.linear_state_started).lowercase()}",
+            proj.leadName,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            meta.joinToString(" · "),
+            style = MaterialTheme.typography.labelSmall,
+            color = Palette.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LinearTeamsSheet(
+    teams: List<LinearTeam>,
+    selected: Set<String>,
+    onApply: (Set<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var draft by remember(selected) { mutableStateOf(selected) }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Popup.sheetColor, shape = Popup.sheetShape) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.linear_teams_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.linear_teams_saved_hint), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+                }
+                TextButton(onClick = { draft = teams.mapTo(LinkedHashSet()) { it.id } }) {
+                    Text(stringResource(R.string.linear_select_all))
+                }
+            }
             Spacer(Modifier.height(6.dp))
-            Text(meta.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                items(teams, key = { it.id }) { team ->
+                    val checked = team.id in draft
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                draft = toggleLinearTeamSelection(draft, team.id)
+                            }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = checked, onCheckedChange = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "${team.key} · ${team.name}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (teams.size > 1) {
+                            TextButton(onClick = { draft = setOf(team.id) }) {
+                                Text(stringResource(R.string.linear_team_only), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = { onApply(draft) },
+                enabled = draft.isNotEmpty(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.accent, contentColor = Palette.theme.onAccent),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.save))
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LinearOptionSheet(
+    title: String,
+    options: List<Pair<String?, String>>,
+    current: String?,
+    onPick: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Popup.sheetColor, shape = Popup.sheetShape) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding()) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(options, key = { it.first ?: "__all__" }) { (value, label) ->
+                    val selected = value == current
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) Palette.accentSoft else Palette.surfaceContainerLow)
+                            .clickable { onPick(value) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(18.dp), tint = Palette.accent)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
         }
     }
 }

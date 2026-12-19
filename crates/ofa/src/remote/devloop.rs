@@ -1,4 +1,6 @@
-//! Phase-3 desktop-backed dev-loop endpoints for paired phones:
+//! Phase-3 desktop-backed dev-loop & PC app control endpoints for paired phones:
+//! - App layout state, theme switcher, and ring bell (`GET /api/app/state`,
+//!   `POST /api/app/theme`, `POST /api/app/bell`)
 //! - Caffeine control (`GET`/`POST /api/caffeine`)
 //! - Claude session activity (`GET /api/claude/activity`)
 //! - Estimated agent cost (`GET /api/cost`)
@@ -14,6 +16,7 @@
 //! the HTTP worker thread; the UI thread only handles non-blocking in-memory
 //! state and keystroke queuing.
 
+pub(in crate::remote) mod pc;
 mod read;
 
 use super::{
@@ -47,6 +50,11 @@ const MAX_SECURITY_ALERTS: usize = 100;
 /// Requests crossing the `Backend` boundary into `AppBackend` / UI thread.
 #[derive(Debug)]
 pub(crate) enum Call {
+    AppBell,
+    AppBrowserOpen(Option<String>),
+    AppFocus,
+    AppState,
+    AppTheme(String),
     CaffeineGet,
     CaffeineSet(Option<String>),
     CheckpointsDiff {
@@ -61,8 +69,24 @@ pub(crate) enum Call {
     },
     ClipboardGet,
     ClipboardSet(String),
+    CloseAgent {
+        host: Option<String>,
+        pane_id: String,
+    },
+    CloseTab {
+        host: Option<String>,
+        tab_id: String,
+    },
     Cost {
         refresh: bool,
+    },
+    DuplicateAgent {
+        host: Option<String>,
+        pane_id: String,
+    },
+    DuplicateTab {
+        host: Option<String>,
+        tab_id: String,
     },
     Gates,
     LessonsAdd {
@@ -109,19 +133,43 @@ pub(crate) struct FeedbackNote {
 
 /// Non-blocking UI-thread operations triggered via `pump::Op::DevLoop`.
 pub(super) enum Op {
+    AppBell,
+    AppBrowserOpen(Option<crate::browser::WebUrl>),
+    AppFocus,
+    AppSnapshot,
     Attachable,
     CaffeineGet,
     CaffeineSet(Option<Mode>),
     CheckoutInfo,
     ClipboardGet,
     ClipboardSet(String),
+    CloseAgent {
+        host: Option<String>,
+        pane_id: String,
+    },
+    CloseTab {
+        host: Option<String>,
+        tab_id: String,
+    },
+    DuplicateAgent {
+        host: Option<String>,
+        pane_id: String,
+    },
+    DuplicateTab {
+        host: Option<String>,
+        tab_id: String,
+    },
     PrStack,
-    ScrollbackRead { before_row: Option<u32>, lines: u32 },
+    ScrollbackRead {
+        before_row: Option<u32>,
+        lines: u32,
+    },
     SecurityAlerts,
     SendReviewFeedback(String),
 }
 
 pub(super) enum Answer {
+    AppSnapshot(Box<pc::AppSnapshot>),
     Attachable(Option<super::pane_attach::Attachable>),
     CheckoutInfo {
         checkout: Option<PrInput>,
@@ -138,6 +186,83 @@ pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Respon
     let is_get = request.method == super::http::Method::Get;
     let path = request.path.as_str();
     let call = match (path, is_get) {
+        ("/api/app/state", true) => Call::AppState,
+        ("/api/app/state", false) => return Some(error(405, "method", "Use GET")),
+        ("/api/app/theme", false) => {
+            if let Err(denied) = api.secret_gate(request, now) {
+                return Some(denied);
+            }
+            let raw = parse_body(request)
+                .and_then(|b| b.get("theme").and_then(Value::as_str).map(str::to_owned));
+            let Some(name) = raw.as_deref().and_then(|v| pc::validate_theme_name(v).ok()) else {
+                return Some(error(
+                    400,
+                    "bad_request",
+                    "Send {\"theme\"} with a valid printable theme name",
+                ));
+            };
+            Call::AppTheme(name)
+        }
+        ("/api/app/theme", true)
+        | ("/api/app/bell", true)
+        | ("/api/app/focus", true)
+        | ("/api/app/browser/open", true) => {
+            return Some(error(405, "method", "Use POST"));
+        }
+        ("/api/app/bell", false) => {
+            if let Err(denied) = api.secret_gate(request, now) {
+                return Some(denied);
+            }
+            Call::AppBell
+        }
+        ("/api/app/focus", false) => {
+            if let Err(denied) = api.secret_gate(request, now) {
+                return Some(denied);
+            }
+            Call::AppFocus
+        }
+        ("/api/app/browser/open", false) => {
+            if let Err(denied) = api.terminal_gate(request, now) {
+                return Some(denied);
+            }
+            let raw = parse_body(request)
+                .and_then(|b| b.get("url").and_then(Value::as_str).map(str::to_owned))
+                .filter(|s| !s.trim().is_empty());
+            if let Some(ref url) = raw
+                && let Err(msg) = pc::validate_browser_url(url)
+            {
+                return Some(error(400, "bad_request", msg));
+            }
+            Call::AppBrowserOpen(raw)
+        }
+        ("/api/tabs/close", false) | ("/api/tabs/duplicate", false) => {
+            if let Err(denied) = api.terminal_gate(request, now) {
+                return Some(denied);
+            }
+            let (tab_id, host) = match parse_target_id(request, "tab_id") {
+                Ok(parsed) => parsed,
+                Err(resp) => return Some(resp),
+            };
+            if path == "/api/tabs/close" {
+                Call::CloseTab { host, tab_id }
+            } else {
+                Call::DuplicateTab { host, tab_id }
+            }
+        }
+        ("/api/agents/close", false) | ("/api/agents/duplicate", false) => {
+            if let Err(denied) = api.terminal_gate(request, now) {
+                return Some(denied);
+            }
+            let (pane_id, host) = match parse_target_id(request, "pane_id") {
+                Ok(parsed) => parsed,
+                Err(resp) => return Some(resp),
+            };
+            if path == "/api/agents/close" {
+                Call::CloseAgent { host, pane_id }
+            } else {
+                Call::DuplicateAgent { host, pane_id }
+            }
+        }
         ("/api/caffeine", true) => Call::CaffeineGet,
         ("/api/caffeine", false) => {
             if let Err(denied) = api.secret_gate(request, now) {
@@ -362,7 +487,11 @@ pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Respon
             | "/api/notebook/toggle"
             | "/api/notebook/delete"
             | "/api/review/feedback"
-            | "/api/terminal/scrollback",
+            | "/api/terminal/scrollback"
+            | "/api/tabs/close"
+            | "/api/tabs/duplicate"
+            | "/api/agents/close"
+            | "/api/agents/duplicate",
             true,
         ) => return Some(error(405, "method", "Use POST")),
         _ => return None,
@@ -372,6 +501,23 @@ pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Respon
         Ok(value) => json_response(200, &value),
         Err(failure) => failure_response(failure),
     })
+}
+
+fn parse_target_id(request: &Request, field: &str) -> Result<(String, Option<String>), Response> {
+    let body = parse_body(request)
+        .ok_or_else(|| error(400, "bad_request", "Send a JSON object with the target id"))?;
+    let id = body
+        .get(field)
+        .and_then(super::api::bounded_id)
+        .ok_or_else(|| error(400, "bad_request", "Missing or invalid target id"))?;
+    let host = match body.get("host_id") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(
+            super::api::bounded_id(value)
+                .ok_or_else(|| error(400, "bad_request", "host_id must be a short id"))?,
+        ),
+    };
+    Ok((id, host))
 }
 
 fn valid_rel_path(path: &str) -> bool {
@@ -426,6 +572,10 @@ fn parse_feedback_notes(body: &Value) -> Option<Vec<FeedbackNote>> {
 /// Runs UI-thread-only operations from `AppBackend::devloop`. Never blocks.
 pub(super) fn run_ui(op: Op, cx: &mut App) -> Result<Answer, Failure> {
     match op {
+        Op::AppBell => pc::ring_bell(cx).map(Answer::Json),
+        Op::AppBrowserOpen(url) => pc::open_browser_tab(cx, url).map(Answer::Json),
+        Op::AppFocus => pc::focus_window(cx).map(Answer::Json),
+        Op::AppSnapshot => pc::snapshot(cx).map(|s| Answer::AppSnapshot(Box::new(s))),
         Op::Attachable => Ok(Answer::Attachable(screen::attachable(cx))),
         Op::CaffeineGet => Ok(Answer::Json(caffeine_json(crate::caffeine::cup(cx)))),
         Op::CaffeineSet(mode) => {
@@ -460,6 +610,18 @@ pub(super) fn run_ui(op: Op, cx: &mut App) -> Result<Answer, Failure> {
             cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
             Ok(Answer::Json(json!({ "ok": true, "bytes": bytes })))
         }
+        Op::CloseAgent { host, pane_id } => {
+            super::desk::close_pane_on(cx, &pane_id, host.as_deref()).map(Answer::Json)
+        }
+        Op::CloseTab { host, tab_id } => {
+            super::desk::close_tab_on(cx, &tab_id, host.as_deref()).map(Answer::Json)
+        }
+        Op::DuplicateAgent { host, pane_id } => {
+            super::desk::duplicate_pane_on(cx, &pane_id, host.as_deref()).map(Answer::Json)
+        }
+        Op::DuplicateTab { host, tab_id } => {
+            super::desk::duplicate_tab_on(cx, &tab_id, host.as_deref()).map(Answer::Json)
+        }
         Op::PrStack => Ok(Answer::Json(pr_stack_json(cx))),
         Op::ScrollbackRead { before_row, lines } => Ok(Answer::Scrollback(
             screen::queue_scrollback_read(cx, before_row, lines)?,
@@ -485,6 +647,40 @@ pub(super) fn execute(
     ui_call: &dyn Fn(Op) -> Result<Answer, Failure>,
 ) -> Result<Value, Failure> {
     match call {
+        Call::AppBell => expect_json(ui_call(Op::AppBell)?),
+        Call::AppBrowserOpen(raw) => {
+            let url = match raw {
+                Some(raw) => Some(
+                    pc::validate_browser_url(&raw)
+                        .map_err(|msg| Failure::Refused(msg.to_owned()))?,
+                ),
+                None => None,
+            };
+            expect_json(ui_call(Op::AppBrowserOpen(url))?)
+        }
+        Call::AppFocus => expect_json(ui_call(Op::AppFocus)?),
+        Call::CloseAgent { host, pane_id } => {
+            expect_json(ui_call(Op::CloseAgent { host, pane_id })?)
+        }
+        Call::CloseTab { host, tab_id } => expect_json(ui_call(Op::CloseTab { host, tab_id })?),
+        Call::DuplicateAgent { host, pane_id } => {
+            expect_json(ui_call(Op::DuplicateAgent { host, pane_id })?)
+        }
+        Call::DuplicateTab { host, tab_id } => {
+            expect_json(ui_call(Op::DuplicateTab { host, tab_id })?)
+        }
+        Call::AppState => {
+            let Answer::AppSnapshot(snap) = ui_call(Op::AppSnapshot)? else {
+                return Err(Failure::Unavailable);
+            };
+            Ok(pc::state_json(*snap))
+        }
+        Call::AppTheme(name) => {
+            let Answer::AppSnapshot(snap) = ui_call(Op::AppSnapshot)? else {
+                return Err(Failure::Unavailable);
+            };
+            pc::apply_theme(snap.config, &name)
+        }
         Call::CaffeineGet => expect_json(ui_call(Op::CaffeineGet)?),
         Call::CaffeineSet(mode) => {
             let parsed = match mode.as_deref() {

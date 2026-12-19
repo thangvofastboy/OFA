@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Claude's status line in its parts. */
@@ -40,10 +41,17 @@ fun claudeLine(label: String): ClaudeLine {
  * keeps its room for the agents; the menu shows them and opens Claude's pickers.
  */
 @Composable
-fun ClaudeMenu(label: String?, expanded: Boolean, setExpanded: (Boolean) -> Unit, run: (String) -> Unit) {
+fun ClaudeMenu(
+    label: String?,
+    expanded: Boolean,
+    setExpanded: (Boolean) -> Unit,
+    size: Dp = 32.dp,
+    endPadding: Dp = 4.dp,
+    run: (String) -> Unit,
+) {
     val line = label?.let(::claudeLine)
-    Box(Modifier.padding(end = 8.dp)) {
-        GlassIconButton(Icons.Rounded.Tune, stringResource(R.string.model), { setExpanded(true) }, size = 36.dp)
+    Box(Modifier.padding(end = endPadding)) {
+        GlassIconButton(Icons.Rounded.Tune, stringResource(R.string.model), { setExpanded(true) }, size = size)
         SaasMenu(expanded = expanded, onDismissRequest = { setExpanded(false) }) {
             @Composable
             fun detail(icon: ImageVector, name: Int, value: String?) {

@@ -57,10 +57,6 @@ internal fun detectScrolledOffRows(
             if (prevLine == nextLine) {
                 matched++
                 if (prevLine.isNotEmpty()) nonBlankMatched++
-            } else if (shift == 0) {
-                // Allow tiny live updates only when shift > 0 is tested separately; shift 0 requires clean prefix.
-                mismatch = true
-                break
             } else {
                 mismatch = true
                 break
@@ -106,15 +102,11 @@ internal class TermScrollCache(
     fun recordLiveFrame(paneId: String?, frame: Frame): PaneHistoryState {
         if (paneId.isNullOrEmpty()) return PaneHistoryState()
         val prev = panes[paneId] ?: PaneHistoryState()
-        if (frame.revision == prev.lastRevision) {
+        if (frame.scrollOffset != 0 || frame.revision == prev.lastRevision) {
             return prev
         }
         val nextTexts = frame.lines
-        val appended = if (frame.scrollOffset == 0 && prev.lastLiveTexts.isNotEmpty()) {
-            detectScrolledOffRows(prev.lastLiveTexts, prev.lastLiveRows, nextTexts)
-        } else {
-            emptyList()
-        }
+        val appended = detectScrolledOffRows(prev.lastLiveTexts, prev.lastLiveRows, nextTexts)
         val combined = if (appended.isEmpty()) {
             prev.historyRows
         } else {
@@ -122,6 +114,8 @@ internal class TermScrollCache(
         }
         val updated = prev.copy(
             historyRows = combined,
+            earliestRow = prev.earliestRow?.plus(prev.historyRows.size + appended.size - combined.size),
+            hasMoreRemote = prev.hasMoreRemote && combined.size < maxRows,
             lastRevision = frame.revision,
             lastLiveTexts = nextTexts,
             lastLiveRows = frame.rows,
@@ -132,7 +126,7 @@ internal class TermScrollCache(
 
     @Synchronized
     fun mergePrefetched(paneId: String, chunk: ScrollbackChunk, fgColor: Color): Int {
-        if (paneId.isEmpty()) return 0
+        if (paneId.isEmpty() || chunk.paneId != paneId) return 0
         val prev = panes[paneId] ?: PaneHistoryState()
         if (!chunk.supported) {
             panes[paneId] = prev.copy(supported = false, hasMoreRemote = false, prefetched = true)
@@ -140,54 +134,36 @@ internal class TermScrollCache(
         }
         if (chunk.lines.isEmpty()) {
             val earliest = prev.earliestRow ?: chunk.startRow
-            panes[paneId] = prev.copy(earliestRow = earliest, hasMoreRemote = chunk.hasMore, prefetched = true)
+            panes[paneId] = prev.copy(earliestRow = earliest, hasMoreRemote = false, prefetched = true)
             return 0
         }
-        val styled = chunk.lines.map { line ->
+        val earliest = prev.earliestRow
+        if (earliest != null && chunk.endRow > earliest) return 0
+        val overlap = if (earliest == null && prev.historyRows.isNotEmpty()) {
+            val remote = chunk.lines.map { it.trimEnd() }
+            val local = prev.historyRows.take(remote.size).map { it.text.trimEnd() }
+            (local.size downTo 1).firstOrNull { len ->
+                remote.subList(remote.size - len, remote.size) == local.subList(0, len)
+            } ?: 0
+        } else {
+            0
+        }
+        val room = (maxRows - prev.historyRows.size).coerceAtLeast(0)
+        val end = chunk.lines.size - overlap
+        val start = (end - room).coerceAtLeast(0)
+        val added = chunk.lines.subList(start, end).map { line ->
             buildAnnotatedString {
                 withStyle(SpanStyle(color = fgColor)) { append(line) }
             }
         }
-        val merged: List<AnnotatedString>
-        val prepended: Int
-        if (prev.earliestRow == null) {
-            // Initial prefetch sits directly above the live viewport; trim overlapping live-captured suffix if any.
-            val prevTexts = prev.historyRows.map { it.text.trimEnd() }
-            val overlap = if (prevTexts.isNotEmpty() && styled.size >= prevTexts.size) {
-                var k = 0
-                val maxOverlap = minOf(styled.size, prevTexts.size)
-                for (len in maxOverlap downTo 1) {
-                    val tail = styled.subList(styled.size - len, styled.size).map { it.text.trimEnd() }
-                    val head = prevTexts.subList(0, len)
-                    if (tail == head) {
-                        k = len
-                        break
-                    }
-                }
-                k
-            } else {
-                0
-            }
-            val headPart = styled.subList(0, styled.size - overlap)
-            merged = trimBottom(headPart + prev.historyRows, maxRows)
-            prepended = headPart.size
-        } else if (chunk.endRow <= prev.earliestRow) {
-            val room = (maxRows - prev.historyRows.size).coerceAtLeast(0)
-            val added = if (styled.size > room) styled.subList(styled.size - room, styled.size) else styled
-            merged = added + prev.historyRows
-            prepended = added.size
-        } else {
-            merged = prev.historyRows
-            prepended = 0
-        }
         panes[paneId] = prev.copy(
-            historyRows = merged,
-            earliestRow = minOf(prev.earliestRow ?: chunk.startRow, chunk.startRow),
-            hasMoreRemote = chunk.hasMore,
+            historyRows = if (added.isEmpty()) prev.historyRows else added + prev.historyRows,
+            earliestRow = if (room > 0) chunk.startRow + start else earliest,
+            hasMoreRemote = chunk.hasMore && added.size < room,
             supported = true,
             prefetched = true,
         )
-        return prepended
+        return added.size
     }
 
     private fun trimBottom(rows: List<AnnotatedString>, cap: Int): List<AnnotatedString> =

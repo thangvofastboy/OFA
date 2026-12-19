@@ -41,7 +41,10 @@ fn moonshot_balance_parses_and_rejects_errors() {
     assert!((report.balances[0].amount - 24.5).abs() < 1e-6);
 
     let bad = r#"{"code": 401, "status": false}"#;
-    assert!(matches!(moonshot::parse_balance(bad), Err(Error::UsageRejected)));
+    assert!(matches!(
+        moonshot::parse_balance(bad),
+        Err(Error::UsageRejected)
+    ));
 }
 
 #[test]
@@ -88,7 +91,10 @@ fn minimax_coding_plan_parses_windows_and_checks_status() {
     assert_eq!(report.windows.len(), 2);
     assert_eq!(report.windows[0].kind, Kind::Session);
     assert_eq!(report.windows[0].percent(), 25);
-    assert_eq!(report.windows[1].kind, Kind::Named("MiniMax-M2.5-Highspeed".into()));
+    assert_eq!(
+        report.windows[1].kind,
+        Kind::Named("MiniMax-M2.5-Highspeed".into())
+    );
     assert_eq!(report.windows[1].percent(), 20);
 
     let rejected = r#"{"base_resp": {"status_code": 1004, "status_msg": "unauthorized"}}"#;

@@ -83,6 +83,7 @@ fn gathered(transcript: &str, ambiguous: bool) -> Box<Gathered> {
 fn resolved(target: Target, session: Result<Box<Gathered>, NoSession>) -> Read {
     Read {
         found: Found::Resolved(Box::new(Resolved {
+            chat: Vec::new(),
             repo: Some("/work/app".into()),
             session,
         })),
@@ -95,6 +96,7 @@ fn tail_read(target: Target, transcript: &str, tail: Tail) -> Read {
     Read {
         found: Found::Tail {
             activity: None,
+            chat: Vec::new(),
             tail: Some(tail),
             transcript: transcript.into(),
         },

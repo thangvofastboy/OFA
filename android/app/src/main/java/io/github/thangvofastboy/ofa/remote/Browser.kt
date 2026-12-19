@@ -36,9 +36,11 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -80,6 +82,8 @@ fun BrowserScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
     var page by remember { mutableStateOf<Pair<Int, String>?>(null) }
     var typed by remember { mutableStateOf("") }
     var opening by remember { mutableStateOf(false) }
+    val openedTabText = stringResource(R.string.pc_browser_opened_tab)
+    val openedSystemText = stringResource(R.string.pc_browser_opened_system)
 
     fun open(port: Int) {
         // A second tap while the first share is on its way would share twice.
@@ -172,6 +176,20 @@ fun BrowserScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
                         )
                     }
                     if (ports?.shared?.containsKey(port.port) == true) Dot(Palette.good)
+                    IconButton(onClick = {
+                        scope.launch {
+                            try {
+                                val embedded = api.openPcBrowserTab("http://localhost:${port.port}", secret)
+                                say(if (embedded) openedTabText else openedSystemText)
+                            } catch (failure: CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
+                                say(messages.describe(failure))
+                            }
+                        }
+                    }) {
+                        Icon(Icons.Rounded.Computer, stringResource(R.string.pc_open_on_pc), tint = Palette.muted)
+                    }
                 }
             }
         }

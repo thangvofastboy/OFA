@@ -43,6 +43,7 @@ impl OrchestratorView {
             .child(self.render_header(cx))
             .child(self.render_tabs(cx))
             .child(self.render_search_row(window, cx))
+            .children(self.render_linear_bar(cx))
             .children(self.render_banners(cx))
             .child(
                 div()
@@ -68,6 +69,7 @@ impl OrchestratorView {
                     .children(preview),
             )
             .when(self.sort_open, |el| el.child(self.render_sort_menu(cx)))
+            .children(self.render_linear_menu(cx))
             .into_any_element()
     }
 

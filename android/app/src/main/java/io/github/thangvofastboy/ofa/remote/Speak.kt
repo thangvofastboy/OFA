@@ -294,6 +294,7 @@ internal class Speaker(
             return
         }
         tts.language = locale
+        tts.setSpeechRate(Prefs.speechRate)
         tts.setAudioAttributes(attributes)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit

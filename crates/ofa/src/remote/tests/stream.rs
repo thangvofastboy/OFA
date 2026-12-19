@@ -280,3 +280,45 @@ fn health_stream_emits_once_when_unchanged_and_omits_when_off() {
     assert_eq!(text.matches("event: health\n").count(), 1);
     assert!(text.contains("\"cpu\":42.0"));
 }
+
+#[test]
+fn loop_wait_calms_idle_feeds_without_slowing_terminal_or_scrolling() {
+    let now = std::time::Instant::now();
+    let timing = Timing::LIVE;
+    assert_eq!(
+        stream::loop_wait(&Terminal::On { pane_only: false }, timing, None, now),
+        timing.tick
+    );
+    assert_eq!(
+        stream::loop_wait(
+            &Terminal::On { pane_only: false },
+            timing,
+            Some(now - Duration::from_millis(100)),
+            now
+        ),
+        Duration::from_millis(16)
+    );
+    assert_eq!(
+        stream::loop_wait(&Terminal::Off, timing, None, now),
+        Duration::from_millis(500)
+    );
+    let refused = Response {
+        body: br#"{"error":"terminal_disabled"}"#.to_vec(),
+        headers: Vec::new(),
+        status: 403,
+    };
+    assert_eq!(
+        stream::loop_wait(&Terminal::Refused(refused), timing, None, now),
+        Duration::from_millis(500)
+    );
+    let zero_timing = Timing {
+        tick: Duration::ZERO,
+        slow_every: Duration::ZERO,
+        beat_every: Duration::ZERO,
+        lifetime: Duration::from_secs(60),
+    };
+    assert_eq!(
+        stream::loop_wait(&Terminal::Off, zero_timing, None, now),
+        Duration::ZERO
+    );
+}

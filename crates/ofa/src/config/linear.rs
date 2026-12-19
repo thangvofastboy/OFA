@@ -9,6 +9,8 @@ pub struct Linear {
     pub assignees: Vec<String>,
     /// Workflow state names, such as "In Progress".
     pub statuses: Vec<String>,
+    /// Team keys to list in the Linear tab, such as "ENG".
+    pub teams: Vec<String>,
 }
 
 /// The most entries either list takes, and the longest one.
@@ -27,4 +29,13 @@ pub(crate) fn valid_email(email: &str) -> bool {
 /// Whether `status` is a plausible workflow state name.
 pub(crate) fn valid_status(status: &str) -> bool {
     !status.is_empty() && status.len() <= MAX_LEN && !status.chars().any(char::is_control)
+}
+
+/// Whether `team` looks like a Linear team key (`ENG`, `OPS-1`).
+pub(crate) fn valid_team_key(team: &str) -> bool {
+    !team.is_empty()
+        && team.len() <= 20
+        && team
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }

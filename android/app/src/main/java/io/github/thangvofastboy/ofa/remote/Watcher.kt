@@ -64,7 +64,13 @@ internal fun Server.refusalKey(): RefusalKey =
  * servers no longer paired, or already refused, are ignored. `mono` is the monotonic clock that
  * schedules polls; `wall` is the wall clock, recorded as `at` on success.
  */
-fun Fleet.next(servers: List<Server>, results: Map<Server, Poll>, mono: Long, wall: Long): Fleet {
+fun Fleet.next(
+    servers: List<Server>,
+    results: Map<Server, Poll>,
+    mono: Long,
+    wall: Long,
+    pollIntervalMs: Long = WATCH_POLL_MS,
+): Fleet {
     val known = this.servers.associateBy { it.server.key() }
     val outcomes = results.mapKeys { it.key.key() }
     val states = servers.map { server ->
@@ -72,16 +78,19 @@ fun Fleet.next(servers: List<Server>, results: Map<Server, Poll>, mono: Long, wa
             ?: if (server.refusalKey() in refused) ServerState(server, error = 401, refused = true, nextAt = mono)
             else ServerState(server, nextAt = mono)
         val outcome = outcomes[server.key()]
-        if (outcome == null || state.refused) state else state.after(outcome, mono, wall)
+        if (outcome == null || state.refused) state else state.after(outcome, mono, wall, pollIntervalMs)
     }
     val newlyRefused = states.filter { it.refused }.map { it.server.refusalKey() }.filter { it !in refused }
     return Fleet(states, (refused + newlyRefused).takeLast(MAX_REFUSED))
 }
 
-private fun ServerState.after(outcome: Poll, mono: Long, wall: Long): ServerState = when (outcome) {
-    is Poll.Done -> copy(agents = outcome.agents, queue = outcome.queue, error = null, failures = 0, nextAt = mono + WATCH_POLL_MS, at = wall)
-    is Poll.Rejected -> if (outcome.status == 401) copy(error = 401, refused = true) else failed(outcome.status, mono)
-    Poll.Unreachable -> failed(null, mono)
+private fun ServerState.after(outcome: Poll, mono: Long, wall: Long, pollIntervalMs: Long): ServerState {
+    val interval = pollIntervalMs.coerceAtLeast(10_000L)
+    return when (outcome) {
+        is Poll.Done -> copy(agents = outcome.agents, queue = outcome.queue, error = null, failures = 0, nextAt = mono + interval, at = wall)
+        is Poll.Rejected -> if (outcome.status == 401) copy(error = 401, refused = true) else failed(outcome.status, mono)
+        Poll.Unreachable -> failed(null, mono)
+    }
 }
 
 // Each failure in a row doubles the wait, up to ten minutes.

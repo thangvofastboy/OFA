@@ -3,7 +3,8 @@ use crate::cleanup::{
     CacheSize,
     polkit::{
         ACTION_ID, HELPER_PATH, HELPER_VERSION, POLICY_PATH, RULES_PATH, batch_args,
-        helper_installed, helper_script, inline_batch_script, is_installed, policy_xml, rules_js, valid_username,
+        helper_installed, helper_script, inline_batch_script, is_installed, policy_xml, rules_js,
+        valid_username,
     },
     remove::prompts_for,
     system::{Entry, Package, Snap},

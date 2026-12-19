@@ -7,6 +7,8 @@ import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -52,12 +54,17 @@ class NotificationActionsTest {
         assertEquals(ActionOutcome.Approved, outcomeOf(NoticeAction.APPROVE, null))
         assertEquals(ActionOutcome.Rejected, outcomeOf(NoticeAction.REJECT, null))
         assertEquals(ActionOutcome.Replied, outcomeOf(NoticeAction.REPLY, null))
+        assertEquals(ActionOutcome.Chosen, outcomeOf(NoticeAction.CHOOSE, null))
         assertEquals(ActionOutcome.ApprovalsOff, outcomeOf(NoticeAction.APPROVE, ApiError(403, "approvals_disabled", "x")))
         assertEquals(ActionOutcome.SecretNeeded, outcomeOf(NoticeAction.REPLY, ApiError(403, "terminal_secret", "x")))
+        assertEquals(ActionOutcome.SecretNeeded, outcomeOf(NoticeAction.CHOOSE, ApiError(403, "terminal_secret", "x")))
         assertEquals(ActionOutcome.Unpaired, outcomeOf(NoticeAction.APPROVE, ApiError(401, null, "x")))
         assertEquals(ActionOutcome.Refused, outcomeOf(NoticeAction.APPROVE, ApiError(403, "other", "approvals_disabled")))
         assertEquals(ActionOutcome.Refused, outcomeOf(NoticeAction.REPLY, ApiError(400, "bad_request", "x")))
+        assertEquals(ActionOutcome.MovedOn, outcomeOf(NoticeAction.CHOOSE, ApiError(409, "refused", "changed")))
+        assertEquals(ActionOutcome.MovedOn, outcomeOf(NoticeAction.REPLY, ApiError(409, "refused", "changed")))
         assertEquals(ActionOutcome.TerminalOff, outcomeOf(NoticeAction.REPLY, ApiError(403, "terminal_disabled", "x")))
+        assertEquals(ActionOutcome.TerminalOff, outcomeOf(NoticeAction.CHOOSE, ApiError(403, "terminal_disabled", "x")))
         assertEquals(ActionOutcome.TerminalOff, outcomeOf(NoticeAction.REPLY, ApiError(403, "terminal_network", "x")))
         assertEquals(ActionOutcome.Failed, outcomeOf(NoticeAction.REPLY, IOException("down")))
         assertEquals(setOf(ActionOutcome.SecretNeeded, ActionOutcome.TerminalOff), ActionOutcome.entries.filter { it.refusesReplies }.toSet())
@@ -185,8 +192,185 @@ class NotificationActionsTest {
 
     @Test
     fun onlySuccessDismissesQuickly() {
-        listOf(ActionOutcome.Approved, ActionOutcome.Rejected, ActionOutcome.Replied).forEach { assertTrue(it.success) }
-        ActionOutcome.entries.filter { it !in setOf(ActionOutcome.Approved, ActionOutcome.Rejected, ActionOutcome.Replied) }
-            .forEach { assertFalse(it.name, it.success) }
+        val successes = setOf(ActionOutcome.Approved, ActionOutcome.Rejected, ActionOutcome.Replied, ActionOutcome.Chosen)
+        successes.forEach { assertTrue(it.success) }
+        ActionOutcome.entries.filter { it !in successes }.forEach { assertFalse(it.name, it.success) }
+    }
+
+    @Test
+    fun chooseOnValidatesWaitingStateChoiceAndBudget() = runBlocking {
+        val question = AgentQuestion(
+            question = listOf("Run cargo test?"),
+            choices = listOf(
+                QuestionChoice(1, "Yes", null, false),
+                QuestionChoice(2, "No", null, false),
+                QuestionChoice(3, "Type something", null, true),
+            ),
+            selected = 0,
+        )
+        val answered = mutableListOf<Triple<AgentQuestion, QuestionChoice, String?>>()
+        val ok = chooseOn(
+            paneId = "p1",
+            fingerprint = print,
+            question = question,
+            choiceNumber = 2,
+            choiceLabel = "No",
+            agents = { listOf(waiting) },
+            timeLeft = { BUDGET },
+            budgetMs = BUDGET,
+        ) { q, c, w -> answered += Triple(q, c, w) }
+        assertEquals(ActionOutcome.Chosen, ok)
+        assertEquals(1, answered.size)
+        assertEquals(2, answered[0].second.number)
+        assertNull(answered[0].third)
+
+        // Agent moved on or changed stateSeq
+        assertEquals(
+            ActionOutcome.MovedOn,
+            chooseOn("p1", print, question, 1, "Yes", { listOf(waiting.copy(stateSeq = 6)) }, { BUDGET }, BUDGET) { _, _, _ -> },
+        )
+        // Less than half budget remaining
+        assertEquals(
+            ActionOutcome.TimedOut,
+            chooseOn("p1", print, question, 1, "Yes", { listOf(waiting) }, { BUDGET / 2 - 1 }, BUDGET) { _, _, _ -> },
+        )
+        // Unknown or text-only choice
+        assertEquals(
+            ActionOutcome.Gone,
+            chooseOn("p1", print, question, 3, "Type something", { listOf(waiting) }, { BUDGET }, BUDGET) { _, _, _ -> },
+        )
+        assertEquals(
+            ActionOutcome.Gone,
+            chooseOn("p1", print, question, 9, "Nope", { listOf(waiting) }, { BUDGET }, BUDGET) { _, _, _ -> },
+        )
+    }
+
+    @Test
+    fun resolveQuestionReplyAndReplyOrChooseOnRouteOptionsWordsAndFallback() = runBlocking {
+        val longLabel = "Yes and always allow this exact command pattern"
+        val question = AgentQuestion(
+            question = listOf("Approve?"),
+            choices = listOf(
+                QuestionChoice(1, "Yes", null, false),
+                QuestionChoice(2, longLabel, null, false),
+                QuestionChoice(3, "No", null, false),
+                QuestionChoice(4, "Type reason", null, true),
+            ),
+            selected = 0,
+        )
+        assertEquals(QuestionReplyMatch(question.choices[2], null), resolveQuestionReply(question, "3"))
+        assertEquals(QuestionReplyMatch(question.choices[2], null), resolveQuestionReply(question, "3. No"))
+        assertEquals(QuestionReplyMatch(question.choices[2], null), resolveQuestionReply(question, "no"))
+        val clippedChip = remoteInputChoiceLabel(question.choices[1])
+        assertEquals(QuestionReplyMatch(question.choices[1], null), resolveQuestionReply(question, clippedChip))
+        assertEquals(QuestionReplyMatch(question.choices[3], "skip tests"), resolveQuestionReply(question, "skip tests"))
+
+        // Routes option match to answer()
+        val answered = mutableListOf<Pair<Int, String?>>()
+        val typed = mutableListOf<Input>()
+        val choseOutcome = replyOrChooseOn(
+            paneId = "p1",
+            fingerprint = print,
+            question = question,
+            text = "3. No",
+            agents = { listOf(waiting) },
+            timeLeft = { BUDGET },
+            budgetMs = BUDGET,
+            progress = ReplyProgress(),
+            answer = { _, c, w -> answered += c.number to w },
+            type = { typed += it },
+        )
+        assertEquals(ActionOutcome.Chosen, choseOutcome)
+        assertEquals(listOf(3 to null), answered)
+        assertTrue(typed.isEmpty())
+
+        // Routes freeform text to the text choice via answer()
+        val wordsOutcome = replyOrChooseOn(
+            paneId = "p1",
+            fingerprint = print,
+            question = question,
+            text = "run unit tests only",
+            agents = { listOf(waiting) },
+            timeLeft = { BUDGET },
+            budgetMs = BUDGET,
+            progress = ReplyProgress(),
+            answer = { _, c, w -> answered += c.number to w },
+            type = { typed += it },
+        )
+        assertEquals(ActionOutcome.Replied, wordsOutcome)
+        assertEquals(4 to "run unit tests only", answered.last())
+
+        // Falls back to replyTo() when /prompt route is missing (404 not_found)
+        val fallbackTyped = mutableListOf<Input>()
+        val fallbackOutcome = replyOrChooseOn(
+            paneId = "p1",
+            fingerprint = print,
+            question = question,
+            text = "3",
+            agents = { listOf(waiting) },
+            timeLeft = { BUDGET },
+            budgetMs = BUDGET,
+            progress = ReplyProgress(),
+            answer = { _, _, _ -> throw ApiError(404, "not_found", "missing") },
+            type = { fallbackTyped += it },
+        )
+        assertEquals(ActionOutcome.Replied, fallbackOutcome)
+        assertEquals(listOf(Input.Text("3"), Input.Key("enter")), fallbackTyped)
+
+        // Falls back to replyTo() when question has no text option
+        val noTextQ = question.copy(choices = question.choices.take(3))
+        val plainTyped = mutableListOf<Input>()
+        val plainOutcome = replyOrChooseOn(
+            paneId = "p1",
+            fingerprint = print,
+            question = noTextQ,
+            text = "custom command",
+            agents = { listOf(waiting) },
+            timeLeft = { BUDGET },
+            budgetMs = BUDGET,
+            progress = ReplyProgress(),
+            answer = { _, _, _ -> error("must not call answer") },
+            type = { plainTyped += it },
+        )
+        assertEquals(ActionOutcome.Replied, plainOutcome)
+        assertEquals(listOf(Input.Text("custom command"), Input.Key("enter")), plainTyped)
+    }
+
+    @Test
+    fun sendCommandToTargetsLivePaneAndHandlesFailures() = runBlocking {
+        val doneAgent = waiting.copy(status = "done")
+        val typed = mutableListOf<Input>()
+        val progress = ReplyProgress()
+        val ok = sendCommandTo("p1", "git status", { listOf(doneAgent) }, { BUDGET }, BUDGET, progress) { typed += it }
+        assertEquals(ActionOutcome.Replied, ok)
+        assertEquals(listOf(Input.Text("git status"), Input.Key("enter")), typed)
+        assertTrue(progress.typed)
+
+        assertEquals(
+            ActionOutcome.MovedOn,
+            sendCommandTo("missing", "git status", { listOf(doneAgent) }, { BUDGET }, BUDGET, ReplyProgress()) {},
+        )
+        assertEquals(
+            ActionOutcome.Empty,
+            sendCommandTo("p1", "  \n\t ", { listOf(doneAgent) }, { BUDGET }, BUDGET, ReplyProgress()) {},
+        )
+        assertEquals(
+            ActionOutcome.TooLong,
+            sendCommandTo("p1", "x".repeat(257), { listOf(doneAgent) }, { BUDGET }, BUDGET, ReplyProgress()) {},
+        )
+        val dropOutcome = sendCommandTo("p1", "ls", { listOf(doneAgent) }, { BUDGET }, BUDGET, ReplyProgress()) { input ->
+            if (input is Input.Key) throw IOException("dropped")
+        }
+        assertEquals(ActionOutcome.TypedNotSent, dropOutcome)
+    }
+
+    @Test
+    fun choiceRequestCodesAreDistinctAcrossSlotsAndNoticeId() {
+        val id = noticeId(NoticeKey(NoticeKind.BLOCKED, origin, "p1"))
+        val slot0 = choiceRequestCode(id, 0)
+        val slot1 = choiceRequestCode(id, 1)
+        assertNotEquals(id, slot0)
+        assertNotEquals(id, slot1)
+        assertNotEquals(slot0, slot1)
     }
 }

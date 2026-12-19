@@ -479,6 +479,7 @@ impl IssueNode {
                 comments: self.comments.map(|count| count.total_count),
                 ..Activity::default()
             }),
+            linear: None,
         }
     }
 }

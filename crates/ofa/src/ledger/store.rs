@@ -50,6 +50,7 @@ impl Store {
         connection.pragma_update(None, "synchronous", "NORMAL")?;
         connection.pragma_update(None, "temp_store", "MEMORY")?;
         connection.pragma_update(None, "cache_size", -8000)?;
+        connection.pragma_update(None, "wal_autocheckpoint", 1000)?;
         migrate::migrate(&mut connection, path)?;
         Ok(Self { connection })
     }
@@ -66,6 +67,7 @@ impl Store {
         connection.busy_timeout(BUSY_TIMEOUT)?;
         connection.pragma_update(None, "query_only", "ON")?;
         connection.pragma_update(None, "temp_store", "MEMORY")?;
+        connection.pragma_update(None, "cache_size", -4000)?;
         let found = migrate::user_version(&connection)?;
         if found > SCHEMA_VERSION {
             return Err(Error::NewerSchema {
@@ -121,26 +123,30 @@ impl Store {
             save_meta(&transaction, repo, &run, meta, entry.at)?;
         }
         let repo_text = repo.hyphenated().to_string();
-        transaction.execute(
-            "INSERT INTO timeline (repo_uuid, run_id, at, kind, actor, payload_json) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![
+        let seq = {
+            let mut insert = transaction.prepare_cached(
+                "INSERT INTO timeline (repo_uuid, run_id, at, kind, actor, payload_json) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            )?;
+            insert.execute(params![
                 repo_text,
                 run,
                 entry.at.timestamp_millis(),
                 entry.kind.as_str(),
                 entry.actor,
                 payload
-            ],
-        )?;
-        let seq = transaction.last_insert_rowid();
+            ])?;
+            transaction.last_insert_rowid()
+        };
         // Bounded per run: everything older than the newest KEEP_PER_RUN.
-        transaction.execute(
-            "DELETE FROM timeline WHERE repo_uuid = ?1 AND run_id = ?2 AND id <= \
-             (SELECT id FROM timeline WHERE repo_uuid = ?1 AND run_id = ?2 \
-              ORDER BY id DESC LIMIT 1 OFFSET ?3)",
-            params![repo_text, run, KEEP_PER_RUN as i64],
-        )?;
+        {
+            let mut prune = transaction.prepare_cached(
+                "DELETE FROM timeline WHERE repo_uuid = ?1 AND run_id = ?2 AND id <= \
+                 (SELECT id FROM timeline WHERE repo_uuid = ?1 AND run_id = ?2 \
+                  ORDER BY id DESC LIMIT 1 OFFSET ?3)",
+            )?;
+            prune.execute(params![repo_text, run, KEEP_PER_RUN as i64])?;
+        }
         if let Some(event) = ReviewEvent::of(entry.kind, &entry.payload) {
             advance(&transaction, &repo_text, &run, event)?;
         }
@@ -207,17 +213,23 @@ impl Store {
     /// A run's metadata, in `repo` or, without one, the newest in any.
     pub(crate) fn meta(&self, repo: Option<Uuid>, run: &str) -> Result<Option<StoredMeta>> {
         let repo = repo.map(|repo| repo.hyphenated().to_string());
-        self.connection
-            .query_row(
-                "SELECT repo_uuid, branch, company, member_id, persona, routine, review_state, \
-                 worktree, host \
-                 FROM run_meta WHERE run_id = ?1 AND (?2 IS NULL OR repo_uuid = ?2) \
-                 ORDER BY updated_at DESC LIMIT 1",
-                params![run, repo],
-                |row| Ok(meta_from_row(row)),
-            )
-            .optional()?
-            .transpose()
+        // An optional-repository OR forces a full scan even for an exact primary key.
+        let selection = if repo.is_some() {
+            "repo_uuid = ?2 AND run_id = ?1"
+        } else {
+            "run_id = ?1 ORDER BY updated_at DESC LIMIT 1"
+        };
+        let mut statement = self.connection.prepare_cached(&format!(
+            "SELECT repo_uuid, branch, company, member_id, persona, routine, review_state, \
+             worktree, host \
+             FROM run_meta WHERE {selection}"
+        ))?;
+        let row = if let Some(repo) = repo {
+            statement.query_row(params![run, repo], |row| Ok(meta_from_row(row)))
+        } else {
+            statement.query_row([run], |row| Ok(meta_from_row(row)))
+        };
+        row.optional()?.transpose()
     }
 }
 
@@ -225,15 +237,16 @@ impl Store {
     /// The metadata of the run most recently dispatched on `branch` of
     /// `repo`, as a merge of that branch finds its run.
     pub(crate) fn meta_on_branch(&self, repo: Uuid, branch: &str) -> Result<Option<StoredMeta>> {
-        self.connection
-            .query_row(
-                "SELECT repo_uuid, branch, company, member_id, persona, routine, review_state, \
-                 worktree, host \
-                 FROM run_meta WHERE repo_uuid = ?1 AND branch = ?2 \
-                 ORDER BY updated_at DESC LIMIT 1",
-                params![repo.hyphenated().to_string(), branch],
-                |row| Ok(meta_from_row(row)),
-            )
+        let mut statement = self.connection.prepare_cached(
+            "SELECT repo_uuid, branch, company, member_id, persona, routine, review_state, \
+             worktree, host \
+             FROM run_meta WHERE repo_uuid = ?1 AND branch = ?2 \
+             ORDER BY updated_at DESC LIMIT 1",
+        )?;
+        statement
+            .query_row(params![repo.hyphenated().to_string(), branch], |row| {
+                Ok(meta_from_row(row))
+            })
             .optional()?
             .transpose()
     }
@@ -246,7 +259,7 @@ fn save_meta(
     meta: &RunMeta,
     at: DateTime<Utc>,
 ) -> Result<()> {
-    connection.execute(
+    let mut statement = connection.prepare_cached(
         "INSERT INTO run_meta (repo_uuid, run_id, branch, company, member_id, persona, \
          routine, worktree, host, updated_at) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) \
@@ -256,19 +269,19 @@ fn save_meta(
          worktree = COALESCE(excluded.worktree, run_meta.worktree), \
          host = CASE WHEN excluded.worktree IS NULL THEN run_meta.host ELSE excluded.host END, \
          updated_at = excluded.updated_at",
-        params![
-            repo.hyphenated().to_string(),
-            run,
-            meta.branch,
-            meta.company,
-            meta.member_id,
-            meta.persona,
-            meta.routine,
-            meta.worktree,
-            meta.host,
-            at.timestamp_millis(),
-        ],
     )?;
+    statement.execute(params![
+        repo.hyphenated().to_string(),
+        run,
+        meta.branch,
+        meta.company,
+        meta.member_id,
+        meta.persona,
+        meta.routine,
+        meta.worktree,
+        meta.host,
+        at.timestamp_millis(),
+    ])?;
     Ok(())
 }
 
@@ -277,13 +290,14 @@ fn run_on_branch(
     repo: Uuid,
     branch: &str,
 ) -> Result<Option<String>> {
-    Ok(transaction
-        .query_row(
-            "SELECT run_id FROM run_meta WHERE repo_uuid = ?1 AND branch = ?2 \
-             ORDER BY updated_at DESC LIMIT 1",
-            params![repo.hyphenated().to_string(), branch],
-            |row| row.get(0),
-        )
+    let mut statement = transaction.prepare_cached(
+        "SELECT run_id FROM run_meta WHERE repo_uuid = ?1 AND branch = ?2 \
+         ORDER BY updated_at DESC LIMIT 1",
+    )?;
+    Ok(statement
+        .query_row(params![repo.hyphenated().to_string(), branch], |row| {
+            row.get(0)
+        })
         .optional()?)
 }
 
@@ -291,12 +305,10 @@ fn run_on_branch(
 /// as a merge nobody approved here, leaves the state as it was: the entry
 /// itself still records what happened.
 fn advance(transaction: &Transaction<'_>, repo: &str, run: &str, event: ReviewEvent) -> Result<()> {
-    let stored: Option<String> = transaction
-        .query_row(
-            "SELECT review_state FROM run_meta WHERE repo_uuid = ?1 AND run_id = ?2",
-            params![repo, run],
-            |row| row.get(0),
-        )
+    let mut select = transaction
+        .prepare_cached("SELECT review_state FROM run_meta WHERE repo_uuid = ?1 AND run_id = ?2")?;
+    let stored: Option<String> = select
+        .query_row(params![repo, run], |row| row.get(0))
         .optional()?;
     let Some(stored) = stored else {
         return Ok(());
@@ -304,10 +316,10 @@ fn advance(transaction: &Transaction<'_>, repo: &str, run: &str, event: ReviewEv
     let from = review_state(stored)?;
     match transition(from, event) {
         Ok(to) => {
-            transaction.execute(
+            let mut update = transaction.prepare_cached(
                 "UPDATE run_meta SET review_state = ?3 WHERE repo_uuid = ?1 AND run_id = ?2",
-                params![repo, run, to.as_str()],
             )?;
+            update.execute(params![repo, run, to.as_str()])?;
         }
         Err(refused) => tracing::debug!(%refused, run, "Review state unchanged"),
     }

@@ -45,6 +45,7 @@ impl From<&Error> for NoSession {
 /// What a read finds out from scratch.
 #[derive(Debug)]
 pub(crate) struct Resolved {
+    pub(crate) chat: Vec<crate::remote::chat::ChatEntry>,
     /// The checkout the pane is in.
     pub(crate) repo: Option<PathBuf>,
     pub(crate) session: Result<Box<Gathered>, NoSession>,
@@ -56,6 +57,7 @@ pub(crate) enum Found {
     /// The end of the session shown, read again; `None` when it could not be.
     Tail {
         activity: Option<Activity>,
+        chat: Vec<crate::remote::chat::ChatEntry>,
         tail: Option<Tail>,
         transcript: PathBuf,
     },
@@ -118,12 +120,24 @@ pub(super) fn run(ask: Ask) -> Read {
     } = ask;
     let info = crate::remote::pane_get(&socket, &target.pane_id).ok();
     let named = info.as_ref().and_then(gather::session_key);
+    let roots = claude_session::allowed_roots(crate::cost::claude_roots(), &home);
+    let recent_chat = |pane: Option<&serde_json::Value>| -> Vec<crate::remote::chat::ChatEntry> {
+        let Some(pane) = pane else {
+            return Vec::new();
+        };
+        let Ok(feed) = crate::remote::chat::read_pane(pane, &roots, &home) else {
+            return Vec::new();
+        };
+        let skip = feed.messages.len().saturating_sub(12);
+        feed.messages.into_iter().skip(skip).collect()
+    };
     if let AskKind::Tail { located, session } = &kind
         && named == *session
     {
         return Read {
             found: Found::Tail {
                 activity: activity::read(located).ok(),
+                chat: recent_chat(info.as_ref()),
                 tail: context::read_tail(located).ok(),
                 transcript: located.transcript.clone(),
             },
@@ -131,7 +145,7 @@ pub(super) fn run(ask: Ask) -> Read {
             target,
         };
     }
-    let roots = claude_session::allowed_roots(crate::cost::claude_roots(), &home);
+    let chat = recent_chat(info.as_ref());
     // Herdr reuses pane ids: the record counts only for the same terminal.
     let launch = info
         .as_ref()
@@ -157,6 +171,7 @@ pub(super) fn run(ask: Ask) -> Read {
     };
     Read {
         found: Found::Resolved(Box::new(Resolved {
+            chat,
             repo,
             session: session
                 .map(Box::new)

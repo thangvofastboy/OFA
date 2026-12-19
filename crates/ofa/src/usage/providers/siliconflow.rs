@@ -72,13 +72,15 @@ fn fetch(probe: &mut Probe, key: &Secret) -> Result<Report> {
 }
 
 /// Parses SiliconFlow's `/v1/user/info` JSON response.
+#[cfg(test)]
 pub(crate) fn parse_user_info(body: &str) -> Result<Report> {
     parse_user_info_in(body, "CNY")
 }
 
 pub(crate) fn parse_user_info_in(body: &str, currency: &str) -> Result<Report> {
     let answer: UserInfoResponse = json(body)?;
-    if matches!(answer.status, Some(false)) || matches!(answer.code, Some(c) if c != 20000 && c != 0)
+    if matches!(answer.status, Some(false))
+        || matches!(answer.code, Some(c) if c != 20000 && c != 0)
     {
         return Err(Error::UsageRejected);
     }

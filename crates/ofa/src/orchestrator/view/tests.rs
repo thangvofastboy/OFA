@@ -18,7 +18,9 @@ mod kubernetes;
 mod lessons;
 mod linear;
 mod linear_edit;
+mod linear_filters;
 mod markdown;
+mod project_navigation;
 mod retry;
 mod rows;
 mod run_report;
@@ -67,6 +69,7 @@ fn item(provider: Provider, id: &str, title: &str, updated: &str) -> Item {
         updated_at: Some(at(updated)),
         pull_request: None,
         activity: Some(Activity::default()),
+        linear: None,
     }
 }
 

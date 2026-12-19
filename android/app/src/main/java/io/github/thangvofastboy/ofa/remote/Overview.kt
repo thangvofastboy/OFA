@@ -7,8 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Difference
@@ -82,6 +84,7 @@ class OverviewActions(
     val openAgents: () -> Unit = {},
     val assignTask: () -> Unit = {},
     val openCleanup: () -> Unit = {},
+    val openPcControl: () -> Unit = {},
     val openDevLoop: (DevLoopSection) -> Unit = {},
     val pullClipboard: () -> Unit = {},
     val pushClipboard: () -> Unit = {},
@@ -205,6 +208,13 @@ fun OverviewTab(
                             onAssignTask = actions.assignTask,
                         )
                     }
+                    OverviewCard.Reports -> item(key = "card_reports") {
+                        AnalyticsReportCard(
+                            overview = overview,
+                            agents = agents,
+                            onOpenFullReport = { actions.openDevLoop(DevLoopSection.Reports) },
+                        )
+                    }
                     OverviewCard.Health -> health?.let { item(key = "card_health") { HealthCard(it, offline != null, cleanup, onOpenCleanup = actions.openCleanup) } }
                     OverviewCard.PullRequest -> pullRequest?.let { item(key = "card_pr") { PullRequestCard(it, offline != null, api, secret) } }
                     OverviewCard.QuickActions -> item(key = "card_actions") {
@@ -222,7 +232,9 @@ fun OverviewTab(
                             QuickActionPill(stringResource(R.string.browser), Icons.Rounded.Public, actions.openBrowser)
                             QuickActionPill(stringResource(R.string.changes), Icons.Rounded.Difference, actions.openChanges)
                             QuickActionPill(stringResource(R.string.dev_section_activity), Icons.Rounded.Timeline, { actions.openDevLoop(DevLoopSection.Activity) })
+                            QuickActionPill(stringResource(R.string.dev_section_reports), Icons.Rounded.BarChart, { actions.openDevLoop(DevLoopSection.Reports) })
                             QuickActionPill(stringResource(R.string.dev_tools_title), Icons.Rounded.Build, { actions.openDevLoop(DevLoopSection.CostAndAwake) })
+                            if (offline == null) QuickActionPill(stringResource(R.string.pc_control_title), Icons.Rounded.Computer, actions.openPcControl)
                             if (offline == null) {
                                 QuickActionPill(stringResource(R.string.clipboard_pull), Icons.Rounded.ContentPaste, actions.pullClipboard)
                                 QuickActionPill(stringResource(R.string.clipboard_push), Icons.Rounded.ContentCopy, actions.pushClipboard)
@@ -340,6 +352,75 @@ private fun MachineProgressCard(
 }
 
 @Composable
+private fun AnalyticsReportCard(
+    overview: Overview?,
+    agents: Agents,
+    onOpenFullReport: () -> Unit,
+) {
+    val otherLabel = stringResource(R.string.reports_runtime_other)
+    val mix = remember(agents.agents) { agentMix(agents.agents.map { it.status }) }
+    val runtimes = remember(agents.agents, otherLabel) { runtimeBreakdown(agents.agents, otherLabel) }
+    val workspaces = remember(agents.workspaces, agents.tabs, agents.agents) {
+        workspaceBreakdown(agents.workspaces, agents.tabs, agents.agents)
+    }
+    val donePct = percentOf(mix.done, mix.total)
+    val activePct = percentOf(mix.working, mix.total)
+    val hasWindows = overview?.usage?.providers?.any { it.windows.isNotEmpty() } == true
+
+    HudCard(accentEdge = Palette.accent) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.reports_title).uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                letterSpacing = 1.sp,
+                fontWeight = FontWeight.Bold,
+                color = Palette.muted,
+                modifier = Modifier.weight(1f),
+            )
+            GlassChip(
+                stringResource(R.string.reports_full_action),
+                onClick = onOpenFullReport,
+                leading = { Icon(Icons.Rounded.BarChart, null, Modifier.size(14.dp), tint = Palette.accent) },
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CompactStat(stringResource(R.string.reports_completion_rate), "$donePct%", Palette.accent, Modifier.weight(1f))
+            Box(Modifier.width(1.dp).height(24.dp).background(Palette.outlineVariant))
+            CompactStat(stringResource(R.string.reports_utilization), "$activePct%", Palette.good, Modifier.weight(1f))
+            Box(Modifier.width(1.dp).height(24.dp).background(Palette.outlineVariant))
+            CompactStat(stringResource(R.string.reports_tabs_per_ws), "${agents.tabs.size}/${agents.workspaces.size}", Palette.text, Modifier.weight(1f))
+        }
+        if (runtimes.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.reports_runtime_breakdown), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+            Spacer(Modifier.height(6.dp))
+            RuntimeBreakdownChart(runtimes)
+        }
+        if (workspaces.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.reports_workspace_activity), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+            Spacer(Modifier.height(6.dp))
+            WorkspaceActivityChart(workspaces)
+        }
+        if (hasWindows) {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.reports_usage_quota), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+            Spacer(Modifier.height(6.dp))
+            UsageQuotaChart(overview.usage)
+        }
+        if (runtimes.isEmpty() && workspaces.isEmpty() && !hasWindows) {
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.reports_empty), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+        }
+    }
+}
+
+@Composable
 private fun UsageCard(usage: Usage?, refreshing: Boolean, refresh: () -> Unit) {
     // Ticks once a minute so the countdowns move without asking the computer.
     var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
@@ -383,7 +464,7 @@ private fun UsageCard(usage: Usage?, refreshing: Boolean, refresh: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                Meter(window.used)
+                Meter(window.used, Modifier.fillMaxWidth())
             }
         }
     }

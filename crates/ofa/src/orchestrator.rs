@@ -34,8 +34,8 @@ pub(crate) use model::Backend;
 #[cfg(test)]
 pub(crate) use model::Workspace;
 pub(crate) use model::{
-    Activity, Checkpoint, HerdrSession, Item, ItemKey, Owner, Provider, PullRequest, Run, RunState,
-    SourceKey,
+    Activity, Checkpoint, HerdrSession, Item, ItemKey, LinearMeta, Owner, Provider, PullRequest,
+    Run, RunState, SourceKey,
 };
 pub(crate) use naming::{LiveBranch, review_branch};
 pub(crate) use prompt::{compose_handoff, fence_from, nonce};

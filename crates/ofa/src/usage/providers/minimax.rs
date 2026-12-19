@@ -28,7 +28,9 @@ static META: Meta = Meta::new("minimax", "MiniMax")
         Setting::new(
             "region",
             &["MINIMAX_REGION"],
-            trk("\"international\" for api.minimax.io (default) or \"china\" for api.minimaxi.com."),
+            trk(
+                "\"international\" for api.minimax.io (default) or \"china\" for api.minimaxi.com.",
+            ),
         ),
         Setting::new(
             "base_url",
@@ -115,11 +117,7 @@ pub(crate) fn parse_coding_plan(body: &str) -> Result<Report> {
     if windows.is_empty() {
         return Err(invalid());
     }
-    Ok(Report::new(
-        Provider(&Minimax),
-        Account::default(),
-        windows,
-    ))
+    Ok(Report::new(Provider(&Minimax), Account::default(), windows))
 }
 
 #[derive(Deserialize)]

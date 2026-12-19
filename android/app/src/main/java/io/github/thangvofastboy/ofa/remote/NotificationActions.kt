@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.annotation.StringRes
+import androidx.core.net.toUri
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +29,7 @@ enum class ActionOutcome(val success: Boolean = false, val refusesReplies: Boole
     Approved(true),
     Rejected(true),
     Replied(true),
+    Chosen(true),
     ApprovalsOff,
     SecretNeeded(refusesReplies = true),
     /** The computer's terminal is off, or a local address lacks a terminal secret. */
@@ -88,6 +90,7 @@ internal fun outcomeOf(action: NoticeAction, failure: Throwable?): ActionOutcome
         NoticeAction.APPROVE -> ActionOutcome.Approved
         NoticeAction.REJECT -> ActionOutcome.Rejected
         NoticeAction.REPLY -> ActionOutcome.Replied
+        NoticeAction.CHOOSE -> ActionOutcome.Chosen
         NoticeAction.OPEN -> ActionOutcome.Gone
     }
     failure !is ApiError -> ActionOutcome.Failed
@@ -97,6 +100,7 @@ internal fun outcomeOf(action: NoticeAction, failure: Throwable?): ActionOutcome
     failure.status == 403 && failure.code == "terminal_secret" -> ActionOutcome.SecretNeeded
     failure.status == 403 && (failure.code == "terminal_disabled" || failure.code == "terminal_network") -> ActionOutcome.TerminalOff
     failure.status == 401 -> ActionOutcome.Unpaired
+    failure.status == 409 && (action == NoticeAction.CHOOSE || action == NoticeAction.REPLY) -> ActionOutcome.MovedOn
     else -> ActionOutcome.Refused
 }
 
@@ -158,11 +162,110 @@ internal suspend fun replyTo(
     }
 }
 
+internal data class QuestionReplyMatch(val choice: QuestionChoice, val words: String?)
+
+internal fun resolveQuestionReply(question: AgentQuestion, rawText: String?): QuestionReplyMatch? {
+    val cleaned = rawText?.replace(Regex("\r\n|[\r\n\t]"), " ")?.trim().orEmpty()
+    if (cleaned.isEmpty()) return null
+    val exactChoice = question.choices.firstOrNull { choice ->
+        !choice.text && (
+            cleaned == choice.number.toString() ||
+                cleaned.equals("${choice.number}. ${choice.label}", ignoreCase = true) ||
+                cleaned.equals(choice.label, ignoreCase = true) ||
+                cleaned == remoteInputChoiceLabel(choice)
+            )
+    }
+    if (exactChoice != null) return QuestionReplyMatch(exactChoice, null)
+    val textChoice = question.choices.firstOrNull { it.text }
+    return if (textChoice != null && answerFits(cleaned)) QuestionReplyMatch(textChoice, cleaned) else null
+}
+
+internal suspend fun chooseOn(
+    paneId: String?,
+    fingerprint: String?,
+    question: AgentQuestion?,
+    choiceNumber: Int,
+    choiceLabel: String?,
+    agents: suspend () -> List<Agent>,
+    timeLeft: () -> Long,
+    budgetMs: Long,
+    answer: suspend (AgentQuestion, QuestionChoice, String?) -> Unit,
+): ActionOutcome {
+    if (paneId == null || question == null || choiceLabel == null) return ActionOutcome.Gone
+    val choice = question.choices.firstOrNull { !it.text && it.number == choiceNumber && it.label == choiceLabel }
+        ?: return ActionOutcome.Gone
+    if (!stillWaiting(agents(), paneId, fingerprint)) return ActionOutcome.MovedOn
+    if (timeLeft() < budgetMs / 2) return ActionOutcome.TimedOut
+    answer(question, choice, null)
+    return ActionOutcome.Chosen
+}
+
+internal suspend fun replyOrChooseOn(
+    paneId: String?,
+    fingerprint: String?,
+    question: AgentQuestion?,
+    text: String?,
+    agents: suspend () -> List<Agent>,
+    timeLeft: () -> Long,
+    budgetMs: Long,
+    progress: ReplyProgress,
+    answer: suspend (AgentQuestion, QuestionChoice, String?) -> Unit,
+    type: suspend (Input) -> Unit,
+): ActionOutcome {
+    val match = question?.let { resolveQuestionReply(it, text) }
+    if (question != null && match != null) {
+        if (paneId == null || !stillWaiting(agents(), paneId, fingerprint)) return ActionOutcome.MovedOn
+        if (timeLeft() < budgetMs / 2) return ActionOutcome.TimedOut
+        return try {
+            answer(question, match.choice, match.words)
+            if (match.words == null) ActionOutcome.Chosen else ActionOutcome.Replied
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: ApiError) {
+            if (routeMissing(error)) {
+                replyTo(paneId, fingerprint, text, agents, timeLeft, budgetMs, progress, type)
+            } else {
+                throw error
+            }
+        }
+    }
+    return replyTo(paneId, fingerprint, text, agents, timeLeft, budgetMs, progress, type)
+}
+
+internal suspend fun sendCommandTo(
+    paneId: String?,
+    text: String?,
+    agents: suspend () -> List<Agent>,
+    timeLeft: () -> Long,
+    budgetMs: Long,
+    progress: ReplyProgress,
+    type: suspend (Input) -> Unit,
+): ActionOutcome {
+    val inputs = replyInputs(text.orEmpty())
+    val line = inputs.singleOrNull() ?: return if (inputs.isEmpty()) ActionOutcome.Empty else ActionOutcome.TooLong
+    if (paneId == null || agents().none { it.paneId == paneId }) return ActionOutcome.MovedOn
+    if (timeLeft() < budgetMs / 2) return ActionOutcome.TimedOut
+    type(line)
+    progress.typed = true
+    return try {
+        type(Input.Key("enter"))
+        ActionOutcome.Replied
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        ActionOutcome.TypedNotSent
+    }
+}
+
+internal fun choiceRequestCode(noticeId: Int, slotIndex: Int): Int =
+    noticeId xor ((slotIndex + 1) * 0x10001)
+
 @StringRes
 private fun ActionOutcome.message(): Int = when (this) {
     ActionOutcome.Approved -> R.string.notice_approved
     ActionOutcome.Rejected -> R.string.notice_rejected
     ActionOutcome.Replied -> R.string.notice_replied
+    ActionOutcome.Chosen -> R.string.notice_chosen
     ActionOutcome.ApprovalsOff -> R.string.notice_approvals_off
     ActionOutcome.SecretNeeded -> R.string.notice_secret_needed
     ActionOutcome.TerminalOff -> R.string.notice_terminal_off
@@ -230,11 +333,40 @@ class NotificationActions : BroadcastReceiver() {
         return when (action) {
             NoticeAction.APPROVE, NoticeAction.REJECT ->
                 decideOn(action, intent.getLongExtra(NotificationContract.EXTRA_PROPOSAL_ID, 0), api::decide)
-            NoticeAction.REPLY -> {
+            NoticeAction.CHOOSE -> {
                 val paneId = intent.getStringExtra(NotificationContract.EXTRA_PANE_ID)
                 val fingerprint = intent.getStringExtra(NotificationContract.EXTRA_FINGERPRINT)
-                replyTo(paneId, fingerprint, text, { api.agents().agents }, timeLeft, BUDGET_MS, progress) { input ->
-                    api.typeInto(paneId.orEmpty(), input, null)
+                val question = decodeQuestion(intent.getStringExtra(NotificationContract.EXTRA_QUESTION_JSON))
+                val choiceNumber = intent.getIntExtra(NotificationContract.EXTRA_CHOICE_NUMBER, -1)
+                val choiceLabel = intent.getStringExtra(NotificationContract.EXTRA_CHOICE_LABEL)
+                chooseOn(paneId, fingerprint, question, choiceNumber, choiceLabel, { api.agents().agents }, timeLeft, BUDGET_MS) { q, c, words ->
+                    api.answer(paneId.orEmpty(), q, c, words, null)
+                }
+            }
+            NoticeAction.REPLY -> {
+                val paneId = intent.getStringExtra(NotificationContract.EXTRA_PANE_ID)
+                val kind = intent.getStringExtra(NotificationContract.EXTRA_NOTICE_KIND)
+                    ?.let { runCatching { NoticeKind.valueOf(it) }.getOrNull() }
+                    ?: NoticeKind.BLOCKED
+                if (kind == NoticeKind.EVENT) {
+                    sendCommandTo(paneId, text, { api.agents().agents }, timeLeft, BUDGET_MS, progress) { input ->
+                        api.typeInto(paneId.orEmpty(), input, null)
+                    }
+                } else {
+                    val fingerprint = intent.getStringExtra(NotificationContract.EXTRA_FINGERPRINT)
+                    val question = decodeQuestion(intent.getStringExtra(NotificationContract.EXTRA_QUESTION_JSON))
+                    replyOrChooseOn(
+                        paneId = paneId,
+                        fingerprint = fingerprint,
+                        question = question,
+                        text = text,
+                        agents = { api.agents().agents },
+                        timeLeft = timeLeft,
+                        budgetMs = BUDGET_MS,
+                        progress = progress,
+                        answer = { q, c, words -> api.answer(paneId.orEmpty(), q, c, words, null) },
+                        type = { input -> api.typeInto(paneId.orEmpty(), input, null) },
+                    )
                 }
             }
             NoticeAction.OPEN -> ActionOutcome.Gone
@@ -243,7 +375,7 @@ class NotificationActions : BroadcastReceiver() {
 
     private fun show(context: Context, id: Int, outcome: ActionOutcome) {
         if (outcome == ActionOutcome.Gone) {
-            context.getSystemService(NotificationManager::class.java).cancel(id)
+            runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(id) }
             return
         }
         post(context, id, outcome.message(), timeout = outcome.success, opens = !outcome.success)
@@ -251,6 +383,7 @@ class NotificationActions : BroadcastReceiver() {
 
     // The line names no agent or computer, so it is safe on a lock screen with the app lock on.
     private fun post(context: Context, id: Int, @StringRes text: Int, timeout: Boolean, opens: Boolean) {
+        Notifier.ensureChannels(context)
         val builder = Notification.Builder(context, NotificationContract.CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle("OFA")
@@ -260,7 +393,7 @@ class NotificationActions : BroadcastReceiver() {
         // A failure stays until tapped or until the watcher sees its item leave.
         if (timeout) builder.setTimeoutAfter(SUCCESS_SHOWN_MS)
         if (opens) builder.setContentIntent(openApp(context, id))
-        context.getSystemService(NotificationManager::class.java).notify(id, builder.build())
+        runCatching { context.getSystemService(NotificationManager::class.java)?.notify(id, builder.build()) }
     }
 
     companion object {
@@ -272,7 +405,7 @@ class NotificationActions : BroadcastReceiver() {
          * notice id is the request code, so each notice's buttons keep their own extras.
          */
         fun pendingIntent(context: Context, notice: Notice, action: NoticeAction): PendingIntent {
-            if (action == NoticeAction.OPEN) return openApp(context, notice.id)
+            if (action == NoticeAction.OPEN) return openApp(context, notice.id, notice.origin, notice.paneId)
             val intent = Intent(context, NotificationActions::class.java).setAction(action.intent)
             notice.extras().forEach { (key, value) ->
                 when (value) {
@@ -290,11 +423,56 @@ class NotificationActions : BroadcastReceiver() {
             return PendingIntent.getBroadcast(context, notice.id, intent, mutability or PendingIntent.FLAG_UPDATE_CURRENT)
         }
 
-        private fun openApp(context: Context, id: Int): PendingIntent = PendingIntent.getActivity(
-            context,
-            id,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        fun choicePendingIntent(
+            context: Context,
+            notice: Notice,
+            choice: QuestionChoice,
+            slotIndex: Int,
+        ): PendingIntent {
+            val intent = Intent(context, NotificationActions::class.java)
+                .setAction(NoticeAction.CHOOSE.intent)
+                .setData("ofa-notice://${notice.id}/choice/${choice.number}".toUri())
+            notice.extras().forEach { (key, value) ->
+                when (value) {
+                    is String -> intent.putExtra(key, value)
+                    is Int -> intent.putExtra(key, value)
+                    is Long -> intent.putExtra(key, value)
+                }
+            }
+            intent.putExtra(NotificationContract.EXTRA_CHOICE_NUMBER, choice.number)
+            intent.putExtra(NotificationContract.EXTRA_CHOICE_LABEL, choice.label)
+            return PendingIntent.getBroadcast(
+                context,
+                choiceRequestCode(notice.id, slotIndex),
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        }
+
+        internal fun openApp(
+            context: Context,
+            id: Int,
+            origin: String? = null,
+            paneId: String? = null,
+        ): PendingIntent {
+            val intent = Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            if (!origin.isNullOrEmpty()) {
+                intent.putExtra(io.github.thangvofastboy.ofa.remote.widget.EXTRA_ORIGIN, origin)
+                intent.putExtra(
+                    io.github.thangvofastboy.ofa.remote.widget.EXTRA_TAB,
+                    io.github.thangvofastboy.ofa.remote.widget.TAB_CHAT,
+                )
+                if (!paneId.isNullOrEmpty()) {
+                    intent.putExtra(io.github.thangvofastboy.ofa.remote.widget.EXTRA_PANE_ID, paneId)
+                }
+            }
+            return PendingIntent.getActivity(
+                context,
+                id,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        }
     }
 }

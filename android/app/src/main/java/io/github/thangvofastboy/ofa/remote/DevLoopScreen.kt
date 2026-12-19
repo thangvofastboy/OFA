@@ -35,6 +35,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 enum class DevLoopSection(val titleRes: Int) {
+    Reports(R.string.dev_section_reports),
     Activity(R.string.dev_section_activity),
     Checkpoints(R.string.dev_section_checkpoints),
     CostAndAwake(R.string.dev_section_cost),
@@ -51,6 +52,10 @@ fun DevLoopScreen(
     onSendPrompt: (String) -> Unit,
     say: (String?) -> Unit,
     close: () -> Unit,
+    overview: Overview? = null,
+    agents: Agents = Agents(emptyList(), emptyList()),
+    dispatchRecords: List<DispatchRecord> = emptyList(),
+    serverOrigin: String = "",
 ) {
     val messages = Messages.current()
     val scope = rememberCoroutineScope()
@@ -85,6 +90,11 @@ fun DevLoopScreen(
         loading = true
         try {
             when (section) {
+                DevLoopSection.Reports -> {
+                    cost = runCatching { api.cost(refresh = reloads > 0) }.getOrNull()
+                    gates = runCatching { api.qualityGates() }.getOrDefault(emptyList())
+                    prStack = runCatching { api.prStack() }.getOrDefault(emptyList())
+                }
                 DevLoopSection.Activity -> activity = api.claudeActivity(secret = secret)
                 DevLoopSection.Checkpoints -> checkpoints = api.checkpoints(secret)
                 DevLoopSection.CostAndAwake -> {
@@ -137,6 +147,15 @@ fun DevLoopScreen(
         ) {
             item(key = section.name) {
                 when (section) {
+                    DevLoopSection.Reports -> ReportsPanel(
+                        overview = overview,
+                        agents = agents,
+                        cost = cost,
+                        dispatchRecords = dispatchRecords,
+                        serverOrigin = serverOrigin,
+                        gates = gates,
+                        prStack = prStack,
+                    )
                     DevLoopSection.Activity -> ActivityPanel(activity)
                     DevLoopSection.Checkpoints -> CheckpointsPanel(
                         data = checkpoints,

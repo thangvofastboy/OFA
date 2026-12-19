@@ -275,7 +275,12 @@ impl HerdrWindow {
                     .flex()
                     .items_center()
                     .gap(px(4.))
-                    .child(div().text_size(ui.small()).text_color(ui.muted()).child(tag))
+                    .child(
+                        div()
+                            .text_size(ui.small())
+                            .text_color(ui.muted())
+                            .child(tag),
+                    )
                     .child(
                         div()
                             .w(px(34.))
@@ -363,10 +368,20 @@ impl HerdrWindow {
                     .items_center()
                     .gap(px(8.))
                     .when(profile.disabled, |row| {
-                        row.child(div().text_size(ui.small()).text_color(ui.muted()).child(tr("disabled")))
+                        row.child(
+                            div()
+                                .text_size(ui.small())
+                                .text_color(ui.muted())
+                                .child(tr("disabled")),
+                        )
                     })
                     .when(!profile.disabled && empty, |row| {
-                        row.child(div().text_size(ui.small()).text_color(ui.muted()).child(tr("no usage")))
+                        row.child(
+                            div()
+                                .text_size(ui.small())
+                                .text_color(ui.muted())
+                                .child(tr("no usage")),
+                        )
                     })
                     .when(!profile.disabled && !empty, |row| {
                         row.children(mini_meter(SHORT_5H, profile.five_hour))

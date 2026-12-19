@@ -617,6 +617,7 @@ impl Api {
                 };
             }
             ("/api/agents", true) => self.backend.agents(),
+            ("/api/notifications", true) => Ok(super::notices::snapshot()),
             ("/api/agents/favorite", false) => return self.favorite(request),
             ("/api/pr", true) => return self.pr_overview(),
             ("/api/pr/merge", false) => return self.pr_merge(request, device),
@@ -679,8 +680,9 @@ impl Api {
                 return json_response(200, &json!({ "unpaired": true, "saved": saved.is_ok() }));
             }
             (
-                "/api/overview" | "/api/queue" | "/api/agents" | "/api/terminal" | "/api/changes"
-                | "/api/health" | "/api/processes" | "/api/pr" | "/api/wake-info" | "/api/cleanup",
+                "/api/overview" | "/api/queue" | "/api/agents" | "/api/notifications"
+                | "/api/terminal" | "/api/changes" | "/api/health" | "/api/processes" | "/api/pr"
+                | "/api/wake-info" | "/api/cleanup",
                 false,
             ) => {
                 return error(405, "method", "Use GET");
@@ -811,7 +813,7 @@ impl Api {
     /// type into a shell, so a local network address also needs the secret key
     /// (`terminal_secret`); where a key is set it is required on every
     /// address, and a wrong one counts toward the lockout.
-    fn terminal_gate(&self, request: &Request, now: Instant) -> Result<(), Response> {
+    pub(super) fn terminal_gate(&self, request: &Request, now: Instant) -> Result<(), Response> {
         if !self.settings.allow_terminal {
             return Err(error(
                 403,
@@ -872,7 +874,7 @@ impl Api {
 }
 
 /// A workspace, tab or pane id from the phone: a short non-empty string.
-fn bounded_id(value: &Value) -> Option<String> {
+pub(super) fn bounded_id(value: &Value) -> Option<String> {
     value
         .as_str()
         .filter(|id| !id.is_empty() && id.len() <= MAX_PANE_ID)
