@@ -54,14 +54,17 @@ impl Settings {
         self.validate()?;
         let text = toml::to_string(self)
             .map_err(|error| Error::SettingsWrite(std::io::Error::other(error)))?;
-        let parent = path.parent().ok_or_else(|| {
+        // rename(2) replaces a symlink instead of writing through it, so
+        // write to the file the link points at. A missing path keeps its name.
+        let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+        let parent = target.parent().ok_or_else(|| {
             Error::SettingsWrite(std::io::Error::other("the settings path has no folder"))
         })?;
         std::fs::create_dir_all(parent).map_err(Error::SettingsWrite)?;
         let mut file = tempfile::NamedTempFile::new_in(parent).map_err(Error::SettingsWrite)?;
         file.write_all(text.as_bytes())
             .map_err(Error::SettingsWrite)?;
-        file.persist(path)
+        file.persist(&target)
             .map_err(|error| Error::SettingsWrite(error.error))?;
         Ok(())
     }

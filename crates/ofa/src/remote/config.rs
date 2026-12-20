@@ -228,12 +228,15 @@ impl Settings {
             path: path.to_owned(),
             source,
         };
-        let parent = path.parent().ok_or(Error::NoStateDirectory)?;
+        // rename(2) replaces a symlink instead of writing through it, so
+        // write to the file the link points at. A missing path keeps its name.
+        let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+        let parent = target.parent().ok_or(Error::NoStateDirectory)?;
         std::fs::create_dir_all(parent).map_err(failed)?;
         let mut file = tempfile::NamedTempFile::new_in(parent).map_err(failed)?;
         file.write_all(document.to_string().as_bytes())
             .map_err(failed)?;
-        file.persist(path).map_err(|error| failed(error.error))?;
+        file.persist(&target).map_err(|error| failed(error.error))?;
         Ok(())
     }
 

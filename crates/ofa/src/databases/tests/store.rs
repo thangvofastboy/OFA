@@ -88,3 +88,19 @@ fn a_change_keeps_entries_the_app_cannot_use_yet() {
         .collect();
     assert_eq!(ids, ["later", "app"]);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_save_writes_through_a_symlinked_list() {
+    let dir = tempfile::tempdir().unwrap();
+    let dotfiles = dir.path().join("dotfiles");
+    std::fs::create_dir(&dotfiles).unwrap();
+    let real = dotfiles.join("databases.toml");
+    std::fs::write(&real, "").unwrap();
+    let link = dir.path().join("databases.toml");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    save(&link, &[]).unwrap();
+    assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
+    assert!(load(&real).unwrap().is_empty());
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+}

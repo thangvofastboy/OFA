@@ -15,6 +15,7 @@ use super::{
 };
 use std::{
     fs,
+    io::Write,
     path::{Path, PathBuf},
     process::Command,
     time::{Duration, Instant},
@@ -288,10 +289,7 @@ fn write(managed: &Path, files: &Files) -> Result<bool> {
         if fs::read_to_string(&path).is_ok_and(|found| found == *text) {
             continue;
         }
-        fs::write(&path, text).map_err(failed(&path))?;
-        if text.starts_with("#!") {
-            make_executable(&path).map_err(failed(&path))?;
-        }
+        write_atomic(managed, &path, text).map_err(failed(&path))?;
         changed = true;
     }
     if let Ok(entries) = fs::read_dir(managed) {
@@ -309,13 +307,25 @@ fn write(managed: &Path, files: &Files) -> Result<bool> {
 }
 
 #[cfg(unix)]
-fn make_executable(path: &Path) -> std::io::Result<()> {
+fn set_mode(file: &fs::File, text: &str) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(path, fs::Permissions::from_mode(0o755))
+    let mode = if text.starts_with("#!") { 0o755 } else { 0o644 };
+    file.set_permissions(fs::Permissions::from_mode(mode))
 }
 
 #[cfg(not(unix))]
-fn make_executable(_: &Path) -> std::io::Result<()> {
+fn set_mode(_: &fs::File, _: &str) -> std::io::Result<()> {
+    Ok(())
+}
+
+/// Replaces `path` whole through a temporary file in `managed`, so git never
+/// runs a half-written hook and a crash never leaves one without its marker.
+fn write_atomic(managed: &Path, path: &Path, text: &str) -> std::io::Result<()> {
+    let mut file = tempfile::NamedTempFile::new_in(managed)?;
+    file.write_all(text.as_bytes())?;
+    set_mode(file.as_file(), text)?;
+    file.as_file().sync_all()?;
+    file.persist(path).map_err(|error| error.error)?;
     Ok(())
 }
 

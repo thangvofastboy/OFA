@@ -50,3 +50,20 @@ fn a_bad_file_is_refused_not_guessed() {
         Err(Error::TooManyUsers { .. })
     ));
 }
+
+#[cfg(unix)]
+#[test]
+fn a_save_writes_through_a_symlinked_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let real = dir.path().join("dotfiles-ofa-discord.toml");
+    std::fs::write(&real, "").unwrap();
+    let link = dir.path().join("ofa-discord.toml");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let settings = Settings {
+        enabled: true,
+        ..Settings::default()
+    };
+    settings.save(&link).unwrap();
+    assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
+    assert_eq!(Settings::load(&real).unwrap(), settings);
+}

@@ -59,3 +59,17 @@ fn a_file_that_is_not_toml_is_not_replaced() {
     ));
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "enabled = [");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_save_writes_through_a_symlinked_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let real = dir.path().join("dotfiles-ofa-remote.toml");
+    std::fs::write(&real, "").unwrap();
+    let link = dir.path().join("ofa-remote.toml");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let settings = Settings::default();
+    settings.save(&link).unwrap();
+    assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
+    assert_eq!(Settings::load(&real).unwrap(), settings);
+}

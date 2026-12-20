@@ -85,11 +85,17 @@ pub(crate) fn save(path: &Path, connections: &[Connection]) -> Result<()> {
         path: path.to_owned(),
         source,
     };
-    let folder = path.parent().unwrap_or(Path::new("."));
+    // rename(2) replaces a symlink instead of writing through it, so write
+    // to the file the link points at. A missing path keeps its own name.
+    let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    let folder = target
+        .parent()
+        .filter(|folder| !folder.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
     std::fs::create_dir_all(folder).map_err(write)?;
     let mut file = tempfile::NamedTempFile::new_in(folder).map_err(write)?;
     file.write_all(text.as_bytes()).map_err(write)?;
-    file.persist(path).map_err(|error| write(error.error))?;
+    file.persist(&target).map_err(|error| write(error.error))?;
     Ok(())
 }
 

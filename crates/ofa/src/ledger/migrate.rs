@@ -120,6 +120,14 @@ CREATE INDEX cost_samples_host_idx ON cost_samples(host, run_id, cwd);
     r#"
 CREATE INDEX run_meta_company_idx ON run_meta(company, member_id);
 "#,
+    // 5 → 6: samples past the retention horizon roll up into one row per
+    // day and group, which counts the samples it stands for; cursors of
+    // transcripts long gone are dropped.
+    r#"
+ALTER TABLE cost_samples ADD COLUMN samples INTEGER NOT NULL DEFAULT 1;
+CREATE INDEX cost_samples_keyed_at_idx ON cost_samples(at) WHERE dedupe_key IS NOT NULL;
+CREATE INDEX scan_cursor_updated_idx ON scan_cursor(updated_at);
+"#,
 ];
 
 /// The newest schema this build reads and writes.

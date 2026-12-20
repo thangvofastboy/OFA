@@ -10,6 +10,18 @@ use uuid::Uuid;
 
 /// The most run worktrees attribution considers, newest first.
 const MAX_WORKTREES: usize = 5000;
+/// Samples older than this roll up into daily rows without a dedupe key; a
+/// response this old read again is not recorded, so it is never counted twice.
+const ROLLUP_AFTER_DAYS: i64 = 400;
+/// The most samples one scan rolls up, and the most cursors it checks.
+const ROLLUP_BATCH: i64 = 2000;
+const CURSOR_BATCH: i64 = 200;
+/// A local cursor untouched this long is checked for its transcript.
+const CURSOR_IDLE_DAYS: i64 = 30;
+const DAY_MS: i64 = 86_400_000;
+/// The oldest samples still keyed and past the horizon, oldest first.
+const ROLLUP_IDS: &str = "SELECT id FROM cost_samples WHERE dedupe_key IS NOT NULL \
+     AND at < ?1 ORDER BY at, id LIMIT ?2";
 
 /// Tokens of one kind of use; input excludes cached input.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -116,7 +128,7 @@ pub(crate) struct RunCost {
 
 const SUMS: &str = "COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0), \
      COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0), \
-     COALESCE(SUM(cost_micro_usd), 0), COUNT(*)";
+     COALESCE(SUM(cost_micro_usd), 0), COALESCE(SUM(samples), 0)";
 // `at >= COALESCE(..)` rather than `?3 IS NULL OR ..` so `cost_samples_at_idx` serves the 60s spend poll.
 const FILTER: &str = "(?1 IS NULL OR repo_uuid = ?1) AND (?2 IS NULL OR run_id = ?2) \
      AND at >= COALESCE(?3, -9223372036854775808) \
@@ -142,8 +154,9 @@ impl Store {
     }
 
     /// Records `samples` and moves `cursors` on in one transaction, so a
-    /// crash never counts a line twice or skips one. Returns how many
-    /// samples were new.
+    /// crash never counts a line twice or skips one, then rolls up a bounded
+    /// batch of old samples and drops cursors of gone transcripts. Returns
+    /// how many samples were new.
     pub(crate) fn record_scan(
         &mut self,
         samples: &[CostSample],
@@ -153,6 +166,8 @@ impl Store {
             .connection
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let mut added = 0;
+        let now = Utc::now().timestamp_millis();
+        let horizon = now - ROLLUP_AFTER_DAYS * DAY_MS;
         {
             let mut exists =
                 transaction.prepare_cached("SELECT 1 FROM cost_samples WHERE dedupe_key = ?1")?;
@@ -169,6 +184,10 @@ impl Store {
                  cost_micro_usd = MAX(cost_micro_usd, excluded.cost_micro_usd)",
             )?;
             for sample in samples {
+                // Its keyed row may already be rolled up and could not be matched.
+                if sample.at.timestamp_millis() < horizon {
+                    continue;
+                }
                 if exists
                     .query_row([&sample.dedupe_key], |_| Ok(()))
                     .optional()?
@@ -201,7 +220,6 @@ impl Store {
                  offset = excluded.offset, modified_at = excluded.modified_at, \
                  updated_at = excluded.updated_at, state_json = excluded.state_json",
             )?;
-            let now = Utc::now().timestamp_millis();
             for (path, at) in cursors {
                 cursor.execute(params![
                     path,
@@ -212,6 +230,8 @@ impl Store {
                 ])?;
             }
         }
+        roll_up(&transaction, horizon)?;
+        prune_cursors(&transaction, now)?;
         transaction.commit()?;
         Ok(added)
     }
@@ -453,6 +473,65 @@ impl Store {
         })
         .collect()
     }
+}
+
+/// Folds a batch of keyed samples past `horizon` into one row per day,
+/// repository, run, host, directory, model, and source. Sums only add, so
+/// every total and grouping readers ask for stays the same.
+fn roll_up(transaction: &rusqlite::Transaction<'_>, horizon: i64) -> Result<()> {
+    transaction
+        .prepare_cached(&format!(
+            "INSERT INTO cost_samples (repo_uuid, run_id, at, model, input_tokens, \
+             output_tokens, cache_read_tokens, cache_write_tokens, cost_micro_usd, source, \
+             cwd, dedupe_key, host, samples) \
+             SELECT repo_uuid, run_id, at - at % ?3, model, SUM(input_tokens), \
+             SUM(output_tokens), SUM(cache_read_tokens), SUM(cache_write_tokens), \
+             SUM(cost_micro_usd), source, cwd, NULL, host, SUM(samples) \
+             FROM cost_samples WHERE id IN ({ROLLUP_IDS}) \
+             GROUP BY repo_uuid, run_id, host, cwd, model, source, at - at % ?3"
+        ))?
+        .execute(params![horizon, ROLLUP_BATCH, DAY_MS])?;
+    // The rows just added have no key, so the same batch is selected again.
+    transaction
+        .prepare_cached(&format!(
+            "DELETE FROM cost_samples WHERE id IN ({ROLLUP_IDS})"
+        ))?
+        .execute(params![horizon, ROLLUP_BATCH])?;
+    Ok(())
+}
+
+/// Drops the cursors of local transcripts that are gone and of remote ones
+/// unread past the horizon; a local one still there is marked seen, so the
+/// next batch checks others.
+fn prune_cursors(transaction: &rusqlite::Transaction<'_>, now: i64) -> Result<()> {
+    transaction
+        .prepare_cached(
+            "DELETE FROM scan_cursor WHERE path IN (SELECT path FROM scan_cursor \
+             WHERE updated_at < ?1 AND path GLOB 'ssh:*' ORDER BY updated_at LIMIT ?2)",
+        )?
+        .execute(params![now - ROLLUP_AFTER_DAYS * DAY_MS, CURSOR_BATCH])?;
+    let idle: Vec<String> = transaction
+        .prepare_cached(
+            "SELECT path FROM scan_cursor WHERE updated_at < ?1 \
+             AND path NOT GLOB 'ssh:*' ORDER BY updated_at LIMIT ?2",
+        )?
+        .query_map(
+            params![now - CURSOR_IDLE_DAYS * DAY_MS, CURSOR_BATCH],
+            |row| row.get(0),
+        )?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut remove = transaction.prepare_cached("DELETE FROM scan_cursor WHERE path = ?1")?;
+    let mut seen =
+        transaction.prepare_cached("UPDATE scan_cursor SET updated_at = ?2 WHERE path = ?1")?;
+    for path in idle {
+        // An error reading the path is not proof it is gone.
+        if matches!(std::path::Path::new(&path).try_exists(), Ok(false)) {
+            remove.execute([&path])?;
+        } else {
+            seen.execute(params![path, now])?;
+        }
+    }
+    Ok(())
 }
 
 fn filter_params(filter: &CostFilter) -> impl rusqlite::Params + '_ {

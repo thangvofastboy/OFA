@@ -165,3 +165,33 @@ fn installed_hooks_refuse_a_real_push_to_a_protected_branch() {
     );
     assert!(push("agent/work:agent/work").status.success());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_changed_hook_is_replaced_whole_with_its_mode_set() {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let fixture = fixture();
+    if hooks_path_preset(&fixture) {
+        return;
+    }
+    let layout = git::layout(&fixture.worktree).unwrap();
+    let files = files(&fixture);
+    assert!(git::install(&layout, &files).unwrap());
+    let hook = layout.managed().join(hook::HOOK);
+    let before = fs::metadata(&hook).unwrap().ino();
+    let mut stale = fs::read_to_string(&hook).unwrap();
+    stale.push_str("\n# stale\n");
+    fs::write(&hook, stale).unwrap();
+    assert!(git::install(&layout, &files).unwrap());
+    // A rename, never an in-place rewrite git could run half-written.
+    assert_ne!(fs::metadata(&hook).unwrap().ino(), before);
+    for (name, text) in &files.files {
+        let mode = fs::metadata(layout.managed().join(name))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
+        let wanted = if text.starts_with("#!") { 0o755 } else { 0o644 };
+        assert_eq!(mode, wanted, "{name}");
+    }
+}
