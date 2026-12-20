@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -99,6 +101,8 @@ fun CompactHeader(
     menu: () -> Unit,
     computers: ComputerMenu? = null,
     compact: Boolean = false,
+    /** Show the meters on a narrow phone too: the terminal and chat tabs, where usage matters most. */
+    metersWhenNarrow: Boolean = false,
     actions: @Composable RowScope.() -> Unit,
 ) {
     Row(
@@ -239,21 +243,22 @@ fun CompactHeader(
                 )
             }
         }
-        // A narrow phone keeps its width for the title and the actions; the
-        // usage is on the Overview tab too.
+        // A narrow phone shows the meters only on the terminal and chat tabs, and
+        // without the profile name, which keeps room for the title and the actions.
         val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-        meters?.takeIf { width >= WIDE_HEADER_DP.dp }?.let { meters ->
+        val wide = width >= WIDE_HEADER_DP.dp
+        meters?.takeIf { wide || metersWhenNarrow }?.let { meters ->
             Row(
                 Modifier
                     .padding(horizontal = 4.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Palette.surfaceContainerHigh)
                     .border(Hairline, RoundedCornerShape(50))
-                    .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 2.dp else 4.dp),
+                    .padding(horizontal = if (compact) 6.dp else 10.dp, vertical = if (compact) 2.dp else 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
             ) {
-                meters.name?.let {
+                meters.name?.takeIf { wide }?.let {
                     Text(it, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 64.dp))
                 }
                 meters.bars.forEach { (tag, percent) ->
@@ -266,14 +271,24 @@ fun CompactHeader(
                         Modifier.semantics { contentDescription = spoken },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(tag, fontSize = 9.sp, color = Palette.muted, maxLines = 1)
-                        Meter(percent, Modifier.width(22.dp), thickness = 4)
+                        // The number, not only the bar: a 22 dp bar cannot tell 60 % from 70 %.
+                        Text("$tag ${percent.toInt()}%", fontSize = 9.sp, color = Palette.muted, maxLines = 1)
+                        Meter(percent, Modifier.width(if (compact) 26.dp else 30.dp), thickness = 4)
                     }
                 }
             }
         }
-        actions()
+        if (compact) DenseTouch { actions() } else actions()
     }
+}
+
+/**
+ * Header actions sit 40 dp apart instead of Material's 48 dp minimum touch
+ * target, which spread small buttons far apart on the terminal and chat headers.
+ */
+@Composable
+fun DenseTouch(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp, content = content)
 }
 
 /** The header's usage: the current profile's name and `(tag, percent)` bars. */

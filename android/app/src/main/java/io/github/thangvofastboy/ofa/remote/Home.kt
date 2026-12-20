@@ -793,8 +793,9 @@ fun HomeScreen(
         topBar = {
             if (!zen) {
                 val headerTitle = server.alias ?: overview?.company ?: server.name
-                val compactHeader = Prefs.compactHeaders && (tab == TERMINAL_TAB || tab == CHAT_TAB) &&
+                val termOrChat = (tab == TERMINAL_TAB || tab == CHAT_TAB) &&
                     !browserOpen && !changesOpen && !cleanupOpen && !pcControlOpen && devLoopSection == null
+                val compactHeader = Prefs.compactHeaders && termOrChat
                 val headerBtnSize = if (compactHeader) 36.dp else 48.dp
                 CompactHeader(
                     title = headerTitle,
@@ -806,6 +807,7 @@ fun HomeScreen(
                         ComputerMenu(computerRows(all, server.origin, headerTitle), pick = { switchTo(it, tab) }, all = back)
                     },
                     compact = compactHeader,
+                    metersWhenNarrow = termOrChat,
                 ) {
                     if (wantTerminal) {
                         Box {

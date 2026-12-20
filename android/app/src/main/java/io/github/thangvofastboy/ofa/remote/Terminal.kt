@@ -442,16 +442,14 @@ fun TerminalTab(
                         onDuplicateAgent = onDuplicateAgent,
                         onCloseAgent = onCloseAgent,
                     )
-                    if (openActivity != null) {
-                        Box(Modifier.padding(end = 3.dp)) {
+                    DenseTouch {
+                        if (openActivity != null) {
                             GlassIconButton(Icons.Rounded.Checklist, stringResource(R.string.dev_section_activity), openActivity, size = 30.dp)
                         }
-                    }
-                    Box(Modifier.padding(end = 3.dp)) {
                         GlassIconButton(Icons.Rounded.Add, stringResource(R.string.new_tab_action), newTab, size = 30.dp)
+                        // Claude's model, effort and advisor behind one icon; its menu shows them and opens Claude's own pickers.
+                        ClaudeMenu(claude, modelMenu, { modelMenu = it }, size = 30.dp, endPadding = 4.dp) { command -> send(typing(command, enter = true)) }
                     }
-                    // Claude's model, effort and advisor behind one icon; its menu shows them and opens Claude's own pickers.
-                    ClaudeMenu(claude, modelMenu, { modelMenu = it }, size = 30.dp, endPadding = 6.dp) { command -> send(typing(command, enter = true)) }
                 }
                 var query by rememberSaveable { mutableStateOf("") }
                 val historyState = remember(focusedPane, historyVersion) { scrollCache.stateOf(focusedPane) }
