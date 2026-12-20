@@ -157,7 +157,8 @@ class BubbleService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        return START_NOT_STICKY
+        // Brought back after a low-memory kill; enterForeground already copes with a refused restart.
+        return START_STICKY
     }
 
     override fun onDestroy() {

@@ -292,6 +292,10 @@ const val MAX_DISPATCH_RECORDS = 20
 fun addRecord(records: List<DispatchRecord>, record: DispatchRecord): List<DispatchRecord> =
     (listOf(record) + records.filterNot { it.id == record.id }).take(MAX_DISPATCH_RECORDS)
 
+/** The stored history with [pending] (newest first, added before the load finished) on top. */
+fun mergeLoadedRecords(stored: List<DispatchRecord>, pending: List<DispatchRecord>): List<DispatchRecord> =
+    pending.asReversed().fold(stored, ::addRecord)
+
 /**
  * Pins each unpinned record to the first new pane on its computer that no
  * other record holds, oldest record first so two quick dispatches keep their order.

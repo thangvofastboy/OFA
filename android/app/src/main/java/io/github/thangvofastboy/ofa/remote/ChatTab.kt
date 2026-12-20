@@ -330,7 +330,10 @@ fun ChatTab(
         filterChatItems(raw, showTools = showTools, query = if (searchOpen) chatQuery else "", showNotes = showNotes)
     }
 
-    LaunchedEffect(displayedItems.size, Prefs.chatAutoScroll) {
+    val itemKeys = remember(displayedItems) { chatItemKeys(displayedItems) }
+
+    // Keyed on the last message, not the count: at the desktop's 60-message cap the count stops changing.
+    LaunchedEffect(displayedItems.lastOrNull(), Prefs.chatAutoScroll) {
         if (Prefs.chatAutoScroll && displayedItems.isNotEmpty() && (!listState.canScrollForward || displayedItems.size <= 2)) {
             listState.animateScrollToItem(displayedItems.size - 1)
         }
@@ -414,7 +417,7 @@ fun ChatTab(
     Column(Modifier.fillMaxSize().imePadding()) {
         // Unified compact header matching Terminal (tab dropdown + tools toggle + quick actions)
         Row(
-            Modifier.fillMaxWidth().padding(end = 6.dp),
+            Modifier.fillMaxWidth().padding(end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TerminalTabDropdown(
@@ -440,31 +443,30 @@ fun ChatTab(
                 onDuplicateAgent = onDuplicateAgent,
                 onCloseAgent = onCloseAgent,
             )
-            GlassIconButton(
-                Icons.Rounded.Build,
-                stringResource(if (showTools) R.string.chat_hide_tools else R.string.chat_show_tools),
-                { Prefs.setChatShowTools(context, !showTools) },
-                accent = showTools,
-                size = 30.dp,
-            )
-            Spacer(Modifier.width(3.dp))
-            GlassIconButton(
-                Icons.Rounded.Search,
-                stringResource(R.string.chat_search_action),
-                {
-                    searchOpen = !searchOpen
-                    if (!searchOpen) chatQuery = ""
-                },
-                accent = searchOpen,
-                size = 30.dp,
-            )
-            if (onOpenActivity != null) {
-                Spacer(Modifier.width(3.dp))
-                GlassIconButton(Icons.Rounded.Checklist, stringResource(R.string.dev_section_activity), onOpenActivity, size = 30.dp)
-            }
-            if (onNewTab != null) {
-                Spacer(Modifier.width(3.dp))
-                GlassIconButton(Icons.Rounded.Add, stringResource(R.string.new_tab_action), onNewTab, size = 30.dp)
+            DenseTouch {
+                GlassIconButton(
+                    Icons.Rounded.Build,
+                    stringResource(if (showTools) R.string.chat_hide_tools else R.string.chat_show_tools),
+                    { Prefs.setChatShowTools(context, !showTools) },
+                    accent = showTools,
+                    size = 30.dp,
+                )
+                GlassIconButton(
+                    Icons.Rounded.Search,
+                    stringResource(R.string.chat_search_action),
+                    {
+                        searchOpen = !searchOpen
+                        if (!searchOpen) chatQuery = ""
+                    },
+                    accent = searchOpen,
+                    size = 30.dp,
+                )
+                if (onOpenActivity != null) {
+                    GlassIconButton(Icons.Rounded.Checklist, stringResource(R.string.dev_section_activity), onOpenActivity, size = 30.dp)
+                }
+                if (onNewTab != null) {
+                    GlassIconButton(Icons.Rounded.Add, stringResource(R.string.new_tab_action), onNewTab, size = 30.dp)
+                }
             }
         }
 
@@ -535,7 +537,7 @@ fun ChatTab(
                         Empty(stringResource(R.string.chat_empty))
                     }
                 }
-                itemsIndexed(displayedItems, key = { index, item -> "$index:${item.hashCode()}" }) { _, item ->
+                itemsIndexed(displayedItems, key = { index, _ -> itemKeys[index] }) { _, item ->
                     when (item) {
                         is ChatItem.User -> UserBubble(
                             text = item.text,

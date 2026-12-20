@@ -75,12 +75,19 @@ fun rememberDispatchHistory(
 ): DispatchHistoryState {
     val store = remember(context) { DispatchStore(context.applicationContext) }
     val scope = rememberCoroutineScope()
+    // One lane for the load and every write, in call order: two quick writes
+    // cannot land out of order, and no write runs before the load has read.
+    val disk = remember { Dispatchers.IO.limitedParallelism(1) }
     var records by remember { mutableStateOf<List<DispatchRecord>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(store) {
-        records = withContext(Dispatchers.IO) { store.load() }
+        val stored = withContext(disk) { store.load() }
+        // Dispatches made before the load finished were kept in memory only.
+        val merged = mergeLoadedRecords(stored, records)
+        records = merged
         loaded = true
+        if (merged != stored) withContext(disk) { store.save(merged) }
     }
 
     LaunchedEffect(loaded, machines) {
@@ -89,7 +96,7 @@ fun rememberDispatchHistory(
         val pinned = pinPanes(records, byOrigin)
         if (pinned != records) {
             records = pinned
-            withContext(Dispatchers.IO) { store.save(pinned) }
+            withContext(disk) { store.save(pinned) }
         }
     }
 
@@ -98,11 +105,12 @@ fun rememberDispatchHistory(
         add = { record ->
             val next = addRecord(records, record)
             records = next
-            scope.launch(Dispatchers.IO) { store.save(next) }
+            // Before the load, saving would overwrite the stored history; the load merges it instead.
+            if (loaded) scope.launch(disk) { store.save(next) }
         },
         clear = {
             records = emptyList()
-            scope.launch(Dispatchers.IO) { store.clear() }
+            scope.launch(disk) { store.clear() }
         },
     )
 }

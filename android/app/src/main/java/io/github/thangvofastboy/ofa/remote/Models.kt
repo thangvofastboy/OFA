@@ -414,6 +414,30 @@ sealed interface ChatItem {
     data class Note(val text: String) : ChatItem
 }
 
+/**
+ * LazyColumn keys that survive the desktop's rolling 60-message window: an
+ * index shifts every key once the window slides. Built from the parts that do
+ * not change while a message is live (a streaming reply only grows, a tool only
+ * changes outcome), plus a counter for repeats of the same message.
+ * shortcut: the counter shifts when a repeat of a later message leaves the window
+ * front; upgrade to a desktop-sent absolute seq if that churn shows up.
+ */
+fun chatItemKeys(items: List<ChatItem>): List<String> {
+    val seen = HashMap<String, Int>()
+    return items.map { item ->
+        val base = when (item) {
+            is ChatItem.User -> "u:${item.text.take(KEY_PREFIX)}"
+            is ChatItem.Assistant -> "a:${item.text.take(KEY_PREFIX)}"
+            is ChatItem.Tool -> "t:${item.name}:${item.detail}"
+            is ChatItem.Note -> "n:${item.text.take(KEY_PREFIX)}"
+        }
+        val n = seen.merge(base, 1, Int::plus) ?: 1
+        "$base#$n"
+    }
+}
+
+private const val KEY_PREFIX = 80
+
 data class ChatFeed(val revision: String, val messages: List<ChatItem>)
 
 sealed interface ChatResult {
