@@ -1,5 +1,6 @@
 use super::*;
 
+mod bridge_budget;
 mod command;
 mod forward;
 mod incompatible;
@@ -348,7 +349,7 @@ fn cancellation_and_deadline_are_checked_before_reading() {
         await_ready(&mut never_read, &stop, Instant::now()),
         Err(Error::SshCancelled)
     ));
-    let expired = Instant::now() - Duration::from_secs(16);
+    let expired = Instant::now() - PROBE_TIMEOUT;
     let mut also_never_read = scripted(vec![Err(io::Error::other("must not be read"))]);
     assert!(matches!(
         await_ready(&mut also_never_read, &AtomicBool::new(false), expired),

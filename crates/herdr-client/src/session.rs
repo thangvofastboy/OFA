@@ -265,7 +265,7 @@ pub(crate) fn run_connection(
         for _ in 0..16 {
             // Fence new commands on inbound state, but continue a frame already
             // started: the peer may be waiting to read it before finishing its own.
-            if reader.started.is_some() && !partial_image {
+            if reader.progressed.is_some() && !partial_image {
                 break;
             }
             let Some(mut command) = queued.take().or_else(|| commands.try_recv().ok()) else {
@@ -342,7 +342,7 @@ pub(crate) fn run_connection(
         }
         // Commands left behind by the batch bound must not wait out a poll;
         // ones fenced by a request, an image, or a partial frame do.
-        let timeout = if queued.is_none() && reader.started.is_none() && !commands.is_empty() {
+        let timeout = if queued.is_none() && reader.progressed.is_none() && !commands.is_empty() {
             Duration::ZERO
         } else {
             POLL
@@ -350,6 +350,7 @@ pub(crate) fn run_connection(
         if !commands.wait(&stream, timeout)? {
             continue;
         }
+        let buffered = reader.bytes.len();
         let message = match reader.poll_batch(&mut stream) {
             // Daemons before the endpoint protocol cannot decode the hello and
             // close without a word. SSH discovery vets the remote binary first,
@@ -360,6 +361,13 @@ pub(crate) fn run_connection(
             result => result?,
         };
         let Some(message) = message else {
+            // Bytes of a partial frame prove the link alive as much as a whole
+            // message: a large frame on a slow link must not fail a probe.
+            if reader.bytes.len() > buffered
+                && let Some(health) = &mut session.health
+            {
+                health.received(Instant::now());
+            }
             continue;
         };
         session.handle_message(message, |event| deliver(tx, event, stop))?;

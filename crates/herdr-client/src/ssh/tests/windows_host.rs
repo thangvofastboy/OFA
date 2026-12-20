@@ -132,6 +132,23 @@ fn the_windows_bridge_quotes_its_path_and_arguments() {
 }
 
 #[test]
+fn the_windows_bridge_doubles_every_powershell_single_quote() {
+    for quote in ['\u{2018}', '\u{2019}', '\u{201A}', '\u{201B}'] {
+        let script = decoded(&powershell::bridge_command(
+            &format!(r"C:\Users\O{quote}Brien\herdr.exe"),
+            "work",
+            false,
+        ));
+        assert!(
+            script.contains(&format!(
+                r"-FilePath 'C:\Users\O{quote}{quote}Brien\herdr.exe' "
+            )),
+            "{quote:?}"
+        );
+    }
+}
+
+#[test]
 fn the_windows_probe_asks_each_candidate_for_the_session() {
     let script = decoded(&powershell::probe_command("work"));
     assert!(script.contains("& $herdrPath --session work status server --json"));

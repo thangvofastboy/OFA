@@ -43,7 +43,7 @@ fn image_writer_preserves_offsets_through_short_writes_and_timeouts() {
         }
     }
     assert_eq!(stream.bytes, bytes);
-    writer.started = Some(Instant::now() - COMMAND_TIMEOUT);
+    writer.progressed = Some(Instant::now() - COMMAND_TIMEOUT);
     assert!(matches!(
         writer.check_timeout(),
         Err(Error::ClipboardImageWriteTimeout)

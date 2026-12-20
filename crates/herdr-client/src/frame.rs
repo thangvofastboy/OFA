@@ -15,14 +15,21 @@ use std::{
 #[derive(Default)]
 pub(crate) struct ImageWriter {
     pub(crate) offset: usize,
-    pub(crate) started: Option<Instant>,
+    /// The first write attempt, then the last write that made progress. The
+    /// deadline is an idle timeout: a slow link that keeps draining the image
+    /// is never cut, one that stops accepting bytes is.
+    pub(crate) progressed: Option<Instant>,
 }
 
 impl ImageWriter {
     pub(crate) fn check_timeout(&self) -> Result<()> {
+        self.check_timeout_at(Instant::now())
+    }
+
+    pub(crate) fn check_timeout_at(&self, now: Instant) -> Result<()> {
         if self
-            .started
-            .is_some_and(|started| started.elapsed() >= COMMAND_TIMEOUT)
+            .progressed
+            .is_some_and(|progressed| now.saturating_duration_since(progressed) >= COMMAND_TIMEOUT)
         {
             return Err(Error::ClipboardImageWriteTimeout);
         }
@@ -30,12 +37,25 @@ impl ImageWriter {
     }
 
     pub(crate) fn poll(&mut self, stream: &mut impl Write, bytes: &[u8]) -> Result<bool> {
-        self.check_timeout()?;
-        self.started.get_or_insert_with(Instant::now);
+        self.poll_at(stream, bytes, Instant::now())
+    }
+
+    pub(crate) fn poll_at(
+        &mut self,
+        stream: &mut impl Write,
+        bytes: &[u8],
+        now: Instant,
+    ) -> Result<bool> {
+        self.check_timeout_at(now)?;
+        // A write that never succeeds still times out from its first attempt.
+        self.progressed.get_or_insert(now);
         let end = bytes.len().min(self.offset + 64 * 1024);
         match stream.write(&bytes[self.offset..end]) {
             Ok(0) => return Err(io::Error::from(io::ErrorKind::WriteZero).into()),
-            Ok(n) => self.offset += n,
+            Ok(n) => {
+                self.offset += n;
+                self.progressed = Some(now);
+            }
             Err(error)
                 if matches!(
                     error.kind(),
@@ -54,14 +74,28 @@ impl ImageWriter {
 pub(crate) struct FrameReader {
     pub(crate) bytes: Vec<u8>,
     pub(crate) target: usize,
-    pub(crate) started: Option<Instant>,
+    /// When the partial frame last received bytes; `None` between frames.
+    /// The deadline is an idle timeout, so a large frame on a slow link that
+    /// keeps arriving is never cut.
+    pub(crate) progressed: Option<Instant>,
+    /// When the partial frame's first byte arrived. However steadily bytes
+    /// trickle in, a frame older than `FRAME_CEILING` ends the link, so one
+    /// byte every few seconds cannot hold the frame (and the commands queued
+    /// behind it) forever.
+    pub(crate) first_byte: Option<Instant>,
 }
+
+/// The longest one frame may take to arrive in full: a 32 MiB frame at about
+/// 0.5 Mbit/s.
+pub(crate) const FRAME_CEILING: std::time::Duration = std::time::Duration::from_secs(600);
+
 impl FrameReader {
     pub(crate) fn new() -> Self {
         Self {
             bytes: Vec::new(),
             target: 4,
-            started: None,
+            progressed: None,
+            first_byte: None,
         }
     }
 
@@ -89,7 +123,21 @@ impl FrameReader {
         &mut self,
         stream: &mut (impl Read + ?Sized),
     ) -> Result<Option<ServerMessage>> {
-        if self.started.is_some_and(|t| t.elapsed() > TIMEOUT) {
+        self.poll_at(stream, Instant::now())
+    }
+
+    pub(crate) fn poll_at(
+        &mut self,
+        stream: &mut (impl Read + ?Sized),
+        now: Instant,
+    ) -> Result<Option<ServerMessage>> {
+        if self
+            .progressed
+            .is_some_and(|t| now.saturating_duration_since(t) > TIMEOUT)
+            || self
+                .first_byte
+                .is_some_and(|t| now.saturating_duration_since(t) > FRAME_CEILING)
+        {
             tracing::warn!(category = "partial_frame", "client timeout");
             return Err(Error::PartialFrameTimeout);
         }
@@ -100,7 +148,8 @@ impl FrameReader {
                 return Err(Error::SocketClosed);
             }
             Ok(n) => {
-                self.started.get_or_insert_with(Instant::now);
+                self.progressed = Some(now);
+                self.first_byte.get_or_insert(now);
                 self.bytes.extend_from_slice(&buf[..n]);
             }
             Err(e)
@@ -138,7 +187,8 @@ impl FrameReader {
             self.bytes = Vec::new();
         }
         self.target = 4;
-        self.started = None;
+        self.progressed = None;
+        self.first_byte = None;
         Ok(Some(message))
     }
 }

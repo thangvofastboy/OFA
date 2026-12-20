@@ -38,7 +38,7 @@ fn geometry_and_frame_reader_limits() {
         .unwrap();
     assert!(FrameReader::new().poll(&mut client).is_err());
     let mut reader = FrameReader::new();
-    reader.started = Some(Instant::now() - TIMEOUT - POLL);
+    reader.progressed = Some(Instant::now() - TIMEOUT - POLL);
     assert!(
         reader
             .poll(&mut client)
@@ -85,7 +85,7 @@ fn frame_reader_accepts_read_trait_objects_and_preserves_partial_state() {
                 let message = reader.poll(input).unwrap();
                 if index + 1 == bytes.len() {
                     assert_eq!(message, Some(expected.clone()));
-                    assert!(reader.started.is_none());
+                    assert!(reader.progressed.is_none());
                     assert!(reader.bytes.is_empty());
                     assert_eq!(reader.target, 4);
                 } else {

@@ -115,7 +115,18 @@ fn quote_powershell_arg(value: &str) -> String {
     {
         return value.to_owned();
     }
-    format!("'{}'", value.replace('\'', "''"))
+    // PowerShell also ends a single-quoted string at U+2018..U+201B; doubling
+    // each with itself keeps the original character in the value.
+    let mut quoted = String::with_capacity(value.len() + 2);
+    quoted.push('\'');
+    for ch in value.chars() {
+        if matches!(ch, '\'' | '\u{2018}'..='\u{201B}') {
+            quoted.push(ch);
+        }
+        quoted.push(ch);
+    }
+    quoted.push('\'');
+    quoted
 }
 
 /// One argument as `CommandLineToArgvW` splits it back out.

@@ -805,7 +805,9 @@ fn await_ready(
         if stop.load(Ordering::Acquire) {
             return Err(Error::SshCancelled);
         }
-        if started.elapsed() >= Duration::from_secs(15) {
+        // The same budget as the probe: it also covers connect, ProxyJump,
+        // authentication and every candidate's status check.
+        if started.elapsed() >= PROBE_TIMEOUT {
             return Err(Error::SshTimeout);
         }
         let mut byte = [0];
