@@ -173,3 +173,19 @@ fn remove_reports_a_checkout_git_cannot_remove() {
         "a failed remove keeps the run"
     );
 }
+
+#[test]
+fn the_git_fallback_never_removes_a_main_working_tree() {
+    let dir = tempfile::tempdir().unwrap();
+    let site = site(dir.path(), "");
+    let cancelled = AtomicBool::new(false);
+    act(&site, &Action::Dispatch(Box::new(request())), &cancelled).unwrap();
+    // A recorded checkout at the repository's root, where Git prints its
+    // common directory relative to the checkout.
+    let root = std::path::PathBuf::from(&site.main_root);
+    let id = run_pointing_at(&site, Some(root.clone()));
+    workspace_gone(dir.path());
+
+    assert!(act(&site, &Action::Remove { run: id }, &cancelled).is_err());
+    assert!(root.join(".git").exists(), "the main checkout was touched");
+}

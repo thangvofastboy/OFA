@@ -3,6 +3,7 @@
 use super::*;
 
 mod context_percent;
+mod transcript;
 
 #[test]
 fn model_ids_read_as_names_and_versions() {

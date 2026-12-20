@@ -1,6 +1,8 @@
 use super::*;
 use core::prelude::v1::test;
 
+mod launch_run;
+
 #[test]
 fn the_launch_check_carries_on_to_a_restart_and_later_ones_only_download() {
     let available = State::Available {

@@ -105,4 +105,5 @@ fn a_failure_keeps_the_tools_last_error_line() {
     assert_eq!(cli::last_line(&"x".repeat(500)).len(), 200);
 }
 
+mod output;
 mod place;

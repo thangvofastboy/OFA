@@ -523,11 +523,13 @@ fn remove_worktree(
     let Some(path) = workspace.path.as_deref() else {
         return Ok(());
     };
+    // Removed from inside, so Git resolves its own repository: a common
+    // directory it prints relative to the checkout would not resolve from
+    // the shell's directory. Git refuses a main working tree.
     let body = format!(
         "path={path}\n\
          [ -d \"$path\" ] || exit 0\n\
-         common=$(git -C \"$path\" rev-parse --git-common-dir 2>/dev/null) || exit 1\n\
-         git --git-dir=\"$common\" worktree remove --force \"$path\"\n",
+         git -C \"$path\" worktree remove --force .\n",
         path = shell_quote(&path.to_string_lossy()),
     );
     host.capture(&body, cancelled).map_err(script(REMOVING))?;

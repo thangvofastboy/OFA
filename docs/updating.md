@@ -9,8 +9,9 @@ The updater authenticates a small JSON manifest using an Ed25519 public key
 embedded in the executable. macOS updates replace `Herdr.app`; the Linux archive
 contract replaces a standalone executable. Installation follows the user's
 approval in the update panel, or `[updates] auto` (on by default): the check
-made at launch downloads, installs and restarts into a newer release, while
-later hourly checks only download it. Updating the GUI must not stop or upgrade
+made at launch downloads, installs and restarts into a newer release when it
+gets there within about a minute of launch; otherwise, like the later hourly
+checks, it only downloads and waits for a click or the next launch. Updating the GUI must not stop or upgrade
 the daemon or its terminals; `[updates] herdr`, on by default, is the separate
 switch that runs `herdr update` at launch.
 

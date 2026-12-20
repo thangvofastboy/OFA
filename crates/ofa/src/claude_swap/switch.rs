@@ -1,11 +1,11 @@
 //! Switching the account Claude Code starts from, as `/profile <name>` does:
 //! runs claude-swap's `swap.js <name>`. Unlike a session (`prepare`), this
 //! changes the account every Claude Code on this machine uses from now on.
-use super::{Error, Result, profiles_dir, session::session_dir};
-use std::{
-    path::Path,
-    process::{Command, Stdio},
+use super::{
+    Error, Result, profiles_dir,
+    session::{SWAP_TIMEOUT, run_swap, session_dir},
 };
+use std::path::Path;
 
 /// Switches to `profile`. Blocks while `swap.js` runs, so call it from a worker.
 pub(crate) fn switch(home: &Path, profile: &str, swap_js: Option<&Path>) -> Result<()> {
@@ -18,22 +18,16 @@ pub(crate) fn switch(home: &Path, profile: &str, swap_js: Option<&Path>) -> Resu
     }
     let swap_js = swap_js.ok_or(Error::NotInstalled)?;
     // The same command `/profile <name>` runs: `swap.js swap <name>`.
-    let output = Command::new("node")
-        .arg(swap_js)
-        .args(["swap", profile])
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|source| Error::Run {
-            path: swap_js.to_owned(),
-            source,
-        })?;
-    if !output.status.success() {
-        let detail = String::from_utf8_lossy(&output.stderr);
-        return Err(Error::Switch {
+    run_swap(
+        "node",
+        swap_js,
+        &["swap", profile],
+        SWAP_TIMEOUT,
+        |detail| Error::Switch {
             profile: profile.to_owned(),
-            detail: detail.trim().chars().take(300).collect(),
-        });
-    }
+            detail,
+        },
+    )?;
     Ok(())
 }
 

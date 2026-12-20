@@ -57,6 +57,8 @@ pub enum Error {
     },
     #[error("claude-swap could not switch to profile {profile:?}: {detail}")]
     Switch { profile: String, detail: String },
+    #[error("claude-swap's `swap.js` ({path}) did not finish in time")]
+    TimedOut { path: PathBuf },
     // keep-sorted end
 }
 

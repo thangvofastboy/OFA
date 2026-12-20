@@ -4,8 +4,14 @@ use super::{Error, Result, profiles_dir};
 use crate::company::valid_name;
 use std::{
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    time::Duration,
 };
+
+/// How long one `swap.js` run may take. A hung one (a lock wait, a network
+/// stall, a prompt) is ended rather than holding its worker forever.
+pub(super) const SWAP_TIMEOUT: Duration = Duration::from_secs(30);
+/// Bytes of each of `swap.js`'s outputs kept.
+const SWAP_OUTPUT: usize = 64 * 1024;
 
 /// A session directory that holds a login.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,23 +43,51 @@ pub(crate) fn prepare(home: &Path, profile: &str, swap_js: Option<&Path>) -> Res
     }
     let swap_js = swap_js.ok_or(Error::NotInstalled)?;
     // `run NAME -- true` prepares the session, runs nothing, and syncs back.
-    let output = Command::new("node")
-        .arg(swap_js)
-        .args(["run", profile, "--", "true"])
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|source| Error::Run {
-            path: swap_js.to_owned(),
-            source,
-        })?;
-    if !output.status.success() {
-        let detail = String::from_utf8_lossy(&output.stderr);
-        return Err(Error::Prepare {
+    run_swap(
+        "node",
+        swap_js,
+        &["run", profile, "--", "true"],
+        SWAP_TIMEOUT,
+        |detail| Error::Prepare {
             profile: profile.to_owned(),
-            detail: detail.trim().chars().take(300).collect(),
-        });
-    }
+            detail,
+        },
+    )?;
     Ok(SessionDir(dir))
+}
+
+/// Runs `program swap_js args`, bounded in time and output. A run that fails
+/// becomes `failed` with the start of its complaint, cut to 300 characters.
+pub(super) fn run_swap(
+    program: &str,
+    swap_js: &Path,
+    args: &[&str],
+    timeout: Duration,
+    failed: impl FnOnce(String) -> Error,
+) -> Result<()> {
+    let mut command = std::process::Command::new(program);
+    command.arg(swap_js).args(args);
+    let (status, stderr) = match crate::process::run_command(command, "", timeout, SWAP_OUTPUT) {
+        Ok(output) => (output.status, output.stderr),
+        // Something it left running holds the pipes; how it ended still counts.
+        Err(crate::process::Error::Held { status }) => (status, Vec::new()),
+        Err(crate::process::Error::TimedOut) => {
+            return Err(Error::TimedOut {
+                path: swap_js.to_owned(),
+            });
+        }
+        Err(crate::process::Error::Spawn(source)) => {
+            return Err(Error::Run {
+                path: swap_js.to_owned(),
+                source,
+            });
+        }
+    };
+    if status.success() {
+        return Ok(());
+    }
+    let detail = String::from_utf8_lossy(&stderr);
+    Err(failed(detail.trim().chars().take(300).collect()))
 }
 
 /// The most directory entries one search looks at.

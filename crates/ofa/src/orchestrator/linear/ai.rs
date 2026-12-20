@@ -9,15 +9,15 @@
 //! the app (see [`Consent`]); callers run these on a worker.
 
 use super::super::Item;
+use crate::process;
 use serde::Deserialize;
 use std::{
-    io::{Read, Write},
     process::{Command, Stdio},
     sync::{
         OnceLock,
         atomic::{AtomicBool, Ordering},
     },
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 const PROGRAM: &str = "claude";
@@ -38,7 +38,7 @@ pub(crate) const ARGS: [&str; 7] = [
 const TIMEOUT: Duration = Duration::from_secs(180);
 /// Characters of an issue's description sent, and bytes of an answer read.
 const DESCRIPTION_LIMIT: usize = 2_000;
-const OUTPUT_LIMIT: u64 = 64 * 1024;
+const OUTPUT_LIMIT: usize = 64 * 1024;
 /// Related issues returned at most.
 const RELATED_LIMIT: usize = 10;
 
@@ -223,51 +223,19 @@ pub(crate) fn parse_related(text: &str, candidates: &[Item]) -> Result<Vec<Strin
 pub(crate) fn run(program: &str, prompt: &str) -> Result<String, Error> {
     let mut command = Command::new(program);
     crate::login_env::apply(&mut command);
-    let mut child = command
-        .args(ARGS)
-        // A neutral directory, so Claude does not load a repository's
-        // CLAUDE.md into the prompt it answers.
-        .current_dir(std::env::temp_dir())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(Error::Spawn)?;
-    // Taking stdin and dropping it at the end of the statement closes it.
-    let written = child
-        .stdin
-        .take()
-        .ok_or(Error::NoAnswer)
-        .and_then(|mut stdin| stdin.write_all(prompt.as_bytes()).map_err(Error::Spawn));
-    if let Err(error) = written {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err(error);
-    }
-    let mut stdout = child.stdout.take().ok_or(Error::NoAnswer)?;
-    let reader = std::thread::spawn(move || {
-        let mut text = String::new();
-        let _ = (&mut stdout).take(OUTPUT_LIMIT).read_to_string(&mut text);
-        text
-    });
-    let deadline = Instant::now() + TIMEOUT;
-    loop {
-        match child.try_wait().map_err(Error::Spawn)? {
-            Some(status) => {
-                let text = reader.join().unwrap_or_default();
-                return if status.success() {
-                    Ok(text)
-                } else {
-                    Err(Error::NoAnswer)
-                };
-            }
-            None if Instant::now() >= deadline => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(Error::Timeout);
-            }
-            None => std::thread::sleep(Duration::from_millis(50)),
+    // A neutral directory, so Claude does not load a repository's CLAUDE.md
+    // into the prompt it answers.
+    command.args(ARGS).current_dir(std::env::temp_dir());
+    // Its own process group, so a timeout also ends what it started, and an
+    // output still held after it exits cannot block this worker.
+    match process::run_command(command, prompt, TIMEOUT, OUTPUT_LIMIT) {
+        // A cut or stray byte must not empty a usable answer.
+        Ok(output) if output.status.success() => {
+            Ok(String::from_utf8_lossy(&output.stdout).into_owned())
         }
+        Ok(_) | Err(process::Error::Held { .. }) => Err(Error::NoAnswer),
+        Err(process::Error::TimedOut) => Err(Error::Timeout),
+        Err(process::Error::Spawn(source)) => Err(Error::Spawn(source)),
     }
 }
 

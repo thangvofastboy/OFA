@@ -3,16 +3,12 @@
 //! through a shell.
 
 use super::Error;
-use std::{
-    io::Read,
-    path::Path,
-    process::{Command, Stdio},
-    time::{Duration, Instant},
-};
+use crate::process;
+use std::{path::Path, process::Command, time::Duration};
 
 const TIMEOUT: Duration = Duration::from_secs(60);
-const OUTPUT_LIMIT: u64 = 1024 * 1024;
-const ERROR_LIMIT: u64 = 64 * 1024;
+/// Bytes of each of the tool's outputs kept.
+const OUTPUT_LIMIT: usize = 1024 * 1024;
 /// Characters of the tool's last error line kept for the page.
 const DETAIL_LIMIT: usize = 200;
 
@@ -60,59 +56,38 @@ pub(super) fn run_at(program: &'static str, args: &[&str], at: Place<'_>) -> Res
     let mut command = Command::new(program);
     crate::login_env::apply(&mut command);
     place(&mut command, at);
-    let mut child = command
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|source| match source.kind() {
-            std::io::ErrorKind::NotFound => Error::Missing(program),
-            _ => Error::Spawn { program, source },
-        })?;
-    let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
-        return Err(Error::Failed {
-            program,
-            code: -1,
-            detail: String::new(),
-        });
-    };
-    // Both pipes are drained at once, so a tool filling one cannot stall.
-    let reader = std::thread::spawn(move || read_bounded(stdout, OUTPUT_LIMIT));
-    let errors = std::thread::spawn(move || read_bounded(stderr, ERROR_LIMIT));
-    let deadline = Instant::now() + TIMEOUT;
-    loop {
-        match child
-            .try_wait()
-            .map_err(|source| Error::Spawn { program, source })?
-        {
-            Some(status) => {
-                let text = reader.join().unwrap_or_default();
-                let errors = errors.join().unwrap_or_default();
-                return if status.success() {
-                    Ok(text)
-                } else {
-                    Err(Error::Failed {
-                        program,
-                        code: status.code().unwrap_or(-1),
-                        detail: last_line(&errors),
-                    })
-                };
-            }
-            None if Instant::now() >= deadline => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(Error::Timeout { program });
-            }
-            None => std::thread::sleep(Duration::from_millis(50)),
-        }
-    }
+    command.args(args);
+    outcome(
+        program,
+        process::run_command(command, "", TIMEOUT, OUTPUT_LIMIT),
+    )
 }
 
-fn read_bounded(pipe: impl Read, limit: u64) -> String {
-    let mut text = String::new();
-    let _ = pipe.take(limit).read_to_string(&mut text);
-    text
+/// What a run of `program` gives: its output on success, read lossily so a
+/// cut or stray byte cannot empty it, else why it failed.
+pub(super) fn outcome(
+    program: &'static str,
+    run: Result<process::Output, process::Error>,
+) -> Result<String, Error> {
+    let (status, stdout, stderr) = match run {
+        Ok(output) => (output.status, output.stdout, output.stderr),
+        // Something it started still holds its output, which is lost; how it
+        // ended still decides.
+        Err(process::Error::Held { status }) => (status, Vec::new(), Vec::new()),
+        Err(process::Error::TimedOut) => return Err(Error::Timeout { program }),
+        Err(process::Error::Spawn(source)) if source.kind() == std::io::ErrorKind::NotFound => {
+            return Err(Error::Missing(program));
+        }
+        Err(process::Error::Spawn(source)) => return Err(Error::Spawn { program, source }),
+    };
+    if status.success() {
+        return Ok(String::from_utf8_lossy(&stdout).into_owned());
+    }
+    Err(Error::Failed {
+        program,
+        code: status.code().unwrap_or(-1),
+        detail: last_line(&String::from_utf8_lossy(&stderr)),
+    })
 }
 
 /// The last non-empty line of `text`, cut to [`DETAIL_LIMIT`] characters.

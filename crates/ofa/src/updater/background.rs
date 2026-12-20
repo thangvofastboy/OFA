@@ -86,7 +86,7 @@ impl Updater {
 
     /// Whether the current run has come to rest; see `settled`.
     pub(crate) fn settled(&self) -> bool {
-        settled(&self.state, self.auto && !self.pressed(), self.launch)
+        settled(&self.state, self.auto && !self.pressed(), self.launching())
     }
 
     /// The notice for the move from `previous` to the current state; see
@@ -96,7 +96,7 @@ impl Updater {
             previous,
             &self.state,
             self.auto,
-            self.launch,
+            self.launching(),
             self.pressed(),
             background,
         )

@@ -5,4 +5,5 @@ use std::path::Path;
 
 mod limits;
 mod profiles;
+mod swap_run;
 mod switch;

@@ -1,9 +1,15 @@
 //! `[updates] auto`: the app opens on its newest release. The check made at
 //! launch carries on by itself: what it finds is downloaded, installed and
 //! restarted into, as the update panel's buttons would, before the user is
-//! at work. Later hourly checks only download, so an update never restarts
-//! the app mid-session; it waits, ready, for the next launch or a click.
+//! at work. That run lasts at most [`LAUNCH_RUN`]: a download still going
+//! then (a slow link) finishes like a later one. Later hourly checks only
+//! download, so an update never restarts the app mid-session; it waits,
+//! ready, for the next launch or a click.
 use super::{State, Updater};
+use std::time::{Duration, Instant};
+
+/// How long after launch the launch check may still install and restart.
+pub(super) const LAUNCH_RUN: Duration = Duration::from_secs(60);
 
 /// The update panel's next button for `state`, when automatic updating
 /// should press it.
@@ -42,18 +48,30 @@ impl Updater {
         self.auto = auto;
     }
 
+    /// Whether the check made at launch is still carrying on.
+    pub(super) fn launching(&self) -> bool {
+        self.launch.is_some()
+    }
+
+    /// Ends the launch run once [`LAUNCH_RUN`] has passed.
+    pub(super) fn expire_launch(&mut self) {
+        if self.launch.is_some_and(|until| Instant::now() >= until) {
+            self.launch = None;
+        }
+    }
+
     /// Presses the next button for the current state, once per state.
     pub(super) fn advance_auto(&mut self) {
         if !self.auto {
             return;
         }
         if ends_launch(&self.state) && !matches!(self.state, State::Idle) {
-            self.launch = false;
+            self.launch = None;
         }
         if self.auto_pressed.as_ref() == Some(&self.state) {
             return;
         }
-        let Some(step) = step(&self.state, self.launch) else {
+        let Some(step) = step(&self.state, self.launching()) else {
             return;
         };
         self.auto_pressed = Some(self.state.clone());

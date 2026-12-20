@@ -186,10 +186,10 @@ pub(super) struct Updater {
     /// The channel of the last queued check, which produced any current offer.
     checked: UpdateChannel,
     latest_version: Option<String>,
-    /// `[updates] auto`, and whether the check made at launch is still
-    /// carrying on to a restart; see `auto`.
+    /// `[updates] auto`, and until when the check made at launch may still
+    /// carry on to a restart (`None` once it has ended); see `auto`.
     auto: bool,
-    launch: bool,
+    launch: Option<Instant>,
     /// The state automatic updating last pressed a button in, so it presses
     /// each once.
     auto_pressed: Option<State>,
@@ -212,7 +212,7 @@ impl Default for Updater {
             checked: UpdateChannel::default(),
             latest_version: None,
             auto: false,
-            launch: false,
+            launch: None,
             auto_pressed: None,
         }
     }
@@ -258,7 +258,7 @@ impl Updater {
             Ok(_) => {
                 updater.commands = Some(sender);
                 updater.state = State::Idle;
-                updater.launch = true;
+                updater.launch = Some(Instant::now() + auto::LAUNCH_RUN);
                 updater.check();
             }
             Err(error) => {
@@ -416,6 +416,8 @@ impl Updater {
     }
 
     pub(super) fn poll(&mut self) -> bool {
+        // Before anything reads it, so the notice and the next press agree.
+        self.expire_launch();
         // Scheduling shares the UI-side generation/cancellation path with manual checks.
         let scheduled = if self.commands.is_some() && Instant::now() >= self.next_check {
             let before = self.state.clone();
