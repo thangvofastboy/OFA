@@ -1,6 +1,7 @@
 //! A small HTTP/1.1 server for the phone: requests are answered one after
 //! another on a connection that stays open for a few of them, every size and
-//! time bounded, no pipelining, no chunked bodies, no new dependency. A reply
+//! time bounded, no pipelining (a connection that pipelines is closed after its
+//! first request), no chunked bodies, no new dependency. A reply
 //! may instead be a stream that keeps its connection while it writes (the live
 //! feed). Parsing is separate from the sockets so it can be tested on bytes.
 use super::{Error, Result, lockout, stream::Slot};
@@ -150,6 +151,8 @@ pub(crate) struct Head {
     request: Request,
     /// The body's declared length.
     length: usize,
+    /// Whether bytes followed the body, as a pipelining client sends.
+    pipelined: bool,
 }
 
 impl Head {
@@ -177,7 +180,7 @@ pub(crate) fn read_request(
     deadline: Instant,
 ) -> std::result::Result<Request, ReadError> {
     let head = read_head(reader, deadline)?;
-    read_body(reader, head, deadline)
+    read_body(reader, head, deadline).map(|(request, _)| request)
 }
 
 /// Reads one request's head from `reader`, giving up at `deadline`, and
@@ -256,10 +259,9 @@ pub(crate) fn read_head(
         return Err(ReadError::TooLarge);
     }
     let mut body = buffer[head_end + 4..].to_vec();
-    if body.len() > length {
-        // Pipelined bytes are not served: one request per connection.
-        body.truncate(length);
-    }
+    let pipelined = body.len() > length;
+    // Pipelined bytes are not served: the connection closes after this reply.
+    body.truncate(length);
     Ok(Head {
         request: Request {
             body,
@@ -269,17 +271,19 @@ pub(crate) fn read_head(
             peer: None,
         },
         length,
+        pipelined,
     })
 }
 
 /// Reads the rest of `head`'s body from `reader`, giving up at `deadline`, or
 /// later for an upload. Only a couple of large bodies are read at a time, so
 /// paired phones cannot tie up the connections by trickling megabytes in.
+/// Also says whether bytes followed the body.
 pub(crate) fn read_body(
     reader: &mut impl Read,
     head: Head,
     deadline: Instant,
-) -> std::result::Result<Request, ReadError> {
+) -> std::result::Result<(Request, bool), ReadError> {
     let _large = if head.large() {
         Some(LargeBody::take().ok_or(ReadError::Busy)?)
     } else {
@@ -293,6 +297,7 @@ pub(crate) fn read_body(
     let Head {
         mut request,
         length,
+        mut pipelined,
     } = head;
     let body = &mut request.body;
     let mut chunk = [0u8; 1024];
@@ -302,7 +307,11 @@ pub(crate) fn read_body(
         }
         match reader.read(&mut chunk) {
             Ok(0) => return Err(ReadError::Malformed),
-            Ok(count) => body.extend_from_slice(&chunk[..count.min(length - body.len())]),
+            Ok(count) => {
+                let wanted = length - body.len();
+                pipelined |= count > wanted;
+                body.extend_from_slice(&chunk[..count.min(wanted)]);
+            }
             Err(error)
                 if matches!(
                     error.kind(),
@@ -314,7 +323,7 @@ pub(crate) fn read_body(
             Err(_) => return Err(ReadError::Closed),
         }
     }
-    Ok(request)
+    Ok((request, pipelined))
 }
 
 fn request_line(line: &str) -> std::result::Result<(Method, String), ReadError> {
@@ -360,6 +369,7 @@ fn reason(status: u16) -> &'static str {
         501 => "Not Implemented",
         503 => "Service Unavailable",
         504 => "Gateway Timeout",
+        507 => "Insufficient Storage",
         _ => "Error",
     }
 }
@@ -603,13 +613,13 @@ enum Unread {
 }
 
 /// Reads the next request from `peer`: its head, then its body only once the
-/// handler admits the head.
+/// handler admits the head. Also says whether bytes followed its body.
 fn read_admitted(
     stream: &mut TcpStream,
     handler: &Handler,
     peer: Option<IpAddr>,
     deadline: Instant,
-) -> std::result::Result<Request, Unread> {
+) -> std::result::Result<(Request, bool), Unread> {
     let mut head = read_head(stream, deadline).map_err(Unread::Failed)?;
     // Before judging it: failures are counted against the peer that made them.
     head.request.peer = peer;
@@ -654,35 +664,38 @@ fn connection(mut stream: TcpStream, handler: &Handler, stop: &AtomicBool) {
     loop {
         let _ = stream.set_read_timeout(Some(READ_STEP));
         let wait = if served == 0 { REQUEST_TIME } else { IDLE_TIME };
-        let request = match read_admitted(&mut stream, handler, peer, Instant::now() + wait) {
-            Ok(request) => request,
-            // A kept-alive connection the client left idle is closed quietly.
-            Err(Unread::Failed(ReadError::TimedOut)) if served > 0 => break,
-            Err(Unread::Failed(error)) => {
-                if let Some(status) = error.status()
-                    && write_response(&mut stream, &plain(status)).is_ok()
-                    && matches!(error, ReadError::TooLarge | ReadError::Busy)
-                {
-                    // Its body is still coming: drained, so the client reads
-                    // the refusal rather than a reset.
-                    drain(&mut stream, MAX_DRAIN);
+        let (request, pipelined) =
+            match read_admitted(&mut stream, handler, peer, Instant::now() + wait) {
+                Ok(read) => read,
+                // A kept-alive connection the client left idle is closed quietly.
+                Err(Unread::Failed(ReadError::TimedOut)) if served > 0 => break,
+                Err(Unread::Failed(error)) => {
+                    if let Some(status) = error.status()
+                        && write_response(&mut stream, &plain(status)).is_ok()
+                        && matches!(error, ReadError::TooLarge | ReadError::Busy)
+                    {
+                        // Its body is still coming: drained, so the client reads
+                        // the refusal rather than a reset.
+                        drain(&mut stream, MAX_DRAIN);
+                    }
+                    break;
                 }
-                break;
-            }
-            // Its body is still on the wire, so the connection cannot go on.
-            Err(Unread::Refused { response, unread }) => {
-                if write_response(&mut stream, &response).is_ok() {
-                    drain(&mut stream, unread);
+                // Its body is still on the wire, so the connection cannot go on.
+                Err(Unread::Refused { response, unread }) => {
+                    if write_response(&mut stream, &response).is_ok() {
+                        drain(&mut stream, unread);
+                    }
+                    break;
                 }
-                break;
-            }
-        };
+            };
         // The read may have waited out the stop: answer nothing after it.
         if stop.load(Ordering::Acquire) {
             break;
         }
         served += 1;
-        let keep_alive = served < MAX_REQUESTS && !request.wants_close();
+        // Bytes after the body were dropped unread, so the client must not
+        // wait on this connection for an answer to them.
+        let keep_alive = served < MAX_REQUESTS && !request.wants_close() && !pipelined;
         match (handler.answer)(&request) {
             Reply::Response(response) => {
                 if write_response_with(&mut stream, &response, keep_alive).is_err() || !keep_alive {

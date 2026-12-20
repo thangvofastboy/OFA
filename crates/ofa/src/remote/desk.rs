@@ -101,11 +101,21 @@ pub(crate) fn command(name: &str) -> Option<Command> {
         .map(|(_, command)| *command)
 }
 
-/// Finds the enabled endpoint matching `host_id` (or the selected endpoint
-/// first, then any other enabled endpoint) whose snapshot satisfies `matches`.
+/// What a call without `host_id` does when its id is on more than one host.
+#[derive(Clone, Copy)]
+enum Repeated {
+    /// Acts on the selected endpoint when it holds the id: typing and focus.
+    PreferSelected,
+    /// Refuses: closing or duplicating on the wrong host cannot be undone.
+    Refuse,
+}
+
+/// Finds the enabled endpoint matching `host_id` (or, without one, the
+/// endpoint whose snapshot satisfies `matches`, as `repeated` settles a tie).
 fn endpoint_for(
     view: &crate::window::HerdrWindow,
     host_id: Option<&str>,
+    repeated: Repeated,
     matches: impl Fn(&ClientShellSnapshot) -> bool,
 ) -> Result<usize, Failure> {
     if let Some(host_id) = host_id {
@@ -131,19 +141,23 @@ fn endpoint_for(
         .get(view.selected_endpoint)
         .filter(|endpoint| endpoint.enabled)
         .and(view.live.snapshot.as_deref());
-    if selected.is_some_and(&matches) {
-        return Ok(view.selected_endpoint);
+    let selected_matches = selected
+        .is_some_and(&matches)
+        .then_some(view.selected_endpoint);
+    if let (Repeated::PreferSelected, Some(index)) = (repeated, selected_matches) {
+        return Ok(index);
     }
-    if let Some(index) = view
+    let others = view
         .endpoints
         .iter()
         .enumerate()
-        .position(|(index, endpoint)| {
-            index != view.selected_endpoint
+        .filter(|(index, endpoint)| {
+            *index != view.selected_endpoint
                 && endpoint.enabled
                 && endpoint.live.snapshot.as_deref().is_some_and(&matches)
         })
-    {
+        .map(|(index, _)| index);
+    if let Some(index) = single_match(selected_matches.into_iter().chain(others))? {
         return Ok(index);
     }
     if selected.is_none() {
@@ -151,6 +165,21 @@ fn endpoint_for(
     } else {
         Err(not_here())
     }
+}
+
+/// The one endpoint index in `matching`, if any. Tab and pane ids repeat
+/// across hosts, so an id held by more than one is refused rather than acting
+/// on whichever comes first: the phone must name the host.
+pub(super) fn single_match(
+    mut matching: impl Iterator<Item = usize>,
+) -> Result<Option<usize>, Failure> {
+    let first = matching.next();
+    if matching.next().is_some() {
+        return Err(Failure::Refused(
+            tr("That id is on more than one device; name the device.").to_owned(),
+        ));
+    }
+    Ok(first)
 }
 
 /// Switches the window to `target` on `host_id` (or whichever connected endpoint
@@ -161,7 +190,9 @@ pub(crate) fn navigate_on(
     host_id: Option<&str>,
 ) -> Result<Value, Failure> {
     with_window(cx, |view, _, cx| {
-        let index = endpoint_for(view, host_id, |snapshot| knows(snapshot, &target))?;
+        let index = endpoint_for(view, host_id, Repeated::PreferSelected, |snapshot| {
+            knows(snapshot, &target)
+        })?;
         let ok = if index == view.selected_endpoint {
             view.dispatch_navigation(target.as_deref(), cx)
         } else {
@@ -184,7 +215,7 @@ pub(crate) fn rename_tab_on(
     host_id: Option<&str>,
 ) -> Result<Value, Failure> {
     with_window(cx, |view, _, _| {
-        let index = endpoint_for(view, host_id, |snapshot| {
+        let index = endpoint_for(view, host_id, Repeated::PreferSelected, |snapshot| {
             snapshot.tabs.iter().any(|tab| tab.tab_id == tab_id)
         })?;
         if index == view.selected_endpoint && !view.input_ready() {
@@ -311,7 +342,7 @@ pub(crate) fn close_tab_on(
     host_id: Option<&str>,
 ) -> Result<Value, Failure> {
     with_window(cx, |view, _, cx| {
-        let index = endpoint_for(view, host_id, |snapshot| {
+        let index = endpoint_for(view, host_id, Repeated::Refuse, |snapshot| {
             snapshot.tabs.iter().any(|tab| tab.tab_id == tab_id)
         })?;
         let endpoint = &view.endpoints[index];
@@ -351,7 +382,7 @@ pub(crate) fn duplicate_tab_on(
     host_id: Option<&str>,
 ) -> Result<Value, Failure> {
     with_window(cx, |view, _, cx| {
-        let index = endpoint_for(view, host_id, |snapshot| {
+        let index = endpoint_for(view, host_id, Repeated::Refuse, |snapshot| {
             snapshot.tabs.iter().any(|tab| tab.tab_id == tab_id)
         })?;
         let endpoint = &view.endpoints[index];
@@ -397,7 +428,7 @@ pub(crate) fn close_pane_on(
     host_id: Option<&str>,
 ) -> Result<Value, Failure> {
     with_window(cx, |view, _, cx| {
-        let index = endpoint_for(view, host_id, |snapshot| {
+        let index = endpoint_for(view, host_id, Repeated::Refuse, |snapshot| {
             snapshot.panes.iter().any(|pane| pane.pane_id == pane_id)
         })?;
         let endpoint = &view.endpoints[index];
@@ -437,7 +468,7 @@ pub(crate) fn duplicate_pane_on(
     host_id: Option<&str>,
 ) -> Result<Value, Failure> {
     with_window(cx, |view, _, cx| {
-        let index = endpoint_for(view, host_id, |snapshot| {
+        let index = endpoint_for(view, host_id, Repeated::Refuse, |snapshot| {
             snapshot.panes.iter().any(|pane| pane.pane_id == pane_id)
         })?;
         let endpoint = &view.endpoints[index];
@@ -556,7 +587,7 @@ pub(crate) fn type_into_on(
     host_id: Option<&str>,
 ) -> Result<Value, Failure> {
     with_window(cx, |view, _, _| {
-        let index = endpoint_for(view, host_id, |snapshot| {
+        let index = endpoint_for(view, host_id, Repeated::PreferSelected, |snapshot| {
             snapshot.panes.iter().any(|pane| pane.pane_id == pane_id)
         })?;
         let endpoint = &view.endpoints[index];

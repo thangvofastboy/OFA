@@ -1,6 +1,7 @@
 use super::*;
 
 mod agent_view;
+mod ambiguous_host;
 mod antigravity_chat;
 mod api;
 mod assets;

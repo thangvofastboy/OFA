@@ -174,21 +174,21 @@ impl Server {
                             continue;
                         }
                     };
-                    if open.fetch_add(1, Ordering::AcqRel) >= CONNECTIONS {
-                        open.fetch_sub(1, Ordering::AcqRel);
+                    let Some(slot) = ConnectionSlot::take(&open, CONNECTIONS) else {
                         refuse(&stream);
                         continue;
-                    }
-                    let (queue, done) = (sender.clone(), open.clone());
+                    };
+                    let queue = sender.clone();
+                    // The slot moves into the thread and is freed when it
+                    // ends, panics, or is never spawned.
                     let spawned = thread::Builder::new()
                         .name("control-connection".into())
                         .spawn(move || {
+                            let _slot = slot;
                             serve(stream, &queue);
-                            done.fetch_sub(1, Ordering::AcqRel);
                         });
                     if let Err(error) = spawned {
                         tracing::debug!(%error, "Control connection thread failed");
-                        open.fetch_sub(1, Ordering::AcqRel);
                     }
                 }
             })?;
@@ -409,6 +409,26 @@ pub(crate) fn call(path: &Path, request: &Request) -> crate::Result<Response> {
     Ok(serde_json::from_slice(&line)?)
 }
 
+/// One connection's place among at most `max` counted by `open`, freed when
+/// dropped, so a panicking connection cannot leak it.
+struct ConnectionSlot(Arc<AtomicUsize>);
+
+impl ConnectionSlot {
+    fn take(open: &Arc<AtomicUsize>, max: usize) -> Option<Self> {
+        if open.fetch_add(1, Ordering::AcqRel) >= max {
+            open.fetch_sub(1, Ordering::AcqRel);
+            return None;
+        }
+        Some(Self(open.clone()))
+    }
+}
+
+impl Drop for ConnectionSlot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -419,6 +439,7 @@ mod tests {
 
     mod bind_lock;
     mod cancellation;
+    mod connection_slot;
     mod request_deadline;
 
     fn open(url: &str) -> Request {

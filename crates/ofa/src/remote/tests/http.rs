@@ -263,3 +263,61 @@ fn only_the_picture_route_takes_a_large_body() {
         big.len()
     );
 }
+
+#[test]
+fn insufficient_storage_has_its_reason() {
+    let response = Response {
+        body: Vec::new(),
+        headers: Vec::new(),
+        status: 507,
+    };
+    let mut written = Vec::new();
+    write_response(&mut written, &response).unwrap();
+    assert!(
+        String::from_utf8(written)
+            .unwrap()
+            .starts_with("HTTP/1.1 507 Insufficient Storage\r\n")
+    );
+}
+
+#[test]
+fn a_clipboard_body_over_the_cap_is_refused() {
+    let body = vec![b'x'; MAX_BODY + 1];
+    let mut request = format!(
+        "POST /api/clipboard HTTP/1.1\r\nHost: x\r\nContent-Length: {}\r\n\r\n",
+        body.len()
+    )
+    .into_bytes();
+    request.extend_from_slice(&body);
+    assert_eq!(read(&request), Err(ReadError::TooLarge));
+}
+
+#[test]
+fn a_pipelining_client_gets_its_first_answer_and_a_close() {
+    let listener = bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let address = listener.local_addr().unwrap();
+    let handler: Handler = Handler::new(|request| {
+        Reply::Response(Response {
+            body: request.path.clone().into_bytes(),
+            headers: Vec::new(),
+            status: 200,
+        })
+    });
+    let stop = Arc::new(AtomicBool::new(false));
+    let serving = stop.clone();
+    let thread = std::thread::spawn(move || serve(&listener, &handler, &serving));
+    let mut stream = TcpStream::connect(address).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    stream
+        .write_all(b"GET /one HTTP/1.1\r\nHost: x\r\n\r\nGET /two HTTP/1.1\r\nHost: x\r\n\r\n")
+        .unwrap();
+    // Ends well before the 30 s idle timeout: the server closes at once.
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).unwrap();
+    assert!(answer.contains("Connection: close"), "{answer}");
+    assert!(answer.ends_with("/one"), "{answer}");
+    stop.store(true, Ordering::Release);
+    thread.join().unwrap();
+}
