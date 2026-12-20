@@ -23,6 +23,30 @@ pub(crate) enum Health {
     Unknown,
 }
 
+impl SyncState {
+    /// The English label the table shows, a key for `tr`.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Synced => crate::i18n::trk("Synced"),
+            Self::OutOfSync => crate::i18n::trk("Out of sync"),
+            Self::Unknown => crate::i18n::trk("Unknown"),
+        }
+    }
+}
+
+impl Health {
+    /// The English label the table shows, a key for `tr`.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Healthy => crate::i18n::trk("Healthy"),
+            Self::Progressing => crate::i18n::trk("Progressing"),
+            Self::Degraded => crate::i18n::trk("Degraded"),
+            Self::Missing => crate::i18n::trk("Missing"),
+            Self::Unknown => crate::i18n::trk("Unknown"),
+        }
+    }
+}
+
 /// One application's row.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct App {

@@ -105,7 +105,7 @@ impl SettingsWindow {
                     || tr("Unavailable").to_owned(),
                     |path| path.display().to_string(),
                 ),
-                crate::cost::pricing_path().filter(|path| path.exists()),
+                self.pricing_file.clone(),
             ))
             .child(ui::section(theme, trk("Changed settings"), Some(ui::Source::Local)))
             .children(self.changed_rows(cx))

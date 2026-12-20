@@ -210,7 +210,12 @@ impl HerdrWindow {
         if !self.github_actions().contains(&action) {
             return;
         }
+        // Sign out deletes the saved credential, so the first press only arms
+        // it and any other action disarms it.
+        let target = (self.selected_endpoint, self.menu.github_account.clone());
+        let armed = self.menu.github_sign_out.take() == Some(target.clone());
         match action {
+            Action::SignOut if !armed => self.menu.github_sign_out = Some(target),
             Action::Copy => {
                 if let Some(code) = self.github_auth_mut().copy_code() {
                     cx.write_to_clipboard(ClipboardItem::new_string(code.to_owned()));
@@ -599,6 +604,13 @@ impl HerdrWindow {
             .justify_end()
             .gap(px(8.));
         let mut has_footer = false;
+        let armed = self
+            .menu
+            .github_sign_out
+            .as_ref()
+            .is_some_and(|(endpoint, account)| {
+                *endpoint == self.selected_endpoint && *account == self.menu.github_account
+            });
         for action in self
             .github_actions()
             .into_iter()
@@ -606,6 +618,8 @@ impl HerdrWindow {
         {
             has_footer = true;
             let label = match action {
+                Action::SignOut if armed && additional => tr("Confirm remove account (D)"),
+                Action::SignOut if armed => tr("Confirm sign out (D)"),
                 Action::Open => tr("Open GitHub (O)"),
                 Action::GitHubCli => tr("Use GitHub CLI authentication (G)"),
                 Action::Start if auth.failed => tr("Try again (S)"),

@@ -167,6 +167,10 @@ struct SettingsWindow {
     /// Whether a Linear key is set, read off the UI thread with the settings.
     linear_key: crate::linear_key::Status,
     grafana_token: crate::grafana::TokenStatus,
+    /// The model price override file, when the last load found it.
+    pricing_file: Option<std::path::PathBuf>,
+    /// The danger row whose removal waits for a second click, by row id.
+    pending_removal: Option<String>,
     /// The Remote control page: `ofa-remote.toml` and its fields.
     remote: pages::remote::RemotePage,
     /// Which usage provider values are saved or set, never the values.
@@ -304,6 +308,8 @@ impl SettingsWindow {
             discord: Default::default(),
             linear_key: crate::linear_key::Status::default(),
             grafana_token: crate::grafana::TokenStatus::default(),
+            pricing_file: None,
+            pending_removal: None,
             remote: Default::default(),
             text_fields: Default::default(),
             usage_keys: Default::default(),
@@ -656,6 +662,7 @@ impl SettingsWindow {
             self.finish_text_edits(false, cx);
         }
         self.dropdown = None;
+        self.pending_removal = None;
         self.dismiss_control_font_picker(window, cx);
         self.clear_search(cx);
         self.section = section;

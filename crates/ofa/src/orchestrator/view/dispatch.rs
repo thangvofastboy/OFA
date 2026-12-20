@@ -554,13 +554,19 @@ impl OrchestratorView {
                 .p_4()
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 // A short window or large text scrolls the card rather than
-                // pushing its fields and buttons out of reach.
+                // pushing its fields and buttons out of reach. The full width
+                // gives a card's `w_full().max_w(..)` a definite width, so a
+                // narrow tab shrinks the card instead of cutting off its
+                // buttons; a row keeps a tall card from shrinking in height.
                 .child(
                     div()
                         .id("orchestrator-overlay-card")
                         .debug_selector(|| "orchestrator-overlay-card".into())
                         .max_h_full()
-                        .max_w_full()
+                        .w_full()
+                        .flex()
+                        .justify_center()
+                        .items_start()
                         .overflow_y_scroll()
                         .child(card),
                 )
@@ -573,7 +579,8 @@ impl OrchestratorView {
         let (title, body, verb) = confirm.text();
         let confirm = confirm.clone();
         card(look)
-            .w(px(420.))
+            .w_full()
+            .max_w(px(420.))
             .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
             .child(
                 div()
@@ -743,7 +750,9 @@ impl OrchestratorView {
                 .into_any_element()
         };
         card(look)
-            .w(px(600.))
+            .debug_selector(|| "orchestrator-dialog-card".into())
+            .w_full()
+            .max_w(px(600.))
             .child(
                 div()
                     .flex()

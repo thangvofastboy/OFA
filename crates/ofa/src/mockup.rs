@@ -141,6 +141,8 @@ pub(crate) fn run(options: MockupOptions) -> std::process::ExitCode {
         eprintln!("mockup: using default settings: {error}");
         Config::default()
     });
+    // The picker's own labels follow the configured language, as the app's do.
+    crate::i18n::init(config.language);
     let yours = config
         .theme(false)
         .map_err(|error| eprintln!("mockup: using a built-in theme: {error}"))

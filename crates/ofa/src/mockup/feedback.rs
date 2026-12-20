@@ -95,7 +95,24 @@ pub(super) enum Sent {
 }
 
 impl Sent {
-    /// The window's status line.
+    /// The status line the window shows, in the window's language.
+    pub(super) fn shown(&self) -> String {
+        use crate::i18n::{tr, trf};
+        match self {
+            Self::Agent => tr("Sent to the agent").into(),
+            Self::Kept => tr("Notes kept for `browser feedback`; not queued to an agent").into(),
+            Self::Unconfirmed { source } => trf(
+                "Delivery unconfirmed ({}); check `browser feedback` before sending again",
+                &[source],
+            ),
+            Self::File { path, unreached } => {
+                trf("Saved to {} ({})", &[&path.display(), unreached])
+            }
+            Self::Printed { unreached } => trf("Printed to the terminal ({})", &[unreached]),
+        }
+    }
+
+    /// The status in English, for the `mockup: sent:` line the skill reads.
     pub(super) fn status(&self) -> String {
         match self {
             Self::Agent => "Sent to the agent".into(),

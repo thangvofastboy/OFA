@@ -50,6 +50,19 @@ impl Kind {
         }
     }
 
+    /// The kind's English label for the window, a key for `tr`; `as_str`
+    /// stays the CLI and file word.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Command => crate::i18n::trk("Command"),
+            Self::Decision => crate::i18n::trk("Decision"),
+            Self::Fact => crate::i18n::trk("Fact"),
+            Self::Gotcha => crate::i18n::trk("Gotcha"),
+            Self::Handoff => crate::i18n::trk("Handoff"),
+            Self::Preference => crate::i18n::trk("Preference"),
+        }
+    }
+
     /// The kind `text` names, as `ofa lessons add --kind` takes it.
     pub(crate) fn parse(text: &str) -> Option<Self> {
         Self::ALL.iter().copied().find(|kind| kind.as_str() == text)

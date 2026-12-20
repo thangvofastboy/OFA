@@ -469,3 +469,5 @@ Checking out files	Đang checkout tệp
 {} s	{} giây
 New worktree: {}	Worktree mới: {}
 The connection was lost before Herdr answered. Retry to ask again.	Mất kết nối trước khi Herdr trả lời. Hãy thử lại để yêu cầu lần nữa.
+Confirm remove account (D)	Xác nhận gỡ tài khoản (D)
+Confirm sign out (D)	Xác nhận đăng xuất (D)

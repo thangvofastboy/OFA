@@ -47,15 +47,13 @@ impl SettingsWindow {
                     .debug_selector(|| "settings-theme-count".into())
                     .text_size(rems(11. / 16.))
                     .text_color(rgb(theme.subtext()))
-                    .child(format!(
-                        "{} of {} themes{}",
-                        browser.filtered.len(),
-                        count,
+                    .child(trf(
                         if browser.discovering {
-                            " / discovering installed themes..."
+                            "{} of {} themes / discovering installed themes..."
                         } else {
-                            ""
-                        }
+                            "{} of {} themes"
+                        },
+                        &[&browser.filtered.len(), &count],
                     )),
             )
             .child(

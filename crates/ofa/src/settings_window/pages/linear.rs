@@ -63,16 +63,12 @@ impl SettingsWindow {
                     .description(tr(
                         "Removes the key from the keyring. LINEAR_API_KEY is not changed.",
                     ))
-                    .control(
-                        ui::danger_button(theme, "linear-key-clear-button", tr("Remove"), can_clear).when(
-                            can_clear,
-                            |button| {
-                                button.on_click(cx.listener(|this, _, _, cx| {
-                                    this.save_native(|| Ok(linear_key::clear()?), cx);
-                                }))
-                            },
-                        ),
-                    ),
+                    .control(self.remove_controls(
+                        "linear-key-clear-button".into(),
+                        can_clear,
+                        || Ok(linear_key::clear()?),
+                        cx,
+                    )),
             )
             .child(ui::section(theme, tr("Issue list"), None))
             .child(self.text_row(
@@ -176,14 +172,12 @@ impl SettingsWindow {
                 .description(tr(
                     "Removes the token from the keyring. GRAFANA_TOKEN is not changed.",
                 ))
-                .control(
-                    ui::danger_button(theme, "grafana-token-clear-button", tr("Remove"), can_clear)
-                        .when(can_clear, |button| {
-                            button.on_click(cx.listener(|this, _, _, cx| {
-                                this.save_native(|| Ok(crate::grafana::clear()?), cx);
-                            }))
-                        }),
-                ),
+                .control(self.remove_controls(
+                    "grafana-token-clear-button".into(),
+                    can_clear,
+                    || Ok(crate::grafana::clear()?),
+                    cx,
+                )),
             )
     }
 }

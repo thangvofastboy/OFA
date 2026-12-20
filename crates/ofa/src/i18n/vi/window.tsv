@@ -476,3 +476,20 @@ Smart Rules	Quy tắc thông minh
 {} item(s) selected	Đã chọn {} mục
 Don't ask again (install OFA Polkit policy)	Không hỏi lại lần sau (cài chính sách Polkit của OFA)
 Using saved OFA Polkit authorization — no password prompt needed.	Đang dùng quyền Polkit đã lưu — không cần nhập mật khẩu.
+Sent to the agent	Đã gửi cho agent
+Notes kept for `browser feedback`; not queued to an agent	Đã giữ ghi chú cho `browser feedback`; chưa xếp hàng gửi agent
+Delivery unconfirmed ({}); check `browser feedback` before sending again	Chưa xác nhận đã gửi ({}); xem `browser feedback` trước khi gửi lại
+Saved to {} ({})	Đã lưu vào {} ({})
+Printed to the terminal ({})	Đã in ra terminal ({})
+Narrow	Hẹp
+Design	Thiết kế
+Wide	Rộng
+Note on {}...	Ghi chú cho {}...
+Overall note, e.g. B's header with C's list...	Ghi chú chung, ví dụ: header của B với danh sách của C...
+Pick variants, add notes, then send them to the agent	Chọn phương án, thêm ghi chú rồi gửi cho agent
+Sending...	Đang gửi...
+Not sent: {}	Chưa gửi: {}
+Width	Độ rộng
+This mockup has no variants.	Mockup này không có phương án nào.
+Pick	Chọn
+Picked	Đã chọn

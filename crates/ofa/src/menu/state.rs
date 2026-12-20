@@ -149,6 +149,9 @@ pub(crate) struct MenuState {
     pub(super) github_adding: Option<String>,
     /// The pasted-token field, while the GitHub page shows it.
     pub(super) github_token: Option<Entity<crate::search_input::SearchInput>>,
+    /// The endpoint and account a first Sign out press armed; a second
+    /// press on the same page signs out.
+    pub(super) github_sign_out: Option<(usize, Option<String>)>,
     /// Saved devices whose removal is running, by endpoint ID. Kept after
     /// success until the catalog drops the device, so its header pulses
     /// until it disappears; the confirmation closes as soon as it starts.
@@ -376,6 +379,7 @@ impl MenuState {
             github_account: None,
             github_adding: None,
             github_token: None,
+            github_sign_out: None,
             removing_devices: Default::default(),
             github_selected: None,
             github_scroll: ScrollHandle::new(),
@@ -423,6 +427,7 @@ impl MenuState {
         self.github_account = None;
         self.github_adding = None;
         self.github_token = None;
+        self.github_sign_out = None;
         self.page = None;
         if let Some(palette) = self.palette.take() {
             self.palette_resume = Some(palette.resume());

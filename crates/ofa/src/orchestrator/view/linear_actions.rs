@@ -407,7 +407,8 @@ impl OrchestratorView {
                 .child(error.to_string()),
         };
         card(look)
-            .w(px(460.))
+            .w_full()
+            .max_w(px(460.))
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
@@ -719,7 +720,8 @@ impl OrchestratorView {
         let comment = matches!(create.kind, FormKind::Comment { .. });
         let edit = matches!(create.kind, FormKind::Edit { .. });
         card(look)
-            .w(px(420.))
+            .w_full()
+            .max_w(px(420.))
             .child(div().font_weight(FontWeight::SEMIBOLD).child(heading))
             .children(self.draft_area(create, cx))
             .when(!comment, |card| card.child(field(&create.title)))

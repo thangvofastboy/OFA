@@ -4,6 +4,7 @@ use super::{Body, Look, Mockup, feedback};
 use crate::{
     config::{Config, Theme, corners},
     fonts::StyledFont,
+    i18n::{tr, trf, trk},
     search_input::SearchInput,
 };
 use gpui::{prelude::*, *};
@@ -32,11 +33,12 @@ pub(super) enum Width {
 impl Width {
     const ALL: [Self; 3] = [Self::Narrow, Self::Design, Self::Wide];
 
+    /// The English name, which the notes for the agent use; show it with `tr`.
     fn label(self) -> &'static str {
         match self {
-            Self::Narrow => "Narrow",
-            Self::Design => "Design",
-            Self::Wide => "Wide",
+            Self::Narrow => trk("Narrow"),
+            Self::Design => trk("Design"),
+            Self::Wide => trk("Wide"),
         }
     }
 
@@ -155,14 +157,17 @@ impl MockupWindow {
             .enumerate()
             .map(|(index, variant)| Card {
                 picked: false,
-                note: input(format!("Note on {}...", letter(index)), cx),
+                note: input(trf("Note on {}...", &[&letter(index)]), cx),
                 view: match variant.body {
                     Body::View(build) => Some(build(window, cx)),
                     Body::Element(_) => None,
                 },
             })
             .collect();
-        let overall = input("Overall note, e.g. B's header with C's list...".into(), cx);
+        let overall = input(
+            tr("Overall note, e.g. B's header with C's list...").into(),
+            cx,
+        );
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         Self {
@@ -174,7 +179,7 @@ impl MockupWindow {
             solo: None,
             cards,
             overall,
-            status: "Pick variants, add notes, then send them to the agent".into(),
+            status: tr("Pick variants, add notes, then send them to the agent").into(),
             feedback,
             send_notes,
             sending: false,
@@ -244,7 +249,7 @@ impl MockupWindow {
         // The terminal copy is for an agent that reads the process output.
         println!("{text}");
         self.sending = true;
-        self.status = "Sending...".into();
+        self.status = tr("Sending...").into();
         cx.notify();
         let path = self.feedback.clone();
         let send_notes = self.send_notes;
@@ -259,11 +264,11 @@ impl MockupWindow {
                     // The skill reads this line to know where the notes went.
                     Ok(sent) => {
                         println!("mockup: sent: {}", sent.status());
-                        sent.status().into()
+                        sent.shown().into()
                     }
                     Err(error) => {
                         eprintln!("mockup: {error}");
-                        format!("Not sent: {error}").into()
+                        trf("Not sent: {}", &[&error]).into()
                     }
                 };
                 cx.notify();
@@ -325,26 +330,30 @@ impl MockupWindow {
                     .text_size(px(self.look.config.ui.size + 3.))
                     .child(self.mockup.title),
             )
-            .child(label("Theme"))
+            .child(label(tr("Theme")))
             .children(self.themes.iter().enumerate().map(|(index, (name, _))| {
                 button(("theme", index), name.clone(), index == self.theme, theme)
                     .debug_selector(move || format!("mockup-theme-{index}"))
                     .on_click(cx.listener(move |this, _, _, cx| this.set_theme(index, cx)))
             }))
             .child(div().flex_none().w_3())
-            .child(label("Width"))
+            .child(label(tr("Width")))
             .children(Width::ALL.into_iter().enumerate().map(|(index, width)| {
-                button(("width", index), width.label(), width == self.width, theme).on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        this.width = width;
-                        cx.notify();
-                    }),
+                button(
+                    ("width", index),
+                    tr(width.label()),
+                    width == self.width,
+                    theme,
                 )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.width = width;
+                    cx.notify();
+                }))
             }))
             .child(div().flex_none().w_3())
-            .child(label("Show"))
+            .child(label(tr("Show")))
             .child(
-                button("show-all", "All", self.solo.is_none(), theme)
+                button("show-all", tr("All"), self.solo.is_none(), theme)
                     .debug_selector(|| "mockup-show-all".into())
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.solo = None;
@@ -416,7 +425,11 @@ impl MockupWindow {
                     .child(
                         button(
                             ("pick", index),
-                            if card.picked { "Picked" } else { "Pick" },
+                            if card.picked {
+                                tr("Picked")
+                            } else {
+                                tr("Pick")
+                            },
                             card.picked,
                             theme,
                         )
@@ -498,7 +511,7 @@ impl Render for MockupWindow {
                         el.child(
                             div()
                                 .text_color(rgb(theme.muted))
-                                .child("This mockup has no variants."),
+                                .child(tr("This mockup has no variants.")),
                         )
                     })
                     .children(cards),
@@ -519,9 +532,9 @@ impl Render for MockupWindow {
                         button(
                             "send",
                             if self.sending {
-                                "Sending..."
+                                tr("Sending...")
                             } else {
-                                "Send to agent"
+                                tr("Send to agent")
                             },
                             true,
                             &theme,

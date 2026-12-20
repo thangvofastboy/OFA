@@ -206,7 +206,7 @@ impl OrchestratorView {
                         .items_center()
                         .gap_1()
                         .child(look.dot(look.hue(sync), 7.))
-                        .child(look.muted(format!("{:?}", app.sync))),
+                        .child(look.muted(crate::i18n::tr(app.sync.label()))),
                 )
                 .child(
                     div()
@@ -216,7 +216,7 @@ impl OrchestratorView {
                         .items_center()
                         .gap_1()
                         .child(look.dot(look.hue(health), 7.))
-                        .child(look.muted(format!("{:?}", app.health))),
+                        .child(look.muted(crate::i18n::tr(app.health.label()))),
                 )
                 .child(button(
                     Action::Details,

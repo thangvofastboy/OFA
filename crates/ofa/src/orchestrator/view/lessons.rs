@@ -250,7 +250,7 @@ impl OrchestratorView {
             .p_2()
             .rounded(px(corners::control()))
             .bg(rgb(theme.surface))
-            .child(look.badge(lesson.kind.as_str(), hue(lesson.kind)))
+            .child(look.badge(tr(lesson.kind.label()), hue(lesson.kind)))
             .child(body)
             .child(look.muted(format!("{}%", lesson.confidence)))
             .child(pin)

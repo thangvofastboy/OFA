@@ -16,6 +16,9 @@ pub(super) struct Loaded {
     pub(super) discord: crate::discord::Report,
     pub(super) linear_key: crate::linear_key::Status,
     pub(super) grafana_token: crate::grafana::TokenStatus,
+    /// The model price override file, when it exists, stat'ed here so the
+    /// Configuration page does not touch the disk while rendering.
+    pub(super) pricing_file: Option<std::path::PathBuf>,
     pub(super) remote: std::result::Result<crate::remote::Settings, crate::remote::Error>,
     pub(super) usage_keys: crate::usage::saved::Status,
     /// What the GUI overrides file changes from the defaults.
@@ -236,6 +239,7 @@ impl SettingsWindow {
                 discord: crate::discord::report(),
                 linear_key: crate::linear_key::status(),
                 grafana_token: crate::grafana::status(),
+                pricing_file: crate::cost::pricing_path().filter(|path| path.exists()),
                 usage_keys: crate::usage::saved::status(),
                 // A file not made yet changes nothing.
                 changed: Config::local_path()
@@ -284,6 +288,7 @@ impl SettingsWindow {
                 self.discord = loaded.discord;
                 self.linear_key = loaded.linear_key;
                 self.grafana_token = loaded.grafana_token;
+                self.pricing_file = loaded.pricing_file;
                 self.remote.saved = loaded.remote;
                 self.usage_keys = loaded.usage_keys;
                 self.sync_remote_fields(cx);

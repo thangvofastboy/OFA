@@ -94,6 +94,9 @@ fn a_host_uses_its_own_account_and_falls_back_to_the_main_one(cx: &mut TestAppCo
             assert_eq!(login(view.pr_profile()), Some("work-user"));
 
             // Signing out on the host's page leaves the main account alone.
+            // The first press only arms the sign out.
+            view.github_action(Action::SignOut, window, cx);
+            assert!(view.menu.github_hosts[HOST].connected());
             view.github_action(Action::SignOut, window, cx);
             assert!(!view.menu.github_hosts[HOST].connected());
             assert!(view.menu.github.connected());
@@ -224,6 +227,9 @@ fn actions_follow_state_and_focus_cannot_become_signout(cx: &mut TestAppContext)
     cx.simulate_keystrokes("enter");
     cx.update(|_, cx| assert!(view.read(cx).menu.github.connected()));
     assert!(cx.opened_url().is_none());
+    // The first D only arms the sign out; the second signs out.
+    cx.simulate_keystrokes("d");
+    cx.update(|_, cx| assert!(view.read(cx).menu.github.connected()));
     cx.simulate_keystrokes("d");
     cx.update(|_, cx| {
         assert!(!view.read(cx).menu.github.connected());

@@ -600,3 +600,10 @@ Alerts are not available for this token	Token này không xem được cảnh b�
 Showing {} of {} alerts	Đang hiện {} trên {} cảnh báo
 Fix with agent	Sửa bằng agent
 Moderate	Trung bình
+Synced	Đã sync
+Out of sync	Lệch sync
+Healthy	Ổn định
+Progressing	Đang tiến hành
+Degraded	Suy giảm
+Missing	Thiếu
+That id is on more than one device; name the device.	ID này có trên nhiều thiết bị; hãy ghi tên thiết bị.
