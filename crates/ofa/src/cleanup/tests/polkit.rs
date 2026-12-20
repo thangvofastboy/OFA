@@ -3,8 +3,8 @@ use crate::cleanup::{
     CacheSize,
     polkit::{
         ACTION_ID, HELPER_PATH, HELPER_VERSION, POLICY_PATH, RULES_PATH, batch_args,
-        helper_installed, helper_script, inline_batch_script, is_installed, policy_xml, rules_js,
-        valid_username,
+        helper_installed, helper_script, inline_batch_script, install_and_run_script, is_installed,
+        policy_xml, remembered_command_lines, rules_js, stale_helper_installed, valid_username,
     },
     remove::prompts_for,
     system::{Entry, Package, Snap},
@@ -41,6 +41,7 @@ fn rules_js_and_policy_xml_bind_exact_action_helper_and_user() {
     assert!(js.contains(ACTION_ID));
     assert!(js.contains("subject.user == \"thang\""));
     assert!(js.contains("polkit.Result.YES"));
+    assert!(js.contains("action.lookup(\"command_line\")"));
     assert!(rules_js("bad\"; user").is_none());
 }
 
@@ -124,7 +125,69 @@ fn prompts_for_drops_to_zero_when_polkit_is_active() {
     };
     let items = report.items();
     assert_eq!(prompts_for(&items, false), 1);
+    // Packages and snaps still ask for a password with the rule installed.
+    assert_eq!(prompts_for(&items, true), 1);
+}
+
+#[test]
+fn prompts_for_is_zero_with_polkit_for_apt_clean_and_journal_alone() {
+    let report = Report {
+        caches: Default::default(),
+        docker: Docker::Unavailable(Unavailable::NotInstalled),
+        home: Default::default(),
+        system: system::System {
+            found: vec![Entry::AptCache(CacheSize::Exact(10)), Entry::Journal(30)],
+            ..Default::default()
+        },
+        worktrees: Default::default(),
+    };
+    let items = report.items();
+    assert_eq!(prompts_for(&items, false), 1);
     assert_eq!(prompts_for(&items, true), 0);
+}
+
+#[test]
+fn remembered_rule_never_covers_package_or_snap_removal() {
+    let lines = remembered_command_lines();
+    let expected = [
+        format!("{HELPER_PATH} --apt-clean"),
+        format!("{HELPER_PATH} --journal-vacuum"),
+        format!("{HELPER_PATH} --apt-clean --journal-vacuum"),
+    ];
+    assert_eq!(lines.len(), expected.len());
+    for line in &expected {
+        assert!(lines.contains(line), "{line}");
+    }
+    let js = rules_js("thang").unwrap();
+    for line in &lines {
+        assert!(js.contains(&format!("\"{line}\"")), "{line}");
+    }
+    for forbidden in ["--dpkg-start", "--dpkg-end", "--snap-remove"] {
+        assert!(!js.contains(forbidden), "{forbidden}");
+    }
+    // The YES is only reachable through the exact command-line match.
+    let yes = js.find("polkit.Result.YES").unwrap();
+    let check = js.find("action.lookup(\"command_line\")").unwrap();
+    assert!(check < yes);
+}
+
+#[test]
+fn an_older_ofa_helper_is_stale_and_the_install_drops_an_unwanted_rule() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    assert!(!stale_helper_installed(root));
+    let helper = root.join(HELPER_PATH.trim_start_matches('/'));
+    fs::create_dir_all(helper.parent().unwrap()).unwrap();
+    fs::write(&helper, "#!/bin/sh\n# OFA-CLEANUP-HELPER-V2\nexit 0\n").unwrap();
+    assert!(!helper_installed(root));
+    assert!(stale_helper_installed(root));
+    fs::write(&helper, helper_script()).unwrap();
+    assert!(!stale_helper_installed(root));
+    fs::write(&helper, "#!/bin/sh\necho someone else's helper\n").unwrap();
+    assert!(!stale_helper_installed(root));
+
+    let script = install_and_run_script();
+    assert!(script.contains(&format!("/bin/rm -f -- {RULES_PATH}")));
 }
 
 #[cfg(unix)]

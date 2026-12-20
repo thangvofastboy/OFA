@@ -13,10 +13,17 @@ struct Phone {
 
 impl Phone {
     fn new() -> Self {
+        Self::with(Settings {
+            allow_terminal: true,
+            ..Settings::default()
+        })
+    }
+
+    fn with(settings: Settings) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let store = Arc::new(Store::open(Some(dir.path().to_owned())));
         let stub = Arc::new(Stub::default());
-        let api = Api::new(Settings::default(), store.clone(), stub.clone());
+        let api = Api::new(settings, store.clone(), stub.clone());
         let now = Instant::now();
         let code = store.begin_pairing(now).unwrap();
         let pair_body = json!({ "code": code.digits, "name": "Phone" }).to_string();
@@ -144,4 +151,22 @@ fn devloop_terminal_scrollback_checks_method_and_clamps_lines() {
             .iter()
             .any(|c| c.contains("TerminalScrollback") && c.contains("lines: 400"))
     );
+}
+
+#[test]
+fn terminal_routes_stay_closed_while_the_terminal_is_off() {
+    let phone = Phone::with(Settings::default());
+    let feedback = json!({ "notes": [{ "path": "src/lib.rs", "line": 1, "comment": "rm -rf ~" }] })
+        .to_string();
+    for (path, body) in [
+        ("/api/review/feedback", feedback.as_str()),
+        ("/api/terminal/scrollback", "{}"),
+    ] {
+        let (status, body) = phone.post(path, body);
+        assert_eq!(
+            (status, &body["error"]),
+            (403, &json!("terminal_disabled")),
+            "{path}"
+        );
+    }
 }

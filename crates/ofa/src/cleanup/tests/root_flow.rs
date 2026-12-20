@@ -711,3 +711,27 @@ fn installed_helper_runs_batch_via_helper_binary_with_one_call() {
         ]
     );
 }
+
+#[test]
+fn an_older_helper_is_reinstalled_with_the_narrower_rule() {
+    let machine = Machine::new();
+    let helper = machine
+        .root
+        .join(crate::cleanup::polkit::HELPER_PATH.trim_start_matches('/'));
+    fs::create_dir_all(helper.parent().unwrap()).unwrap();
+    fs::write(&helper, "#!/bin/sh\n# OFA-CLEANUP-HELPER-V2\n").unwrap();
+
+    machine.run(items(everything()));
+    // "Don't ask again" is off, yet the old rule must not survive: the
+    // batch goes through the install script, not the old helper.
+    let log = machine.lines("pkexec.log");
+    assert_eq!(log.len(), 1);
+    assert!(log[0].starts_with("ofa-cleanup-batch "), "{log:?}");
+    assert!(log[0].contains("ofa-polkit-"), "{log:?}");
+    assert!(
+        log[0].ends_with(
+            "--apt-clean --dpkg-start libold1 --dpkg-end --snap-remove core20 1974 --journal-vacuum"
+        ),
+        "{log:?}"
+    );
+}

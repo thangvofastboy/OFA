@@ -74,8 +74,12 @@ struct Inner {
 }
 
 pub(crate) struct Store {
-    path: Option<PathBuf>,
     inner: Mutex<Inner>,
+    path: Option<PathBuf>,
+    /// Held across copy and write, so a pair and an unpair on two threads
+    /// cannot write their copies in the wrong order and bring a revoked
+    /// phone back.
+    saving: Mutex<()>,
 }
 
 /// Counts only: a token's hash, and above all a pairing code, stay out of logs.
@@ -130,11 +134,12 @@ impl Store {
             .map(|saved| saved.devices)
             .unwrap_or_default();
         Self {
-            path,
             inner: Mutex::new(Inner {
                 devices: devices.into_iter().take(MAX_DEVICES).collect(),
                 ..Inner::default()
             }),
+            path,
+            saving: Mutex::new(()),
         }
     }
 
@@ -147,6 +152,7 @@ impl Store {
         let Some(path) = &self.path else {
             return Err(Error::NoStateDirectory);
         };
+        let _saving = self.saving.lock().unwrap_or_else(PoisonError::into_inner);
         let saved = Saved {
             devices: self.lock().devices.clone(),
         };

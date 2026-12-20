@@ -352,9 +352,12 @@ fn commands<T: Borrow<Item>>(items: impl IntoIterator<Item = T>) -> (Vec<(Part, 
 }
 
 /// How many password prompts removing `items` asks: at most one combined
-/// prompt, or zero when there are no system items or Polkit is active.
+/// prompt, or zero when there are no system items, or Polkit is active and
+/// they are only the apt clean and journal vacuum its rule lets through.
 pub(crate) fn prompts_for(items: &[Item], polkit_installed: bool) -> usize {
-    if polkit_installed || commands(items).0.is_empty() {
+    let parts = commands(items).0;
+    let remembered = |(part, _): &(Part, _)| matches!(part, Part::AptCache | Part::Journal);
+    if parts.is_empty() || (polkit_installed && parts.iter().all(remembered)) {
         0
     } else {
         1
@@ -704,12 +707,17 @@ fn run_batch(
     };
     let mut _stage: Option<polkit::PolkitStage> = None;
     let helper_ready = polkit::helper_installed(privileged.root);
+    // An older helper's rule may let any helper call through without a
+    // password; replace it with the current, narrower one.
+    let upgrade = polkit::stale_helper_installed(privileged.root);
     let (program, args, display_line): (&'static str, Vec<String>, String) = if helper_ready {
         let mut args = vec![polkit::HELPER_PATH.to_owned()];
         args.extend(flags);
         let display = command_line("pkexec", args.iter().map(String::as_str));
         ("cleanup", args, display)
-    } else if remember_polkit && let Ok(stage) = polkit::stage_files() {
+    } else if (remember_polkit || upgrade)
+        && let Ok(stage) = polkit::stage_files()
+    {
         let mut args = vec![
             "/bin/sh".to_owned(),
             "-c".to_owned(),

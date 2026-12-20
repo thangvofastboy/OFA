@@ -302,13 +302,8 @@ pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Respon
             else {
                 return Some(error(400, "bad_request", "Send {\"text\"}"));
             };
-            if text.len() > MAX_CLIPBOARD_BYTES {
-                return Some(error(
-                    400,
-                    "bad_request",
-                    "Clipboard text exceeds 64 KiB limit",
-                ));
-            }
+            // The text is bounded by the body cap, `http::MAX_BODY` (8 KiB):
+            // a larger request is refused with 413 before it reaches here.
             Call::ClipboardSet(text)
         }
         ("/api/cost", true) => Call::Cost { refresh: false },
@@ -447,7 +442,7 @@ pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Respon
         ("/api/security", true) => Call::SecurityAlerts,
         ("/api/gates", true) => Call::Gates,
         ("/api/review/feedback", false) => {
-            if let Err(denied) = api.secret_gate(request, now) {
+            if let Err(denied) = api.terminal_gate(request, now) {
                 return Some(denied);
             }
             let Some(notes) = parse_body(request).as_ref().and_then(parse_feedback_notes) else {
@@ -460,7 +455,7 @@ pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Respon
             Call::ReviewFeedback { notes }
         }
         ("/api/terminal/scrollback", false) => {
-            if let Err(denied) = api.secret_gate(request, now) {
+            if let Err(denied) = api.terminal_gate(request, now) {
                 return Some(denied);
             }
             let body = parse_body(request);

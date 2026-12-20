@@ -312,7 +312,7 @@ fn only_what_is_still_autoremovable_and_not_manual_goes() {
 }
 
 #[test]
-fn one_prompt_for_all_system_items_when_polkit_inactive_and_zero_when_active() {
+fn one_prompt_for_all_system_items_and_packages_still_prompt_with_polkit() {
     use crate::cleanup::remove::prompts_for;
     let mut report = Report {
         caches: Default::default(),
@@ -338,7 +338,8 @@ fn one_prompt_for_all_system_items_when_polkit_inactive_and_zero_when_active() {
         system::Entry::Journal(1),
     ];
     assert_eq!(prompts_for(&report.items(), false), 1);
-    assert_eq!(prompts_for(&report.items(), true), 0);
+    // The remembered Polkit rule does not cover package or snap removal.
+    assert_eq!(prompts_for(&report.items(), true), 1);
 }
 
 #[test]

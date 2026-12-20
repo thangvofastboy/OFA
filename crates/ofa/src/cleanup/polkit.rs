@@ -14,7 +14,9 @@ pub(crate) const HELPER_PATH: &str = "/usr/local/libexec/ofa-cleanup-helper";
 pub(crate) const POLICY_PATH: &str =
     "/usr/share/polkit-1/actions/io.github.thangvofastboy.ofa.cleanup.policy";
 pub(crate) const RULES_PATH: &str = "/etc/polkit-1/rules.d/50-ofa-cleanup.rules";
-pub(crate) const HELPER_VERSION: &str = "# OFA-CLEANUP-HELPER-V2";
+pub(crate) const HELPER_VERSION: &str = "# OFA-CLEANUP-HELPER-V3";
+/// What every OFA helper starts with, whatever its version.
+const HELPER_MARKER: &str = "# OFA-CLEANUP-HELPER-V";
 
 const REVOKE_SCRIPT: &str = r#"export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
 /bin/rm -f -- /etc/polkit-1/rules.d/50-ofa-cleanup.rules /usr/share/polkit-1/actions/io.github.thangvofastboy.ofa.cleanup.policy /usr/local/libexec/ofa-cleanup-helper"#;
@@ -29,11 +31,13 @@ shift 3
 /usr/bin/install -D -o root -g root -m 0644 "$policy_src" /usr/share/polkit-1/actions/io.github.thangvofastboy.ofa.cleanup.policy
 if [ -n "$rules_src" ]; then
     /usr/bin/install -D -o root -g root -m 0644 "$rules_src" /etc/polkit-1/rules.d/50-ofa-cleanup.rules
+else
+    /bin/rm -f -- /etc/polkit-1/rules.d/50-ofa-cleanup.rules
 fi
 exec /usr/local/libexec/ofa-cleanup-helper "$@""#;
 
 const HELPER_SCRIPT: &str = r#"#!/bin/sh
-# OFA-CLEANUP-HELPER-V2
+# OFA-CLEANUP-HELPER-V3
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export LC_ALL=C
 cd / || exit 1
@@ -169,14 +173,37 @@ pub(crate) fn policy_xml() -> String {
     )
 }
 
+/// The exact helper command lines the remembered rule lets run without a
+/// password: the low-risk apt clean and journal vacuum, never package or
+/// snap removal, which keep `auth_admin_keep`.
+pub(crate) fn remembered_command_lines() -> Vec<String> {
+    [(true, false), (false, true), (true, true)]
+        .into_iter()
+        .filter_map(|(apt, journal)| batch_args(apt, &[], &[], journal))
+        .map(|flags| format!("{HELPER_PATH} {}", flags.join(" ")))
+        .collect()
+}
+
+/// `command_line` is pkexec's argv joined by spaces without quoting, which
+/// polkit(8) warns is no security check on its own. An exact match is safe
+/// here: the action binds the program to `HELPER_PATH`, and the helper
+/// rejects any argument that is not one whole flag, so no other argv that
+/// joins to an allowed line does anything but exit 2.
 pub(crate) fn rules_js(username: &str) -> Option<String> {
     valid_username(username).then(|| {
+        let allowed = remembered_command_lines()
+            .iter()
+            .map(|line| format!("\"{line}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
         format!(
             r#"polkit.addRule(function(action, subject) {{
+    var allowed = [{allowed}];
     if (action.id == "{ACTION_ID}" &&
         subject.user == "{username}" &&
         subject.local &&
-        subject.active) {{
+        subject.active &&
+        allowed.indexOf(action.lookup("command_line")) >= 0) {{
         return polkit.Result.YES;
     }}
 }});
@@ -225,16 +252,27 @@ fn under(root: &Path, abs: &str) -> std::path::PathBuf {
     root.join(abs.trim_start_matches('/'))
 }
 
-pub(crate) fn helper_installed(root: &Path) -> bool {
-    let Ok(mut file) = fs::File::open(under(root, HELPER_PATH)) else {
-        return false;
-    };
+/// The version line of the helper installed under `root`, if it is OFA's.
+fn installed_helper_version(root: &Path) -> Option<String> {
+    let mut file = fs::File::open(under(root, HELPER_PATH)).ok()?;
     let mut prefix = vec![0u8; HELPER_VERSION.len() + 64];
-    let Ok(read) = file.read(&mut prefix) else {
-        return false;
-    };
-    let text = String::from_utf8_lossy(&prefix[..read]);
-    text.lines().any(|line| line.trim() == HELPER_VERSION)
+    let read = file.read(&mut prefix).ok()?;
+    String::from_utf8_lossy(&prefix[..read])
+        .lines()
+        .map(str::trim)
+        .find(|line| line.starts_with(HELPER_MARKER))
+        .map(str::to_owned)
+}
+
+pub(crate) fn helper_installed(root: &Path) -> bool {
+    installed_helper_version(root).is_some_and(|line| line == HELPER_VERSION)
+}
+
+/// An older OFA helper is installed, whose remembered rule may still let
+/// every helper call through without a password; the next cleanup must
+/// reinstall it with the current, narrower rule.
+pub(crate) fn stale_helper_installed(root: &Path) -> bool {
+    installed_helper_version(root).is_some_and(|line| line != HELPER_VERSION)
 }
 
 pub(crate) fn is_installed(root: &Path) -> bool {
