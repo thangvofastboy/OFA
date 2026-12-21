@@ -33,6 +33,8 @@ pub enum Error {
     Review(#[from] super::review::Error),
     #[error("The ledger database failed")]
     Sqlite(#[from] rusqlite::Error),
+    #[error(transparent)]
+    Tasks(#[from] super::tasks::Error),
     #[error("The ledger records an unknown {column} {value:?}")]
     Unknown { column: &'static str, value: String },
     #[error("Could not start the ledger worker")]

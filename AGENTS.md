@@ -105,6 +105,10 @@ agents in Herdr panes can use what only this client shows or keeps
   user-level groups when the computer's `phone_cleanup` setting is
   `confirm_on_phone`. Root groups, Docker volumes and containers still confirm
   on the computer.
+- Exception (user decision 2026-12-21): sub-agents started by
+  `ofa task spawn` inside the limits the user confirmed in the
+  `ofa task start` dialog (or the phone's new-task form) start without a
+  further dialog; beyond a limit the request waits for the user's approval.
 - Add the command to `docs/cli.md`. When an agent should reach for it
   unprompted, also add it to the skill's command table and, if it is a new
   kind of task, to the skill's `description`, which is all an agent sees

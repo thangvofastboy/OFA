@@ -1,0 +1,123 @@
+//! A new worktree with an agent working in it: the Herdr steps of a
+//! dispatch, with no run record, so the orchestrator and other callers
+//! keep their own records through the hook.
+
+use super::{Error, Result, herdr, place, remember_profile, start, valid_model};
+use crate::company::Effort;
+use crate::teleport::{AgentKind, Envelope, Host, WorktreeCreated};
+use herdr_client::{ConnectTarget, shell_quote};
+use std::{path::Path, sync::atomic::AtomicBool};
+
+/// How long `herdr agent start` may wait for the agent to be ready.
+const AGENT_START_TIMEOUT_MS: &str = "90000";
+
+/// What [`launch`] creates and starts.
+pub(crate) struct Launch<'a> {
+    pub(crate) host: &'a Host,
+    /// The target `host` reaches, which tells whether the agent is local.
+    pub(crate) target: &'a ConnectTarget,
+    /// The repository's parent workspace, which gets the new worktree.
+    pub(crate) workspace_id: &'a str,
+    pub(crate) branch: &'a str,
+    /// The commit the branch starts from.
+    pub(crate) base: &'a str,
+    pub(crate) kind: AgentKind,
+    /// Passed as `--model` when it is a plain model name.
+    pub(crate) model: Option<&'a str>,
+    /// Passed as `--effort`, to Claude only.
+    pub(crate) effort: Option<Effort>,
+    pub(crate) prompt: &'a str,
+    /// Exported as `CLAUDE_CONFIG_DIR` in the pane before the agent starts.
+    pub(crate) config_dir: Option<&'a Path>,
+    /// The Herdr agent name, from `agent_name()`.
+    pub(crate) agent_name: &'a str,
+}
+
+/// Creates the worktree, calls `created` with it before anything runs in it,
+/// starts the agent in its root pane, and types the prompt there. Removing
+/// the worktree after a later failure is the caller's: `created` has seen it.
+pub(crate) fn launch(
+    launch: &Launch<'_>,
+    created: impl FnOnce(&WorktreeCreated) -> Result<()>,
+    cancelled: &AtomicBool,
+) -> Result<WorktreeCreated> {
+    let host = launch.host;
+    let output = herdr(
+        host,
+        &[
+            "worktree",
+            "create",
+            "--workspace",
+            launch.workspace_id,
+            "--branch",
+            launch.branch,
+            "--base",
+            launch.base,
+            "--no-focus",
+        ],
+        "Creating the worktree",
+        cancelled,
+    )?;
+    let worktree = serde_json::from_slice::<Envelope<WorktreeCreated>>(&output)
+        .map_err(|source| Error::OutputJson {
+            operation: "Creating the worktree",
+            source,
+        })?
+        .result;
+    created(&worktree)?;
+    let pane = worktree.root_pane.pane_id.as_str();
+    let terminal = worktree.root_pane.terminal_id.as_deref();
+    let mut start = vec![
+        "agent",
+        "start",
+        launch.agent_name,
+        "--kind",
+        launch.kind.name(),
+        "--pane",
+        pane,
+        "--timeout",
+        AGENT_START_TIMEOUT_MS,
+    ];
+    // The profile's session is the agent's `CLAUDE_CONFIG_DIR`, exported in
+    // the pane's shell before the agent starts there.
+    if let Some(dir) = launch.config_dir {
+        let line = format!(
+            "export CLAUDE_CONFIG_DIR={}",
+            shell_quote(&dir.to_string_lossy())
+        );
+        herdr(
+            host,
+            &["pane", "run", pane, &line],
+            "Selecting the Claude profile",
+            cancelled,
+        )?;
+    }
+    let mut agent_flags: Vec<&str> = Vec::new();
+    if let Some(model) = launch.model.filter(|model| valid_model(model)) {
+        agent_flags.extend(["--model", model]);
+    }
+    if let Some(effort) = launch.effort.filter(|_| launch.kind == AgentKind::Claude) {
+        agent_flags.extend(["--effort", effort.key()]);
+    }
+    if !agent_flags.is_empty() {
+        start.push("--");
+        start.extend(agent_flags);
+    }
+    let started = start::agent(host, &start, pane, terminal, cancelled);
+    remember_profile(
+        started,
+        place(launch.target).0.is_none(),
+        launch.target.socket_path().ok(),
+        pane,
+        terminal,
+        launch.config_dir,
+    )?;
+    // The pane is the target: a name could match an agent started elsewhere.
+    herdr(
+        host,
+        &["agent", "prompt", pane, launch.prompt],
+        "Sending the prompt",
+        cancelled,
+    )?;
+    Ok(worktree)
+}

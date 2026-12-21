@@ -15,6 +15,7 @@ mod parent;
 mod remove;
 mod startup;
 mod tuning;
+mod worktree_agent;
 
 /// The user's grant for `action` in the implicit company.
 fn grant_for(action: &Action) -> Grant {

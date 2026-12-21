@@ -12,6 +12,7 @@ mod migrate;
 mod review;
 mod routine_fires;
 mod store;
+mod tasks;
 
 fn repo() -> Uuid {
     Uuid::new_v5(&Uuid::NAMESPACE_URL, b"/work/app/.git")

@@ -128,6 +128,53 @@ ALTER TABLE cost_samples ADD COLUMN samples INTEGER NOT NULL DEFAULT 1;
 CREATE INDEX cost_samples_keyed_at_idx ON cost_samples(at) WHERE dedupe_key IS NOT NULL;
 CREATE INDEX scan_cursor_updated_idx ON scan_cursor(updated_at);
 "#,
+    // 6 → 7: the agent dispatch hub's task trees and each root's limits.
+    // AUTOINCREMENT so a pruned task's id, which timelines key, never recurs.
+    // A pane is found by host, Herdr session and pane id, as a run's is.
+    r#"
+CREATE TABLE tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    root_id INTEGER NOT NULL,
+    parent_id INTEGER,
+    repo TEXT NOT NULL,
+    title TEXT NOT NULL,
+    prompt TEXT NOT NULL,
+    role TEXT,
+    kind TEXT NOT NULL,
+    model TEXT,
+    effort TEXT,
+    state TEXT NOT NULL,
+    after_id INTEGER,
+    host TEXT,
+    session TEXT,
+    workspace TEXT,
+    pane TEXT,
+    agent_name TEXT,
+    worktree TEXT,
+    branch TEXT,
+    report TEXT,
+    report_status TEXT,
+    reason TEXT,
+    notice_delivered INTEGER NOT NULL DEFAULT 0,
+    depth INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    started_at INTEGER,
+    updated_at INTEGER NOT NULL
+);
+CREATE INDEX tasks_root_idx ON tasks(root_id);
+CREATE INDEX tasks_parent_idx ON tasks(parent_id);
+CREATE INDEX tasks_state_idx ON tasks(state);
+CREATE INDEX tasks_pane_idx ON tasks(pane, host, session);
+
+CREATE TABLE task_limits (
+    root_id INTEGER PRIMARY KEY NOT NULL,
+    max_running INTEGER NOT NULL DEFAULT 3,
+    max_total INTEGER NOT NULL DEFAULT 12,
+    max_depth INTEGER NOT NULL DEFAULT 2,
+    allowed_kinds TEXT NOT NULL DEFAULT '[]',
+    budget_micro_usd INTEGER
+);
+"#,
 ];
 
 /// The newest schema this build reads and writes.

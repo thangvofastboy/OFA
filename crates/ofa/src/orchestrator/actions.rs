@@ -15,7 +15,7 @@ use crate::ledger::{NewEntry, RepoLedger, RunMeta, TimelineKind, excerpt};
 use crate::policy::{Grant, Intent};
 use crate::teleport::{
     self, AgentKind, Envelope, FreshOrigin, Host, HostRepositories, HostSnapshot, SnapshotResult,
-    WorkspaceCreated, WorktreeCreated,
+    WorkspaceCreated,
 };
 use chrono::Utc;
 use herdr_client::{ConnectTarget, shell_quote};
@@ -23,9 +23,7 @@ use std::{path::PathBuf, sync::atomic::AtomicBool};
 
 mod start;
 mod tune;
-
-/// How long `herdr agent start` may wait for the agent to be ready.
-const AGENT_START_TIMEOUT_MS: &str = "90000";
+pub(crate) mod worktree_agent;
 
 /// Where actions run: the repository's host and the shared database.
 #[derive(Clone)]
@@ -809,6 +807,9 @@ pub(super) fn remember_profile<T>(
     started
 }
 
+/// Creates `request`'s worktree and starts its agent, keeping `run` and its
+/// session in `store` up to date; `created_workspace` names the worktree as
+/// soon as it exists, for removal should the run fail.
 fn launch(
     destination: &Destination,
     request: &DispatchRequest,
@@ -819,109 +820,52 @@ fn launch(
     cancelled: &AtomicBool,
 ) -> Result<()> {
     let host = &destination.host;
-    let output = herdr(
+    let mut herdr_session = None;
+    let wanted = worktree_agent::Launch {
         host,
-        &[
-            "worktree",
-            "create",
-            "--workspace",
-            &destination.workspace_id,
-            "--branch",
-            &request.branch,
-            "--base",
-            &destination.commit,
-            "--no-focus",
-        ],
-        "Creating the worktree",
-        cancelled,
-    )?;
-    let created = serde_json::from_slice::<Envelope<WorktreeCreated>>(&output)
-        .map_err(|source| Error::OutputJson {
-            operation: "Creating the worktree",
-            source,
-        })?
-        .result;
-    *created_workspace = Some((host.clone(), created.workspace.workspace_id.clone()));
-    let (ssh, session) = place(&destination.target);
-    run.workspace = Some(Workspace {
-        backend: Backend::Herdr,
-        id: created.workspace.workspace_id.clone(),
-        host: ssh.clone(),
-        path: Some(created.worktree.path.clone().into()),
-        branch: request.branch.clone(),
-    });
-    run.state = RunState::Starting;
-    run.updated_at = Utc::now();
-    let herdr_session = HerdrSession {
-        run_id: run.id.clone(),
-        host: ssh,
-        session,
-        workspace_id: created.workspace.workspace_id,
-        pane_id: created.root_pane.pane_id,
-        agent_name: name.to_owned(),
-        updated_at: run.updated_at,
+        target: &destination.target,
+        workspace_id: &destination.workspace_id,
+        branch: &request.branch,
+        base: &destination.commit,
+        kind: request.kind,
+        model: request.model.as_deref(),
+        effort: request.effort,
+        prompt: &request.prompt,
+        config_dir: request.config_dir.as_deref(),
+        agent_name: name,
     };
-    store.update_run(run, Some(&herdr_session))?;
-    let mut start = vec![
-        "agent",
-        "start",
-        name,
-        "--kind",
-        request.kind.name(),
-        "--pane",
-        &herdr_session.pane_id,
-        "--timeout",
-        AGENT_START_TIMEOUT_MS,
-    ];
-    // The profile's session is the agent's `CLAUDE_CONFIG_DIR`, exported in
-    // the pane's shell before the agent starts there.
-    if let Some(dir) = &request.config_dir {
-        let line = format!(
-            "export CLAUDE_CONFIG_DIR={}",
-            shell_quote(&dir.to_string_lossy())
-        );
-        herdr(
-            host,
-            &["pane", "run", &herdr_session.pane_id, &line],
-            "Selecting the Claude profile",
-            cancelled,
-        )?;
-    }
-    let mut agent_flags: Vec<&str> = Vec::new();
-    if let Some(model) = request.model.as_deref().filter(|model| valid_model(model)) {
-        agent_flags.extend(["--model", model]);
-    }
-    if let Some(effort) = request.effort.filter(|_| request.kind == AgentKind::Claude) {
-        agent_flags.extend(["--effort", effort.key()]);
-    }
-    if !agent_flags.is_empty() {
-        start.push("--");
-        start.extend(agent_flags);
-    }
-    let started = start::agent(
-        host,
-        &start,
-        &herdr_session.pane_id,
-        created.root_pane.terminal_id.as_deref(),
-        cancelled,
-    );
-    remember_profile(
-        started,
-        herdr_session.host.is_none(),
-        destination.target.socket_path().ok(),
-        &herdr_session.pane_id,
-        created.root_pane.terminal_id.as_deref(),
-        request.config_dir.as_deref(),
-    )?;
-    // The pane is the target: a name could match an agent started elsewhere.
-    herdr(
-        host,
-        &["agent", "prompt", &herdr_session.pane_id, &request.prompt],
-        "Sending the prompt",
+    worktree_agent::launch(
+        &wanted,
+        |created| {
+            *created_workspace = Some((host.clone(), created.workspace.workspace_id.clone()));
+            let (ssh, session) = place(&destination.target);
+            run.workspace = Some(Workspace {
+                backend: Backend::Herdr,
+                id: created.workspace.workspace_id.clone(),
+                host: ssh.clone(),
+                path: Some(created.worktree.path.clone().into()),
+                branch: request.branch.clone(),
+            });
+            run.state = RunState::Starting;
+            run.updated_at = Utc::now();
+            let started = HerdrSession {
+                run_id: run.id.clone(),
+                host: ssh,
+                session,
+                workspace_id: created.workspace.workspace_id.clone(),
+                pane_id: created.root_pane.pane_id.clone(),
+                agent_name: name.to_owned(),
+                updated_at: run.updated_at,
+            };
+            store.update_run(run, Some(&started))?;
+            herdr_session = Some(started);
+            Ok(())
+        },
         cancelled,
     )?;
     run.state = RunState::Running;
     run.updated_at = Utc::now();
-    store.update_run(run, Some(&herdr_session))?;
+    // The hook ran once the launch succeeded, so the session is known.
+    store.update_run(run, herdr_session.as_ref())?;
     Ok(())
 }
