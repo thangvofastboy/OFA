@@ -208,7 +208,11 @@ pub(super) type Click = (u16, u32, String, String, bool);
 #[derive(Default)]
 pub(super) struct Echo {
     pub(super) clicked: Mutex<Vec<Click>>,
-    typed: Mutex<Vec<Input>>,
+    /// Each pane message that typed, as the daemon would receive it.
+    pub(super) messages: Mutex<Vec<Vec<Input>>>,
+    /// Refuses the input that would be this many typed, as a full queue would.
+    pub(super) refuse_at: Mutex<Option<usize>>,
+    pub(super) typed: Mutex<Vec<Input>>,
 }
 
 impl Backend for Echo {
@@ -252,7 +256,24 @@ impl Backend for Echo {
     }
 
     fn type_in(&self, input: Input, _pane: Option<String>) -> Result<Value, Failure> {
-        self.typed.lock().unwrap().push(input);
+        let mut typed = self.typed.lock().unwrap();
+        if *self.refuse_at.lock().unwrap() == Some(typed.len()) {
+            return Err(Failure::Refused("queue full".to_owned()));
+        }
+        typed.push(input);
+        Ok(json!({ "queued": true }))
+    }
+
+    fn type_all_on(
+        &self,
+        inputs: Vec<Input>,
+        pane: Option<String>,
+        _host: Option<&str>,
+    ) -> Result<Value, Failure> {
+        for input in inputs.iter().cloned() {
+            self.type_in(input, pane.clone())?;
+        }
+        self.messages.lock().unwrap().push(inputs);
         Ok(json!({ "queued": true }))
     }
     fn focus(&self, _: OwnedNavigationTarget) -> Result<Value, Failure> {
@@ -302,9 +323,9 @@ impl Backend for Echo {
 }
 
 pub(super) struct Fixture {
-    api: Api,
+    pub(super) api: Api,
     pub(super) echo: Arc<Echo>,
-    now: Instant,
+    pub(super) now: Instant,
     store: Arc<Store>,
     _dir: tempfile::TempDir,
 }

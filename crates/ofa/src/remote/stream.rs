@@ -16,8 +16,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Between terminal samples for a moment after the phone scrolls, so the
-/// history it swipes through moves smoothly rather than at the idle tick.
+/// Between terminal samples for a moment after the phone scrolls, types or
+/// taps, so history moves smoothly and an echo shows without the idle tick.
 const SCROLL_TICK: Duration = Duration::from_millis(16);
 const SCROLL_FOR: Duration = Duration::from_millis(2000);
 
@@ -188,7 +188,7 @@ pub(super) fn run_with(
         thread::sleep(loop_wait(
             &terminal,
             timing,
-            api.last_scroll(),
+            api.last_input(),
             Instant::now(),
         ));
     }

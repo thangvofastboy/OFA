@@ -224,10 +224,11 @@ pub(crate) fn crop(frame: &FrameData, rect: SurfaceRect) -> FrameData {
     }
 }
 
-/// Sends `input` to the focused pane. Reports it queued, not received: the
-/// daemon's answer comes later and this call does not wait for it.
-pub(crate) fn type_in(cx: &App, input: Input) -> Result<Value, Failure> {
-    send_to_focused(cx, |_| [terminal::event(input)])
+/// Sends `inputs` to the focused pane, in order, as one message. Reports them
+/// queued, not received: the daemon's answer comes later and this call does
+/// not wait for it.
+pub(crate) fn type_in(cx: &App, inputs: impl IntoIterator<Item = Input>) -> Result<Value, Failure> {
+    send_to_focused(cx, |_| inputs.into_iter().map(terminal::event))
 }
 
 /// Scrolls the focused pane by `lines`, up into its history when positive. A

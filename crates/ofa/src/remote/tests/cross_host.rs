@@ -17,12 +17,12 @@ use std::{
 
 const HOST: &str = "127.0.0.1:7878";
 
-type RecordedInput = (Input, Option<String>, Option<String>);
+pub(super) type RecordedInput = (Input, Option<String>, Option<String>);
 
 #[derive(Default)]
-struct CrossHostCalls {
+pub(super) struct CrossHostCalls {
     focuses: Mutex<Vec<(OwnedNavigationTarget, Option<String>)>>,
-    inputs: Mutex<Vec<RecordedInput>>,
+    pub(super) inputs: Mutex<Vec<RecordedInput>>,
     renames: Mutex<Vec<(String, String, Option<String>)>>,
     favorites: Mutex<Vec<(String, bool, Option<String>)>>,
 }
@@ -45,19 +45,19 @@ impl Backend for CrossHostCalls {
     }
 
     fn type_in(&self, input: Input, pane: Option<String>) -> Result<Value, Failure> {
-        self.type_in_on(input, pane, None)
+        self.type_all_on(vec![input], pane, None)
     }
 
-    fn type_in_on(
+    fn type_all_on(
         &self,
-        input: Input,
+        inputs: Vec<Input>,
         pane: Option<String>,
         host: Option<&str>,
     ) -> Result<Value, Failure> {
-        self.inputs
-            .lock()
-            .unwrap()
-            .push((input, pane, host.map(str::to_owned)));
+        let mut typed = self.inputs.lock().unwrap();
+        for input in inputs {
+            typed.push((input, pane.clone(), host.map(str::to_owned)));
+        }
         Ok(json!({ "queued": true }))
     }
 
@@ -133,15 +133,15 @@ impl Backend for CrossHostCalls {
     }
 }
 
-struct Phone {
+pub(super) struct Phone {
     api: Api,
-    calls: Arc<CrossHostCalls>,
+    pub(super) calls: Arc<CrossHostCalls>,
     now: Instant,
     token: String,
     _dir: tempfile::TempDir,
 }
 
-fn phone() -> Phone {
+pub(super) fn phone() -> Phone {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(Store::open(Some(dir.path().to_owned())));
     let calls = Arc::new(CrossHostCalls::default());
@@ -192,7 +192,7 @@ fn post(path: &str, token: Option<&str>, body: &Value) -> Request {
 }
 
 impl Phone {
-    fn send(&self, path: &str, body: &Value) -> (u16, Value) {
+    pub(super) fn send(&self, path: &str, body: &Value) -> (u16, Value) {
         let response = self.api.handle(
             &post(path, Some(&self.token), body),
             self.now,

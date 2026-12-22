@@ -102,7 +102,7 @@ impl Origin {
 /// when the agent is asking a question, kept for `browser feedback`.
 const HOLD: Duration = Duration::from_secs(120);
 /// Lets the agent's input take the paste before Enter submits it.
-const SUBMIT_DELAY: Duration = Duration::from_millis(150);
+pub(crate) const SUBMIT_DELAY: Duration = Duration::from_millis(150);
 
 /// Where `deliver_notes` put a batch.
 #[must_use]

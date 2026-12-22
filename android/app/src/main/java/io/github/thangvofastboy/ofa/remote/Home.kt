@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -101,7 +102,6 @@ import kotlinx.coroutines.launch
 
 enum class SignOut { Expired, Forgotten }
 
-private const val RECONNECT_MS = 1_000L
 private const val RETRY_MS = 3_000L
 private const val POLL_MS = 4_000L
 private const val LIVE_BUFFER = 32
@@ -271,7 +271,7 @@ fun HomeScreen(
             throw failure
         } catch (failure: Exception) {
             when {
-                failure is ApiError && failure.status == 401 -> onSignedOut(SignOut.Expired)
+                signsOut(failure) -> onSignedOut(SignOut.Expired)
                 // A route this OFA does not have yet: it needs the newer build.
                 failure is ApiError && failure.status == 404 -> say(needsUpdate)
                 else -> say(messages.describe(failure))
@@ -292,8 +292,11 @@ fun HomeScreen(
             // One dropped connection (the phone waking, Tailscale re-routing) is
             // retried quietly; only a second failure in a row is shown.
             var failures = 0
+            // When the computer last said it is not answering, until a good event; a blip shows nothing.
+            var silentSince: Long? = null
             while (true) {
-                var wait = RECONNECT_MS
+                var wait: Long
+                val opened = SystemClock.elapsedRealtime()
                 try {
                     // Buffered, never conflated: the computer sends the agents and the
                     // queue only when they change, so a dropped one would stay stale.
@@ -301,7 +304,17 @@ fun HomeScreen(
                     // terminal frame costs nothing: rendering keys on the newest.
                     api.live(wantTerminal, shown.paneOnly, secret.value, health = wantHealth).buffer(LIVE_BUFFER).collect { event ->
                         failures = 0
-                        if (event !is Live.Unavailable) offline = null
+                        if (event !is Live.Unavailable) {
+                            silentSince = null
+                            offline = null
+                        } else if (silentSince == null) {
+                            silentSince = SystemClock.elapsedRealtime()
+                            launch {
+                                delay(UNAVAILABLE_GRACE_MS)
+                                // A more specific message, such as a failed reconnect's, is kept.
+                                if (offline == null && bannerDue(silentSince, SystemClock.elapsedRealtime())) offline = notAnswering
+                            }
+                        }
                         when (event) {
                             is Live.Summary -> {
                                 overview = event.overview
@@ -420,26 +433,32 @@ fun HomeScreen(
                                 // A wrong key is forgotten so the form asks again.
                                 if (event.error.code == "terminal_secret") secret.value = null
                             }
-                            Live.Unavailable -> offline = notAnswering
+                            Live.Unavailable -> Unit
                         }
                     }
+                    // A feed that ends on purpose (OFA ends them after a few minutes) reconnects at once.
+                    wait = cleanEndDelayMs(SystemClock.elapsedRealtime() - opened)
                 } catch (failure: CancellationException) {
                     throw failure
-                } catch (failure: ApiError) {
-                    if (failure.status == 401) return@repeatOnLifecycle onSignedOut(SignOut.Expired)
-                    // OFA answers 404 for a route it does not have: an older build, so poll instead.
-                    if (failure.status == 404) {
-                        legacy = true
-                        return@repeatOnLifecycle
-                    }
-                    offline = messages.describe(failure)
-                    wait = RETRY_MS
                 } catch (failure: Exception) {
-                    failures += 1
-                    if (failures >= 3) offline = messages.describe(failure)
-                    wait = sseReconnectDelayMs(failures)
+                    when (feedFailure(failure)) {
+                        FeedFailure.SignedOut -> return@repeatOnLifecycle onSignedOut(SignOut.Expired)
+                        // OFA answers 404 for a route it does not have: an older build, so poll instead.
+                        FeedFailure.Legacy -> {
+                            legacy = true
+                            return@repeatOnLifecycle
+                        }
+                        FeedFailure.Shown -> {
+                            offline = messages.describe(failure)
+                            wait = RETRY_MS
+                        }
+                        FeedFailure.Transient -> {
+                            failures += 1
+                            if (failures >= 3) offline = messages.describe(failure)
+                            wait = sseReconnectDelayMs(failures)
+                        }
+                    }
                 }
-                // A feed that ends on purpose (OFA ends them after a few minutes) reconnects at once.
                 delay(wait)
             }
         }
@@ -555,7 +574,7 @@ fun HomeScreen(
                 val runtime = detectAgentRuntime(target.label, target.title)
                 if (runtime != null) {
                     delay(NEW_TAB_SETTLE_MS)
-                    inputs.withLock { typing(runtime.command, enter = true).forEach { api.type(it, secret.value) } }
+                    inputs.withLock { api.type(typing(runtime.command, enter = true), secret.value) }
                 }
                 say(agentDuplicatedText)
             }
@@ -609,7 +628,7 @@ fun HomeScreen(
                     api.command(Desk.Tab, secret.value)
                     // ponytail: waits for the new tab's shell instead of watching for it; poll the snapshot if 1.5 s is short.
                     delay(NEW_TAB_SETTLE_MS)
-                    inputs.withLock { typing("claude", enter = true).forEach { api.type(it, secret.value) } }
+                    inputs.withLock { api.type(typing("claude", enter = true), secret.value) }
                     showTerminal()
                 }
             }
@@ -617,7 +636,7 @@ fun HomeScreen(
         prompt = { agent, text ->
             scope.launch {
                 guarded {
-                    inputs.withLock { typing(text, enter = true).forEach { api.typeInto(agent.paneId, it, secret.value, agent.hostId) } }
+                    inputs.withLock { api.typeInto(agent.paneId, typing(text, enter = true), secret.value, agent.hostId) }
                     say(sentTo.format(agent.label))
                 }
             }
@@ -692,7 +711,7 @@ fun HomeScreen(
             val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
             if (spoken.isNotEmpty()) {
                 scope.launch {
-                    guarded { inputs.withLock { typing(spoken, enter = true).forEach { api.type(it, secret.value) } } }
+                    guarded { inputs.withLock { api.type(typing(spoken, enter = true), secret.value) } }
                 }
             }
         }
@@ -937,7 +956,7 @@ fun HomeScreen(
                     onSendPrompt = { text ->
                         scope.launch {
                             guarded {
-                                inputs.withLock { typing(text, enter = true).forEach { api.type(it, secret.value) } }
+                                inputs.withLock { api.type(typing(text, enter = true), secret.value) }
                             }
                         }
                     },
@@ -1046,7 +1065,7 @@ fun HomeScreen(
             keys = keys,
             // Under the terminal's lock: two quick taps (Up, then Enter) would
             // otherwise race on separate connections and may land swapped.
-            send = { quick -> scope.launch { guarded { inputs.withLock { quick.inputs().forEach { api.type(it, secret.value) } } } } },
+            send = { quick -> scope.launch { guarded { inputs.withLock { api.type(quick.inputs(), secret.value) } } } },
             change = {
                 keys = it
                 keyStore.save(it)

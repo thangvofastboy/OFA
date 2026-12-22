@@ -8,7 +8,6 @@ use super::{
     terminal::{self, Input},
 };
 use crate::{
-    connection::ConnectionBridge,
     controls::Command,
     i18n::tr,
     navigation::{NavigationTarget, OwnedNavigationTarget},
@@ -578,12 +577,12 @@ pub(crate) fn run(cx: &mut App, command: Command) -> Result<Value, Failure> {
     })
 }
 
-/// Types `input` into the pane `pane_id` on `host_id` (or whichever enabled
-/// endpoint holds it), leaving focus alone.
+/// Types `inputs`, in order and as one message, into the pane `pane_id` on
+/// `host_id` (or whichever enabled endpoint holds it), leaving focus alone.
 pub(crate) fn type_into_on(
     cx: &mut App,
     pane_id: &str,
-    input: Input,
+    inputs: Vec<Input>,
     host_id: Option<&str>,
 ) -> Result<Value, Failure> {
     with_window(cx, |view, _, _| {
@@ -602,13 +601,13 @@ pub(crate) fn type_into_on(
             .handle
             .as_ref()
             .ok_or_else(not_connected)?;
-        ConnectionBridge::send_input(
-            handle,
-            &snapshot.boot_id,
-            &InputTarget::Pane(pane_id.to_owned()),
-            terminal::event(input),
-        )
-        .map_err(|error| Failure::Refused(error.to_string()))?;
+        handle
+            .send_input(
+                &snapshot.boot_id,
+                pane_id,
+                inputs.into_iter().map(terminal::event),
+            )
+            .map_err(|error| Failure::Refused(error.to_string()))?;
         Ok(json!({ "queued": true }))
     })
 }

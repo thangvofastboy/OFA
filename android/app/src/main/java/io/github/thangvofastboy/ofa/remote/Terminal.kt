@@ -281,7 +281,7 @@ fun TerminalTab(
                 } catch (failure: Exception) {
                     failed()
                     when {
-                        failure is ApiError && failure.status == 401 -> onExpired()
+                        signsOut(failure) -> onExpired()
                         failure is ApiError && failure.status == 404 -> onSay(needsUpdate)
                         else -> onSay(messages.describe(failure))
                     }
@@ -289,7 +289,7 @@ fun TerminalTab(
             }
         }
 
-    fun send(list: List<Input>, failed: () -> Unit = {}) = call(failed) { list.forEach { api.type(it, secret.value) } }
+    fun send(list: List<Input>, failed: () -> Unit = {}) = call(failed) { api.type(list, secret.value) }
 
     val context = LocalContext.current
     val sending = stringResource(R.string.image_sending)
@@ -582,7 +582,7 @@ fun TerminalTab(
                 }
             }
             OutboxBar(outbox, online, retry) {
-                call { outbox.flush({ latestAgents }) { pane, input -> api.typeInto(pane, input, secret.value) } }
+                call { outbox.flush({ latestAgents }) { pane, inputs -> api.typeInto(pane, inputs, secret.value) } }
             }
             Row(Modifier.fillMaxWidth().background(termBg).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
                 fun submit() {

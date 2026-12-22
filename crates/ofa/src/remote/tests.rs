@@ -48,6 +48,7 @@ mod task_profiles;
 mod tasks;
 mod teardown;
 mod terminal;
+mod terminal_batch;
 mod theme;
 mod upload_admit;
 mod wake;

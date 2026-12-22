@@ -358,8 +358,8 @@ fun ChatTab(
             try {
                 inputs.withLock {
                     val steps = typing(trimmed, enter = true)
-                    if (target != null) steps.forEach { api.typeInto(target.paneId, it, secret.value) }
-                    else steps.forEach { api.type(it, secret.value) }
+                    if (target != null) api.typeInto(target.paneId, steps, secret.value)
+                    else api.type(steps, secret.value)
                 }
                 localSent += trimmed
                 if (text == draft) {
@@ -368,10 +368,8 @@ fun ChatTab(
                 }
             } catch (c: CancellationException) {
                 throw c
-            } catch (e: ApiError) {
-                if (e.status == 401) onSignedOut() else onSay(e.message ?: "Error")
             } catch (e: Exception) {
-                onSay(e.message ?: "Error")
+                if (signsOut(e)) onSignedOut() else onSay(e.message ?: "Error")
             } finally {
                 sending = false
             }
@@ -658,17 +656,13 @@ fun ChatTab(
                     scope.launch {
                         try {
                             inputs.withLock {
-                                quick.inputs().forEach { input ->
-                                    if (focusedAgent != null) api.typeInto(focusedAgent.paneId, input, secret.value)
-                                    else api.type(input, secret.value)
-                                }
+                                if (focusedAgent != null) api.typeInto(focusedAgent.paneId, quick.inputs(), secret.value)
+                                else api.type(quick.inputs(), secret.value)
                             }
                         } catch (c: CancellationException) {
                             throw c
-                        } catch (e: ApiError) {
-                            if (e.status == 401) onSignedOut() else onSay(e.message ?: "Error")
                         } catch (e: Exception) {
-                            onSay(e.message ?: "Error")
+                            if (signsOut(e)) onSignedOut() else onSay(e.message ?: "Error")
                         }
                     }
                 },

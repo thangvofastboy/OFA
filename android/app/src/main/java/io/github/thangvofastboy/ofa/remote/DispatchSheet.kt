@@ -122,11 +122,11 @@ fun DispatchSheet(
                 if (targetPane == null) {
                     api.command(Desk.Tab, sec)
                     delay(NEW_AGENT_SETTLE_MS)
-                    typing(selectedRuntime.command, enter = true).forEach { api.type(it, sec) }
+                    api.type(typing(selectedRuntime.command, enter = true), sec)
                     delay(NEW_AGENT_SETTLE_MS)
-                    typing(prompt, enter = true).forEach { api.type(it, sec) }
+                    api.type(typing(prompt, enter = true), sec)
                 } else {
-                    typing(prompt, enter = true).forEach { api.typeInto(targetPane, it, sec) }
+                    api.typeInto(targetPane, typing(prompt, enter = true), sec)
                 }
                 val now = System.currentTimeMillis()
                 onRecord(

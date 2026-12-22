@@ -1,6 +1,7 @@
 package io.github.thangvofastboy.ofa.remote
 
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.Dispatchers
@@ -145,6 +146,49 @@ private fun inputBody(input: Input): JSONObject = when (input) {
     is Input.Ctrl -> JSONObject().put("key", "char").put("char", input.letter.toString()).put("ctrl", true)
 }
 
+/** A line's inputs as one request: `{"inputs": [input, ...]}`, typed in order, all or none. */
+internal fun batchBody(batch: List<Input>): JSONObject = JSONObject().put("inputs", JSONArray(batch.map(::inputBody)))
+
+internal const val MAX_BATCH_INPUTS = 64
+internal const val MAX_BATCH_TEXT = 2048
+
+/** `inputs` cut, in order, into batches the computer takes: [MAX_BATCH_INPUTS] each, [MAX_BATCH_TEXT] code points of text. */
+internal fun inputBatches(inputs: List<Input>): List<List<Input>> {
+    val out = mutableListOf<List<Input>>()
+    var batch = mutableListOf<Input>()
+    var text = 0
+    for (input in inputs) {
+        val size = if (input is Input.Text) input.text.codePointCount(0, input.text.length) else 0
+        if (batch.isNotEmpty() && (batch.size == MAX_BATCH_INPUTS || text + size > MAX_BATCH_TEXT)) {
+            out += batch
+            batch = mutableListOf()
+            text = 0
+        }
+        batch += input
+        text += size
+    }
+    if (batch.isNotEmpty()) out += batch
+    return out
+}
+
+/**
+ * Whether the computer refused a batch as an older OFA does: it reads `{"inputs"}` as one input
+ * with no key and answers 400 `bad_request`. A newer one refuses a bad batch as `bad_inputs`.
+ */
+internal fun refusesBatch(failure: ApiError): Boolean = failure.status == 400 && failure.code == "bad_request"
+
+/** A failure after part of the input reached the pane: never [NotSent] nor a 4xx, so it is never resent. */
+class PartlyTyped(cause: Exception) : Exception(cause.message, cause)
+
+/** Whether `failure`, or the failure under [PartlyTyped], is OFA refusing this phone's pairing. */
+fun signsOut(failure: Throwable): Boolean {
+    val cause = if (failure is PartlyTyped) failure.cause else failure
+    return cause is ApiError && cause.status == 401
+}
+
+/** `failure` as the caller sees it once `sent` requests to type succeeded. */
+internal fun afterTyping(failure: Exception, sent: Int): Exception = if (sent == 0) failure else PartlyTyped(failure)
+
 /** Typed into the focused pane: `{"text"}`, `{"key"}`, or `{"key":"char","char","ctrl":true}`. */
 sealed interface Input {
     data class Text(val text: String) : Input
@@ -201,8 +245,9 @@ private const val GITHUB_MS = 50_000
 /** The largest file the computer takes from the phone. */
 const val MAX_UPLOAD = 8 * 1024 * 1024
 private const val MAX_FILE_NAME = 120
-// The feed's heartbeat is every 15 s; a longer silence means the link is gone.
-private const val STREAM_READ_MS = 35_000
+// The feed pings once per pass of its loop, every 10 s, and a stalled computer UI stretches a
+// pass to about 22 s; a longer silence than that means the link is gone.
+private const val STREAM_READ_MS = 30_000
 /** A profile switch stops one agent and starts another, about 30 s on the computer. */
 private const val SWITCH_READ_MS = 60_000
 private const val PERMIT_TTL_NS = 60_000_000_000L
@@ -227,6 +272,10 @@ class Api(val origin: String, private val token: String?) {
     // somewhere else between the check and the connection.
     @Volatile
     private var checked: Checked? = null
+
+    /** Cleared once this computer answered a batch as an older OFA does: it then gets one input per request. */
+    @Volatile
+    private var batches = true
 
     /** The addresses a lookup passed, until when, and the one in use. */
     private class Checked(val addresses: List<InetAddress>, val until: Long) {
@@ -732,6 +781,48 @@ class Api(val origin: String, private val token: String?) {
 
     suspend fun type(input: Input, secret: String?) {
         post("/api/terminal/input", inputBody(input), secretHeader(secret))
+    }
+
+    /** Types `inputs` into the focused pane: a line in one request (see [typeAll]). */
+    suspend fun type(inputs: List<Input>, secret: String?) = typeAll(inputs, secret) { it }
+
+    /** Types `inputs` into `paneId` without moving the computer's focus (see [typeAll]). */
+    suspend fun typeInto(paneId: String, inputs: List<Input>, secret: String?, hostId: String? = null) =
+        typeAll(inputs, secret) { body -> body.put("pane_id", paneId).apply { if (hostId != null) put("host_id", hostId) } }
+
+    /**
+     * Types `inputs` in order, a batch per request where this computer takes one, else one input
+     * per request. Once any request succeeded a failure is [PartlyTyped], never [NotSent] or a 4xx,
+     * so no caller queues or resends what may be in the pane already.
+     */
+    private suspend fun typeAll(inputs: List<Input>, secret: String?, aim: (JSONObject) -> JSONObject) {
+        var sent = 0
+        suspend fun send(body: JSONObject) {
+            post("/api/terminal/input", aim(body), secretHeader(secret))
+            sent++
+        }
+        try {
+            for (batch in inputBatches(inputs)) {
+                if (batch.size == 1 || !batches) {
+                    batch.forEach { send(inputBody(it)) }
+                    continue
+                }
+                try {
+                    send(batchBody(batch))
+                } catch (refused: ApiError) {
+                    if (!refusesBatch(refused)) throw refused
+                    batch.forEachIndexed { index, input ->
+                        send(inputBody(input))
+                        // Remembered only once the old shape worked, so a passing refusal costs nothing.
+                        if (index == 0) batches = false
+                    }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            throw afterTyping(failure, sent)
+        }
     }
 
     /**
