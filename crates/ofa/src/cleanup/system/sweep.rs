@@ -27,7 +27,9 @@ const JOURNAL: &str = "journal";
 
 /// The regular expressions `find -regex` matches rotated logs with, against
 /// the whole path. [`rotated_name`] is the same test on a file name.
-const ROTATED_NUMBERED: &str = r".*\.([0-9]{1,3}(\.(gz|xz|zst|bz2))?|old)";
+// The character before `.N` is not a digit or a dot, so a live per-client
+// log such as samba's `log.192.168.1.5` is not taken for a rotated one.
+const ROTATED_NUMBERED: &str = r".*[^0-9.]\.([0-9]{1,3}(\.(gz|xz|zst|bz2))?|old)";
 const ROTATED_DATED: &str = r".*-[0-9]{8}(\.gz)?";
 
 /// The fixed directory `part` sweeps; `None` for the parts that are not
@@ -124,7 +126,12 @@ pub(in crate::cleanup) fn rotated_name(name: &[u8]) -> bool {
             .rposition(|byte| *byte == b'.')
             .is_some_and(|dot| {
                 let digits = &name[dot + 1..];
-                (1..=3).contains(&digits.len()) && digits.iter().all(u8::is_ascii_digit)
+                (1..=3).contains(&digits.len())
+                    && digits.iter().all(u8::is_ascii_digit)
+                    // An empty NAME follows the path's `/`, which the expression allows.
+                    && dot.checked_sub(1).is_none_or(|before| {
+                        !name[before].is_ascii_digit() && name[before] != b'.'
+                    })
             })
     };
     let dated = |name: &[u8]| {
@@ -137,7 +144,10 @@ pub(in crate::cleanup) fn rotated_name(name: &[u8]) -> bool {
         .find_map(|suffix| name.strip_suffix(*suffix));
     numbered(name)
         || uncompressed.is_some_and(numbered)
-        || name.ends_with(b".old")
+        || name.strip_suffix(b".old").is_some_and(|stem| {
+            stem.last()
+                .is_none_or(|before| !before.is_ascii_digit() && *before != b'.')
+        })
         || dated(name)
         || name.strip_suffix(b".gz").is_some_and(dated)
 }

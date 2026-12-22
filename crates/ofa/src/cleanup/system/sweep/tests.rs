@@ -86,6 +86,9 @@ fn rotated_names_match_the_find_expression() {
         "messages-20261221.xz",
         "old",
         "a.1x",
+        "log.192.168.1.5",
+        "log.10.0.0.12.gz",
+        "a..1",
     ] {
         assert!(!rotated_name(name.as_bytes()), "{name}");
     }

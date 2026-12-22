@@ -54,9 +54,11 @@ fn ticked_by_default(target: &Target, open: bool) -> bool {
         Target::Container { .. } | Target::Prune(_) | Target::Volume { .. } => false,
         Target::Home(entry) => entry.ticked,
         // Only a stack whose folder is gone, outside a Git checkout a
-        // branch switch could bring it back in, and with no pane in it.
+        // branch switch could bring it back in, with no pane in it, and
+        // quiet: a moved or unmounted folder can leave a stack in use.
         Target::Running { unit, .. } => {
             !open
+                && unit.why.contains(&Why::Idle)
                 && unit.why.contains(&Why::Orphaned {
                     in_work_tree: false,
                 })

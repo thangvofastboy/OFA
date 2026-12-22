@@ -19,7 +19,7 @@ pub(crate) const HELPER_PATH: &str = "/usr/local/libexec/ofa-cleanup-helper";
 pub(crate) const POLICY_PATH: &str =
     "/usr/share/polkit-1/actions/io.github.thangvofastboy.ofa.cleanup.policy";
 pub(crate) const RULES_PATH: &str = "/etc/polkit-1/rules.d/50-ofa-cleanup.rules";
-pub(crate) const HELPER_VERSION: &str = "# OFA-CLEANUP-HELPER-V4";
+pub(crate) const HELPER_VERSION: &str = "# OFA-CLEANUP-HELPER-V5";
 /// What every OFA helper starts with, whatever its version.
 const HELPER_MARKER: &str = "# OFA-CLEANUP-HELPER-V";
 

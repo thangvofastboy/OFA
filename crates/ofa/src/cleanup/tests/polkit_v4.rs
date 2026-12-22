@@ -27,8 +27,9 @@ fn expected_line(part: Part) -> String {
 }
 
 #[test]
-fn the_helper_is_the_fourth_version() {
-    assert_eq!(HELPER_VERSION, "# OFA-CLEANUP-HELPER-V4");
+fn the_helper_is_the_fifth_version() {
+    // V5: a rotated log's `.N` follows a name, not an address's digits.
+    assert_eq!(HELPER_VERSION, "# OFA-CLEANUP-HELPER-V5");
     assert!(helper_script().starts_with(&format!("#!/bin/sh\n{HELPER_VERSION}\n")));
 }
 

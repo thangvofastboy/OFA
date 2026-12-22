@@ -11,7 +11,7 @@ fn the_confirmation_cleans_and_clips_the_gone_folder() {
         in_work_tree: false,
     };
     let found = report(local_docker(DockerItems {
-        offered: vec![unit("gone", &folder, vec![gone])],
+        offered: vec![unit("gone", &folder, vec![gone, Why::Idle])],
         ..DockerItems::default()
     }));
     let listing = Listing::new(&found, &[]);

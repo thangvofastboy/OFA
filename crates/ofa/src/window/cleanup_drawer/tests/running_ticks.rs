@@ -48,7 +48,11 @@ fn running_report() -> Report {
             size: Some(1 << 20),
         }],
         offered: vec![
-            unit("gone", "/home/u/gone", vec![GONE, Why::LongRunning]),
+            unit(
+                "gone",
+                "/home/u/gone",
+                vec![GONE, Why::Idle, Why::LongRunning],
+            ),
             unit(
                 "branch",
                 "/home/u/repo/stack",
@@ -96,6 +100,16 @@ fn only_an_orphan_outside_a_checkout_starts_ticked() {
         reason.starts_with("Running; Its project folder is gone"),
         "{reason}"
     );
+}
+
+#[test]
+fn an_orphan_still_in_use_starts_unticked() {
+    let busy = report(local_docker(DockerItems {
+        offered: vec![unit("moved", "/home/u/moved", vec![GONE, Why::LongRunning])],
+        ..DockerItems::default()
+    }));
+    let listing = Listing::new(&busy, &[]);
+    assert!(!listing.is_ticked(index_of(&listing, "moved")));
 }
 
 #[test]
