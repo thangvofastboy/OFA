@@ -118,11 +118,33 @@ fn a_session_with_credentials_is_used_as_it_is_and_a_missing_profile_is_refused(
         prepare(home.path(), "work", None),
         Err(Error::NotInstalled)
     ));
-    fs::write(dir.join(".sessions/work/.credentials.json"), "{}").unwrap();
+    let credentials = dir.join(".sessions/work/.credentials.json");
+    fs::write(&credentials, r#"{"claudeAiOauth":{"accessToken":"live"}}"#).unwrap();
     assert_eq!(
         prepare(home.path(), "work", None).unwrap(),
         SessionDir(dir.join(".sessions/work"))
     );
+}
+
+#[test]
+#[cfg(not(target_os = "macos"))]
+fn a_logged_out_session_is_prepared_again_from_its_profile() {
+    let home = tempfile::tempdir().unwrap();
+    let dir = profiles_dir(home.path());
+    fs::create_dir_all(dir.join(".sessions/work")).unwrap();
+    fs::write(dir.join("work.json"), "{}").unwrap();
+    for blank in [
+        r#"{"claudeAiOauth":{"accessToken":"","refreshToken":"","expiresAt":0}}"#,
+        "{}",
+        "not json",
+    ] {
+        fs::write(dir.join(".sessions/work/.credentials.json"), blank).unwrap();
+        // Without swap.js the refill is refused rather than the blank login used.
+        assert!(
+            matches!(prepare(home.path(), "work", None), Err(Error::NotInstalled)),
+            "{blank}"
+        );
+    }
 }
 
 #[test]

@@ -28,7 +28,7 @@ pub(crate) fn session_dir(home: &Path, profile: &str) -> Result<PathBuf> {
 }
 
 /// Makes `profile`'s session ready and returns it. A session that already
-/// holds credentials is used as it is: claude-swap's `run` rewrites them from
+/// holds a token is used as it is: claude-swap's `run` rewrites them from
 /// the profile, which would replace a token a running agent has refreshed
 /// with an older one. Blocks while `swap.js` runs.
 pub(crate) fn prepare(home: &Path, profile: &str, swap_js: Option<&Path>) -> Result<SessionDir> {
@@ -38,7 +38,7 @@ pub(crate) fn prepare(home: &Path, profile: &str, swap_js: Option<&Path>) -> Res
             profile: profile.to_owned(),
         });
     }
-    if dir.join(".credentials.json").is_file() {
+    if holds_token(&dir) {
         return Ok(SessionDir(dir));
     }
     let swap_js = swap_js.ok_or(Error::NotInstalled)?;
@@ -54,6 +54,33 @@ pub(crate) fn prepare(home: &Path, profile: &str, swap_js: Option<&Path>) -> Res
         },
     )?;
     Ok(SessionDir(dir))
+}
+
+/// Whether `dir`'s credentials still carry an access token. Claude Code
+/// blanks them when a refresh fails, and nothing is lost by rewriting a
+/// blank login from the profile; a kept one stays, as it may be newer.
+/// macOS keeps the live token in the Keychain, so there any file counts.
+fn holds_token(dir: &Path) -> bool {
+    const LIMIT: u64 = 1024 * 1024;
+    let file = dir.join(".credentials.json");
+    if cfg!(target_os = "macos") {
+        return file.is_file();
+    }
+    let Ok(meta) = std::fs::metadata(&file) else {
+        return false;
+    };
+    if !meta.is_file() || meta.len() > LIMIT {
+        return meta.is_file();
+    }
+    std::fs::read(&file)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+        .and_then(|json| {
+            json.pointer("/claudeAiOauth/accessToken")
+                .and_then(serde_json::Value::as_str)
+                .map(|token| !token.is_empty())
+        })
+        .unwrap_or(false)
 }
 
 /// Runs `program swap_js args`, bounded in time and output. A run that fails

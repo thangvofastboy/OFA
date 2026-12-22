@@ -38,7 +38,11 @@ fn install(dir: &Path) {
     let profiles = claude_swap::profiles_dir(&home);
     std::fs::create_dir_all(profiles.join(".sessions/work")).unwrap();
     std::fs::write(profiles.join("work.json"), "{}").unwrap();
-    std::fs::write(profiles.join(".sessions/work/.credentials.json"), "{}").unwrap();
+    std::fs::write(
+        profiles.join(".sessions/work/.credentials.json"),
+        r#"{"claudeAiOauth":{"accessToken":"live"}}"#,
+    )
+    .unwrap();
     let skill = home.join(".claude/skills/security-review");
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(

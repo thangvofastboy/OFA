@@ -14,7 +14,11 @@ pub(super) fn install_named(fixture: &mut Fixture, name: &str) -> PathBuf {
     let session = profiles.join(".sessions").join(name);
     std::fs::create_dir_all(&session).unwrap();
     std::fs::write(profiles.join(format!("{name}.json")), "{}").unwrap();
-    std::fs::write(session.join(".credentials.json"), "{}").unwrap();
+    std::fs::write(
+        session.join(".credentials.json"),
+        r#"{"claudeAiOauth":{"accessToken":"live"}}"#,
+    )
+    .unwrap();
     fixture.profiles = Some(fixture.home.clone());
     session
 }
