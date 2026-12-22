@@ -33,11 +33,11 @@ inline fun <T> beforeSend(step: () -> T): T = try {
 class QueueRefused(message: String) : Exception(message)
 
 /**
- * Whether a failed send may be queued: only when its first piece never left the
- * phone. A later piece failing, a timeout waiting for the reply, and any answer
+ * Whether a failed send may be queued: only when nothing left the phone. A later
+ * piece failing ([PartlyTyped]), a timeout waiting for the reply, and any answer
  * from OFA (a 4xx included) mean text may be typed, or that retrying is useless.
  */
-fun mayQueue(failure: Throwable, delivered: Int): Boolean = delivered == 0 && failure is NotSent
+fun mayQueue(failure: Throwable): Boolean = failure is NotSent
 
 /** What a failed queued send means for the prompt: nothing typed and worth another try, or not. */
 private enum class Fate { Keep, Reject, Lost }
@@ -46,10 +46,10 @@ private enum class Fate { Keep, Reject, Lost }
  * A prompt that failed before anything was typed stays queued when the problem is the link or
  * something the user can fix (the secret, a disabled terminal, an older OFA, a dropped pairing).
  * Any other refusal is permanent, so the prompt goes and the rest continue. Whatever may have
- * typed part of it is [Fate.Lost].
+ * typed part of it ([PartlyTyped] included) is [Fate.Lost].
  */
-private fun fate(failure: Throwable, delivered: Int): Fate = when {
-    delivered > 0 || mayHaveTyped(failure) -> Fate.Lost
+private fun fate(failure: Throwable): Fate = when {
+    mayHaveTyped(failure) -> Fate.Lost
     failure is ApiError && failure.status in 400..499 ->
         if (failure.status == 401 || failure.status == 404 || failure.code in TERMINAL_CODES) Fate.Keep else Fate.Reject
     else -> Fate.Keep
@@ -127,7 +127,7 @@ suspend fun flushQueue(
     read: () -> List<Queued>,
     now: Long,
     agents: () -> List<Agent>,
-    type: suspend (paneId: String, input: Input) -> Unit,
+    type: suspend (paneId: String, inputs: List<Input>) -> Unit,
     persist: (List<Queued>) -> Unit,
 ): Flushed {
     val all = read()
@@ -145,18 +145,15 @@ suspend fun flushQueue(
             absent += item
             continue
         }
-        var delivered = 0
         try {
-            for (input in typing(item.text, enter = true)) {
-                type(item.paneId, input)
-                delivered++
-            }
+            // A failure after any part was typed comes back as PartlyTyped (Api.typeAll), which is Lost.
+            type(item.paneId, typing(item.text, enter = true))
         } catch (cancelled: CancellationException) {
             // The request in flight may have completed, so this prompt is never typed again.
             without(item)
             throw cancelled
         } catch (failure: Exception) {
-            when (fate(failure, delivered)) {
+            when (fate(failure)) {
                 Fate.Keep -> return Flushed(read(), sent, absent, expired, rejected, lost = null, failure = failure)
                 Fate.Lost -> return Flushed(without(item), sent, absent, expired, rejected, lost = item, failure = failure)
                 Fate.Reject -> {
@@ -286,22 +283,19 @@ class Outbox(private val context: Context, origin: String, private val say: (Str
     }
 
     /**
-     * Types `inputs` through `send`. When the very first piece never left the
-     * phone and `target` is known, `text` is queued for `target` instead of
-     * failing; when it cannot be queued, [QueueRefused] says why. Any other
-     * failure is rethrown, as the caller shows it.
+     * Types `inputs` through `send`. When nothing left the phone ([NotSent]; a
+     * failure after a part was typed is [PartlyTyped]) and `target` is known,
+     * `text` is queued for `target` instead of failing; when it cannot be
+     * queued, [QueueRefused] says why. Any other failure is rethrown, as the
+     * caller shows it.
      */
-    suspend fun type(inputs: List<Input>, text: String, target: Agent?, send: suspend (Input) -> Unit) {
-        var delivered = 0
+    suspend fun type(inputs: List<Input>, text: String, target: Agent?, send: suspend (List<Input>) -> Unit) {
         try {
-            for (input in inputs) {
-                send(input)
-                delivered++
-            }
+            send(inputs)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            if (target == null || !mayQueue(failure, delivered)) throw failure
+            if (target == null || !mayQueue(failure)) throw failure
             queue(text, target)
         }
     }
@@ -321,7 +315,7 @@ class Outbox(private val context: Context, origin: String, private val say: (Str
     }
 
     /** Sends the queue, then throws what stopped it, if anything, for the caller to show. */
-    suspend fun flush(agents: () -> List<Agent>, type: suspend (paneId: String, input: Input) -> Unit) {
+    suspend fun flush(agents: () -> List<Agent>, type: suspend (paneId: String, inputs: List<Input>) -> Unit) {
         // Checked and set with no suspension between, on the main thread, so two screens never both pass.
         if (shared.busy) return
         shared.busy = true

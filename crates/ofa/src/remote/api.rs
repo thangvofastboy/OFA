@@ -97,14 +97,20 @@ pub(crate) trait Backend: Send + Sync {
     fn screen(&self, known: Option<&str>, pane_only: bool) -> Result<Option<Screen>, Failure>;
     /// Types `input` into the pane `pane`, or the focused one without it.
     fn type_in(&self, input: Input, pane: Option<String>) -> Result<Value, Failure>;
-    /// Types `input` into `pane` (optionally on `host`), or the focused one without it.
-    fn type_in_on(
+    /// Types `inputs` in order into `pane` (optionally on `host`), or the
+    /// focused one. The app sends them as one message, so all or none arrive;
+    /// this default, for test backends, types them one by one on this host.
+    fn type_all_on(
         &self,
-        input: Input,
+        inputs: Vec<Input>,
         pane: Option<String>,
         _host: Option<&str>,
     ) -> Result<Value, Failure> {
-        self.type_in(input, pane)
+        let mut answer = Value::Null;
+        for input in inputs {
+            answer = self.type_in(input, pane.clone())?;
+        }
+        Ok(answer)
     }
     /// Switches the computer to a workspace, tab or agent pane.
     fn focus(&self, target: OwnedNavigationTarget) -> Result<Value, Failure>;
@@ -267,9 +273,10 @@ pub(crate) struct Api {
     log_reading: pr_log::Once,
     /// One phone merge at a time.
     merging: pr_log::Once,
-    /// When the phone last scrolled; the live feed samples faster after it.
     processes: processes::Processes,
-    scrolled: Mutex<Option<Instant>>,
+    /// When the phone last scrolled, typed or tapped the terminal; the live
+    /// feed samples faster after it, so the echo shows without the idle tick.
+    recent_input: Mutex<Option<Instant>>,
     settings: Settings,
     store: Arc<Store>,
     streams: Arc<AtomicUsize>,
@@ -390,7 +397,7 @@ impl Api {
             log_reading: pr_log::Once::default(),
             merging: pr_log::Once::default(),
             processes: processes::Processes::local(),
-            scrolled: Mutex::new(None),
+            recent_input: Mutex::new(None),
             settings,
             store,
             streams: Arc::new(AtomicUsize::new(0)),
@@ -481,8 +488,18 @@ impl Api {
         self.backend.as_ref()
     }
 
-    pub(super) fn last_scroll(&self) -> Option<Instant> {
-        *self.scrolled.lock().unwrap_or_else(PoisonError::into_inner)
+    pub(super) fn last_input(&self) -> Option<Instant> {
+        *self
+            .recent_input
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn note_input(&self, now: Instant) {
+        *self
+            .recent_input
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(now);
     }
 
     fn locked(&self, now: Instant, peer: Option<IpAddr>) -> bool {

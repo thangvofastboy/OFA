@@ -142,7 +142,7 @@ pub(super) enum Op {
     Tasks(tasks::AppCall),
     TypeIn {
         host: Option<String>,
-        input: Input,
+        inputs: Vec<Input>,
         pane: Option<String>,
     },
 }
@@ -299,18 +299,18 @@ impl Backend for AppBackend {
     }
 
     fn type_in(&self, input: Input, pane: Option<String>) -> Result<Value, Failure> {
-        self.type_in_on(input, pane, None)
+        self.type_all_on(vec![input], pane, None)
     }
 
-    fn type_in_on(
+    fn type_all_on(
         &self,
-        input: Input,
+        inputs: Vec<Input>,
         pane: Option<String>,
         host: Option<&str>,
     ) -> Result<Value, Failure> {
         self.json(Op::TypeIn {
             host: host.map(str::to_owned),
-            input,
+            inputs,
             pane,
         })
     }
@@ -639,13 +639,13 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
             screen::screen(cx, known.as_deref(), pane_only).map(Answer::Screen)
         }
         Op::TypeIn {
-            input, pane: None, ..
-        } => screen::type_in(cx, input).map(Answer::Json),
+            inputs, pane: None, ..
+        } => screen::type_in(cx, inputs).map(Answer::Json),
         Op::TypeIn {
             host,
-            input,
+            inputs,
             pane: Some(pane),
-        } => desk::type_into_on(cx, &pane, input, host.as_deref()).map(Answer::Json),
+        } => desk::type_into_on(cx, &pane, inputs, host.as_deref()).map(Answer::Json),
         Op::Focus { host, target } => {
             desk::navigate_on(cx, target, host.as_deref()).map(Answer::Json)
         }

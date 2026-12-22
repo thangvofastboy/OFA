@@ -623,13 +623,13 @@ pub(super) fn run_ui(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         )),
         Op::SecurityAlerts => Ok(Answer::Json(security_json(cx))),
         Op::SendReviewFeedback(prompt) => {
-            screen::type_in(cx, Input::Text(prompt))?;
+            screen::type_in(cx, [Input::Text(prompt)])?;
             screen::type_in(
                 cx,
-                Input::Key {
+                [Input::Key {
                     code: ClientKeyCode::Enter,
                     control: false,
-                },
+                }],
             )?;
             Ok(Answer::Json(json!({ "sent": true })))
         }

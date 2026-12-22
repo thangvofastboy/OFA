@@ -2,18 +2,23 @@
 //! ANSI for xterm.js, and a phone's key or text turned back into the event a
 //! pane receives. Plain data in and out; the UI thread reads the surface and
 //! sends the event.
+use crate::agent_notes::SUBMIT_DELAY;
 use crate::terminal::{BOLD, DIM, HIDDEN, ITALIC, REVERSED, STRIKETHROUGH, UNDERLINE};
 use herdr_client::protocol::{
     CellData, ClientKeyCode, ClientKeyKind, ClientPaneInputEvent, FrameData,
 };
 use serde_json::Value;
-use std::fmt::Write;
+use std::{fmt::Write, time::Duration};
 
 /// The longest screen sent to a phone, in bytes; rows past it are left out.
 // ponytail: truncates rows past 512 KiB; split the screen into tiles if it bites.
 pub(crate) const MAX_SCREEN: usize = 512 * 1024;
-/// The longest text a phone may type in one request, in characters.
+/// The longest text a phone may type in one input, in characters.
 const MAX_TEXT: usize = 256;
+/// The most inputs, and characters of text across them, in one batch: a
+/// typed line, well under the request body cap.
+pub(crate) const MAX_INPUTS: usize = 64;
+pub(crate) const MAX_BATCH_TEXT: usize = 2048;
 const CONTROL: u8 = 2;
 
 /// The theme colors the phone paints with, so output looks there as it does on
@@ -258,6 +263,93 @@ pub(crate) fn parse_input(body: &Value) -> Result<Input, &'static str> {
         }),
         None => Err("That key cannot be sent from a phone"),
     }
+}
+
+/// Why a phone's batch of inputs is refused. Nothing of a refused batch is typed.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum BatchRefusal {
+    #[error("Send {{\"inputs\"}} or one input, not both")]
+    Mixed,
+    #[error("Send {{\"inputs\"}} as a list of 1 to {} inputs", MAX_INPUTS)]
+    Shape,
+    #[error("A batch holds at most {} characters of text", MAX_BATCH_TEXT)]
+    TooLong,
+    #[error("Input {index}: {reason}")]
+    Input { index: usize, reason: &'static str },
+}
+
+/// Reads a phone's batch, `{"inputs": [input, ...]}`, each input as
+/// [`parse_input`] reads it. Every input is checked before any is typed.
+pub(crate) fn parse_inputs(body: &Value) -> Result<Vec<Input>, BatchRefusal> {
+    if body.get("text").is_some() || body.get("key").is_some() {
+        return Err(BatchRefusal::Mixed);
+    }
+    let list = body
+        .get("inputs")
+        .and_then(Value::as_array)
+        .filter(|list| (1..=MAX_INPUTS).contains(&list.len()))
+        .ok_or(BatchRefusal::Shape)?;
+    let inputs = list
+        .iter()
+        .enumerate()
+        .map(|(index, item)| {
+            parse_input(item).map_err(|reason| BatchRefusal::Input { index, reason })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let text: usize = inputs
+        .iter()
+        .map(|input| match input {
+            Input::Text(text) => text.chars().count(),
+            Input::Key { .. } => 0,
+        })
+        .sum();
+    if text > MAX_BATCH_TEXT {
+        return Err(BatchRefusal::TooLong);
+    }
+    Ok(inputs)
+}
+
+/// `inputs` as the pane messages that type them, in order, each with the
+/// wait before it. An Enter goes in a message of its own, so the words before
+/// it are not read with it as one paste (as `agent_prompt::messages` does),
+/// and after text it waits [`SUBMIT_DELAY`], as a browser note's Enter does,
+/// so the agent's input has taken the text before Enter submits it.
+pub(crate) fn messages(inputs: Vec<Input>) -> Vec<(Duration, Vec<Input>)> {
+    let mut out: Vec<(Duration, Vec<Input>)> = Vec::new();
+    for input in inputs {
+        let enter = matches!(
+            input,
+            Input::Key {
+                code: ClientKeyCode::Enter,
+                ..
+            }
+        );
+        match out.last_mut() {
+            Some((_, message)) if !enter && !is_enter(message) => message.push(input),
+            last => {
+                let after_text = last.is_some_and(|(_, message)| {
+                    message.iter().any(|input| matches!(input, Input::Text(_)))
+                });
+                let wait = if enter && after_text {
+                    SUBMIT_DELAY
+                } else {
+                    Duration::ZERO
+                };
+                out.push((wait, vec![input]));
+            }
+        }
+    }
+    out
+}
+
+fn is_enter(message: &[Input]) -> bool {
+    matches!(
+        message,
+        [Input::Key {
+            code: ClientKeyCode::Enter,
+            ..
+        }]
+    )
 }
 
 fn lower_letter(text: &str) -> Option<char> {

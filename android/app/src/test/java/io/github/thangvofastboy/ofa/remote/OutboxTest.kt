@@ -27,16 +27,16 @@ class OutboxTest {
 
     @Test
     fun onlyAFirstPieceThatNeverLeftThePhoneIsQueued() {
-        assertTrue(mayQueue(NotSent(IOException("refused")), delivered = 0))
+        assertTrue(mayQueue(NotSent(IOException("refused"))))
         // Part of the text is already typed.
-        assertFalse(mayQueue(NotSent(IOException("refused")), delivered = 1))
+        assertFalse(mayQueue(PartlyTyped(NotSent(IOException("refused")))))
         // The reply never came, but the text may be typed.
-        assertFalse(mayQueue(SocketTimeoutException("Read timed out"), delivered = 0))
-        assertFalse(mayQueue(IOException("Broken pipe"), delivered = 0))
-        assertFalse(mayQueue(ApiError(400, "bad", "bad"), delivered = 0))
-        assertFalse(mayQueue(ApiError(401, null, "no"), delivered = 0))
-        assertFalse(mayQueue(ApiError(503, null, "down"), delivered = 0))
-        assertFalse(mayQueue(NotPermitted("example.com"), delivered = 0))
+        assertFalse(mayQueue(SocketTimeoutException("Read timed out")))
+        assertFalse(mayQueue(IOException("Broken pipe")))
+        assertFalse(mayQueue(ApiError(400, "bad", "bad")))
+        assertFalse(mayQueue(ApiError(401, null, "no")))
+        assertFalse(mayQueue(ApiError(503, null, "down")))
+        assertFalse(mayQueue(NotPermitted("example.com")))
     }
 
     @Test
@@ -62,7 +62,7 @@ class OutboxTest {
         refused.connectTimeout = 1_000
         val failure = runCatching { beforeSend { refused.connect() } }.exceptionOrNull()
         assertTrue(failure is NotSent)
-        assertTrue(mayQueue(failure!!, 0))
+        assertTrue(mayQueue(failure!!))
 
         // Connects (the kernel accepts into the backlog), writes, then waits for a reply that never comes.
         ServerSocket(0).use { silent ->
@@ -75,7 +75,7 @@ class OutboxTest {
             connection.outputStream.use { it.write("{}".toByteArray()) }
             val timeout = runCatching { connection.responseCode }.exceptionOrNull()
             assertTrue(timeout is SocketTimeoutException)
-            assertFalse(mayQueue(timeout!!, 0))
+            assertFalse(mayQueue(timeout!!))
             connection.disconnect()
         }
     }
@@ -169,9 +169,14 @@ class OutboxTest {
         var failWith: ((Int, String) -> Exception?)? = null
 
         fun flush(): Flushed = runBlocking {
-            flushQueue({ current }, now, agents, { pane, input ->
-                failWith?.invoke(typed.size, pane)?.let { throw it }
-                typed += pane to input
+            // Types piece by piece as Api.typeAll does against an older computer.
+            flushQueue({ current }, now, agents, { pane, inputs ->
+                var sent = 0
+                for (input in inputs) {
+                    failWith?.invoke(typed.size, pane)?.let { throw if (it is CancellationException) it else afterTyping(it, sent) }
+                    typed += pane to input
+                    sent++
+                }
             }, {
                 saved += it
                 current = it

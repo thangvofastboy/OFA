@@ -283,7 +283,7 @@ fun HubScreen(
     suspend fun sendAgentPrompt(server: Server, agent: Agent, text: String, secret: String? = secrets[server.origin]) {
         try {
             val api = ApiPool.get(server)
-            typing(text, enter = true).forEach { api.typeInto(agent.paneId, it, secret) }
+            api.typeInto(agent.paneId, typing(text, enter = true), secret)
             say(sentTo.format(agent.label))
         } catch (c: CancellationException) {
             throw c

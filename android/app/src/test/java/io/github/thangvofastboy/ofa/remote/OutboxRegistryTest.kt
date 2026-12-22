@@ -44,10 +44,10 @@ class OutboxRegistryTest {
         val agents = { listOf(Agent("p1", "w1", "claude", null, "idle", false)) }
         val typed = mutableListOf<Input>()
         val bubble = registry.of("http://pc")
-        flushQueue({ bubble.items }, 0, agents, { _, input -> typed += input }, bubble::keep)
+        flushQueue({ bubble.items }, 0, agents, { _, inputs -> typed += inputs }, bubble::keep)
         val sentOnce = typed.size
         assertTrue(sentOnce > 0)
-        flushQueue({ app.items }, 0, agents, { _, input -> typed += input }, app::keep)
+        flushQueue({ app.items }, 0, agents, { _, inputs -> typed += inputs }, app::keep)
         assertEquals(sentOnce, typed.size)
         assertTrue(app.items.isEmpty())
     }

@@ -11,10 +11,7 @@ use crate::{
     remote::{desk, pane_attach::Size, screen::MAX_PANE_ID, tab_rename, terminal},
 };
 use serde_json::json;
-use std::{
-    sync::PoisonError,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The most lines one scroll request moves: enough to reach the top of a long
 /// history in one go, within the u16 a wheel event carries.
@@ -143,9 +140,18 @@ impl Api {
         let Some(body) = parse_body(request) else {
             return error(400, "bad_request", "Send {\"text\"} or {\"key\"}");
         };
-        let input = match terminal::parse_input(&body) {
-            Ok(input) => input,
-            Err(message) => return error(400, "bad_request", message),
+        // A batch's refusals carry their own code: an older OFA answers a batch
+        // with `bad_request`, which tells a phone to send one input at a time.
+        let inputs = if body.get("inputs").is_some() {
+            match terminal::parse_inputs(&body) {
+                Ok(inputs) => inputs,
+                Err(refusal) => return error(400, "bad_inputs", &refusal.to_string()),
+            }
+        } else {
+            match terminal::parse_input(&body) {
+                Ok(input) => vec![input],
+                Err(message) => return error(400, "bad_request", message),
+            }
         };
         let pane = match body.get("pane_id") {
             None => None,
@@ -158,10 +164,24 @@ impl Api {
             Ok(host) => host,
             Err(response) => return response,
         };
-        match self.backend.type_in_on(input, pane, host.as_deref()) {
-            Ok(value) => json_response(200, &value),
-            Err(failure) => failure_response(failure),
+        let mut answer = Value::Null;
+        for (index, (wait, message)) in terminal::messages(inputs).into_iter().enumerate() {
+            // The HTTP connection's own thread, never the UI thread.
+            std::thread::sleep(wait);
+            match self
+                .backend
+                .type_all_on(message, pane.clone(), host.as_deref())
+            {
+                Ok(value) => answer = value,
+                // Part is in the pane: never a 4xx, which tells a phone nothing was typed.
+                Err(_) if index > 0 => {
+                    return error(500, "partly_typed", "Only part of the input was typed");
+                }
+                Err(failure) => return failure_response(failure),
+            }
         }
+        self.note_input(now);
+        json_response(200, &answer)
     }
 
     /// Moves the computer's focus to a workspace, tab or agent pane. It changes
@@ -294,7 +314,7 @@ impl Api {
         };
         match self.backend.scroll(lines) {
             Ok(value) => {
-                *self.scrolled.lock().unwrap_or_else(PoisonError::into_inner) = Some(now);
+                self.note_input(now);
                 json_response(200, &value)
             }
             Err(failure) => failure_response(failure),
@@ -337,7 +357,10 @@ impl Api {
             .backend
             .click(row, offset, &text, &revision, pane_only(request))
         {
-            Ok(value) => json_response(200, &value),
+            Ok(value) => {
+                self.note_input(now);
+                json_response(200, &value)
+            }
             Err(failure) => failure_response(failure),
         }
     }
