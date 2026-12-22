@@ -12,6 +12,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -105,7 +107,7 @@ private enum class SettingsSection(val labelRes: Int) {
     Security(R.string.settings_security),
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
     val context = LocalContext.current
@@ -358,6 +360,50 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                                 onClick = { Prefs.setDefaultComputerTab(context, dest) },
                                 shape = SegmentedButtonDefaults.itemShape(index, DefaultComputerTab.entries.size),
                             ) { Text(stringResource(tabLabels[index]), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                    }
+
+                    Spacer(Modifier.size(14.dp))
+                    SubHeader(R.string.shown_tabs)
+                    Spacer(Modifier.size(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val shownTabs = barTabs(Prefs.hiddenTabs)
+                        ComputerTab.entries.forEach { tab ->
+                            FilterChip(
+                                selected = tab in shownTabs,
+                                onClick = { Prefs.toggleTabShown(context, tab) },
+                                // The last shown tab stays: the bar is never empty.
+                                enabled = shownTabs != listOf(tab),
+                                label = { Text(stringResource(tab.label), maxLines = 1) },
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.size(14.dp))
+                    SubHeader(R.string.notice_opens)
+                    Spacer(Modifier.size(8.dp))
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        NoticeOpens.entries.forEachIndexed { index, opens ->
+                            SegmentedButton(
+                                selected = Prefs.noticeOpens == opens,
+                                onClick = { Prefs.setNoticeOpens(context, opens) },
+                                // A hidden tab is never opened; a tap then lands on the first shown tab.
+                                enabled = opens.tab !in Prefs.hiddenTabs,
+                                shape = SegmentedButtonDefaults.itemShape(index, NoticeOpens.entries.size),
+                            ) { Text(stringResource(opens.tab.label), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                    }
+
+                    Spacer(Modifier.size(14.dp))
+                    SubHeader(R.string.shown_features)
+                    Spacer(Modifier.size(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppFeature.entries.forEach { feature ->
+                            FilterChip(
+                                selected = Prefs.shows(feature),
+                                onClick = { Prefs.toggleFeatureShown(context, feature) },
+                                label = { Text(stringResource(feature.label), maxLines = 1) },
+                            )
                         }
                     }
 

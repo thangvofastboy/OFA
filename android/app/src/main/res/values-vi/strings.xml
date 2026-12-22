@@ -806,6 +806,9 @@
     <string name="notify_screen_off_hint">Tiếp tục kiểm tra máy tính đã ghép nối khi màn hình điện thoại khóa</string>
     <string name="notify_system_channels">Cài đặt kênh thông báo hệ thống</string>
     <string name="default_computer_tab">Tab mặc định khi mở máy</string>
+    <string name="shown_tabs">Các tab hiển thị</string>
+    <string name="notice_opens">Chạm thông báo sẽ mở</string>
+    <string name="shown_features">Các tính năng hiển thị</string>
     <string name="compact_headers">Header gọn</string>
     <string name="compact_headers_hint">Thu gọn thanh tiêu đề ở Terminal và Chat để thêm không gian hiển thị</string>
     <string name="confirm_close">Hỏi xác nhận trước khi đóng</string>
