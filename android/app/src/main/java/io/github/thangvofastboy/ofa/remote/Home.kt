@@ -279,6 +279,12 @@ fun HomeScreen(
         }
     }
 
+    /** Switches the computer's claude-swap profile and shows it as current at once; the feed confirms it within a second. */
+    suspend fun switchProfileTo(profile: String) {
+        api.switchProfile(profile)
+        overview = overview?.let { it.copy(profiles = it.profiles?.copy(current = profile)) }
+    }
+
     // One live feed while this screen is shown: it sends state as it changes, and
     // the terminal only while its tab is open. Its key restarts it on a change.
     val wide = rememberWide()
@@ -831,6 +837,9 @@ fun HomeScreen(
                     },
                     compact = compactHeader,
                     metersWhenNarrow = termOrChat,
+                    profiles = overview?.profiles,
+                    // Opening the menu and picking are already two deliberate taps: no dialog.
+                    switchProfile = { scope.launch { guarded { switchProfileTo(it) } } },
                 ) {
                     if (wantTerminal) {
                         Box {
@@ -1159,11 +1168,7 @@ fun HomeScreen(
                                         api.decide(asked.proposal.id, true)
                                         queue = queue.filterNot { it.id == asked.proposal.id }
                                     }
-                                    is Confirm.Switch -> {
-                                        api.switchProfile(asked.profile)
-                                        // Shown as current at once; the feed confirms it within a second.
-                                        overview = overview?.let { it.copy(profiles = it.profiles?.copy(current = asked.profile)) }
-                                    }
+                                    is Confirm.Switch -> switchProfileTo(asked.profile)
                                     is Confirm.CloseTab -> {
                                         api.closeTab(asked.tab.id, secret.value, asked.tab.hostId)
                                         say(tabClosedText)
