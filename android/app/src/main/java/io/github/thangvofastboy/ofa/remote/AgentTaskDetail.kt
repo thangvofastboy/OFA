@@ -234,7 +234,7 @@ internal fun AgentTaskDetailSheet(
 
     if (changesOpen) {
         Dialog(onDismissRequest = { changesOpen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Box(Modifier.fillMaxSize().background(Palette.canvas)) {
+            Box(Modifier.fillMaxSize().background(Palette.canvas)) { Readable {
                 ChangesScreen(
                     api = api,
                     secret = secret,
@@ -243,7 +243,7 @@ internal fun AgentTaskDetailSheet(
                     onFeedback = null,
                     close = { changesOpen = false },
                 )
-            }
+            } }
         }
     }
 

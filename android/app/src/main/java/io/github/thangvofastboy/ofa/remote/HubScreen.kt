@@ -326,7 +326,8 @@ fun HubScreen(
     ) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             CompositionLocalProvider(LocalBarInset provides GlassBarInset) {
-                Box(Modifier.fillMaxSize().hazeSource(haze)) {
+                // The haze source stays full width so the floating tab bar blurs the whole window.
+                Box(Modifier.fillMaxSize().hazeSource(haze)) { Readable {
                     when (HubTab.entries.getOrElse(tab) { HubTab.System }) {
                         HubTab.System -> MonitorTab(
                             machines = machines,
@@ -375,7 +376,7 @@ fun HubScreen(
                             openSettings = { settingsOpen = true },
                         )
                     }
-                }
+                } }
             }
             val attentionCount = summary.blocked + summary.waitingProposals
             GlassTabs(
