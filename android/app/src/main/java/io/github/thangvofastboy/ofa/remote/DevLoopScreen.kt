@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -124,7 +123,7 @@ fun DevLoopScreen(
     Column(Modifier.fillMaxSize()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp + LocalReadableGutter.current, vertical = 10.dp),
         ) {
             Text(stringResource(R.string.dev_tools_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             GlassIconButton(Icons.Rounded.Refresh, stringResource(R.string.refresh), { reloads += 1 }, size = 36.dp)
@@ -132,7 +131,7 @@ fun DevLoopScreen(
             GlassIconButton(Icons.Rounded.Close, stringResource(R.string.close), close, size = 36.dp)
         }
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp + LocalReadableGutter.current, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             DevLoopSection.values().forEach { entry ->
@@ -143,7 +142,7 @@ fun DevLoopScreen(
 
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 16.dp + bottomClearance()),
+            contentPadding = readablePadding(horizontal = 12.dp, top = 8.dp, bottom = 16.dp + bottomClearance()),
         ) {
             item(key = section.name) {
                 when (section) {

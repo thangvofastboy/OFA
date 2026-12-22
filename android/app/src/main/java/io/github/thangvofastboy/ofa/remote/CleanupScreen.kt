@@ -5,7 +5,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -209,7 +208,7 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
     Column(Modifier.fillMaxSize()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp + LocalReadableGutter.current, vertical = 10.dp),
         ) {
             Text(stringResource(R.string.cleanup_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             GlassIconButton(Icons.Rounded.Refresh, stringResource(R.string.refresh), { reloads += 1 }, size = 36.dp)
@@ -222,10 +221,9 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
             val showStickyBar = stage == CleanupStage.Review && refusal == null
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 12.dp,
+                contentPadding = readablePadding(
+                    horizontal = 12.dp,
                     top = 4.dp,
-                    end = 12.dp,
                     bottom = (if (showStickyBar) 92.dp else 16.dp) + bottomClearance(),
                 ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -281,7 +279,7 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp, bottom = 10.dp + bottomClearance())
+                        .padding(start = 12.dp + LocalReadableGutter.current, end = 12.dp + LocalReadableGutter.current, bottom = 10.dp + bottomClearance())
                         .glass(RoundedCornerShape(16.dp), tint = Palette.raised)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,

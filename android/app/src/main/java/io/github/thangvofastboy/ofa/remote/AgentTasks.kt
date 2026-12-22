@@ -5,7 +5,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -224,7 +223,7 @@ fun AgentTasksPanel(
     val waiting = remember(list) { tasks.filter { it.state == AgentTaskState.AWAITING_APPROVAL } }
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; nonce++ }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 10.dp, top = 6.dp, end = 10.dp, bottom = 12.dp + bottomClearance()),
+            contentPadding = readablePadding(horizontal = 10.dp, top = 6.dp, bottom = 12.dp + bottomClearance()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize(),
         ) {

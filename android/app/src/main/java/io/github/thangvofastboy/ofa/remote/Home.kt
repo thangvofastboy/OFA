@@ -944,11 +944,11 @@ fun HomeScreen(
             if (browserOpen) {
                 BrowserScreen(api, secret.value, ::say) { browserOpen = false }
             } else if (changesOpen) {
-                ChangesScreen(api, secret.value, ::say) { changesOpen = false }
+                Readable { ChangesScreen(api, secret.value, ::say) { changesOpen = false } }
             } else if (cleanupOpen) {
-                CleanupScreen(api, secret, server.alias ?: overview?.company ?: server.name, ::say) { cleanupOpen = false }
+                Readable { CleanupScreen(api, secret, server.alias ?: overview?.company ?: server.name, ::say) { cleanupOpen = false } }
             } else if (pcControlOpen) {
-                PcControlScreen(
+                Readable { PcControlScreen(
                     api = api,
                     secret = secret.value,
                     hostName = server.alias ?: overview?.company ?: server.name,
@@ -956,9 +956,9 @@ fun HomeScreen(
                     onPullClipboard = ::pullClipboard,
                     onPushClipboard = ::pushClipboard,
                     close = { pcControlOpen = false },
-                )
+                ) }
             } else if (devLoopSection != null) {
-                DevLoopScreen(
+                Readable { DevLoopScreen(
                     api = api,
                     secret = secret.value,
                     initialSection = devLoopSection ?: DevLoopSection.Activity,
@@ -975,20 +975,20 @@ fun HomeScreen(
                     agents = agents,
                     dispatchRecords = dispatchHistory.records,
                     serverOrigin = server.origin,
-                )
+                ) }
             } else if (wide && !zen && (tab == AGENTS_TAB || tab == TERMINAL_TAB)) {
                 SplitPanes(list = { AgentsTab(agents, desk, seenDone = seenDone) }, terminal = { terminalTab() })
             } else when (tab) {
-                0 -> OverviewTab(
+                0 -> Readable { OverviewTab(
                     overview, agents, queue, offline, refreshing, actions, api,
                     secret = secret.value,
                     retry = { reconnect++ },
                     wakeBar = if (offline != null && canWake(server.copy(wake = wake))) ({ WakeAction(server.copy(wake = wake), woken = { reconnect++ }) }) else null,
                     liveHealth = liveHealth.takeIf { wantHealth },
                     hiddenTabs = hiddenTabs,
-                )
-                1 -> WorkspacesTab(agents, desk)
-                2 -> if (zen) terminalTab() else AgentsTab(agents, desk, seenDone = seenDone)
+                ) }
+                1 -> Readable { WorkspacesTab(agents, desk) }
+                2 -> if (zen) terminalTab() else Readable { AgentsTab(agents, desk, seenDone = seenDone) }
                 CHAT_TAB -> ChatTab(
                     api = api,
                     secret = secret,

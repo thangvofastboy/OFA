@@ -7,10 +7,10 @@ import org.junit.Test
 class WideTest {
     @Test
     fun widthPicksLayout() {
-        assertFalse(isWide(411))
-        assertFalse(isWide(839))
-        assertTrue(isWide(840))
-        assertTrue(isWide(1280))
+        assertFalse(isWide(411, smallestDp = 411))
+        assertFalse(isWide(839, smallestDp = 411))
+        assertTrue(isWide(840, smallestDp = 411))
+        assertTrue(isWide(1280, smallestDp = 411))
     }
 
     @Test

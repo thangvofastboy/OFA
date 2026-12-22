@@ -98,7 +98,7 @@ fun TasksTab(
     var agentView by rememberSaveable { mutableStateOf(false) }
     val clipboard = LocalContext.current.getSystemService(android.content.ClipboardManager::class.java)
     Column(Modifier.fillMaxSize()) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).height(34.dp)) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 10.dp + LocalReadableGutter.current, vertical = 4.dp).height(34.dp)) {
             listOf(false to R.string.tasks_view_linear, true to R.string.tasks_view_agents).forEachIndexed { idx, (agents, label) ->
                 SegmentedButton(
                     selected = agentView == agents,
@@ -285,7 +285,7 @@ private fun LinearTasksTab(
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 10.dp, top = 6.dp, end = 10.dp, bottom = 12.dp + bottomClearance()),
+            contentPadding = readablePadding(horizontal = 10.dp, top = 6.dp, bottom = 12.dp + bottomClearance()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize(),
         ) {

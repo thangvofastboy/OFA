@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -154,10 +153,9 @@ fun ChangesScreen(
         ) {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 12.dp,
+                contentPadding = readablePadding(
+                    horizontal = 12.dp,
                     top = 12.dp,
-                    end = 12.dp,
                     bottom = (if (draftNotes.isNotEmpty()) 88.dp else 16.dp) + bottomClearance(),
                 ),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -242,7 +240,7 @@ fun ChangesScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 10.dp + bottomClearance())
+                    .padding(start = 12.dp + LocalReadableGutter.current, end = 12.dp + LocalReadableGutter.current, bottom = 10.dp + bottomClearance())
                     .glass(RoundedCornerShape(16.dp), tint = Palette.raised)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,

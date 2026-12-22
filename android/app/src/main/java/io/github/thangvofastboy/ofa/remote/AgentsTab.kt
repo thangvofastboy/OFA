@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -104,7 +105,7 @@ fun WorkspacesTab(agents: Agents, actions: DeskActions) {
     val showHost = agents.hosts.size > 1
     val byWorkspace = remember(agents) { agents.agents.groupBy { it.hostId to it.workspaceId } }
     val tabsBy = remember(agents) { agents.tabs.groupBy { it.hostId to it.workspaceId } }
-    LazyColumn(contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + bottomClearance()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = readablePadding(horizontal = 12.dp, top = 12.dp, bottom = 12.dp + bottomClearance()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { CreateRow(actions) }
         item { RenameHint(agents.tabs.size) }
         if (agents.workspaces.isEmpty()) item { Empty(stringResource(R.string.agents_empty)) }
@@ -415,7 +416,8 @@ fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = empt
     val showHost = agents.hosts.size > 1
     val workspaceName = remember(agents) { agents.workspaces.associate { (it.hostId to it.id) to it.label } }
     LazyColumn(
-        contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + bottomClearance()),
+        Modifier.fillMaxSize(),
+        contentPadding = readablePadding(horizontal = 12.dp, top = 12.dp, bottom = 12.dp + bottomClearance()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {

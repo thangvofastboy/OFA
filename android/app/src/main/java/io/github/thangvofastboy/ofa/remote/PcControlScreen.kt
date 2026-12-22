@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -212,7 +211,7 @@ fun PcControlScreen(
     Column(Modifier.fillMaxSize()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp + LocalReadableGutter.current, vertical = 10.dp),
         ) {
             Icon(Icons.Rounded.Computer, null, Modifier.size(22.dp), tint = Palette.accent)
             Spacer(Modifier.width(8.dp))
@@ -229,7 +228,7 @@ fun PcControlScreen(
 
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 16.dp + bottomClearance()),
+            contentPadding = readablePadding(horizontal = 12.dp, top = 8.dp, bottom = 16.dp + bottomClearance()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (stateUnsupported) {
