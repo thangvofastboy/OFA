@@ -58,7 +58,7 @@ pub(crate) fn job_log(
         .get(format!(
             "https://api.github.com/repos/{owner}/{repo}/actions/jobs/{job}/logs"
         ))
-        .header("User-Agent", "Herdr-GPUI")
+        .header("User-Agent", "OFA")
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
         .header("Authorization", authorization(token)?)
@@ -75,7 +75,7 @@ pub(crate) fn job_log(
     // The agent follows no redirect, so the token never reaches storage.
     let mut stored = agent
         .get(location)
-        .header("User-Agent", "Herdr-GPUI")
+        .header("User-Agent", "OFA")
         .call()
         .map_err(log::network("check_log"))?;
     let status = stored.status().as_u16();

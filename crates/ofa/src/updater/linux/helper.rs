@@ -104,11 +104,17 @@ fn decode_request(
 fn apply_request(stage: &Path, key: &str) -> Result<()> {
     let (request, manifest) = request(stage, key, crate::APP_VERSION)?;
     let target = release::target().ok_or(Error::UnsupportedTarget)?;
-    let name = request.format.name(&request.version, target)?;
+    request.format.name(&request.version, target)?;
     let asset = manifest
         .assets
         .iter()
-        .find(|asset| asset.target == target && asset.name == name)
+        .find(|asset| {
+            asset.target == target
+                && request
+                    .format
+                    .accepts(&request.version, target, &asset.name)
+                    .is_ok_and(|accepted| accepted)
+        })
         .ok_or(Error::MissingPlatformAsset)?
         .clone();
     let package = Package {

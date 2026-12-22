@@ -156,8 +156,8 @@ fn validate_manifest(manifest: &Manifest) -> Result<()> {
                 .into_iter()
                 .any(|format| {
                     format
-                        .name(&manifest.version, &asset.target)
-                        .is_ok_and(|name| name == asset.name)
+                        .accepts(&manifest.version, &asset.target, &asset.name)
+                        .is_ok_and(|accepted| accepted)
                 })
         };
         if !valid_name
@@ -514,11 +514,16 @@ fn check_with(
     )?;
     let signature = fetch(&release_url(&release.version, signature_name), 64)?;
     let manifest = verify_manifest(&manifest_bytes, &signature, key_hex, &release.version)?;
-    let name = format.name(&release.version, target)?;
+    format.name(&release.version, target)?;
     let asset = manifest
         .assets
         .iter()
-        .find(|asset| asset.target == target && asset.name == name)
+        .find(|asset| {
+            asset.target == target
+                && format
+                    .accepts(&release.version, target, &asset.name)
+                    .is_ok_and(|accepted| accepted)
+        })
         .ok_or(Error::MissingPlatformAsset)?
         .clone();
     if !release

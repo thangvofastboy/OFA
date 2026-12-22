@@ -133,11 +133,17 @@ pub(super) fn apply_request(stage: &Path, key: &str) -> Result<()> {
         crate::APP_VERSION,
     )?;
     let target = release::target().ok_or(Error::UnsupportedTarget)?;
-    let name = request.format.name(&manifest.version, target)?;
+    request.format.name(&manifest.version, target)?;
     let asset = manifest
         .assets
         .iter()
-        .find(|asset| asset.target == target && asset.name == name)
+        .find(|asset| {
+            asset.target == target
+                && request
+                    .format
+                    .accepts(&manifest.version, target, &asset.name)
+                    .is_ok_and(|accepted| accepted)
+        })
         .ok_or(Error::MissingPlatformAsset)?;
     let cancel = AtomicBool::new(false);
     let package = locate(Path::new(SYSTEM_EXECUTABLE), |command| {

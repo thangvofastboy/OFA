@@ -63,7 +63,7 @@ static META: Meta = Meta::new("openrouter", "OpenRouter")
         Setting::new(
             "x_title",
             &["OPENROUTER_X_TITLE"],
-            trk("Optional client title sent as the X-Title header. Defaults to Herdr."),
+            trk("Optional client title sent as the X-Title header. Defaults to OFA."),
         ),
     ]);
 
@@ -86,7 +86,7 @@ fn fetch(probe: &mut Probe, key: &Secret) -> Result<Report> {
     let title = probe
         .text_setting("x_title")
         .filter(|title| !title.is_empty())
-        .unwrap_or_else(|| "Herdr".into());
+        .unwrap_or_else(|| "OFA".into());
     let referer = probe
         .text_setting("http_referer")
         .filter(|referer| !referer.is_empty());

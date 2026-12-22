@@ -73,7 +73,7 @@ Open terminal	Mở terminal
 Set up key login	Thiết lập đăng nhập bằng khóa
 user@hostname or SSH alias	user@hostname hoặc bí danh SSH
 The SSH target	Đích SSH
-Herdr checks the host over SSH and saves the device. If Herdr is missing or SSH needs your input, setup continues in a local workspace.	Herdr kiểm tra máy chủ qua SSH và lưu thiết bị. Nếu thiếu Herdr hoặc SSH cần bạn nhập thông tin, việc thiết lập sẽ tiếp tục trong một không gian làm việc cục bộ.
+OFA checks the host over SSH and saves the device. If Herdr is missing or SSH needs your input, setup continues in a local workspace.	OFA kiểm tra máy chủ qua SSH và lưu thiết bị. Nếu thiếu Herdr hoặc SSH cần bạn nhập thông tin, việc thiết lập sẽ tiếp tục trong một không gian làm việc cục bộ.
 SSH target	Đích SSH
 Label (optional)	Nhãn (tùy chọn)
 Remote session (optional)	Phiên từ xa (tùy chọn)
@@ -123,7 +123,7 @@ Remote port	Cổng từ xa
 Forward	Chuyển tiếp
 Open Local Network Settings	Mở cài đặt Mạng cục bộ
 macOS refused Herdr's connection to {} on your local network. Allow Herdr when macOS asks, or turn it on in System Settings › Privacy & Security › Local Network. Herdr checks again by itself.	macOS đã từ chối kết nối của Herdr tới {} trong mạng cục bộ. Hãy cho phép Herdr khi macOS hỏi, hoặc bật nó trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Mạng cục bộ. Herdr sẽ tự kiểm tra lại.
-Waiting for macOS to allow Herdr on your local network…	Đang chờ macOS cho phép Herdr truy cập mạng cục bộ…
+Waiting for macOS to allow OFA on your local network…	Đang chờ macOS cho phép OFA truy cập mạng cục bộ…
 Searching {}…	Đang tìm trong {}…
 Search finished. No devices found.	Đã tìm xong. Không tìm thấy thiết bị nào.
 Search finished. Found 1 device.	Đã tìm xong. Tìm thấy 1 thiết bị.

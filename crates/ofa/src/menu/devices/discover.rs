@@ -21,7 +21,7 @@ use std::{
 
 /// How long Bonjour listens for announcements before the search is done.
 const BROWSE_TIME: Duration = Duration::from_secs(10);
-/// How long Bonjour waits for the user to allow Herdr on the local network
+/// How long Bonjour waits for the user to allow OFA on the local network
 /// when macOS refuses it, before it reports the refusal.
 const PERMISSION_WAIT: Duration = Duration::from_secs(60);
 /// How often the form takes what the sources found so far.

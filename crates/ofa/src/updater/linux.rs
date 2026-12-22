@@ -125,10 +125,11 @@ pub(super) fn prepare(
         return Err(Error::PackageChanged);
     }
     if offer.manifest.schema != 2
-        || offer.asset.name
-            != package
-                .format
-                .name(&offer.manifest.version, &offer.asset.target)?
+        || !package.format.accepts(
+            &offer.manifest.version,
+            &offer.asset.target,
+            &offer.asset.name,
+        )?
     {
         return Err(Error::OfferAsset);
     }
