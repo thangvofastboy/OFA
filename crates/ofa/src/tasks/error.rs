@@ -36,12 +36,12 @@ pub enum Error {
     DirtyWorktree { id: i64 },
     #[error("Unknown effort {0:?}; use low, medium, high, xhigh or max")]
     Effort(String),
+    #[error(transparent)]
+    Git(Box<crate::Error>),
     #[error("Not a model name: {0:?}")]
     InvalidModel(String),
     #[error("Not a role name: {0:?}; a role is at most 32 lowercase letters, digits, - or _")]
     InvalidRole(String),
-    #[error(transparent)]
-    Git(Box<crate::Error>),
     #[error("Unknown agent kind {0:?}")]
     Kind(String),
     #[error("Task {id} could not start its agent")]

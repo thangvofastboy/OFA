@@ -154,10 +154,10 @@ pub enum Error {
     /// A tree's list names a profile claude-swap does not list enabled.
     #[error("claude-swap has no enabled profile {name:?}")]
     NoSuchProfile { name: String },
-    #[error("Task {id} has no worktree on this computer")]
-    NoWorktree { id: i64 },
     #[error("Task {id} is not running; raise its limits on the computer")]
     NotRunning { id: i64 },
+    #[error("Task {id} has no worktree on this computer")]
+    NoWorktree { id: i64 },
     #[error("Task {id} runs on another host; see its changes on the computer")]
     OnHost { id: i64 },
     #[error("A new task is already starting")]
