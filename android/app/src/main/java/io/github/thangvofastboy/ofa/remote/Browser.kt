@@ -213,10 +213,18 @@ fun BrowserScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
  * (fonts, CDNs) use the phone's network; an older WebView sends everything to the node, which
  * reaches only the tailnet.
  */
+private val LOOPBACK_RULES = listOf("localhost", "*.localhost", "127.0.0.0/8", "[::1]", "0.0.0.0")
+
 private fun pageProxyConfig(proxy: TailnetProxy, host: String): ProxyConfig {
-    val builder = ProxyConfig.Builder().addProxyRule("http://${proxy.host}:${proxy.port}")
+    // Loopback is sent to the node too, which refuses anything outside the tailnet: a server on
+    // this phone must never be asked, or it could ask back with the proxy's realm (WebSockets and
+    // service workers pass shouldInterceptRequest by). Chromium skips the proxy for loopback
+    // unless its implicit rules are removed.
+    val builder = ProxyConfig.Builder().addProxyRule("http://${proxy.host}:${proxy.port}").removeImplicitRules()
     if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE_REVERSE_BYPASS)) {
-        builder.addBypassRule(if (':' in host) "[$host]" else host).setReverseBypassEnabled(true)
+        // Reversed, the "bypass" list is the list of hosts that do use the proxy.
+        (listOf(if (':' in host) "[$host]" else host) + LOOPBACK_RULES).forEach(builder::addBypassRule)
+        builder.setReverseBypassEnabled(true)
     }
     return builder.build()
 }

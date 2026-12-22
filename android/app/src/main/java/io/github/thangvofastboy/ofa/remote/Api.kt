@@ -699,7 +699,7 @@ class Api(val origin: String, private val token: String?) {
             connection.setRequestProperty("Content-Type", mime)
             connection.setRequestProperty("X-OFA-Remote", "1")
             connection.outputStream.use { it.write(bytes) }
-            val status = statusOf(connection)
+            val status = statusOf(connection, target.proxy != null)
             if (status !in 200..299) throw failure(connection, status)
             connection.inputStream.use(::readBounded)
         } catch (failure: IOException) {
@@ -864,7 +864,7 @@ class Api(val origin: String, private val token: String?) {
                     }
                 }
                 try {
-                    read(connection) { emit(it) }
+                    read(connection, target.proxy != null) { emit(it) }
                 } finally {
                     closer.cancel()
                 }
@@ -881,8 +881,8 @@ class Api(val origin: String, private val token: String?) {
     }.flowOn(Dispatchers.IO)
 
     /** Reads the event stream on `connection`, handing each part to `emit`. */
-    private suspend fun read(connection: HttpURLConnection, emit: suspend (Live) -> Unit) {
-        val status = statusOf(connection)
+    private suspend fun read(connection: HttpURLConnection, viaTailnet: Boolean, emit: suspend (Live) -> Unit) {
+        val status = statusOf(connection, viaTailnet)
         if (status !in 200..299) throw failure(connection, status)
         run {
             InputStreamReader(connection.inputStream, Charsets.UTF_8).use { reader ->
@@ -1038,7 +1038,7 @@ class Api(val origin: String, private val token: String?) {
                     beforeSend { connection.connect() }
                     connection.outputStream.use { it.write(body.toString().toByteArray()) }
                 }
-                val status = statusOf(connection)
+                val status = statusOf(connection, target.proxy != null)
                 if (status !in 200..299) throw failure(connection, status)
                 // Read to the end and close: the connection then returns to the pool.
                 val text = connection.inputStream.use(::readBounded)
@@ -1060,9 +1060,9 @@ class Api(val origin: String, private val token: String?) {
      * The reply's status. Only the app's Tailscale proxy sets [TAILNET_NOT_SENT], when it could not
      * reach the computer: nothing reached OFA, so it fails as a direct connection that was refused.
      */
-    private fun statusOf(connection: HttpURLConnection): Int {
+    private fun statusOf(connection: HttpURLConnection, viaTailnet: Boolean): Int {
         val status = connection.responseCode
-        if (tailnetNotSent(connection.usingProxy(), status, connection.getHeaderField(TAILNET_NOT_SENT))) {
+        if (tailnetNotSent(viaTailnet, status, connection.getHeaderField(TAILNET_NOT_SENT))) {
             throw NotSent(IOException("The computer did not answer over Tailscale"))
         }
         return status

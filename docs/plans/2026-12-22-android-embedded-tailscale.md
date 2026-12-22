@@ -1,4 +1,4 @@
-Status: plan reviewed 2026-12-22 (2 vòng advisor); P0 xong ở mức đọc mã nguồn và build, đã cài đặt, chờ user thử APK
+Status: implemented 2026-12-22 (feat/android-embedded-tailscale); review round 1 (opus) fixed, round 2 by advisor; P0 by source reading only, nothing run on a phone
 Path: full
 
 # Tailscale tích hợp trong OFA Remote (Android)
@@ -239,3 +239,26 @@ Go 1.27.5, NDK 30.0.16248370. Mã tham chiếu `tailscale/tailscale-android` ở
    live báo một data race nằm trong `tailscale.com/net/dnscache` (mã upstream, không có frame của gói này).
    Chưa kiểm trên điện thoại: fallback interface của androidbin trên Android 11+, 407 của WebView (cả WebSocket),
    báo đổi mạng, chạy nền, đăng nhập lại khi khoá hết hạn.
+
+## As built (deviations from the plan above)
+
+- One loopback HTTP forward proxy with Basic auth (random password and realm per start) serves both
+  the API (`HttpURLConnection` with `Proxy.Type.HTTP`) and the WebView, instead of SOCKS5 plus a
+  global `Authenticator`. It dials only tailnet peers (not Quad100, not the node itself) and strips a
+  backend's `X-Ofa-Not-Sent`; the phone trusts that header only on a 502 of a request it sent through
+  the node.
+- The WebView sends loopback through the node too (`removeImplicitRules`, loopback in the reversed
+  list) and refuses loopback in `shouldInterceptRequest`, so no server on the phone can ask for the
+  proxy's realm.
+- Short peer names resolve only within the node's own MagicDNS suffix and only when unique.
+- `OfaApp` (Application) gives every cold entry point a context; a Settings > Network section.
+- The node's library is stored compressed (`useLegacyPackaging`): release APK ~12.5 MB (was ~4.7 MB).
+- Every Gradle task needs `android/app/libs/tailnet.aar`: run `just android-tailnet` (Go, NDK r28+,
+  network for Go modules) first; `just apk` does.
+
+## Device checks owed
+
+- Node starts on Android 11+, link login and auth-key login reach Running, re-login after expiry.
+- API, terminal stream and notifications through the node with the Tailscale app off/uninstalled.
+- Browser page over the node, including a dev server with HMR WebSockets.
+- Switch off / never logged in: the app behaves exactly as before; x86_64 emulator shows "not supported".
