@@ -70,6 +70,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    // The Go node's libgojni.so is ~22 MB; compressed it adds ~8 MB to the APK the app downloads to update itself.
+    packaging { jniLibs { useLegacyPackaging = true } }
+}
+
+val tailnetAar = file("libs/tailnet.aar")
+if (!tailnetAar.exists()) {
+    throw GradleException("android/app/libs/tailnet.aar is missing: run `just android-tailnet` from the repository root (needs Go and the NDK)")
 }
 
 dependencies {
@@ -90,6 +97,10 @@ dependencies {
     implementation(libs.lifecycle.process)
     // Scans the pairing QR through Play services, so the app needs no camera permission.
     implementation(libs.scanner)
+    // The embedded Tailscale node, built from android/tailnet by `just android-tailnet` (git-ignored).
+    implementation(files(tailnetAar))
+    // The Browser screen's WebView reaches the computer through that node's proxy.
+    implementation(libs.webkit)
     testImplementation(libs.json)
     testImplementation(libs.junit)
 }

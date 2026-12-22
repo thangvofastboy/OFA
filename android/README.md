@@ -53,7 +53,7 @@ bind = "100.101.102.103"   # `tailscale ip -4` của máy tính
 allow_terminal = true      # nếu muốn dùng tab Terminal
 ```
 
-Điện thoại cài Tailscale, đăng nhập cùng tailnet. Trong OFA chạy `ofa remote open`,
+Điện thoại cài Tailscale (hoặc dùng Tailscale tích hợp, xem dưới), đăng nhập cùng tailnet. Trong OFA chạy `ofa remote open`,
 bấm **Tạo mã ghép đôi mới**, rồi trong app bấm **Quét mã QR**.
 
 ## Build
@@ -72,6 +72,32 @@ gradle wrapper --gradle-version 9.8.2    # hoặc bản gradle 9.8.2 đã có tr
 
 Đo độ mượt trên bản release (`./gradlew installRelease`): bản debug của Compose chậm
 hơn nhiều. Bản release hiện ký bằng khóa debug; cần keystore riêng trước khi phát hành.
+
+Gradle cần `app/libs/tailnet.aar` (không nằm trong git). Tạo nó một lần, và sau mỗi lần
+sửa `tailnet/`, từ gốc repo: `just android-tailnet` (cần Go trên PATH và NDK r28 trở lên trong
+SDK; gomobile được cài vào `target/gomobile` đúng phiên bản `tailnet/go.mod` ghim). `just apk`
+tự chạy bước này. Test phần Go: `cd android/tailnet && go test ./...`.
+
+## Tailscale tích hợp
+
+App có sẵn một node Tailscale riêng (`tailnet/`, `tsnet` đóng gói bằng gomobile), nên điện thoại
+tới được máy tính qua tailnet mà không cần app Tailscale hay quyền VPN. Cài đặt › Mạng:
+
+- Công tắc "Tailscale tích hợp", mặc định bật. Chưa từng đăng nhập, hoặc tắt, thì app đi mạng hệ
+  thống như trước (app Tailscale riêng vẫn dùng được).
+- "Đăng nhập" mở trang đăng nhập Tailscale trong trình duyệt; hoặc dán auth key `tskey-...` rồi bấm
+  "Đăng nhập". Key không được lưu; node tự giữ trạng thái đăng nhập trong `files/tailscale`, thư mục
+  này không được sao lưu hay chuyển sang máy khác.
+- Mỗi điện thoại là một thiết bị mới trong tailnet (tên `ofa-<model>`): ACL của tailnet phải cho nó
+  tới máy tính.
+- Khoá node hết hạn (mặc định 180 ngày): app báo một thông báo, request lỗi "cần đăng nhập lại"
+  tới khi đăng nhập lại trong Cài đặt › Mạng.
+- Chỉ điện thoại ARM 64-bit; máy khác hiện "không hỗ trợ" và vẫn dùng mạng hệ thống. Node không
+  nạp hay không khởi động được thì chế độ tự tắt và Cài đặt ghi lý do.
+- Màn Browser đi qua node bằng proxy của WebView (cần WebView hỗ trợ `PROXY_OVERRIDE`).
+- Như mọi client Tailscale, node gửi log chẩn đoán về máy chủ log của Tailscale.
+
+APK release lớn thêm khoảng 22 MB vì `libgojni.so` (arm64).
 
 ## Chưa có
 

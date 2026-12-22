@@ -155,10 +155,36 @@ bundle profile="release" features="":
     # assembled bundle so its identity is io.github.thangvofastboy.ofa.dev.
     codesign --force --sign - "$app"
 
+# Build the phone app's embedded Tailscale node (android/tailnet) into
+# android/app/libs/tailnet.aar with gomobile, ARM64 only. Needs Go on PATH and
+# the Android NDK (r28 or later, for 16 KB pages) under ANDROID_HOME or
+# android/local.properties' sdk.dir. gomobile is installed into
+# target/gomobile at the version android/tailnet/go.mod pins.
+android-tailnet:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    command -v go >/dev/null || { echo "Go is not on PATH" >&2; exit 1; }
+    sdk="${ANDROID_HOME:-$(sed -n 's/^sdk.dir=//p' android/local.properties 2>/dev/null)}"
+    [ -n "$sdk" ] || { echo "Set ANDROID_HOME or sdk.dir in android/local.properties" >&2; exit 1; }
+    ndk="${ANDROID_NDK_HOME:-$(ls -d "$sdk"/ndk/* 2>/dev/null | sort -V | tail -1)}"
+    [ "${ndk##*/}" \> "28" ] || { echo "Needs Android NDK r28 or later under $sdk/ndk (found: ${ndk:-none})" >&2; exit 1; }
+    bin="$PWD/target/gomobile"
+    cd android/tailnet
+    version=$(go list -m golang.org/x/mobile | cut -d' ' -f2)
+    if [ ! -x "$bin/gomobile" ] || [ "$(cat "$bin/version" 2>/dev/null)" != "$version" ]; then
+        GOBIN="$bin" go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
+        echo "$version" > "$bin/version"
+    fi
+    mkdir -p ../app/libs
+    PATH="$bin:$PATH" ANDROID_HOME="$sdk" ANDROID_NDK_HOME="$ndk" gomobile bind \
+        -target android/arm64 -androidapi 26 -javapkg io.github.thangvofastboy.ofa.gomobile \
+        -trimpath -ldflags="-s -w" -o ../app/libs/tailnet.aar .
+    echo android/app/libs/tailnet.aar
+
 # Build the phone app's release APK into dist/. Raises the version in
 # android/version.properties first (patch and versionCode, by one), so every
 # APK installs over the last; pass `bump=false` to rebuild the same version.
-apk bump="true":
+apk bump="true": android-tailnet
     #!/usr/bin/env bash
     set -euo pipefail
     if [ "{{bump}}" = "true" ]; then python3 scripts/release/bump-android-version.py; fi

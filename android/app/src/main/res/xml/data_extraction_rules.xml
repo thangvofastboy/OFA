@@ -2,8 +2,11 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="." />
+        <!-- The embedded Tailscale node's key: a copy on another phone would be the same device. -->
+        <exclude domain="file" path="tailscale/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="." />
+        <exclude domain="file" path="tailscale/" />
     </device-transfer>
 </data-extraction-rules>
