@@ -80,6 +80,14 @@ object Prefs {
     var confirmClose by mutableStateOf(true)
         private set
 
+    /** Bottom tabs the user hid; empty shows every tab (see [toggleTab]). */
+    var hiddenTabs by mutableStateOf<Set<ComputerTab>>(emptySet())
+        private set
+    var noticeOpens by mutableStateOf(NoticeOpens.Chat)
+        private set
+    var hiddenFeatures by mutableStateOf<Set<AppFeature>>(emptySet())
+        private set
+
     /** True once the user has dismissed the "hold a tab's name to rename it" hint. */
     var renameHintSeen by mutableStateOf(true)
         private set
@@ -153,6 +161,9 @@ object Prefs {
         defaultComputerTab = DefaultComputerTab.fromKey(prefs.getString("default_computer_tab", null))
         compactHeaders = prefs.getBoolean("compact_headers", true)
         confirmClose = prefs.getBoolean("confirm_close", true)
+        hiddenTabs = prefs.getStringSet("hidden_tabs", null).orEmpty().let { keys -> ComputerTab.entries.filter { it.key in keys }.toSet() }
+        noticeOpens = NoticeOpens.fromKey(prefs.getString("notice_opens", null))
+        hiddenFeatures = prefs.getStringSet("hidden_features", null).orEmpty().let { keys -> AppFeature.entries.filter { it.key in keys }.toSet() }
         renameHintSeen = prefs.getBoolean("rename_hint_seen", false)
         smartTerminalTabs = prefs.getBoolean("smart_terminal_tabs", false)
         terminalKeysDefault = prefs.getBoolean("terminal_keys_default", false)
@@ -206,6 +217,23 @@ object Prefs {
     fun setDefaultComputerTab(context: Context, tab: DefaultComputerTab) {
         defaultComputerTab = tab
         of(context).edit { putString("default_computer_tab", tab.key) }
+    }
+
+    fun toggleTabShown(context: Context, tab: ComputerTab) {
+        hiddenTabs = toggleTab(hiddenTabs, tab)
+        of(context).edit { putStringSet("hidden_tabs", hiddenTabs.map { it.key }.toSet()) }
+    }
+
+    fun setNoticeOpens(context: Context, opens: NoticeOpens) {
+        noticeOpens = opens
+        of(context).edit { putString("notice_opens", opens.key) }
+    }
+
+    fun shows(feature: AppFeature): Boolean = feature !in hiddenFeatures
+
+    fun toggleFeatureShown(context: Context, feature: AppFeature) {
+        hiddenFeatures = if (feature in hiddenFeatures) hiddenFeatures - feature else hiddenFeatures + feature
+        of(context).edit { putStringSet("hidden_features", hiddenFeatures.map { it.key }.toSet()) }
     }
 
     fun setCompactHeaders(context: Context, on: Boolean) {
@@ -365,6 +393,9 @@ object Prefs {
         defaultComputerTab = DefaultComputerTab.Overview
         compactHeaders = true
         confirmClose = true
+        hiddenTabs = emptySet()
+        noticeOpens = NoticeOpens.Chat
+        hiddenFeatures = emptySet()
         smartTerminalTabs = false
         terminalKeysDefault = false
         chatShowTools = false
@@ -398,6 +429,9 @@ object Prefs {
             putString("default_computer_tab", DefaultComputerTab.Overview.key)
             putBoolean("compact_headers", true)
             putBoolean("confirm_close", true)
+            putStringSet("hidden_tabs", emptySet())
+            putString("notice_opens", NoticeOpens.Chat.key)
+            putStringSet("hidden_features", emptySet())
             putBoolean("smart_terminal_tabs", false)
             putBoolean("terminal_keys_default", false)
             putBoolean("chat_show_tools", false)

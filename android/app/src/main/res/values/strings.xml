@@ -815,6 +815,9 @@
     <string name="notify_screen_off_hint">Keep polling paired computers when the phone screen is locked</string>
     <string name="notify_system_channels">System notification channels</string>
     <string name="default_computer_tab">Default tab on open</string>
+    <string name="shown_tabs">Tabs shown</string>
+    <string name="notice_opens">Tapping a notification opens</string>
+    <string name="shown_features">Features shown</string>
     <string name="compact_headers">Compact headers</string>
     <string name="compact_headers_hint">Use a slimmer header in Terminal and Chat for more vertical space</string>
     <string name="confirm_close">Confirm before closing</string>

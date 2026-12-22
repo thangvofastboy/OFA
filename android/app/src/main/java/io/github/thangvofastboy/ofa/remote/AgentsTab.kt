@@ -476,7 +476,7 @@ fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = empt
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Sidebar(agents: Agents, actions: DeskActions, computers: () -> Unit, browser: () -> Unit, close: () -> Unit) {
+fun Sidebar(agents: Agents, actions: DeskActions, computers: () -> Unit, browser: (() -> Unit)?, close: () -> Unit) {
     val askRename = rememberTabRenamer(actions.rename)
     val showHost = agents.hosts.size > 1
     val byWorkspace = remember(agents) { agents.agents.groupBy { it.hostId to it.workspaceId } }
@@ -496,7 +496,7 @@ fun Sidebar(agents: Agents, actions: DeskActions, computers: () -> Unit, browser
                 Spacer(Modifier.size(12.dp))
                 Text(stringResource(R.string.servers_title), fontWeight = FontWeight.SemiBold)
             }
-            Row(
+            if (browser != null) Row(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { close(); browser() }.padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

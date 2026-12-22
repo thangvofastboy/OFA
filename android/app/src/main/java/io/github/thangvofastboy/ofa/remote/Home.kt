@@ -13,7 +13,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.rounded.SmartToy
-import androidx.compose.material.icons.rounded.Workspaces
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -28,7 +27,6 @@ import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Difference
-import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -55,8 +53,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.filled.Warning
@@ -137,6 +133,8 @@ fun HomeScreen(
     computers: List<Server> = emptyList(),
     /** Opens another computer, on the tab the user is on. */
     switchTo: (Server, Int) -> Unit = { _, _ -> },
+    /** The tabs the user hid; the chat bubble, a terminal window, passes none. */
+    hiddenTabs: Set<ComputerTab> = Prefs.hiddenTabs,
 ) {
     val api = remember(server) { ApiPool.get(server) }
     val cached = remember(server.origin) { ApiPool.cached(server.origin) }
@@ -161,7 +159,12 @@ fun HomeScreen(
     var terminalRefused by remember { mutableStateOf<ApiError?>(null) }
     // Set when OFA has no live feed (an older build): the one-shot calls poll instead.
     var legacy by remember { mutableStateOf(false) }
-    var tab by rememberSaveable { mutableIntStateOf(startTab) }
+    val bar = barTabs(hiddenTabs)
+    val shownTabs = bar.map { it.id }
+    // Never opens on a hidden tab, and leaves one the user hides from Settings.
+    var tab by rememberSaveable { mutableIntStateOf(resolveTab(startTab, shownTabs)) }
+    // Also leaves a hidden tab an explicit link opened, on any toggle: accepted, as the bar shows no such tab.
+    LaunchedEffect(shownTabs) { tab = resolveTab(tab, shownTabs) }
     var seenDone by remember { mutableStateOf<Set<String>>(emptySet()) }
     var alertedBlocked by remember(server.origin) { mutableStateOf<Set<Pair<String, Long?>>?>(null) }
     var confirm by remember { mutableStateOf<Confirm?>(null) }
@@ -189,8 +192,9 @@ fun HomeScreen(
     var cleanupOpen by rememberSaveable { mutableStateOf(startCleanup) }
     var pcControlOpen by rememberSaveable { mutableStateOf(false) }
     var devLoopSection by rememberSaveable { mutableStateOf(startDevLoop) }
-    // A pane to focus once the terminal answers (after the secret, if one is needed).
-    var pendingFocus by remember { mutableStateOf(focusPane) }
+    // A pane to focus once the terminal answers (after the secret, if one is needed); none when the
+    // link's tab is hidden, or the focus would fire later, when the user opens Chat or Terminal.
+    var pendingFocus by remember { mutableStateOf(focusPane.takeIf { startTab in shownTabs }) }
     // Browser and Changes take the screen from the clean up, however they were opened.
     LaunchedEffect(browserOpen, changesOpen) {
         if (browserOpen || changesOpen) {
@@ -208,8 +212,8 @@ fun HomeScreen(
     // A widget or Hub link to this computer while it is open: switch to its tab or Clean up, keeping drafts and the terminal.
     LaunchedEffect(launch) {
         if (launch == 0) return@LaunchedEffect
-        tab = startTab
-        pendingFocus = focusPane
+        tab = resolveTab(startTab, shownTabs)
+        pendingFocus = focusPane.takeIf { startTab in shownTabs }
         browserOpen = false
         changesOpen = false
         cleanupOpen = startCleanup
@@ -492,7 +496,7 @@ fun HomeScreen(
     // Rotating from side by side to one pane leaves the Agents tab: keep the terminal the user opened in view.
     var wasWide by remember { mutableStateOf(wide) }
     LaunchedEffect(wide) {
-        if (wasWide && !wide && tab == AGENTS_TAB) tab = TERMINAL_TAB
+        if (wasWide && !wide && tab == AGENTS_TAB && TERMINAL_TAB in shownTabs) tab = TERMINAL_TAB
         wasWide = wide
     }
 
@@ -743,7 +747,7 @@ fun HomeScreen(
                 Sidebar(agents, desk, computers = back, browser = {
                     browserOpen = true
                     changesOpen = false
-                }) { scope.launch { drawer.close() } }
+                }.takeIf { Prefs.shows(AppFeature.Browser) }) { scope.launch { drawer.close() } }
             }
         },
     ) {
@@ -825,7 +829,8 @@ fun HomeScreen(
                                 keys = { keysOpen = true },
                                 switcher = { switcherOpen = true },
                                 newTab = openNewTab,
-                                pcControl = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; pcControlOpen = true },
+                                pcControl = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; pcControlOpen = true }
+                                    .takeIf { Prefs.shows(AppFeature.PcControl) },
                                 capture = capture,
                                 say = ::say,
                             )
@@ -835,32 +840,32 @@ fun HomeScreen(
                     Box {
                         IconButton(onClick = { menu = true }, modifier = Modifier.size(headerBtnSize)) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
                         SaasMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
+                            if (Prefs.shows(AppFeature.Browser)) DropdownMenuItem(
                                 text = { Text(stringResource(R.string.browser)) },
                                 leadingIcon = { Icon(Icons.Rounded.Public, null, tint = Palette.muted) },
                                 onClick = { menu = false; changesOpen = false; browserOpen = true },
                             )
-                            DropdownMenuItem(
+                            if (Prefs.shows(AppFeature.Changes)) DropdownMenuItem(
                                 text = { Text(stringResource(R.string.changes)) },
                                 leadingIcon = { Icon(Icons.Rounded.Difference, null, tint = Palette.muted) },
                                 onClick = { menu = false; browserOpen = false; changesOpen = true },
                             )
-                            DropdownMenuItem(
+                            if (Prefs.shows(AppFeature.Cleanup)) DropdownMenuItem(
                                 text = { Text(stringResource(R.string.cleanup_title)) },
                                 leadingIcon = { Icon(Icons.Rounded.CleaningServices, null, tint = Palette.muted) },
                                 onClick = { menu = false; browserOpen = false; changesOpen = false; devLoopSection = null; cleanupOpen = true },
                             )
-                            DropdownMenuItem(
+                            if (Prefs.shows(AppFeature.Reports)) DropdownMenuItem(
                                 text = { Text(stringResource(R.string.reports_title)) },
                                 leadingIcon = { Icon(Icons.Rounded.BarChart, null, tint = Palette.muted) },
                                 onClick = { menu = false; browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = DevLoopSection.Reports },
                             )
-                            DropdownMenuItem(
+                            if (Prefs.shows(AppFeature.DevTools)) DropdownMenuItem(
                                 text = { Text(stringResource(R.string.dev_tools_title)) },
                                 leadingIcon = { Icon(Icons.Rounded.Build, null, tint = Palette.muted) },
                                 onClick = { menu = false; browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = DevLoopSection.CostAndAwake },
                             )
-                            DropdownMenuItem(
+                            if (Prefs.shows(AppFeature.PcControl)) DropdownMenuItem(
                                 text = { Text(stringResource(R.string.pc_control_title)) },
                                 leadingIcon = { Icon(Icons.Rounded.Computer, null, tint = Palette.muted) },
                                 onClick = { menu = false; browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; pcControlOpen = true },
@@ -952,6 +957,7 @@ fun HomeScreen(
                     retry = { reconnect++ },
                     wakeBar = if (offline != null && canWake(server.copy(wake = wake))) ({ WakeAction(server.copy(wake = wake), woken = { reconnect++ }) }) else null,
                     liveHealth = liveHealth.takeIf { wantHealth },
+                    hiddenTabs = hiddenTabs,
                 )
                 1 -> WorkspacesTab(agents, desk)
                 2 -> if (zen) terminalTab() else AgentsTab(agents, desk, seenDone = seenDone)
@@ -995,25 +1001,21 @@ fun HomeScreen(
           }
             if (!zen) {
                 val agentsAttention = attentionCount(agents.agents, seenDone)
+                // The bar works in positions; Home keeps tab ids, so map between them.
+                val agentsAt = barPosition(bar, AGENTS_TAB)
                 GlassTabs(
-                    items = listOf(
-                        Icons.Default.Home to R.string.tab_overview,
-                        Icons.Rounded.Workspaces to R.string.tab_workspaces,
-                        Icons.Rounded.SmartToy to R.string.tab_agents,
-                        Icons.Default.Edit to R.string.tab_terminal,
-                        Icons.Rounded.Forum to R.string.tab_chat,
-                    ),
-                    selected = tab,
+                    items = bar.map { it.icon to it.label },
+                    selected = barPosition(bar, tab),
                     haze = haze,
                     modifier = Modifier.align(Alignment.BottomCenter),
-                    badges = buildMap { if (agentsAttention > 0) put(AGENTS_TAB, agentsAttention) },
-                ) {
+                    badges = buildMap { if (agentsAttention > 0 && agentsAt >= 0) put(agentsAt, agentsAttention) },
+                ) { position ->
                     browserOpen = false
                     changesOpen = false
                     cleanupOpen = false
                     pcControlOpen = false
                     devLoopSection = null
-                    tab = it
+                    tab = bar[position].id
                 }
             }
             ReadAloud(
@@ -1083,7 +1085,7 @@ fun HomeScreen(
             onDispatched = { dispatchedServer, paneId, _, _ ->
                 dispatchSecrets[dispatchedServer.origin]?.let { secret.value = it }
                 say(dispatchedToast.format(dispatchedServer.label))
-                if (paneId != null) tab = CHAT_TAB else tab = TERMINAL_TAB
+                (if (paneId != null) CHAT_TAB else TERMINAL_TAB).takeIf { it in shownTabs }?.let { tab = it }
             },
             onDismiss = { dispatchOpen = false },
             onError = ::say,

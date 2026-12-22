@@ -185,7 +185,7 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
     val firstLink = remember { link }
     val lastOrigin = remember { store.lastOrigin() }
     fun routeFromLink(request: LinkRequest, list: List<Server>, launchCount: Int): Route? {
-        noticeLink(list, request.origin, request.tab, request.paneId)?.let {
+        noticeLink(list, request.origin, request.tab, request.paneId, Prefs.noticeOpens.tab.id)?.let {
             return Route.Home(it.server, startTab = it.tab, focusPane = it.paneId, launch = launchCount)
         }
         deepLink(list, request.origin, request.tab)?.let {

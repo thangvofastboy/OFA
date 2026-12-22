@@ -24,9 +24,12 @@ fun deepLink(servers: List<Server>, origin: String?, tab: String?): DeepLink? {
     return DeepLink(server, AGENTS_TAB)
 }
 
-/** Routes a system notification tap (which targets [TAB_CHAT] and an optional pane) to [DeepLink]. */
-fun noticeLink(servers: List<Server>, origin: String?, tab: String?, paneId: String?): DeepLink? {
+/**
+ * Routes a system notification tap (which carries the [TAB_CHAT] marker and an optional pane) to
+ * [DeepLink] on [opens], the tab the user chose for notifications, read at tap time.
+ */
+fun noticeLink(servers: List<Server>, origin: String?, tab: String?, paneId: String?, opens: Int = CHAT_TAB): DeepLink? {
     if (origin == null || tab != TAB_CHAT) return null
     val server = servers.firstOrNull { it.origin == origin } ?: return null
-    return DeepLink(server, CHAT_TAB, paneId?.takeIf { it.isNotEmpty() })
+    return DeepLink(server, opens, paneId?.takeIf { it.isNotEmpty() })
 }

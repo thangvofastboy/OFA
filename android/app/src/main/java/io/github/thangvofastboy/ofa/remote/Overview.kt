@@ -106,6 +106,7 @@ fun OverviewTab(
     wakeBar: (@Composable () -> Unit)? = null,
     retry: (() -> Unit)? = null,
     liveHealth: HealthReading? = null,
+    hiddenTabs: Set<ComputerTab> = Prefs.hiddenTabs,
 ) {
     val polledHealth = rememberHealth(api, online = offline == null && liveHealth == null)
     val health = liveHealth ?: polledHealth
@@ -227,21 +228,21 @@ fun OverviewTab(
                         ) {
                             QuickActionPill(stringResource(R.string.dispatch_quick_action), Icons.Rounded.RocketLaunch, actions.assignTask)
                             QuickActionPill(stringResource(R.string.new_agent), Icons.Rounded.SmartToy, actions.newAgent)
-                            QuickActionPill(stringResource(R.string.tab_chat), Icons.Rounded.Forum, actions.openChatTab)
-                            QuickActionPill(stringResource(R.string.tab_terminal), Icons.Default.Edit, actions.openTerminal)
-                            QuickActionPill(stringResource(R.string.browser), Icons.Rounded.Public, actions.openBrowser)
-                            QuickActionPill(stringResource(R.string.changes), Icons.Rounded.Difference, actions.openChanges)
+                            if (ComputerTab.Chat !in hiddenTabs) QuickActionPill(stringResource(R.string.tab_chat), Icons.Rounded.Forum, actions.openChatTab)
+                            if (ComputerTab.Terminal !in hiddenTabs) QuickActionPill(stringResource(R.string.tab_terminal), Icons.Default.Edit, actions.openTerminal)
+                            if (Prefs.shows(AppFeature.Browser)) QuickActionPill(stringResource(R.string.browser), Icons.Rounded.Public, actions.openBrowser)
+                            if (Prefs.shows(AppFeature.Changes)) QuickActionPill(stringResource(R.string.changes), Icons.Rounded.Difference, actions.openChanges)
                             QuickActionPill(stringResource(R.string.dev_section_activity), Icons.Rounded.Timeline, { actions.openDevLoop(DevLoopSection.Activity) })
-                            QuickActionPill(stringResource(R.string.dev_section_reports), Icons.Rounded.BarChart, { actions.openDevLoop(DevLoopSection.Reports) })
-                            QuickActionPill(stringResource(R.string.dev_tools_title), Icons.Rounded.Build, { actions.openDevLoop(DevLoopSection.CostAndAwake) })
-                            if (offline == null) QuickActionPill(stringResource(R.string.pc_control_title), Icons.Rounded.Computer, actions.openPcControl)
+                            if (Prefs.shows(AppFeature.Reports)) QuickActionPill(stringResource(R.string.dev_section_reports), Icons.Rounded.BarChart, { actions.openDevLoop(DevLoopSection.Reports) })
+                            if (Prefs.shows(AppFeature.DevTools)) QuickActionPill(stringResource(R.string.dev_tools_title), Icons.Rounded.Build, { actions.openDevLoop(DevLoopSection.CostAndAwake) })
+                            if (offline == null && Prefs.shows(AppFeature.PcControl)) QuickActionPill(stringResource(R.string.pc_control_title), Icons.Rounded.Computer, actions.openPcControl)
                             if (offline == null) {
                                 QuickActionPill(stringResource(R.string.clipboard_pull), Icons.Rounded.ContentPaste, actions.pullClipboard)
                                 QuickActionPill(stringResource(R.string.clipboard_push), Icons.Rounded.ContentCopy, actions.pushClipboard)
                             }
                             QuickActionPill(stringResource(R.string.quick_switch), Icons.Rounded.SwapHoriz, actions.openSwitcher)
                             QuickActionPill(stringResource(R.string.refresh), Icons.Default.Refresh, actions.refreshUsage)
-                            if (offline == null) QuickActionPill(stringResource(R.string.cleanup_title), Icons.Rounded.CleaningServices, actions.openCleanup)
+                            if (offline == null && Prefs.shows(AppFeature.Cleanup)) QuickActionPill(stringResource(R.string.cleanup_title), Icons.Rounded.CleaningServices, actions.openCleanup)
                         }
                     }
                     OverviewCard.Usage -> item(key = "card_usage") { UsageCard(overview?.usage, refreshing, actions.refreshUsage) }
