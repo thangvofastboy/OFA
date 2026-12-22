@@ -76,9 +76,28 @@ pub(super) fn from_state(name: String, disabled: Option<&Value>, cache: Option<&
         .and_then(Value::as_array)
         .is_some_and(|list| list.iter().any(|item| item.as_str() == Some(&name)));
     let prefix = format!("{name}|");
-    let matched = cache
-        .and_then(Value::as_object)
-        .and_then(|cache| cache.iter().find(|(key, _)| key.starts_with(&prefix)));
+    // claude-swap keeps one entry per `name|email`, so a profile once signed in
+    // to another account also has that account's old entry: take the one claude-swap
+    // touched last, by its read (`at`) or its failed check (`checked`), so a fresh
+    // error is not hidden behind another account's old numbers. A tie keeps the first.
+    let read_at = |hit: &Value| {
+        ["at", "checked"]
+            .iter()
+            .filter_map(|key| hit.get(key)?.as_f64().filter(|at| at.is_finite()))
+            .fold(f64::MIN, f64::max)
+    };
+    let matched = cache.and_then(Value::as_object).and_then(|cache| {
+        cache
+            .iter()
+            .filter(|(key, _)| key.starts_with(&prefix))
+            .reduce(|best, next| {
+                if read_at(next.1) > read_at(best.1) {
+                    next
+                } else {
+                    best
+                }
+            })
+    });
     let email = matched
         .and_then(|(key, _)| key.split_once('|').map(|(_, email)| email.trim()))
         .filter(|email| !email.is_empty())

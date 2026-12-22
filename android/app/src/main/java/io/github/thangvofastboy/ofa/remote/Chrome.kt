@@ -90,7 +90,8 @@ class ComputerMenu(val rows: List<ComputerRow>, val pick: (Server) -> Unit, val 
 
 /**
  * A one-line header, 52 dp following Material 3 Expressive guidelines:
- * clear typography, distinct status pill, tonal usage badge, and screen actions.
+ * clear typography, distinct status pill, flat usage meters that open a quick
+ * profile switcher, and screen actions.
  */
 @Composable
 fun CompactHeader(
@@ -103,6 +104,9 @@ fun CompactHeader(
     compact: Boolean = false,
     /** Show the meters on a narrow phone too: the terminal and chat tabs, where usage matters most. */
     metersWhenNarrow: Boolean = false,
+    /** claude-swap's profiles; with any, a tap on the meters lists them for [switchProfile]. */
+    profiles: Profiles? = null,
+    switchProfile: (String) -> Unit = {},
     actions: @Composable RowScope.() -> Unit,
 ) {
     Row(
@@ -248,32 +252,69 @@ fun CompactHeader(
         val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
         val wide = width >= WIDE_HEADER_DP.dp
         meters?.takeIf { wide || metersWhenNarrow }?.let { meters ->
-            Row(
-                Modifier
-                    .padding(horizontal = 4.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Palette.surfaceContainerHigh)
-                    .border(Hairline, RoundedCornerShape(50))
-                    .padding(horizontal = if (compact) 6.dp else 10.dp, vertical = if (compact) 2.dp else 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
-            ) {
-                meters.name?.takeIf { wide }?.let {
-                    Text(it, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 64.dp))
+            val picks = profilePicks(profiles)
+            var picking by remember { mutableStateOf(false) }
+            Box {
+                Row(
+                    Modifier
+                        .padding(horizontal = 4.dp)
+                        // Flat on the header, and as tall as it so the tap lands; the clip only shapes the ripple.
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(50))
+                        .then(
+                            if (picks.isEmpty()) Modifier
+                            else Modifier.clickable(onClickLabel = stringResource(R.string.switch_profile), role = Role.Button) { picking = true },
+                        )
+                        .padding(horizontal = if (compact) 6.dp else 10.dp, vertical = if (compact) 2.dp else 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
+                ) {
+                    meters.name?.takeIf { wide }?.let {
+                        Text(it, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 64.dp))
+                    }
+                    meters.bars.forEach { (tag, percent) ->
+                        val spoken = stringResource(
+                            R.string.meter_used,
+                            meterLabel(tag)?.let { stringResource(it) } ?: tag,
+                            percent.toInt(),
+                        )
+                        Column(
+                            Modifier.semantics { contentDescription = spoken },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            // The number, not only the bar: a 22 dp bar cannot tell 60 % from 70 %.
+                            Text("$tag ${percent.toInt()}%", fontSize = 9.sp, color = Palette.muted, maxLines = 1)
+                            Meter(percent, Modifier.width(if (compact) 26.dp else 30.dp), thickness = 4)
+                        }
+                    }
                 }
-                meters.bars.forEach { (tag, percent) ->
-                    val spoken = stringResource(
-                        R.string.meter_used,
-                        meterLabel(tag)?.let { stringResource(it) } ?: tag,
-                        percent.toInt(),
-                    )
-                    Column(
-                        Modifier.semantics { contentDescription = spoken },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        // The number, not only the bar: a 22 dp bar cannot tell 60 % from 70 %.
-                        Text("$tag ${percent.toInt()}%", fontSize = 9.sp, color = Palette.muted, maxLines = 1)
-                        Meter(percent, Modifier.width(if (compact) 26.dp else 30.dp), thickness = 4)
+                SaasMenu(expanded = picking && picks.isNotEmpty(), onDismissRequest = { picking = false }) {
+                    picks.forEach { pick ->
+                        val p = pick.profile
+                        DropdownMenuItem(
+                            modifier = Modifier.semantics { selected = pick.current },
+                            enabled = pick.pickable || pick.current,
+                            text = {
+                                Column {
+                                    Text(
+                                        p.name,
+                                        color = if (pick.current) Palette.accent else Palette.text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    val quota = if (p.disabled) stringResource(R.string.profile_disabled)
+                                    else listOfNotNull(p.fiveHour?.let { "5h ${it.toInt()}%" }, p.sevenDay?.let { "7d ${it.toInt()}%" }).joinToString(" · ")
+                                    if (quota.isNotEmpty()) Text(quota, fontSize = 11.sp, color = Palette.muted, maxLines = 1)
+                                }
+                            },
+                            trailingIcon = if (pick.current) {
+                                { Icon(Icons.Filled.Check, stringResource(R.string.current), Modifier.size(18.dp), tint = Palette.accent) }
+                            } else null,
+                            onClick = {
+                                picking = false
+                                if (pick.pickable) switchProfile(p.name)
+                            },
+                        )
                     }
                 }
             }
@@ -314,6 +355,16 @@ fun headerMeters(overview: Overview?): HeaderMeters? {
     if (usage == null && context == null) return null
     return HeaderMeters(usage?.name, usage?.bars.orEmpty() + listOfNotNull(context))
 }
+
+/** One row of the header's quick profile menu: only an enabled profile other than the current one can be picked. */
+data class ProfilePick(val profile: Profile, val current: Boolean, val pickable: Boolean)
+
+/** The quick menu's rows in the Overview card's order; empty without claude-swap. */
+fun profilePicks(profiles: Profiles?): List<ProfilePick> =
+    profiles?.let(::sortProfilesForDisplay).orEmpty().map {
+        val current = it.name == profiles?.current
+        ProfilePick(it, current, !current && !it.disabled)
+    }
 
 /** What a screen reader says for a bar's short tag; null for a tag read as it is. */
 fun meterLabel(tag: String): Int? = when (tag) {
