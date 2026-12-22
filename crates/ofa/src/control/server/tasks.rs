@@ -391,6 +391,14 @@ fn start(
         return Response::error(ErrorCode::Failed, "The orchestrator tab closed");
     };
     let orchestrator = orchestrator.view.clone();
+    // Replacing an open dialog would have the user confirm a goal and
+    // limits they did not read.
+    if orchestrator.read(cx).has_dialog() {
+        return Response::error(
+            ErrorCode::WindowBusy,
+            "A dialog is open in the orchestrator; close it first",
+        );
+    }
     orchestrator.update(cx, |orchestrator, cx| {
         orchestrator.open_task_start(filled, cx)
     });

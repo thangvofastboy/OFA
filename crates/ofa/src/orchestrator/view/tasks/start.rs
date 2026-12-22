@@ -318,9 +318,14 @@ impl OrchestratorView {
         cx.spawn(async move |this, cx| {
             let started = task.await;
             let _ = this.update(cx, |this, cx| {
+                // Only the dialog that sent it is still starting: a newer
+                // one, or none, keeps its text and gets no stale answer.
+                let sender = this.tasks.start.as_mut().filter(|dialog| dialog.starting);
                 match started {
                     Ok(started) => {
-                        this.tasks.start = None;
+                        if sender.is_some() {
+                            this.tasks.start = None;
+                        }
                         this.set_selected(Some(started.id), cx);
                         let text = trf(
                             "Started task {} on branch {}",
@@ -331,12 +336,13 @@ impl OrchestratorView {
                             None => text,
                         }));
                     }
-                    Err(error) => {
-                        if let Some(dialog) = &mut this.tasks.start {
+                    Err(error) => match sender {
+                        Some(dialog) => {
                             dialog.starting = false;
                             dialog.problem = Some(error.to_string());
                         }
-                    }
+                        None => this.tasks.outcome = Some(Err(error.to_string())),
+                    },
                 }
                 this.read_tasks(cx);
             });

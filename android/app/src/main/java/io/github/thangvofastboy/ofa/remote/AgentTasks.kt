@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,6 +46,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -134,7 +138,9 @@ fun AgentTasksPanel(
     val machine = machines.firstOrNull { it.server.origin == pickedOrigin } ?: machines.firstOrNull()
     var list by remember(machine?.server?.origin) { mutableStateOf<AgentTaskList?>(null) }
     var error by remember(machine?.server?.origin) { mutableStateOf<String?>(null) }
-    var loading by remember { mutableStateOf(false) }
+    // Only a pull shows the spinner: the background poll must not drop it over the list every few seconds.
+    var refreshing by remember { mutableStateOf(false) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var nonce by remember { mutableIntStateOf(0) }
     var openId by remember { mutableStateOf<Long?>(null) }
     var newOpen by remember { mutableStateOf(false) }
@@ -163,9 +169,11 @@ fun AgentTasksPanel(
     val api = remember(machine.server) { ApiPool.get(machine.server) }
     val secret = secrets[machine.server.origin]
 
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(api, nonce) {
+        // Polls only while the screen is shown, not for as long as a service keeps the process alive.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
         while (true) {
-            loading = true
             try {
                 list = api.agentTasks(secret)
                 error = null
@@ -174,9 +182,11 @@ fun AgentTasksPanel(
             } catch (e: Exception) {
                 error = failedTemplate.format(e.message ?: e::class.java.simpleName)
             } finally {
-                loading = false
+                refreshing = false
+                now = System.currentTimeMillis()
             }
             delay(REFRESH_MS)
+        }
         }
     }
 
@@ -212,8 +222,7 @@ fun AgentTasksPanel(
     val tasks = list?.tasks.orEmpty()
     val trees = remember(list) { agentTaskTrees(tasks) }
     val waiting = remember(list) { tasks.filter { it.state == AgentTaskState.AWAITING_APPROVAL } }
-    val now = remember(list) { System.currentTimeMillis() }
-    PullToRefreshBox(isRefreshing = loading, onRefresh = { nonce++ }, modifier = Modifier.fillMaxSize()) {
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; nonce++ }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             contentPadding = PaddingValues(start = 10.dp, top = 6.dp, end = 10.dp, bottom = 12.dp + bottomClearance()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
