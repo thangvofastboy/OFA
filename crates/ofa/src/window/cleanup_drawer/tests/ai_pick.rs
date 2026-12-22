@@ -62,6 +62,8 @@ fn confirm_dialog_toggles_remember_polkit_for_system_items(cx: &mut TestAppConte
             view.ask_cleanup_removal(cx);
         })
     });
+    // The drawer slides in by the real clock; click once it has stopped.
+    std::thread::sleep(SLIDE + Duration::from_millis(60));
     draw(cx);
     assert!(cx.debug_bounds("cleanup-remember-polkit").is_some());
     assert!(view.read_with(cx, |view, _| {
