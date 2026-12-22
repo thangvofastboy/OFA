@@ -379,7 +379,7 @@ fn hold() -> keepawake::Result<keepawake::KeepAwake> {
     keepawake::Builder::default()
         .display(true)
         .idle(true)
-        .reason("Herdr keeps the display awake")
+        .reason("OFA keeps the display awake")
         .app_name(crate::constants::WINDOW_TITLE)
         .app_reverse_domain(crate::constants::APP_ID)
         .create()

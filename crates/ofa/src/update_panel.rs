@@ -241,7 +241,7 @@ impl HerdrWindow {
                 Some(UpdateAction::Install),
             ),
             State::Installing => (
-                tr("Preparing installation and restart. Herdr will quit when the update is ready.")
+                tr("Preparing installation and restart. OFA will quit when the update is ready.")
                     .into(),
                 Some(UpdateAction::Cancel),
             ),

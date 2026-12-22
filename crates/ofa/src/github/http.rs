@@ -233,7 +233,7 @@ pub(crate) fn rest_check(
 ) -> Result<()> {
     let reply = agent(timeout)
         .get(format!("https://api.github.com{path}"))
-        .header("User-Agent", "Herdr-GPUI")
+        .header("User-Agent", "OFA")
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
         .header("Authorization", authorization(token)?)
@@ -307,7 +307,7 @@ fn post(
         .ok_or(Error::PrTimeout)?;
     let reply = agent(timeout)
         .post("https://api.github.com/graphql")
-        .header("User-Agent", "Herdr-GPUI")
+        .header("User-Agent", "OFA")
         .header("Accept", "application/vnd.github+json")
         .header("Content-Type", "application/json")
         .header("Authorization", authorization(token)?)
@@ -404,7 +404,7 @@ pub(super) fn oauth<T: DeserializeOwned>(
         path,
         agent(timeout)
             .post(format!("https://github.com/login/{path}"))
-            .header("User-Agent", "Herdr-GPUI")
+            .header("User-Agent", "OFA")
             .header("Accept", "application/json")
             .send_form(fields.iter().copied())
             .map_err(log::network(path))?,

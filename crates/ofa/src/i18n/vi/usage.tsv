@@ -109,7 +109,7 @@ An OpenRouter API key (sk-or-v1-…) from https://openrouter.ai/settings/keys. A
 Optional Management API key from https://openrouter.ai/settings/management-keys, used only for the last 30 days of account activity.	Khóa Management API tùy chọn từ https://openrouter.ai/settings/management-keys, chỉ dùng cho hoạt động tài khoản 30 ngày qua.
 Optional HTTPS API URL for a proxy. Defaults to https://openrouter.ai/api/v1.	URL API HTTPS tùy chọn cho proxy. Mặc định là https://openrouter.ai/api/v1.
 Optional client URL sent as the HTTP-Referer header.	URL client tùy chọn, gửi dưới dạng header HTTP-Referer.
-Optional client title sent as the X-Title header. Defaults to Herdr.	Tiêu đề client tùy chọn, gửi dưới dạng header X-Title. Mặc định là Herdr.
+Optional client title sent as the X-Title header. Defaults to OFA.	Tiêu đề client tùy chọn, gửi dưới dạng header X-Title. Mặc định là OFA.
 Free tier	Gói miễn phí
 Last 30 days	30 ngày qua
 API key limit	Giới hạn khóa API

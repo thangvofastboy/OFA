@@ -13,7 +13,7 @@ use std::{sync::Arc, time::Duration};
 /// System Settings › Privacy & Security › Local Network.
 const SETTINGS_URL: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork";
-/// How long a refused host check waits for the user to allow Herdr.
+/// How long a refused host check waits for the user to allow OFA.
 const PERMISSION_WAIT: Duration = Duration::from_secs(60);
 
 impl HerdrWindow {
@@ -43,7 +43,7 @@ impl HerdrWindow {
     }
 
     /// The host check was refused the local network. Wait for the user to
-    /// allow Herdr, then check the host again with the same claim. Asking
+    /// allow OFA, then check the host again with the same claim. Asking
     /// from this long-lived app is also what keeps the system alert up: the
     /// `ssh` that was refused exits too soon to show it. Cancelling drops the
     /// task, which ends the wait and releases the claim.

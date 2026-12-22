@@ -767,7 +767,7 @@ size = 12
 # base_url = ""  # or OPENROUTER_API_URL
 #   Optional client URL sent as the HTTP-Referer header.
 # http_referer = ""  # or OPENROUTER_HTTP_REFERER
-#   Optional client title sent as the X-Title header. Defaults to Herdr.
+#   Optional client title sent as the X-Title header. Defaults to OFA.
 # x_title = ""  # or OPENROUTER_X_TITLE
 #
 # DeepSeek (deepseek)

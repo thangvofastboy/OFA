@@ -240,7 +240,7 @@ pub(crate) fn open_additional_window_then(
                 });
             }
             Err(_) => {
-                tracing::error!("Unable to open an additional Herdr window");
+                tracing::error!("Unable to open an additional OFA window");
                 failed(cx);
             }
         }
@@ -531,7 +531,7 @@ pub(crate) fn run() -> std::process::ExitCode {
                 }
                 Err(error) => {
                     tracing::error!("Unable to open main window");
-                    eprintln!("Unable to open Herdr window: {error}");
+                    eprintln!("Unable to open OFA window: {error}");
                     failed.set(true);
                     #[cfg(feature = "integration-test")]
                     if performance_test {

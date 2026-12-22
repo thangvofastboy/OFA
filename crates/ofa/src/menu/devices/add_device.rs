@@ -44,7 +44,7 @@ pub(super) enum Step {
     Form,
     Checking(setup::Request),
     /// macOS refused the host check the local network; waiting for the user
-    /// to allow Herdr, then checking again (see `local_network`).
+    /// to allow OFA, then checking again (see `local_network`).
     AwaitingLocalNetwork(setup::Request),
     /// Herdr is present, so the CLI saves the device without a terminal. A
     /// stopped server is started by that same command.
@@ -249,7 +249,7 @@ impl HerdrWindow {
             .flex_1()
             .min_h_0().overflow_y_scroll().p(px(16.)).flex().flex_col().gap(px(12.))
             .child(div().flex_none().text_color(rgb(theme.subtext()))
-                .child(tr("Herdr checks the host over SSH and saves the device. If Herdr is missing or SSH needs your input, setup continues in a local workspace.")));
+                .child(tr("OFA checks the host over SSH and saves the device. If Herdr is missing or SSH needs your input, setup continues in a local workspace.")));
         for (index, (label, field)) in [
             tr("SSH target"),
             tr("Label (optional)"),

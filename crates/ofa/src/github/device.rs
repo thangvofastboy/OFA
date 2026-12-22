@@ -154,7 +154,7 @@ pub(super) fn profile_from(token: Arc<SecretString>, github_cli: bool) -> Result
     }
     let reply = agent(Duration::from_secs(15))
         .get("https://api.github.com/user")
-        .header("User-Agent", "Herdr-GPUI")
+        .header("User-Agent", "OFA")
         .header("Accept", "application/vnd.github+json")
         .header("Authorization", authorization(&token)?)
         .call()

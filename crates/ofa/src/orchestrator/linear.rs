@@ -244,7 +244,7 @@ fn send(
 ) -> Result<(u16, Vec<u8>), Error> {
     let mut reply = agent
         .post(ENDPOINT)
-        .header("User-Agent", "Herdr-GPUI")
+        .header("User-Agent", "OFA")
         .header("Authorization", authorization(key)?)
         .content_type("application/json")
         .send(body.to_string().into_bytes())

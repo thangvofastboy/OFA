@@ -296,7 +296,7 @@ Downloading: {} bytes received (size unknown)	Đang tải: đã nhận {} byte (
 Download complete. Verifying the update...	Đã tải xong. Đang xác minh bản cập nhật...
 Downloading: {} / {} bytes ({}%)	Đang tải: {} / {} byte ({}%)
 Download verified. Install when you are ready; system packages may ask for administrator authentication.	Đã xác minh bản tải về. Cài đặt khi bạn sẵn sàng; gói hệ thống có thể yêu cầu quyền quản trị.
-Preparing installation and restart. Herdr will quit when the update is ready.	Đang chuẩn bị cài đặt và khởi động lại. Ứng dụng sẽ thoát khi bản cập nhật sẵn sàng.
+Preparing installation and restart. OFA will quit when the update is ready.	Đang chuẩn bị cài đặt và khởi động lại. Ứng dụng sẽ thoát khi bản cập nhật sẵn sàng.
 A new app release is available. Homebrew will install it, refreshing its package metadata if needed.	Đã có bản phát hành mới. Homebrew sẽ cài nó, làm mới thông tin gói nếu cần.
 Installed {}. Restart to finish; your daemon and terminal sessions stay running.	Đã cài {}. Khởi động lại để hoàn tất; daemon và các phiên terminal vẫn chạy.
 Starting the updated app...	Đang khởi động ứng dụng đã cập nhật...

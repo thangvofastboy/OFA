@@ -24,7 +24,7 @@ impl HerdrWindow {
         let text = setup.fields[0].read(cx).text().to_owned();
         let completion = self.device_completion(setup, &text);
         let status = if discovery.awaiting_local_network {
-            tr("Waiting for macOS to allow Herdr on your local network…").into()
+            tr("Waiting for macOS to allow OFA on your local network…").into()
         } else if discovery.searching() {
             trf("Searching {}…", &[&sources(&discovery.pending)])
         } else {
