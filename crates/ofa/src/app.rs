@@ -276,7 +276,7 @@ pub(crate) fn run() -> std::process::ExitCode {
         }
     };
     if let LaunchMode::Control(invocation) = mode {
-        return crate::control::run(invocation);
+        return crate::control::run(*invocation);
     }
     // A separate app of its own: no daemon, control socket, stores, or updater.
     #[cfg(feature = "mockup")]
@@ -457,6 +457,7 @@ pub(crate) fn run() -> std::process::ExitCode {
                 crate::guard::install();
                 crate::routines::install(cx);
                 crate::autopilot::install(cx);
+                crate::tasks::install(cx);
                 crate::remote::install(cx);
                 crate::discord::install(cx);
                 crate::company::Spend::install(cx);

@@ -99,11 +99,48 @@ impl HerdrWindow {
             self.show_flash(Flash::warning(tr("Open a workspace first")), cx);
             return None;
         };
-        let scope = crate::browser::scope(&self.endpoints[self.selected_endpoint]);
         let agent = self.live.snapshot.as_deref().and_then(pick_agent);
+        self.open_review_in(checkout, &workspace, agent, window, cx)
+    }
+
+    /// Opens a review of `checkout`, such as an agent task's worktree, in
+    /// `workspace`'s tabs, showing `scope`, or brings back the one already
+    /// open there. Its notes go to the agent in `agent_pane`, or to none;
+    /// never to whichever agent the focused workspace holds.
+    pub(crate) fn open_review_for(
+        &mut self,
+        checkout: ReviewCheckout,
+        workspace: &str,
+        agent_pane: Option<&str>,
+        scope: super::Scope,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<TabId> {
+        let agent = agent_pane.and_then(|pane| {
+            self.live
+                .snapshot
+                .as_deref()
+                .and_then(|snapshot| agent_in(snapshot, pane))
+        });
+        let id = self.open_review_in(checkout, workspace, agent, window, cx)?;
+        self.set_review_scope(id, scope, cx);
+        Some(id)
+    }
+
+    /// Opens `checkout`'s review tab in `workspace`, or brings back the one
+    /// already open there, and reads its changes again.
+    fn open_review_in(
+        &mut self,
+        checkout: ReviewCheckout,
+        workspace: &str,
+        agent: Option<Agent>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<TabId> {
+        let scope = crate::browser::scope(&self.endpoints[self.selected_endpoint]);
         let existing = cx.try_global::<Store>().and_then(|store| {
             store
-                .in_workspace(&scope, &workspace)
+                .in_workspace(&scope, workspace)
                 .find(|tab| {
                     matches!(&tab.location, Some(Location::Review { checkout: open }) if *open == checkout)
                 })
@@ -114,7 +151,7 @@ impl HerdrWindow {
             Store::update(cx, |store| {
                 store.open(
                     scope,
-                    &workspace,
+                    workspace,
                     Some(Location::Review { checkout }),
                     origin,
                 )

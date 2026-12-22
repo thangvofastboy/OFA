@@ -12,6 +12,7 @@ pub(crate) mod relay;
 pub(crate) mod security;
 pub(crate) mod settings;
 pub(crate) mod tabs;
+pub(crate) mod tasks;
 pub(crate) mod work;
 
 use crate::cli::control::Placement;
@@ -24,7 +25,15 @@ use serde::{Deserialize, Serialize};
 /// home and system groups, and the removing command line. 6: the `claude`
 /// family. 7: `via` on the caller and on feedback, for requests `ofa mcp`
 /// relays; an older app refuses them as unknown fields, so MCP fails closed.
-pub(crate) const PROTOCOL_VERSION: u32 = 7;
+/// 8: cleanup kinds, groups, system parts and outside_repo for the wider scan.
+/// 9: the `task` family of the agent dispatch hub.
+/// 10: running Docker containers in cleanup reports.
+/// 11: `task open`, `paused`, `retry_of` and `base` on listed tasks, the
+/// `paused` reason, and the `tasks` tab kind.
+/// 12: claude-swap profiles: `profile` on `task spawn` and `task start`,
+/// `allowed_profiles` in start limits, and `profile` and `warning` on a
+/// spawn's reply.
+pub(crate) const PROTOCOL_VERSION: u32 = 12;
 
 /// Older apps and clients know only tabs, so a tab is left off the wire.
 fn is_tab(placement: &Placement) -> bool {
@@ -80,6 +89,8 @@ pub(crate) enum Request {
     /// New after protocol 7 without a bump, as `favorite` was.
     #[serde(rename = "security")]
     Security(Call<security::SecurityOp>),
+    #[serde(rename = "task")]
+    Task(Call<tasks::TaskOp>),
 }
 
 /// A request of a family other than the browser's: who asks, and what.
@@ -103,6 +114,7 @@ impl Request {
             Self::Settings(call) => call.op.wait_seconds(),
             Self::Cleanup(call) => call.op.wait_seconds(),
             Self::Claude(call) => call.op.wait_seconds(),
+            Self::Task(call) => call.op.wait_seconds(),
             _ => 0,
         };
         wait.min(MAX_WAIT_SECONDS)
@@ -272,6 +284,9 @@ pub(crate) enum Response {
     },
     Security {
         reply: security::Reply,
+    },
+    Task {
+        reply: tasks::Reply,
     },
     Error {
         code: ErrorCode,

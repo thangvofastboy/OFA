@@ -1,0 +1,133 @@
+# tasks: English<TAB>Tiếng Việt, one label per line.
+${} spent	đã dùng ${}
+A budget counts only the Claude and Codex spend OFA can measure	Ngân sách chỉ tính chi phí Claude và Codex mà OFA đo được
+A supervisor agent plans the goal and starts sub-agents. Starting confirms every sub-agent that stays inside these limits; beyond one, it waits for your approval.	Agent giám sát lập kế hoạch cho mục tiêu và khởi chạy các agent con. Bắt đầu nghĩa là bạn đồng ý mọi agent con nằm trong các giới hạn này; vượt giới hạn thì agent đó chờ bạn duyệt.
+After	Sau
+After #{}	Sau #{}
+Agent kinds that start without approval	Loại agent được chạy không cần duyệt
+Approve as…	Duyệt với…
+Approved task {}; it starts when the task it waits on is done	Đã duyệt task {}; nó chạy khi task nó chờ xong
+Approved task {}; its agent is starting	Đã duyệt task {}; agent của nó đang khởi động
+Approved task {}; its tree is paused, so it starts once resumed	Đã duyệt task {}; cây task đang tạm dừng nên nó chạy khi được tiếp tục
+Auto (least used)	Tự động (ít dùng nhất)
+Budget: ${}	Ngân sách: ${}
+Cancel task	Huỷ task
+Cancel task {}?	Huỷ task {}?
+Cancelled task {}	Đã huỷ task {}
+Cancelled task {} and {} sub-tasks	Đã huỷ task {} và {} task con
+Change profile	Đổi profile
+Change the Claude profile of task {}	Đổi profile Claude của task {}
+Checking the worktrees…	Đang kiểm tra các worktree…
+Claude profile	Profile Claude
+Claude profile not allowed	Profile Claude không được phép
+Claude profile {} is not allowed for this tree	Profile Claude {} không được phép trong cây này
+Clean up the worktrees of task {}	Dọn worktree của task {}
+Clean up worktrees	Dọn worktree
+Clean up worktrees ({})	Dọn worktree ({})
+Deeper than the depth limit	Sâu hơn giới hạn lồng nhau
+Denied task {}	Đã từ chối task {}
+Edit limits	Sửa giới hạn
+Edit the limits of task {}	Sửa giới hạn của task {}
+Ended without report	Kết thúc không báo cáo
+Every running slot is taken	Mọi suất chạy đều đã dùng
+Filter:	Lọc:
+It and its open sub-tasks ({}) are cancelled, and its parent is told. Their running agents are stopped; their worktrees are kept.	Task này và các task con đang mở của nó ({}) bị huỷ, và task cha được báo. Agent đang chạy của chúng bị dừng; worktree được giữ lại.
+It and its open sub-tasks are cancelled, and its parent is told. Their running agents are stopped; their worktrees are kept.	Task này và các task con đang mở của nó bị huỷ, và task cha được báo. Agent đang chạy của chúng bị dừng; worktree được giữ lại.
+It changed since the check	Nó đã thay đổi từ lúc kiểm tra
+It ran on an SSH host; only this machine's worktrees are checked	Nó chạy trên máy SSH; chỉ worktree trên máy này được kiểm tra
+Its Herdr workspace now holds another checkout	Workspace Herdr của nó giờ chứa một checkout khác
+Its agent kind is not allowed	Loại agent của nó không được phép
+Its agent never started	Agent của nó chưa từng khởi động
+Its parent ended	Task cha của nó đã kết thúc
+Its tree is paused	Cây task của nó đang tạm dừng
+Its work is not merged	Thay đổi của nó chưa được merge
+Keep it	Giữ lại
+Limits	Giới hạn
+Merged; can go	Đã merge; có thể xoá
+Model (the agent's default when empty)	Model (để trống thì dùng mặc định của agent)
+Needs approval	Cần duyệt
+Nesting depth	Độ sâu lồng nhau
+New task	Task mới
+No budget	Không có ngân sách
+No longer a done or cancelled task of this tree	Không còn là task đã xong hoặc đã huỷ của cây này
+No tasks yet. Start one with New task, or `ofa task start` in a terminal.	Chưa có task nào. Bắt đầu bằng Task mới, hoặc `ofa task start` trong terminal.
+No worktrees of done or cancelled tasks to clean up	Không có worktree nào của task đã xong hoặc đã huỷ cần dọn
+None picked: any enabled profile	Không chọn: dùng bất kỳ profile nào đang bật
+Not a model name: {}	Không phải tên model: {}
+Not removed: {}	Chưa xoá: {}
+Now: {}	Hiện tại: {}
+OFA keeps no Herdr workspace for it	OFA không lưu workspace Herdr nào cho nó
+OFA's ledger is not running	Sổ ghi của OFA không chạy
+Open in a new tab	Mở trong tab mới
+Over a limit	Vượt giới hạn
+Paused	Đã tạm dừng
+Paused the tree of task {}	Đã tạm dừng cây của task {}
+Pick a profile	Chọn một profile
+Pick a task to see its details	Chọn một task để xem chi tiết
+Profile	Profile
+Profiles sub-agents may use	Profile agent con được dùng
+Queued	Đang xếp hàng
+Raise limits	Nâng giới hạn
+Raised the limits of task {}	Đã nâng giới hạn của task {}
+Re-run as…	Chạy lại với…
+Reading tasks…	Đang đọc các task…
+Reading the limits…	Đang đọc các giới hạn…
+Reason	Lý do
+Remove worktrees: {}	Xoá worktree: {}
+Removed {} worktrees	Đã xoá {} worktree
+Removing…	Đang xoá…
+Report (written by the agent)	Báo cáo (do agent viết)
+Report: failed (written by the agent)	Báo cáo: thất bại (do agent viết)
+Restart under the least used profile	Khởi động lại với profile ít dùng nhất
+Restart under {}	Khởi động lại với {}
+Restarting…	Đang khởi động lại…
+Resume	Tiếp tục
+Resumed the tree of task {}	Đã tiếp tục cây của task {}
+Role	Vai trò
+Running at once	Chạy cùng lúc
+Save limits	Lưu giới hạn
+Saved the limits of task {}	Đã lưu giới hạn của task {}
+Sent the message to task {}	Đã gửi tin nhắn cho task {}
+Spend the cost scanner has read so far	Chi phí bộ quét đã đọc tới giờ
+Started task {} on branch {}	Đã bắt đầu task {} trên nhánh {}
+Stops this agent's current step and starts Claude again in the same pane under the new profile, resuming the same conversation. Files in its worktree stay.	Dừng bước hiện tại của agent này và khởi động lại Claude trong cùng pane với profile mới, tiếp tục cùng cuộc hội thoại. File trong worktree của nó được giữ nguyên.
+Sub-agents in all	Tổng số agent con
+Sub-agents inside these limits start without asking you; beyond one, they wait for your approval. Raising a limit does not start the tasks already waiting.	Agent con nằm trong các giới hạn này chạy mà không cần hỏi bạn; vượt giới hạn thì chờ bạn duyệt. Nâng giới hạn không tự chạy các task đang chờ.
+Supervisor	Agent giám sát
+Supervisor gone	Mất agent giám sát
+Task actions	Action của task
+Task {} now runs under {} and continued its worktree's newest conversation	Task {} giờ chạy với {} và đã tiếp tục cuộc hội thoại mới nhất trong worktree của nó
+Task {} now runs under {} and resumed its conversation	Task {} giờ chạy với {} và đã tiếp tục cuộc hội thoại của nó
+Task {} re-runs task {} but was cancelled: the task it waited on did not finish	Task {} chạy lại task {} nhưng đã bị huỷ: task nó chờ không hoàn thành
+Task {} re-runs task {}; it starts when the task it waits on is done	Task {} chạy lại task {}; nó chạy khi task nó chờ xong
+Task {} re-runs task {}; it waits for your approval	Task {} chạy lại task {}; nó chờ bạn duyệt
+Task {} re-runs task {}; its agent is starting	Task {} chạy lại task {}; agent của nó đang khởi động
+Task {} re-runs task {}; its tree is paused, so it starts once resumed	Task {} chạy lại task {}; cây task đang tạm dừng nên nó chạy khi được tiếp tục
+Task {} still starts from its branch	Task {} vẫn bắt đầu từ nhánh của nó
+Task {} still waits: the task limit is used up	Task {} vẫn chờ: đã dùng hết giới hạn số task
+Task {} was cancelled: the task it waited on did not finish	Task {} đã bị huỷ: task nó chờ không hoàn thành
+Tasks need a local or SSH Herdr session	Task cần một phiên Herdr cục bộ hoặc SSH
+The limits are still being read	Vẫn đang đọc các giới hạn
+The limits changed meanwhile; check them and save again	Giới hạn vừa bị đổi ở nơi khác; hãy xem lại rồi lưu lần nữa
+The repository is still being read	Vẫn đang đọc repository
+The supervisor may use a profile its sub-agents may not	Agent giám sát có thể dùng profile mà agent con không được dùng
+The task it waited on did not finish	Task nó chờ không hoàn thành
+The task limit is used up	Đã dùng hết giới hạn số task
+This tree's sub-agents may not use this profile; this agent may	Agent con của cây này không được dùng profile này; agent này thì được
+What should the supervisor get done?	Agent giám sát cần làm xong việc gì?
+Whole tree:	Cả cây:
+Working…	Đang xử lý…
+Worktree	Worktree
+Worktrees of done and cancelled tasks whose work is merged can go. Failed tasks keep theirs. Nothing is forced: a worktree that gained files stays.	Worktree của task đã xong hoặc đã huỷ mà thay đổi đã được merge thì có thể xoá. Task lỗi được giữ worktree. Không ép xoá: worktree có thêm file sẽ được giữ lại.
+Write the goal	Hãy viết mục tiêu
+any	bất kỳ
+tasks	task
+the default account	tài khoản mặc định
+waiting {}	chờ {}
+{} (asked)	{} (được yêu cầu)
+{} (asked; not started under it)	{} (được yêu cầu; chưa chạy với nó)
+{} (disabled)	{} (đã tắt)
+{} (picked)	{} (tự chọn)
+{} at once, {} in all, depth {}	{} cùng lúc, tổng {}, độ sâu {}
+{} tasks	{} task
+{}/{} done · {} running · {} failed · {}/{} slots	{}/{} xong · {} đang chạy · {} lỗi · {}/{} suất chạy

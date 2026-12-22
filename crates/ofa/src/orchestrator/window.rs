@@ -127,16 +127,24 @@ impl HerdrWindow {
             })
     }
 
-    /// Every hosted view, in a tab or a window.
+    /// Every hosted orchestrator, in a tab or a window. A Tasks tab's view
+    /// is left out: routines, gates and retries are for an orchestrator.
     pub(super) fn orchestrator_views(&self) -> Vec<(TabId, Entity<OrchestratorView>)> {
+        self.hosted_views(false)
+    }
+
+    /// Every hosted view, Tasks tabs' included when `tasks`.
+    pub(super) fn hosted_views(&self, tasks: bool) -> Vec<(TabId, Entity<OrchestratorView>)> {
         self.orchestrators
             .iter()
-            .map(|(id, orchestrator)| (*id, orchestrator.view.clone()))
+            .map(|(id, orchestrator)| (*id, orchestrator))
             .chain(
                 self.detached_orchestrators
                     .iter()
-                    .map(|(id, detached)| (*id, detached.orchestrator.view.clone())),
+                    .map(|(id, detached)| (*id, &detached.orchestrator)),
             )
+            .filter(|(_, orchestrator)| tasks || !orchestrator.tasks_only)
+            .map(|(id, orchestrator)| (id, orchestrator.view.clone()))
             .collect()
     }
 }

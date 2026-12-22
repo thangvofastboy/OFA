@@ -154,6 +154,19 @@ mod state_file;
 mod storage_warning;
 mod system_load;
 mod tab_menu;
+// `spawn`, `report` and `wait` reach the engine only through the control
+// server, which is Unix-only, so a Windows build leaves them unused; some
+// re-exports (`Started`) have no user outside the engine yet.
+// `allow` and not `expect` for dead code: rustc keeps items under either
+// alive, so a `dead_code` expectation here can never be fulfilled.
+// `allow` for imports too: which ones go unused differs by platform.
+// Its tests run on Unix only, so a Windows test build leaves it unused too.
+#[cfg_attr(
+    not(all(test, unix)),
+    allow(dead_code, reason = "the control server is Unix-only"),
+    allow(unused_imports, reason = "the control server is Unix-only")
+)]
+mod tasks;
 mod teleport;
 mod terminal;
 mod terminal_notes;

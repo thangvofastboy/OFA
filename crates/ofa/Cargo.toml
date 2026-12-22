@@ -85,7 +85,8 @@ integration-test = [
 ]
 
 [target.'cfg(unix)'.dependencies]
-rustix.workspace = true
+# `time` reads CLOCK_MONOTONIC for the Docker activity samples.
+rustix = { features = ["time"], workspace = true }
 
 # wry has no working GPUI child-view backend on Linux yet; browser tabs there
 # open in the system browser instead.

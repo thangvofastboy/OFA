@@ -28,6 +28,8 @@ mod review_verdict;
 mod routine_commands;
 mod security_commands;
 mod skills_commands;
+mod task_commands;
+mod task_profiles;
 mod timeline;
 
 #[test]
@@ -53,11 +55,11 @@ fn build_info_is_an_informational_mode() {
 /// A browser command as the parser should produce it: text output, the
 /// default window.
 fn browser(command: BrowserCommand) -> LaunchMode {
-    LaunchMode::Control(control::Invocation {
+    LaunchMode::Control(Box::new(control::Invocation {
         command: control::ControlCommand::Browser(command),
         json: false,
         window: None,
-    })
+    }))
 }
 
 #[test]

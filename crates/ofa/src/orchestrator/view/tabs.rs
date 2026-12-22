@@ -21,6 +21,7 @@ impl OrchestratorView {
             Tab::ArgoCd => self.ensure_argocd(cx),
             Tab::Grafana => self.ensure_grafana(cx),
             Tab::Security => self.ensure_security(cx),
+            Tab::Tasks => self.ensure_tasks(cx),
             Tab::Issues | Tab::PullRequests | Tab::Runs | Tab::Board => {}
         }
         self.tab = tab;

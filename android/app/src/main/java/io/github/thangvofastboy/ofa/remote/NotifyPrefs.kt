@@ -41,6 +41,9 @@ data class NotifyFilter(
     fun allowsEventKind(kind: String): Boolean = when (kind) {
         "needs_attention" -> blocked
         "finished" -> finished
+        // An agent task asking for approval is a proposal; a root task that ended, a finish.
+        "task_approval" -> proposals
+        "task_ended" -> finished
         else -> custom
     }
 

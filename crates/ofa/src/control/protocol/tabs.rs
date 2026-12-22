@@ -104,6 +104,7 @@ impl TabKind {
             Self::Review => "review",
             Self::Orchestrator => "orchestrator",
             Self::Devices => "devices",
+            Self::Tasks => "tasks",
         }
     }
 
@@ -124,6 +125,7 @@ pub(crate) enum TabKind {
     Review,
     Orchestrator,
     Devices,
+    Tasks,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

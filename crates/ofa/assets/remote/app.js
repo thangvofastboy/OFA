@@ -37,6 +37,7 @@
       security: "Security", appLock: "App Lock (Biometrics/PIN)",
       lockHelp: "Protect your terminal with Face ID, Touch ID, or a 4-digit PIN when returning to this page.",
       lockPrompt: "Enter PIN or use Biometrics", lock: "Lock app", pinWrong: "Incorrect PIN",
+      tasks: "Tasks", tipTasks: "Agent task trees and what you can do with them",
     },
     vi: {
       settings: "Cài đặt", appearance: "Giao diện", palette: "Chủ đề", language: "Ngôn ngữ", done: "Xong",
@@ -68,6 +69,7 @@
       security: "Bảo mật", appLock: "Khóa ứng dụng (Vân tay/PIN)",
       lockHelp: "Bảo vệ terminal bằng Face ID, Touch ID hoặc mã PIN 4 số khi quay lại trang.",
       lockPrompt: "Nhập mã PIN hoặc sinh trắc học", lock: "Khóa ứng dụng", pinWrong: "Sai mã PIN",
+      tasks: "Tác vụ", tipTasks: "Cây tác vụ agent và các thao tác với chúng",
     },
   };
   const PREFS = "ofa.remote.prefs";
@@ -104,7 +106,7 @@
     auto: "M12 3a9 9 0 1 0 0 18zM12 3v18", logout: "M9 3H4v18h5M16 17l5-5-5-5M21 12H9",
     terminal: "M4 17l6-6-6-6M12 19h8", keys: "M3 6h18v12H3zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10",
     compact: "M4 6h16M4 12h16M4 18h16", lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4", building: "M4 21V5l8-3v19M12 9h8v12M7 8h2M7 12h2M7 16h2", bolt: "M13 2 4 14h7l-1 8 9-12h-7z", send: "M22 2 11 13M22 2l-7 20-4-9-9-4z",
-    plus: "M12 5v14M5 12h14",
+    plus: "M12 5v14M5 12h14", tasks: "M4 4h6v6H4zM14 14h6v6h-6zM7 10v7h7",
     mic: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3M8 22h8",
   };
   function icon(name) {
@@ -282,7 +284,7 @@
     drawAlerts();
     drawLock();
   }
-  function choose(change) { haptic(20); current = { ...current, ...change }; keepPrefs(current); applyPrefs(); drawAll(); if (!$("home").hidden) refresh(); }
+  function choose(change) { haptic(20); current = { ...current, ...change }; keepPrefs(current); applyPrefs(); drawAll(); if (!$("home").hidden) refresh(); if (window.OFATasks) window.OFATasks.redraw(); }
 
   for (const node of document.querySelectorAll("i[data-i]")) fill(node);
   const swatches = $("palettes");
@@ -372,7 +374,8 @@
 
   async function call(path, body, extra) {
     const headers = { Authorization: "Bearer " + (token() || ""), ...extra };
-    if (path.startsWith("/api/terminal") && secret()) headers["X-OFA-Terminal-Secret"] = secret();
+    // Task routes sit behind the terminal's gate, so they carry its key too.
+    if ((path.startsWith("/api/terminal") || path.startsWith("/api/tasks")) && secret()) headers["X-OFA-Terminal-Secret"] = secret();
     const options = { headers, cache: "no-store" };
     if (body !== undefined) {
       options.method = "POST";
@@ -869,6 +872,7 @@
         $("tab-" + other.dataset.tab).hidden = other !== tab;
       }
       if (tab.dataset.tab === "terminal") startTerminal(); else stopTerminal();
+      if (window.OFATasks) tab.dataset.tab === "tasks" ? window.OFATasks.open() : window.OFATasks.close();
     });
   }
 
@@ -902,6 +906,9 @@
     showLockScreen(true);
   }
 
+  // What tasks.js, loaded after this file, borrows: the authorised call,
+  // the toast, DOM helpers that only ever set textContent, and the icons.
+  window.OFARemote = Object.freeze({ call, say, element, labelled, icon, haptic, icons: ICONS });
   // A pairing link carries the code in the fragment. Take it out of the
   // address bar at once, so a bookmark or a shared link never holds it.
   const linked = new URLSearchParams(location.hash.slice(1)).get("code");

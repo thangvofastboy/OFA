@@ -91,7 +91,15 @@ internal fun computeLineNumbers(lines: List<DiffRow>): List<Int?> {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChangesScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -> Unit) {
+fun ChangesScreen(
+    api: Api,
+    secret: String?,
+    say: (String?) -> Unit,
+    load: suspend () -> Changes = { api.changes(secret) },
+    // Null shows the changes read-only: no line notes and no send bar.
+    onFeedback: (suspend (List<DiffLineComment>) -> Unit)? = { api.sendReviewFeedback(it, secret) },
+    close: () -> Unit,
+) {
     val messages = Messages.current()
     val scope = rememberCoroutineScope()
     var changes by remember { mutableStateOf<Changes?>(null) }
@@ -107,7 +115,7 @@ fun ChangesScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
     LaunchedEffect(api, reloads) {
         loading = true
         try {
-            changes = api.changes(secret)
+            changes = load()
         } catch (failure: CancellationException) {
             throw failure
         } catch (failure: Exception) {
@@ -118,11 +126,12 @@ fun ChangesScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
     }
 
     fun sendFeedback() {
+        val send = onFeedback ?: return
         if (sending || draftNotes.isEmpty()) return
         sending = true
         scope.launch {
             try {
-                api.sendReviewFeedback(draftNotes, secret)
+                send(draftNotes)
                 draftNotes = emptyList()
                 say(sentToast)
             } catch (failure: CancellationException) {
@@ -206,6 +215,7 @@ fun ChangesScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
                         } else {
                             item(key = "d:${file.path}") {
                                 DiffBlock(file.path, lines, fileNotes) { lineNum, side, code ->
+                                    if (onFeedback == null) return@DiffBlock
                                     val existing = draftNotes.firstOrNull { it.path == file.path && it.line == lineNum && it.side == side }
                                     targetLine = DiffLineComment(file.path, lineNum, side, code, existing?.comment ?: "")
                                     commentText = existing?.comment ?: ""

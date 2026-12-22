@@ -15,6 +15,7 @@ use herdr_client::ConnectTarget;
 use std::sync::Arc;
 
 mod fix;
+mod tasks;
 
 /// Events waiting for the tick; a view cannot emit more than a few per frame.
 const MAX_EVENTS: usize = 16;
@@ -22,6 +23,8 @@ const MAX_EVENTS: usize = 16;
 /// An open orchestrator tab's view and its event subscription.
 pub(crate) struct Orchestrator {
     pub(crate) view: Entity<OrchestratorView>,
+    /// A Tasks tab's view, which is no orchestrator for routines or gates.
+    pub(super) tasks_only: bool,
     pub(super) _events: Subscription,
 }
 
@@ -122,12 +125,14 @@ impl HerdrWindow {
         }
     }
 
-    /// The workspace's orchestrator tab for `checkout`, made when it is new,
-    /// with its view ready. Shown by nothing here; callers decide where.
+    /// The workspace's orchestrator tab for `checkout`, or its Tasks tab when
+    /// `tasks`, made when it is new, with its view ready. Shown by nothing
+    /// here; callers decide where.
     fn orchestrator_tab_for(
         &mut self,
         workspace: String,
         checkout: Option<String>,
+        tasks: bool,
         cx: &mut Context<Self>,
     ) -> Option<TabId> {
         let target = &self.endpoints[self.selected_endpoint].connection.target;
@@ -146,15 +151,20 @@ impl HerdrWindow {
             );
             return None;
         };
-        let existing = existing_orchestrator_tab(&scope, &workspace, cx);
+        let (existing, location) = if tasks {
+            (
+                tasks::existing_tasks_tab(&scope, &workspace, cx),
+                Location::Tasks { repo },
+            )
+        } else {
+            (
+                existing_orchestrator_tab(&scope, &workspace, cx),
+                Location::Orchestrator { repo },
+            )
+        };
         let opened = existing.or_else(|| {
             Store::update(cx, |store| {
-                store.open(
-                    scope,
-                    &workspace,
-                    Some(Location::Orchestrator { repo }),
-                    None,
-                )
+                store.open(scope, &workspace, Some(location), None)
             })
         });
         let Some(id) = opened else {
@@ -175,17 +185,31 @@ impl HerdrWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<TabId> {
-        let id = self.orchestrator_tab_for(workspace.clone(), checkout, cx)?;
+        let id = self.orchestrator_tab_for(workspace.clone(), checkout, false, cx)?;
+        self.bring_forward(id, &workspace, window, cx);
+        Some(id)
+    }
+
+    /// Shows app tab `id` of workspace `workspace` and focuses its view.
+    /// Another workspace than the focused one is switched to, and the tab
+    /// shows once it is.
+    fn bring_forward(
+        &mut self,
+        id: TabId,
+        workspace: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.dismiss_menu(window, cx);
         if self
             .browser_key()
             .is_none_or(|(_, focused)| focused != workspace)
         {
-            self.navigate(NavigationTarget::Workspace(&workspace), cx);
-            return Some(id);
+            self.navigate(NavigationTarget::Workspace(workspace), cx);
+            return;
         }
-        // A workspace has one orchestrator tab: asked for again, it moves
-        // to the group in use.
+        // A workspace has one orchestrator tab and one Tasks tab: asked for
+        // again, it moves to the group in use.
         match self.ensure_layout().map(|layout| layout.active()) {
             Some(group) => self.move_tab_to_group(Pick::Page(id), group, window, cx),
             None => self.show_browser_tab(id, window, cx),
@@ -194,7 +218,6 @@ impl HerdrWindow {
             let focus = orchestrator.view.read(cx).focus_handle().clone();
             window.focus(&focus, cx);
         }
-        Some(id)
     }
 
     /// Shows the focused workspace's orchestrator in the popup beside the
@@ -232,7 +255,7 @@ impl HerdrWindow {
         let scope = crate::browser::scope(&self.endpoints[self.selected_endpoint]);
         let existing = existing_orchestrator_tab(&scope, &workspace, cx);
         let checkout = self.focused_checkout();
-        let Some(id) = self.orchestrator_tab_for(workspace, checkout, cx) else {
+        let Some(id) = self.orchestrator_tab_for(workspace, checkout, false, cx) else {
             return;
         };
         // Another workspace's popup gives way to this one's.
@@ -382,12 +405,14 @@ impl HerdrWindow {
         if self.orchestrators.contains_key(&id) {
             return;
         }
-        let Some(Location::Orchestrator { repo }) = cx
+        let (repo, tasks_only) = match cx
             .try_global::<Store>()
             .and_then(|store| store.get(id))
             .and_then(|tab| tab.location.clone())
-        else {
-            return;
+        {
+            Some(Location::Orchestrator { repo }) => (repo, false),
+            Some(Location::Tasks { repo }) => (repo, true),
+            _ => return,
         };
         let Some((_, workspace_id)) = self.browser_key() else {
             return;
@@ -408,7 +433,11 @@ impl HerdrWindow {
         };
         let look = self.look();
         let view = cx.new(|cx| {
-            let mut view = OrchestratorView::new(request, look, cx);
+            let mut view = if tasks_only {
+                OrchestratorView::tasks_only(request, look, cx)
+            } else {
+                OrchestratorView::new(request, look, cx)
+            };
             view.set_github(None, login, cx);
             view
         });
@@ -423,6 +452,7 @@ impl HerdrWindow {
             id,
             Orchestrator {
                 view,
+                tasks_only,
                 _events: events,
             },
         );
@@ -444,8 +474,10 @@ impl HerdrWindow {
             let missing: Vec<TabId> = store
                 .in_workspace(&scope, &workspace)
                 .filter(|tab| {
-                    matches!(tab.location, Some(Location::Orchestrator { .. }))
-                        && !self.orchestrators.contains_key(&tab.id)
+                    matches!(
+                        tab.location,
+                        Some(Location::Orchestrator { .. } | Location::Tasks { .. })
+                    ) && !self.orchestrators.contains_key(&tab.id)
                 })
                 .map(|tab| tab.id)
                 .collect();
@@ -454,7 +486,8 @@ impl HerdrWindow {
             }
         }
         self.forget_closed_orchestrator_windows(cx);
-        let views = self.orchestrator_views();
+        // Tasks tabs are fed too: their reads wait for them to be on screen.
+        let views = self.hosted_views(true);
         if views.is_empty() {
             self.orchestrator_sampling = false;
             return;
@@ -621,6 +654,7 @@ impl HerdrWindow {
                 cx,
             ),
             Event::OpenReviewAt { path } => self.open_review_at(&path, window, cx),
+            Event::OpenTaskReview(review) => self.open_task_review(id, *review, window, cx),
             Event::FixAlert { prompt } => self.fix_alert(id, prompt, window, cx),
             Event::OpenRun {
                 endpoint, pane_id, ..
@@ -649,6 +683,7 @@ impl HerdrWindow {
                 }
                 Err(_) => self.tell_orchestrator(id, super::Error::NotWebAddress, cx),
             },
+            Event::OpenTasksTab { root } => self.open_tasks_tab_on(id, root, window, cx),
             Event::SignIn => {
                 if self.open_menu(window, cx) {
                     self.menu.page = Some(crate::menu::Page::GitHub);

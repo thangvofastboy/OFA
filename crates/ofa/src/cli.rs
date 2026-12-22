@@ -12,7 +12,7 @@ pub enum LaunchMode {
     BuildInfo,
     /// Talk to the running app, or read its files, then exit without
     /// starting GPUI.
-    Control(control::Invocation),
+    Control(Box<control::Invocation>),
     /// Show the UI variants compiled in from `OFA_MOCKUP_FILE`.
     #[cfg(feature = "mockup")]
     Mockup(MockupOptions),
@@ -162,7 +162,7 @@ impl LaunchOptions {
         if let Some(family) = args.next_if(control::is_family) {
             return Ok(Self {
                 target: ConnectTarget::Local,
-                mode: LaunchMode::Control(control::parse(family, args)?),
+                mode: LaunchMode::Control(Box::new(control::parse(family, args)?)),
             });
         }
         #[cfg(feature = "mockup")]

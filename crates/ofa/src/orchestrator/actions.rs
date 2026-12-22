@@ -461,13 +461,19 @@ fn host_of(site: &Site, session: &HerdrSession) -> Result<Host> {
 
 /// The target a session's host and Herdr session name.
 pub(super) fn target_of(session: &HerdrSession) -> ConnectTarget {
-    match (&session.host, &session.session) {
+    target_at(session.host.as_deref(), session.session.as_deref())
+}
+
+/// The target an SSH destination (`None` for this machine) and Herdr
+/// session (`None` for the default one) name, as [`place`] splits it.
+pub(crate) fn target_at(host: Option<&str>, session: Option<&str>) -> ConnectTarget {
+    match (host, session) {
         (Some(destination), session) => ConnectTarget::Ssh {
-            target: destination.clone(),
-            session: session.clone().unwrap_or_else(|| "default".into()),
+            target: destination.to_owned(),
+            session: session.unwrap_or("default").to_owned(),
         },
         (None, Some(name)) => ConnectTarget::Session {
-            name: name.clone(),
+            name: name.to_owned(),
             development: false,
         },
         (None, None) => ConnectTarget::Local,
@@ -535,7 +541,7 @@ fn remove_worktree(
 }
 
 /// The SSH destination and Herdr session a target names, as sessions record.
-pub(super) fn place(target: &ConnectTarget) -> (Option<String>, Option<String>) {
+pub(crate) fn place(target: &ConnectTarget) -> (Option<String>, Option<String>) {
     match target {
         ConnectTarget::Ssh { target, session } => (Some(target.clone()), Some(session.clone())),
         ConnectTarget::Session { name, .. } => (None, Some(name.clone())),
@@ -548,7 +554,7 @@ pub(super) fn place(target: &ConnectTarget) -> (Option<String>, Option<String>) 
 const MAX_AGENT_NAME_LEN: usize = 32;
 
 /// A Herdr agent name no other application or run uses.
-pub(super) fn agent_name() -> String {
+pub(crate) fn agent_name() -> String {
     const PREFIX: &str = "ofa-";
     // A UUID's simple form is 32 hex digits, so the slice stays in range.
     let hex = uuid::Uuid::new_v4().simple().to_string();
@@ -686,13 +692,35 @@ fn destination(
             prepared: Some(prepared),
         });
     }
+    let commit = base_commit(&site.host, &site.main_root, base, cancelled)?;
+    let workspace_id = parent_workspace(
+        &site.host,
+        &site.main_root,
+        &request.workspace_id,
+        cancelled,
+    )?;
+    Ok(Destination {
+        host: site.host.clone(),
+        target: site.target.clone(),
+        workspace_id,
+        commit,
+        prepared: None,
+    })
+}
+
+/// The full commit id `base` names in the checkout at `main_root` on `host`.
+pub(crate) fn base_commit(
+    host: &Host,
+    main_root: &str,
+    base: &str,
+    cancelled: &AtomicBool,
+) -> Result<String> {
     let body = format!(
         "git -C {} rev-parse --verify --quiet {}\n",
-        shell_quote(&site.main_root),
+        shell_quote(main_root),
         shell_quote(&format!("{base}^{{commit}}")),
     );
-    let commit = site
-        .host
+    let commit = host
         .capture(&body, cancelled)
         .map_err(script("Reading the base commit"))?;
     let commit = String::from_utf8_lossy(&commit).trim().to_owned();
@@ -701,18 +729,12 @@ fn destination(
             operation: "Reading the base commit",
         });
     }
-    Ok(Destination {
-        host: site.host.clone(),
-        target: site.target.clone(),
-        workspace_id: parent_workspace(site, &request.workspace_id, cancelled)?,
-        commit,
-        prepared: None,
-    })
+    Ok(commit)
 }
 
 /// The host's workspaces, tabs, and panes, as `herdr api snapshot` reports
 /// them.
-fn host_snapshot(
+pub(crate) fn host_snapshot(
     host: &Host,
     operation: &'static str,
     cancelled: &AtomicBool,
@@ -727,22 +749,21 @@ fn host_snapshot(
 /// from. Herdr creates them only from a repository's parent workspace, so a
 /// view opened in a linked worktree goes through its parent, opening one on
 /// the main checkout when none is.
-fn parent_workspace(site: &Site, workspace_id: &str, cancelled: &AtomicBool) -> Result<String> {
+pub(crate) fn parent_workspace(
+    host: &Host,
+    main_root: &str,
+    workspace_id: &str,
+    cancelled: &AtomicBool,
+) -> Result<String> {
     const READING: &str = "Reading the workspaces";
     const OPENING: &str = "Opening the repository";
-    let snapshot = host_snapshot(&site.host, READING, cancelled)?;
+    let snapshot = host_snapshot(host, READING, cancelled)?;
     if let Some(parent) = parent_of(&snapshot, workspace_id) {
         return Ok(parent.to_owned());
     }
     let output = herdr(
-        &site.host,
-        &[
-            "workspace",
-            "create",
-            "--cwd",
-            &site.main_root,
-            "--no-focus",
-        ],
+        host,
+        &["workspace", "create", "--cwd", main_root, "--no-focus"],
         OPENING,
         cancelled,
     )?;

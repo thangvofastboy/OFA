@@ -602,6 +602,186 @@ chối rõ ràng: "Quality gates on another host are not supported yet".
   hay tự đổi cấu hình Git. Vẫn nên bật branch protection của GitHub.
 - Chưa làm: hook cho worktree trên host từ xa.
 
+## Điều phối bằng agent giám sát (`ofa task`)
+
+Khác với autopilot và handoff (OFA chọn việc), ở đây **một agent giám sát** tự
+lập kế hoạch rồi giao từng bước (plan, design, code, review) cho agent con, bất
+kỳ nhà cung cấp nào Herdr chạy được (Claude, Codex, Gemini, ...). OFA chỉ lưu cây
+task, giữ hạn mức và đánh thức agent cha khi con xong. Lệnh đầy đủ nằm ở
+[docs/cli.md](cli.md#agent-tasks); kế hoạch gốc ở
+`docs/plans/2026-12-21-agent-dispatch-hub.md`.
+
+### Bắt đầu
+
+```sh
+ofa task start "Thêm xuất CSV cho trang báo cáo" --repo . --kind claude --model opus
+```
+
+Lệnh luôn mở hộp thoại của app, trong orchestrator của workspace đang gõ lệnh
+(hoặc của workspace đang mở repo mà `--repo` chỉ tới), cũng như form task mới
+trên điện thoại: hộp thoại hiện mục tiêu, agent giám sát (vai trò `plan` khi
+không có `--kind`), bảng vai trò và **mọi hạn mức**; `--limit KEY=VALUE` điền
+sẵn hạn mức. Hộp thoại không có mức effort, nên `--effort` bị từ chối. Bạn bấm xác
+nhận một lần, và đó là sự đồng ý cho mọi agent con nằm trong các hạn mức đó. Sau
+đó OFA tạo task gốc, mở worktree riêng và khởi động agent giám sát với lời nhắc
+gồm mục tiêu, hạn mức, bảng vai trò và các lệnh `ofa task`.
+
+### Hạn mức và vai trò
+
+Mỗi task gốc có hạn mức, mặc định lấy từ `[tasks]` trong `config-gpui.toml`
+(xem `crates/ofa/config-gpui.example.toml`) và chỉnh được trong hộp thoại:
+
+| Hạn mức | Mặc định | Ý nghĩa |
+|---|---|---|
+| `max_running` | 3 | Số agent con chạy cùng lúc của một task gốc |
+| `max_total` | 12 | Tổng số agent con ở mọi độ sâu |
+| `max_depth` | 2 | Độ sâu lồng nhau tối đa dưới agent giám sát |
+| `allowed_kinds` | các loại mà bảng vai trò nêu | Loại agent được chạy không cần duyệt |
+| `allowed_profiles` | trống (mọi profile đang bật) | Profile claude-swap agent con Claude được dùng không cần duyệt ([Profile trong cây task](#profile-trong-cây-task)) |
+
+Bảng vai trò `[tasks.roles]` ánh xạ vai trò sang `kind` hoặc `kind:model`; mặc
+định `plan = claude:opus`, `design = codex`, `code = claude:sonnet`,
+`review = claude:opus`. Mỗi mục chỉ thay vai trò cùng tên. `--kind`, `--model` và
+`--effort` của `ofa task spawn` ghi đè vai trò.
+
+### Giao việc
+
+Trong pane của mình, agent giám sát chạy:
+
+```sh
+ofa task spawn --role design "Thiết kế nút và hộp thoại xuất; commit docs/design/csv-export.md"
+ofa task spawn --role code --after 2 "Cài xuất CSV theo docs/design/csv-export.md"
+```
+
+Mỗi lệnh in JSON có `id`, `state`, `branch`, `pane`: **lấy id từ JSON, không đoán**.
+Mỗi agent con có worktree và nhánh riêng, tách từ HEAD nhánh của agent đã giao;
+`--after ID` giữ task ở `queued` đến khi task ID báo cáo, rồi tách từ nhánh của ID.
+Khi người dùng đã tạm dừng cây, task mới ở `queued` với lý do `paused` và khởi
+động sau khi tiếp tục.
+Chỉ phần đã commit được mang theo. Agent giám sát tự merge phần giữ lại; OFA không
+tự merge.
+
+Chỉ pane của một task đang `running` mới gọi được `spawn` và `report`, và OFA
+kiểm tra hạn mức trong cùng một giao dịch với việc ghi task, nên hai lệnh song
+song không thể cùng lấy suất cuối cùng.
+
+### Báo cáo
+
+Khi xong, agent con chạy:
+
+```sh
+ofa task report --status done "Thiết kế ở docs/design/csv-export.md, nhánh ofa/t2-design; còn 2 câu hỏi: ..."
+```
+
+Báo cáo dài tối đa 16 KiB. `done` bị từ chối khi worktree còn thay đổi chưa
+commit (trừ khi `--allow-dirty`) hoặc khi còn task con chưa xong (trừ khi
+`--cancel-children`); `failed` luôn đi qua và huỷ cả cây con còn mở. Agent cha
+được báo bằng **một dòng cố định** gõ vào pane của nó, chỉ có id và trạng thái:
+
+```
+[ofa task 2 design done] Read the report with: ofa task show 2
+```
+
+Với task do người dùng chạy lại, dòng ghi thêm task gốc:
+`[ofa task 7 code done, re-run of 3] Read the report with: ofa task show 7`.
+
+Nội dung báo cáo không bao giờ được gõ vào, vì đó là văn bản không đáng tin của
+agent khác; agent cha đọc bằng `ofa task show 2`, lệnh in từng dòng báo cáo sau
+`| ` như dữ liệu. Mỗi task con kết thúc được báo một lần, chỉ khi agent cha đang
+Idle hoặc Done (OFA thoát giữa lúc gõ và lúc ghi nhận thì có thể gõ lại). Agent
+cha đang chờ ở `ofa task wait --any` (hoặc `wait ID`) nhận các task con đã xong
+ngay trong đầu ra của lệnh, kèm `id`, `state`, `reason`, `report_status`, và dòng
+gõ của chúng bị bỏ qua; hết giờ mà chưa con nào xong thì lệnh thoát mã 4. Agent con Idle/Done mà không báo
+cáo thì sau 60 giây thành `finished_unreported` và cũng đánh thức cha, nên agent
+giám sát không chờ mãi. Khi task gốc báo `done`, bạn nhận thông báo trên máy
+tính và điện thoại.
+
+### Phê duyệt
+
+Yêu cầu vượt hạn mức (loại agent ngoài `allowed_kinds`, profile ngoài
+`allowed_profiles`, quá `max_running`, `max_depth`) không bị từ chối: task vào `awaiting_approval`, và lệnh in
+`reason`. Chỉ bạn quyết định, trong màn hình Tasks của orchestrator hoặc trên
+điện thoại: duyệt thì agent khởi động, từ chối thì task thành `denied` và agent
+cha được đánh thức. Duyệt nới `max_running`, `max_depth` và loại agent cho đúng
+task đó; `max_total` vẫn giữ, nên khi đã hết suất, yêu cầu ở lại chờ với lý do
+`max_total`. Không có lệnh `ofa` nào duyệt hay từ chối.
+
+### Huỷ
+
+Bạn huỷ task (cùng các task con còn mở, dừng agent của chúng) trong màn hình
+Tasks của orchestrator, sau một hộp xác nhận, hoặc trên điện thoại.
+`ofa task cancel ID` mở hộp xác nhận huỷ task ID ở màn hình Tasks của
+orchestrator thuộc workspace của bạn; không có gì bị huỷ cho tới khi người dùng
+xác nhận ở đó (id không có thoát mã 5, task đã kết thúc thoát mã 1). Worktree có
+công việc được giữ lại; một lần khởi chạy còn dở thì xoá worktree mới nó vừa tạo,
+vốn chưa có công việc nào. Agent giám sát bỏ
+các task con còn mở bằng `ofa task report --cancel-children`; `failed` luôn huỷ
+chúng. Task `queued` mà task `--after` của nó kết thúc `failed`, `cancelled`,
+`denied` hoặc `finished_unreported` tự thành `cancelled` với lý do
+`dependency_failed`. Nếu pane của agent giám sát đã mất, thông báo vẫn chờ trong
+ledger (`ofa task list --json` cho thấy `notice_delivered: false`), và app hiện
+"supervisor gone" kèm nút huỷ.
+
+### Tab Tasks
+
+Mỗi workspace có một tab **Tasks** riêng, liệt kê mọi task gốc; dải phía trên
+dùng để chuyển giữa các cây. Mở lại thì tab cũ được đưa ra trước. Mở bằng nút
+**Open in a new tab** trên tab con Tasks của orchestrator, hoặc bằng
+`ofa task open [ID]` (có ID thì chọn sẵn task đó).
+
+### Thao tác của người dùng
+
+Đây là thao tác của bạn, không có lệnh `ofa` nào làm thay. Nút chỉ hiện khi
+trạng thái của task cho phép.
+
+| Thao tác | Trên máy tính | Trên điện thoại |
+|---|---|---|
+| Mở pane | **Open pane** | mở terminal của pane (task trên máy này) |
+| Xem thay đổi | **Review changes**: so worktree với commit gốc, gồm cả phần chưa commit (task trên máy này) | chỉ đọc (task trên máy này) |
+| Nhắn agent | ô nhắn và **Send** | ô nhắn và **Send** |
+| Chạy lại | **Retry** | chạy lại task con, sau một bước xác nhận |
+| Tạm dừng, tiếp tục | **Pause**, **Resume** ở dòng **Whole tree:** | menu `⋯` của cây |
+| Sửa hạn mức | **Edit limits** | menu `⋯` của cây |
+| Dọn worktree | **Clean up worktrees** | chỉ mở hộp thoại dọn trên máy tính |
+| Đổi profile Claude | **Change profile** (task đang chạy) | đổi profile, sau một bước xác nhận |
+
+- **Nhắn agent** chỉ khi task đang `running` và pane vẫn chạy đúng agent của nó.
+  Nội dung được gõ thành một dòng, tối đa 4096 ký tự.
+- **Chạy lại** dành cho task `failed`, `cancelled` hoặc `finished_unreported`.
+  Với task con, OFA tạo task mới cùng cha, prompt và agent; nó vẫn theo hạn mức
+  và trạng thái tạm dừng, nên có thể phải chờ duyệt hoặc xếp hàng. Cha phải còn
+  đang chạy. Mỗi task chỉ chạy lại một lần (bản chạy lại bị từ chối thì không
+  tính; chạy lại của bản chạy lại vẫn được). Nếu task `--after` không thành công,
+  hãy chạy lại task đó trước. Với task gốc, máy tính mở hộp thoại bắt đầu điền
+  sẵn; trên điện thoại hãy tạo task mới.
+- **Tạm dừng** chặn khởi động agent mới; agent đang chạy vẫn tiếp tục. Tiếp tục
+  thì các task đang xếp hàng khởi động dần khi còn suất.
+- **Hạn mức** chỉ sửa được khi cây còn mở; nâng hạn mức phải xác nhận (cả máy
+  tính và điện thoại). Nâng hạn mức không tự khởi động task
+  đang chờ duyệt. Thêm loại agent được phép chỉ làm trên máy tính.
+- **Dọn worktree** chỉ xoá worktree của task `done` hoặc `cancelled` mà Git chứng
+  minh đã merge (squash merge bị coi là chưa). Worktree còn thay đổi chưa commit,
+  có agent đang bận, hoặc còn task khác chờ tách từ nó được giữ lại kèm lý do.
+  Task trên host SSH không được dọn.
+- Điện thoại được xác nhận chạy lại và nâng hạn mức theo ngoại lệ trong
+  `AGENTS.md` (mục Command Line, quyết định 2026-12-22); xoá worktree luôn xác
+  nhận trên máy tính.
+
+### An toàn
+
+- Báo cáo của agent con là dữ liệu không đáng tin; không có văn bản báo cáo nào
+  được gõ vào pane khác, và `task show` in từng dòng của nó sau `| `.
+- Hạn mức được kiểm ở `tasks::spawn`, không chỉ ở CLI, và độ sâu chặn đệ quy.
+- Task chỉ nằm trong ledger của OFA; không ghi vào `state.sqlite3` của
+  agent-launcher, nên chưa có trên bảng orchestrator, cổng chất lượng hay review.
+- Chi phí chỉ tính được cho Claude và Codex, nên ngân sách chỉ đếm phần đó.
+- Hộp thoại `ofa task start` là ngoại lệ đã ghi trong `AGENTS.md` (mục Command
+  Line, quyết định 2026-12-21): agent con khởi động không thêm hộp thoại trong
+  hạn mức đã xác nhận.
+- Chạy OFA ngoài pane Herdr: khi `HERDR_SOCKET_PATH` hoặc
+  `HERDR_CLIENT_SOCKET_PATH` được đặt, watcher coi task cục bộ là "không rõ" và
+  không hết hạn hay gõ thông báo.
+
 ## Lộ trình
 
 | # | Giai đoạn | Cỡ |
@@ -682,6 +862,43 @@ dùng đúng cơ chế đó cho từng agent, nên hai agent có thể cùng ho�
   bỏ qua `profile`, `effort`, `skills`.
 - Áp dụng cho dispatch của autopilot. Hộp thoại dispatch tay vẫn dùng đúng những
   gì bạn chọn trong hộp thoại.
+- **Không có claude-swap** (không có profile nào, hoặc thiếu `swap.js` cho một
+  profile chưa từng đăng nhập): agent chạy bằng tài khoản Claude Code đang dùng,
+  và hộp thoại bắt đầu task, form trên điện thoại và trang web ẩn các ô profile.
+  Riêng `--profile NAME` vẫn bị từ chối, không bao giờ âm thầm chạy bằng tài
+  khoản khác.
+
+#### Profile trong cây task
+
+Với `ofa task` (xem [Điều phối bằng agent giám sát](#điều-phối-bằng-agent-giám-sát-ofa-task)):
+
+- **Hộp thoại bắt đầu** (máy tính, điện thoại, web) có hai ô: profile của agent
+  giám sát (`Auto` hoặc một profile đang bật) và danh sách profile agent con
+  được dùng (`allowed_profiles`). Không chọn gì nghĩa là mọi profile đang bật.
+  Agent giám sát được phép dùng một profile nằm ngoài danh sách, vì bạn chọn cả
+  hai trong cùng hộp thoại. `ofa task start --profile NAME|auto` và
+  `--limit allowed_profiles=a,b` điền sẵn hai ô đó.
+- **Tự rải**: agent con Claude không có `--profile` nhận profile dùng ít nhất
+  trong danh sách, bỏ qua profile đang có task chạy hoặc vừa giao trong 30
+  phút, rồi mới quay lại bất kỳ profile nào trong danh sách. Danh sách không
+  trống mà không còn profile nào dùng được thì task khởi động thất bại
+  (chạy lại được), không quay về tài khoản mặc định.
+- **`ofa task spawn --profile NAME`**: profile trong danh sách thì chạy ngay;
+  ngoài danh sách thì task chờ duyệt với lý do `profile_not_allowed`; tên mà
+  claude-swap không có hoặc đang tắt thì bị từ chối ngay (thoát mã 1). Codex,
+  AI khác và host SSH bỏ qua `--profile`, và câu trả lời có `warning`.
+- **Duyệt và chạy lại** có thể chọn profile khác (**Approve as…**,
+  **Re-run as…**); duyệt nới cả giới hạn profile cho đúng task đó.
+- **Đổi profile của agent đang chạy** (Claude, máy này): Claude Code không đổi
+  tài khoản tại chỗ, nên OFA dừng bước đang làm của agent rồi khởi động Claude
+  lại trong cùng pane và worktree dưới profile mới, tiếp tục đúng cuộc hội thoại.
+  Worktree giữ nguyên. Bạn xác nhận trên máy tính hoặc trên điện thoại (ngoại lệ
+  trong `AGENTS.md`, quyết định 2026-12-22). Không có lệnh `ofa` nào đổi profile
+  của agent đang chạy, và agent không tự đổi được.
+- Điện thoại được nới danh sách profile như nâng hạn mức, sau một bước xác nhận.
+- `ofa task list`/`show` và công cụ MCP `task_list`/`task_show` chỉ ghi tên
+  profile (`profile`, `launch_profile`, `allowed_profiles`), không có email hay
+  mức dùng.
 
 Cài đặt ở Settings › Công ty › Thành viên (chế độ, effort, profile, skill; AI để
 `Auto`; model gõ `auto`) hoặc trong tệp công ty. Lệnh `ofa company show --json`

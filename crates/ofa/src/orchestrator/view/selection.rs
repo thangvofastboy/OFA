@@ -46,7 +46,8 @@ impl OrchestratorView {
             | Tab::Kubernetes
             | Tab::ArgoCd
             | Tab::Grafana
-            | Tab::Security => Vec::new(),
+            | Tab::Security
+            | Tab::Tasks => Vec::new(),
         }
     }
 
@@ -114,7 +115,8 @@ impl OrchestratorView {
             | Tab::Kubernetes
             | Tab::ArgoCd
             | Tab::Grafana
-            | Tab::Security => None,
+            | Tab::Security
+            | Tab::Tasks => None,
         }
         .unwrap_or(0)
     }

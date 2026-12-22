@@ -66,13 +66,76 @@ pub(crate) fn launch(
         .result;
     created(&worktree)?;
     let pane = worktree.root_pane.pane_id.as_str();
-    let terminal = worktree.root_pane.terminal_id.as_deref();
-    let mut start = vec![
+    let flags = model_flags(launch.kind, launch.model, launch.effort);
+    start_agent(
+        &AgentStart {
+            config_dir: launch.config_dir,
+            flags: &flags,
+            host,
+            kind: launch.kind,
+            name: launch.agent_name,
+            pane,
+            target: launch.target,
+            terminal: worktree.root_pane.terminal_id.as_deref(),
+        },
+        cancelled,
+    )?;
+    // The pane is the target: a name could match an agent started elsewhere.
+    herdr(
+        host,
+        &["agent", "prompt", pane, launch.prompt],
+        "Sending the prompt",
+        cancelled,
+    )?;
+    Ok(worktree)
+}
+
+/// An agent to start in a pane already at its shell prompt.
+pub(crate) struct AgentStart<'a> {
+    /// Exported as `CLAUDE_CONFIG_DIR` in the pane before the agent starts.
+    pub(crate) config_dir: Option<&'a Path>,
+    /// Passed to the agent after `--`.
+    pub(crate) flags: &'a [&'a str],
+    pub(crate) host: &'a Host,
+    pub(crate) kind: AgentKind,
+    /// The Herdr agent name.
+    pub(crate) name: &'a str,
+    pub(crate) pane: &'a str,
+    /// The target `host` reaches, which tells whether the agent is local.
+    pub(crate) target: &'a ConnectTarget,
+    /// The terminal `pane` runs, as Herdr named it.
+    pub(crate) terminal: Option<&'a str>,
+}
+
+/// The agent flags for `model`, when it is a plain model name, and
+/// `effort`, for Claude only.
+pub(crate) fn model_flags(
+    kind: AgentKind,
+    model: Option<&str>,
+    effort: Option<Effort>,
+) -> Vec<&str> {
+    let mut flags = Vec::new();
+    if let Some(model) = model.filter(|model| valid_model(model)) {
+        flags.extend(["--model", model]);
+    }
+    if let Some(effort) = effort.filter(|_| kind == AgentKind::Claude) {
+        flags.extend(["--effort", effort.key()]);
+    }
+    flags
+}
+
+/// Exports the profile's session in `wanted.pane`'s shell, starts the agent
+/// there with its flags, and remembers the profile of a local one for the
+/// Claude session drawer.
+pub(crate) fn start_agent(wanted: &AgentStart<'_>, cancelled: &AtomicBool) -> Result<()> {
+    let host = wanted.host;
+    let pane = wanted.pane;
+    let mut args = vec![
         "agent",
         "start",
-        launch.agent_name,
+        wanted.name,
         "--kind",
-        launch.kind.name(),
+        wanted.kind.name(),
         "--pane",
         pane,
         "--timeout",
@@ -80,7 +143,7 @@ pub(crate) fn launch(
     ];
     // The profile's session is the agent's `CLAUDE_CONFIG_DIR`, exported in
     // the pane's shell before the agent starts there.
-    if let Some(dir) = launch.config_dir {
+    if let Some(dir) = wanted.config_dir {
         let line = format!(
             "export CLAUDE_CONFIG_DIR={}",
             shell_quote(&dir.to_string_lossy())
@@ -92,32 +155,17 @@ pub(crate) fn launch(
             cancelled,
         )?;
     }
-    let mut agent_flags: Vec<&str> = Vec::new();
-    if let Some(model) = launch.model.filter(|model| valid_model(model)) {
-        agent_flags.extend(["--model", model]);
+    if !wanted.flags.is_empty() {
+        args.push("--");
+        args.extend(wanted.flags);
     }
-    if let Some(effort) = launch.effort.filter(|_| launch.kind == AgentKind::Claude) {
-        agent_flags.extend(["--effort", effort.key()]);
-    }
-    if !agent_flags.is_empty() {
-        start.push("--");
-        start.extend(agent_flags);
-    }
-    let started = start::agent(host, &start, pane, terminal, cancelled);
+    let started = start::agent(host, &args, pane, wanted.terminal, cancelled);
     remember_profile(
         started,
-        place(launch.target).0.is_none(),
-        launch.target.socket_path().ok(),
+        place(wanted.target).0.is_none(),
+        wanted.target.socket_path().ok(),
         pane,
-        terminal,
-        launch.config_dir,
-    )?;
-    // The pane is the target: a name could match an agent started elsewhere.
-    herdr(
-        host,
-        &["agent", "prompt", pane, launch.prompt],
-        "Sending the prompt",
-        cancelled,
-    )?;
-    Ok(worktree)
+        wanted.terminal,
+        wanted.config_dir,
+    )
 }

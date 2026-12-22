@@ -10,6 +10,7 @@ use crate::{
 pub(crate) mod backdrop;
 mod bitmap_fonts;
 pub(crate) mod changed;
+mod cleanup;
 mod code;
 pub(crate) mod colors;
 mod devices;
@@ -38,6 +39,7 @@ pub(crate) mod sidebar;
 mod sidebar_style;
 pub(crate) mod status_bar;
 mod status_icons;
+mod tasks;
 pub(crate) mod undo;
 pub(crate) mod window_presets;
 pub(crate) use sidebar_style::parse_hex;
@@ -48,6 +50,7 @@ pub(crate) mod watch;
 mod zen;
 
 pub use backdrop::Backdrop;
+pub use cleanup::Cleanup;
 pub use code::Code;
 pub(crate) use code::Switch as CodeSwitch;
 pub(crate) use code::TerminalSide;
@@ -95,6 +98,7 @@ use std::{
     io::ErrorKind,
     path::{Path, PathBuf},
 };
+pub use tasks::Tasks;
 pub use theme::Theme;
 pub(crate) use theme::ThemeName;
 pub(crate) use theme::mix;
@@ -123,6 +127,8 @@ pub struct Config {
     /// Checkpoints kept per checkout; older ones are deleted as new ones
     /// arrive.
     pub checkpoint_limit: usize,
+    /// `[cleanup]`: which running Docker containers the drawer may offer to stop.
+    pub cleanup: Cleanup,
     /// Only the keys this GUI's own file sets, so Settings can tell an
     /// override from the Herdr value it shadows.
     pub(crate) clipboard_overrides: ClipboardToastSettings,
@@ -233,6 +239,8 @@ pub struct Config {
     /// Drawn status icons in place of Herdr's dots or symbols; `None` follows Herdr.
     pub status_icons: Option<StatusIcons>,
     pub tabs: FontConfig,
+    /// `[tasks]`: the dispatch hub's role table and default limits.
+    pub tasks: Tasks,
     pub terminal: FontConfig,
     /// Blank space around every terminal's cells.
     pub terminal_padding: Padding,
@@ -398,6 +406,7 @@ impl Default for Config {
             backdrop: Backdrop::default(),
             bell: BellConfig::default(),
             checkpoint_limit: crate::checkpoint::KEEP,
+            cleanup: Cleanup::default(),
             clipboard_overrides: ClipboardToastSettings::default(),
             clipboard_toast: ClipboardToast::default(),
             code: Code::default(),
@@ -458,6 +467,7 @@ impl Default for Config {
             // Tabs are terminal chrome, so they read in the monospace face the
             // sidebar and terminal use, as they do in the reference UI.
             tabs: font(monospace, 12.0),
+            tasks: Tasks::default(),
             terminal: font(monospace, 14.0),
             terminal_padding: Padding::default(),
             theme: "Default".into(),
@@ -481,6 +491,7 @@ struct Settings {
     backdrop: Backdrop,
     bell: BellConfig,
     checkpoint_limit: Option<u16>,
+    cleanup: Cleanup,
     clipboard_toast: ClipboardToastSettings,
     code: Code,
     colorful_icons: Option<bool>,
@@ -529,6 +540,7 @@ struct Settings {
     status_bar: StatusBar,
     status_icons: Option<StatusIcons>,
     tabs: FontSettings,
+    tasks: Tasks,
     terminal: FontSettings,
     theme: Option<String>,
     theme_schedule: theme_schedule::ThemeSchedule,
@@ -859,6 +871,8 @@ impl Config {
         config.bell = settings.bell;
         config.sound = settings.sound;
         config.updates = settings.updates;
+        config.tasks = settings.tasks;
+        config.cleanup = settings.cleanup;
         config.sidebar_layout = base.sidebar_layout.clone();
         let (padding_x, padding_y) = settings.terminal.take_padding();
         config.terminal_padding = Padding::resolve(

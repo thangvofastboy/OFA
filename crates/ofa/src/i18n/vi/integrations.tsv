@@ -343,6 +343,16 @@ Run {} was approved and pull request #{} is open; the company allows merge propo
 Routine dispatch	Dispatch theo routine
 Autopilot planned	Autopilot đã lập kế hoạch
 Autopilot proposal decided	Đã quyết định đề xuất của autopilot
+Task requested	Đã yêu cầu task
+Task reported	Task đã báo cáo
+Task approved	Đã duyệt task
+Task denied	Đã từ chối task
+Task ended	Task đã kết thúc
+Task tree paused	Đã tạm dừng cây task
+Task tree resumed	Đã tiếp tục cây task
+Task limits changed	Đã đổi giới hạn của task
+Task worktree removed	Đã xóa worktree của task
+Agent profile changed	Đã đổi profile của agent
 # Push guard and remote spend
 {} est. · {} tokens · remote {}	{} ước tính · {} token · máy từ xa {}
 Spend (est., remote {}): {} today · {} this month	Chi phí (ước tính, máy từ xa {}): {} hôm nay · {} tháng này

@@ -87,3 +87,5 @@ fn lines_stop_at_the_budget_and_long_lines_are_cut() {
     assert!(super::rows(&file, &mut spent).is_none());
     assert_eq!(spent, 1);
 }
+
+mod against;

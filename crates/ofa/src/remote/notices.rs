@@ -34,6 +34,8 @@ struct Entry {
     pane_id: Option<String>,
     tab_id: Option<String>,
     workspace_id: Option<String>,
+    /// The agent task hub's task the notice is about.
+    task_id: Option<i64>,
     created_epoch: i64,
     recorded_at: Instant,
 }
@@ -49,6 +51,7 @@ impl Entry {
             "pane_id": self.pane_id,
             "tab_id": self.tab_id,
             "workspace_id": self.workspace_id,
+            "task_id": self.task_id,
             "created_epoch": self.created_epoch,
         })
     }
@@ -118,10 +121,35 @@ pub(crate) fn record_at(notice: &Notice, agent: Option<&str>, now: Instant, unix
         pane_id: clean_opt(notice.pane_id.as_deref(), MAX_ID),
         tab_id: clean_opt(notice.tab_id.as_deref(), MAX_ID),
         workspace_id: clean_opt(notice.workspace_id.as_deref(), MAX_ID),
+        task_id: None,
         created_epoch: unix,
         recorded_at: now,
     };
+    push(entry, now);
+}
 
+/// Records a task hub notice, whose text names only the task's id and
+/// state: never its title or report, which come from agents.
+pub(crate) fn record_task(notice: &super::tasks::TaskNotice, now: Instant, unix: i64) {
+    push(
+        Entry {
+            id: 0,
+            kind: notice.kind,
+            title: safe_text(&notice.title, MAX_TITLE),
+            body: clean_opt(notice.body.as_deref(), MAX_BODY),
+            agent: None,
+            pane_id: None,
+            tab_id: None,
+            workspace_id: None,
+            task_id: Some(notice.task_id),
+            created_epoch: unix,
+            recorded_at: now,
+        },
+        now,
+    );
+}
+
+fn push(entry: Entry, now: Instant) {
     let mut ring = store()
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);

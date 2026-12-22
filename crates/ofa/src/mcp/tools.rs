@@ -9,6 +9,7 @@
 
 mod act;
 mod read;
+mod tasks;
 
 use super::{
     Error,
@@ -43,7 +44,11 @@ pub(super) struct Spec {
 
 /// Every tool, read-only ones first.
 pub(super) fn all() -> impl Iterator<Item = &'static Spec> {
-    read::TOOLS.iter().chain(act::TOOLS)
+    read::TOOLS
+        .iter()
+        .chain(tasks::READ)
+        .chain(act::TOOLS)
+        .chain(tasks::ACT)
 }
 
 pub(super) fn find(name: &str) -> Option<&'static Spec> {

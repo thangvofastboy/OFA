@@ -12,6 +12,8 @@ mod core_server;
 mod core_tools;
 mod handler;
 mod serve;
+mod task_profiles;
+mod task_tools;
 mod tool_table;
 
 use super::*;

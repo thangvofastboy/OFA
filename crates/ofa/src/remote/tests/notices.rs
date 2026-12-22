@@ -19,7 +19,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-static TEST_LOCK: Mutex<()> = Mutex::new(());
+pub(super) static TEST_LOCK: Mutex<()> = Mutex::new(());
 
 struct StubBackend;
 

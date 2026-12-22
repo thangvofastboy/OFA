@@ -260,6 +260,45 @@ project_roots = []
 # Each launch updates the installed Herdr and Claude Code plugins. Default true.
 # extensions = true
 
+# Agent dispatch hub: what the start dialog of a new supervisor task offers.
+# The user confirms the limits for each root task; a sub-agent request over a
+# limit waits for the user's approval on the desktop or the phone.
+# Limits must be at least 1, and agent kinds must be ones Herdr knows; the file
+# is refused otherwise.
+# [tasks]
+# Sub-agents of one root running at once. Default 3.
+# max_running = 3
+# Sub-agents of one root in all. Default 12.
+# max_total = 12
+# How deep sub-agents may nest under the supervisor. Default 2.
+# max_depth = 2
+# Agent kinds started without approval. Default: the kinds the roles name.
+# allowed_kinds = ["claude", "codex"]
+# `ofa task spawn --role ROLE` starts "kind" or "kind:model". Each entry
+# replaces only the built-in role of that name; role names use at most 32
+# lowercase letters, digits, `-` and `_`.
+# [tasks.roles]
+# plan = "claude:opus"
+# design = "codex"
+# code = "claude:sonnet"
+# review = "claude:opus"
+
+# Running Docker containers the cleanup drawer may offer to stop (Linux only).
+# A container is offered when it has been idle or up for a long time. Offering
+# only ever stops it, never removes it; a container with restart policy
+# `always` comes back when the Docker daemon restarts. Both thresholds must be
+# at least 1, and keep names must be valid Docker names; the file is refused
+# otherwise.
+# [cleanup]
+# Idle: quiet (CPU and network) for this many awake hours, measured across
+# scans. Default 24.
+# docker_idle_hours = 24
+# Container or compose project names never offered, e.g. ["portainer"].
+# Default none.
+# docker_keep = []
+# Up for at least this many days. Default 14.
+# docker_max_uptime_days = 14
+
 # Native shortcuts. Each key is a command; the value is one keystroke or a list,
 # primary first. "" or [] unbinds it. Assigning a keystroke here takes it away
 # from its default command. Modifiers: cmd (super on Linux), ctrl, alt, shift,

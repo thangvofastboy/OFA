@@ -53,11 +53,32 @@ pub(crate) enum Event {
     OpenReviewAt {
         path: String,
     },
+    /// Open a review of an agent task's worktree.
+    OpenTaskReview(Box<TaskReview>),
     /// Open the fan-out dialog of the view's workspace with `prompt`, to fix
     /// a security alert. Nothing starts until the user confirms there.
     FixAlert {
         prompt: String,
     },
+    /// Open the workspace's Tasks tab on root task `root`.
+    OpenTasksTab {
+        root: i64,
+    },
+}
+
+/// A review of an agent task's worktree, as the Tasks tab asks for it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct TaskReview {
+    /// The pane of the task's live agent, which takes the review's notes;
+    /// `None` sends them nowhere.
+    pub(crate) agent: Option<String>,
+    /// The commit the task's branch started from: the review shows the
+    /// changes against it, else against the branch's base.
+    pub(crate) base: Option<String>,
+    pub(crate) checkout: crate::browser::ReviewCheckout,
+    /// The task's Herdr workspace, where the review opens while Herdr still
+    /// lists it.
+    pub(crate) workspace: Option<String>,
 }
 
 impl EventEmitter<Event> for super::OrchestratorView {}

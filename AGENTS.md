@@ -109,6 +109,23 @@ agents in Herdr panes can use what only this client shows or keeps
   `ofa task spawn` inside the limits the user confirmed in the
   `ofa task start` dialog (or the phone's new-task form) start without a
   further dialog; beyond a limit the request waits for the user's approval.
+- Exception (user decision 2026-12-22): the phone may confirm cancelling
+  an agent task, which ends its open sub-tasks and stops their running
+  agents; worktrees are kept.
+- Exception (user decision 2026-12-22): the phone may confirm re-running a
+  failed or cancelled agent task as a new task under the same parent, inside
+  the limits the user confirmed; beyond a limit it waits for approval.
+- Exception (user decision 2026-12-22): the phone may approve an agent task
+  waiting for approval, which starts its agent beyond the tree's depth, kind
+  or running limits; the total limit still holds.
+- Exception (user decision 2026-12-22): the phone may confirm raising the
+  limits of a running agent task tree (running and total agents, depth,
+  budget, and widening its allowed claude-swap profiles); cleaning up task
+  worktrees still confirms on the computer.
+- Exception (user decision 2026-12-22): the phone may confirm restarting a
+  running agent task under another claude-swap profile of this computer,
+  which stops its current step and resumes its conversation; its worktree
+  is kept.
 - Add the command to `docs/cli.md`. When an agent should reach for it
   unprompted, also add it to the skill's command table and, if it is a new
   kind of task, to the skill's `description`, which is all an agent sees

@@ -23,9 +23,10 @@ mod usage;
 #[allow(clippy::unwrap_used)]
 mod tests;
 
-pub(crate) use recent::{assigned, busy};
+pub(crate) use recent::{assigned, busy, released};
 #[cfg(test)]
-pub(crate) use session::{SessionDir, session_dir};
+pub(crate) use session::SessionDir;
+pub(crate) use session::session_dir;
 pub(crate) use session::{find_swap_js, prepare};
 pub(crate) use switch::{current, switch};
 pub(crate) use usage::{Profile, least_used, profiles, sort_for_display};

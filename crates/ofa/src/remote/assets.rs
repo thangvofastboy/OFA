@@ -1,5 +1,5 @@
-//! The phone's web app, embedded in the executable: a page, its script and
-//! style, a web app manifest, and the icons. They never change at run time
+//! The phone's web app, embedded in the executable: a page, its scripts and
+//! styles (the task hub in its own pair), a web app manifest, and the icons. They never change at run time
 //! and carry no secret, so they are served without a token.
 use super::http::Response;
 
@@ -54,6 +54,20 @@ const ASSETS: &[(&str, Asset)] = &[
         "/app.css",
         Asset {
             body: include_bytes!("../../assets/remote/app.css"),
+            content_type: "text/css; charset=utf-8",
+        },
+    ),
+    (
+        "/tasks.js",
+        Asset {
+            body: include_bytes!("../../assets/remote/tasks.js"),
+            content_type: "text/javascript; charset=utf-8",
+        },
+    ),
+    (
+        "/tasks.css",
+        Asset {
+            body: include_bytes!("../../assets/remote/tasks.css"),
             content_type: "text/css; charset=utf-8",
         },
     ),

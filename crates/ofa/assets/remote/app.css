@@ -122,7 +122,7 @@ nav {
   display: flex; justify-content: space-around; gap: 4px; margin: 12px 0 16px; padding: 6px 10px;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-pill);
 }
-.tab { flex: 0 0 52px; height: 52px; padding: 0; color: var(--muted); border-color: transparent; background: none; border-radius: var(--r-pill); }
+.tab { flex: 0 1 52px; min-width: 40px; height: 52px; padding: 0; color: var(--muted); border-color: transparent; background: none; border-radius: var(--r-pill); }
 .tab i[data-i] { width: 24px; height: 24px; }
 /* The label stays for screen readers; the bar shows icons only. */
 .tab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -83,9 +83,50 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The Tasks tab: Linear issues, or the agent tasks of the computer. */
 @Composable
 fun TasksTab(
+    machines: List<MachineTelemetry>,
+    secrets: MutableMap<String, String>,
+    waitingProposals: Int,
+    onOpenAgents: () -> Unit,
+    onOpenChat: (Server, String) -> Unit,
+    onSay: (String) -> Unit,
+    dispatchHistory: DispatchHistoryState? = null,
+    onOpenAgent: (Server, String) -> Unit = onOpenChat,
+) {
+    var agentView by rememberSaveable { mutableStateOf(false) }
+    val clipboard = LocalContext.current.getSystemService(android.content.ClipboardManager::class.java)
+    Column(Modifier.fillMaxSize()) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).height(34.dp)) {
+            listOf(false to R.string.tasks_view_linear, true to R.string.tasks_view_agents).forEachIndexed { idx, (agents, label) ->
+                SegmentedButton(
+                    selected = agentView == agents,
+                    onClick = { agentView = agents },
+                    shape = SegmentedButtonDefaults.itemShape(idx, 2),
+                    icon = {},
+                ) { Text(stringResource(label), style = MaterialTheme.typography.labelSmall, maxLines = 1) }
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            if (agentView) {
+                AgentTasksPanel(
+                    machines = machines,
+                    secrets = secrets,
+                    onSay = onSay,
+                    onCopyCode = { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("code", it)) },
+                    onOpenAgent = onOpenAgent,
+                )
+            } else {
+                LinearTasksTab(machines, secrets, waitingProposals, onOpenAgents, onOpenChat, onSay, dispatchHistory)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LinearTasksTab(
     machines: List<MachineTelemetry>,
     secrets: MutableMap<String, String>,
     waitingProposals: Int,

@@ -84,7 +84,6 @@ impl Store {
     }
 
     /// Records `meta` for a run, keeping its review state when it is known.
-    #[cfg(test)]
     pub(crate) fn save_meta(&mut self, repo: Uuid, run: &str, meta: &RunMeta) -> Result<()> {
         save_meta(&self.connection, repo, run, meta, Utc::now())
     }

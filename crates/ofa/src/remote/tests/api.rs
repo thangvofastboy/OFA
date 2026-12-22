@@ -182,6 +182,10 @@ impl Backend for Stub {
         .map_err(Into::into)
     }
 
+    fn tasks(&self, call: super::super::tasks::Call) -> Result<Value, super::super::tasks::Error> {
+        Ok(self.answer(&format!("tasks {call:?}"), json!({ "tasks": [] }))?)
+    }
+
     fn devloop(&self, call: super::super::devloop::Call) -> Result<Value, Failure> {
         let label = match &call {
             super::super::devloop::Call::CaffeineGet => "devloop caffeine_get".to_owned(),
@@ -348,6 +352,8 @@ fn the_page_and_its_files_are_public_and_locked_down() {
         ("/", "text/html"),
         ("/app.js", "text/javascript"),
         ("/app.css", "text/css"),
+        ("/tasks.js", "text/javascript"),
+        ("/tasks.css", "text/css"),
         ("/manifest.webmanifest", "application/manifest+json"),
         ("/icon.svg", "image/svg+xml"),
         ("/icon-192.png", "image/png"),

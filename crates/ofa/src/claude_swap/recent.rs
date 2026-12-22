@@ -19,6 +19,15 @@ pub(crate) fn assigned(profile: &str) {
     list.push((profile.to_owned(), Instant::now()));
 }
 
+/// Takes back the newest hold on `profile`, when the agent it was picked
+/// for did not start. Older holds, from agents that did, stay.
+pub(crate) fn released(profile: &str) {
+    let mut list = ASSIGNED.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(newest) = list.iter().rposition(|(name, _)| name == profile) {
+        list.remove(newest);
+    }
+}
+
 /// The profiles given to an agent within the window, each once.
 pub(crate) fn busy() -> Vec<String> {
     let list = ASSIGNED.lock().unwrap_or_else(PoisonError::into_inner);

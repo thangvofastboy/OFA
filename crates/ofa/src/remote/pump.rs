@@ -17,7 +17,7 @@ use super::{
     last_reply::{self, LastReply},
     pane_attach::{Attachable, pane_get},
     pr::{self, LogSource, MergePlan},
-    screen,
+    screen, tasks,
     terminal::{Input, Screen},
 };
 use crate::{
@@ -138,6 +138,8 @@ pub(super) enum Op {
     },
     Scroll(i16),
     Stop,
+    /// What a phone's task call needs of the window.
+    Tasks(tasks::AppCall),
     TypeIn {
         host: Option<String>,
         input: Input,
@@ -166,6 +168,7 @@ pub(super) enum Answer {
     Starred(bool),
     /// The countdown's seconds of a phone's clean up, or why it was refused.
     Started(Result<u64, PhoneRefusal>),
+    Tasks(tasks::AppAnswer),
 }
 
 pub(super) struct Job {
@@ -365,6 +368,13 @@ impl Backend for AppBackend {
         };
         let (candidates, model) = candidates?;
         Ok(cleanup::run_ai_pick(candidates, model))
+    }
+
+    fn tasks(&self, call: tasks::Call) -> Result<Value, tasks::Error> {
+        tasks::execute(call, &|op| match self.call(Op::Tasks(op))? {
+            Answer::Tasks(answer) => Ok(answer),
+            _ => Err(Failure::Unavailable),
+        })
     }
 
     fn devloop(&self, call: devloop::Call) -> Result<Value, Failure> {
@@ -690,6 +700,7 @@ fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         } => screen::click(cx, row, offset, &text, &revision, pane_only)
             .map(|clicked| Answer::Json(screen::click_answer(clicked))),
         Op::RefreshUsage => screen::refresh_usage(cx).map(Answer::Json),
+        Op::Tasks(op) => tasks::on_app(cx, op).map(Answer::Tasks),
     }
 }
 

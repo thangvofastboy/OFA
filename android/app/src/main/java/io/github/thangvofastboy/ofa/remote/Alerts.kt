@@ -37,7 +37,12 @@ enum class NoticeAction(val intent: String) {
     OPEN(NotificationContract.PREFIX + "OPEN"),
 }
 
-enum class NoticeKind { PROPOSAL, BLOCKED, EVENT }
+/**
+ * TASK is an agent task awaiting approval; its id rides in [Notice.proposalId]. TASK_ENDED is a
+ * root task that ended. For both, [Notice.title] is `#id` and [Notice.detail] the computer's wire
+ * reason or state, which [Notifier] turns into this phone's language.
+ */
+enum class NoticeKind { PROPOSAL, BLOCKED, EVENT, TASK, TASK_ENDED }
 
 /** One item that can have a notification: a proposal id or a pane id on one computer. */
 data class NoticeKey(val kind: NoticeKind, val origin: String, val item: String)
@@ -333,6 +338,45 @@ fun remoteEventNotices(
         }
         .takeLast(MAX_NOTICES_PER_COMPUTER)
         .map { item ->
+            // The computer's own task approval: Approve and Deny answer the task, whose id rides in proposalId.
+            // The computer's English title is not shown: the phone words it from the id and the wire reason.
+            // A quick action carries no terminal secret, so where the computer wants one it is not offered.
+            if (item.kind == "task_approval" && item.taskId != null) {
+                val key = NoticeKey(NoticeKind.TASK, origin, item.taskId.toString())
+                val actions = if (filter.quickActions && !secretRefused && !(locked && sdkBelow31)) listOf(NoticeAction.APPROVE, NoticeAction.REJECT) else emptyList()
+                return@map Notice(
+                    id = noticeId(key),
+                    kind = NoticeKind.TASK,
+                    origin = origin,
+                    group = groupOf(origin),
+                    computer = computerLabel?.takeIf { many && !locked }?.clip(MAX_NOTICE_TEXT),
+                    title = "#${item.taskId}".takeUnless { locked },
+                    detail = item.body?.takeUnless { locked }?.clip(MAX_NOTICE_TEXT),
+                    proposalId = item.taskId,
+                    paneId = null,
+                    fingerprint = null,
+                    actions = actions,
+                    authRequired = actions.isNotEmpty(),
+                )
+            }
+            if (item.kind == "task_ended" && item.taskId != null) {
+                val key = NoticeKey(NoticeKind.TASK_ENDED, origin, item.taskId.toString())
+                val actions = if (filter.quickActions && !locked) listOf(NoticeAction.OPEN) else emptyList()
+                return@map Notice(
+                    id = noticeId(key),
+                    kind = NoticeKind.TASK_ENDED,
+                    origin = origin,
+                    group = groupOf(origin),
+                    computer = computerLabel?.takeIf { many && !locked }?.clip(MAX_NOTICE_TEXT),
+                    title = "#${item.taskId}".takeUnless { locked },
+                    detail = item.body?.takeUnless { locked }?.clip(MAX_NOTICE_TEXT),
+                    proposalId = null,
+                    paneId = null,
+                    fingerprint = null,
+                    actions = actions,
+                    authRequired = false,
+                )
+            }
             val stableItem = if (!item.paneId.isNullOrEmpty()) "pane:${item.paneId}:${item.kind}" else "evt:${item.id}"
             val key = NoticeKey(NoticeKind.EVENT, origin, stableItem)
             val canReply = filter.quickActions && !item.paneId.isNullOrEmpty() && !secretRefused && !(locked && sdkBelow31)

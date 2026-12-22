@@ -11,6 +11,12 @@ fn the_page_loads_only_its_own_files_and_has_no_inline_script() {
     let html = read("assets/remote/index.html");
     assert!(html.contains(r#"<script src="/app.js"></script>"#));
     assert!(html.contains(r#"<script src="/vendor/xterm.js"></script>"#));
+    assert!(html.contains(r#"<script src="/tasks.js"></script>"#));
+    assert!(html.contains(r#"<link rel="stylesheet" href="/tasks.css">"#));
+    assert!(
+        html.find("/app.js").unwrap() < html.find("/tasks.js").unwrap(),
+        "tasks.js borrows from app.js, so it loads after it"
+    );
     assert_eq!(
         html.matches("<script").count(),
         html.matches("<script src=\"/").count(),
@@ -24,21 +30,43 @@ fn the_page_loads_only_its_own_files_and_has_no_inline_script() {
 }
 
 #[test]
-fn the_script_never_turns_text_into_html_or_code() {
-    let js = read("assets/remote/app.js");
-    for forbidden in [
-        "innerHTML",
-        "outerHTML",
-        "insertAdjacentHTML",
-        "eval(",
-        "new Function",
-        "document.write",
-        "setTimeout(\"",
-    ] {
-        assert!(!js.contains(forbidden), "{forbidden}");
+fn the_scripts_never_turn_text_into_html_or_code() {
+    for script in ["assets/remote/app.js", "assets/remote/tasks.js"] {
+        let js = read(script);
+        for forbidden in [
+            "innerHTML",
+            "outerHTML",
+            "insertAdjacentHTML",
+            "eval(",
+            "new Function",
+            "document.write",
+            "setTimeout(\"",
+            "setAttribute(\"style\"",
+        ] {
+            assert!(!js.contains(forbidden), "{script}: {forbidden}");
+        }
+        assert!(js.contains("textContent"), "{script}");
     }
-    assert!(js.contains("X-OFA-Remote"));
-    assert!(js.contains("textContent"));
+    assert!(read("assets/remote/app.js").contains("X-OFA-Remote"));
+}
+
+#[test]
+fn the_task_hub_is_served_and_sends_the_terminal_key() {
+    for path in ["/tasks.js", "/tasks.css"] {
+        assert!(crate::remote::assets_has(path), "{path}");
+    }
+    let app = read("assets/remote/app.js");
+    // Every /api/tasks route passes the terminal gate, so the page sends
+    // the terminal's secret key with it.
+    assert!(app.contains(r#"path.startsWith("/api/tasks")"#));
+    let js = read("assets/remote/tasks.js");
+    assert!(
+        js.contains("document.hidden"),
+        "polling pauses on a hidden page"
+    );
+    assert!(js.contains("limits_changed"));
+    let css = read("assets/remote/tasks.css");
+    assert!(css.contains("@media (min-width: 720px)"));
 }
 
 #[test]

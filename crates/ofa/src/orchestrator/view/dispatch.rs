@@ -536,7 +536,7 @@ impl OrchestratorView {
         } else if let Some(seq) = self.linear_search {
             self.render_linear_search(seq, cx)
         } else {
-            return None;
+            self.render_task_overlay(cx)?
         };
         let theme = &self.look.theme;
         let backdrop = (mix(theme.background, theme.foreground, 12) << 8) | 0xB0;

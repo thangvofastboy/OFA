@@ -194,7 +194,7 @@ impl Look {
     pub(crate) fn toggle(
         &self,
         id: impl Into<ElementId>,
-        label: &'static str,
+        label: impl Into<SharedString>,
         on: bool,
     ) -> Stateful<Div> {
         let theme = &self.theme;
@@ -217,7 +217,7 @@ impl Look {
                 theme.subtext()
             }))
             .whitespace_nowrap()
-            .child(label)
+            .child(label.into())
     }
 
     /// The color of an item's state word.

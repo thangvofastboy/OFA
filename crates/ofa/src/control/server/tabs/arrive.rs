@@ -83,7 +83,7 @@ fn destination(caller: &Caller, cx: &mut App) -> Result<Destination, Response> {
 
 /// Switches the window to the caller's workspace, then, once the switch
 /// landed and `ready` holds, runs `act` there and answers with what it says.
-fn open_there(
+pub(in crate::control::server) fn open_there(
     caller: &Caller,
     incoming: socket::Incoming,
     watches: &mut Watches,

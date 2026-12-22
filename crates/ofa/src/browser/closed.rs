@@ -266,6 +266,10 @@ impl Store {
                 .in_workspace(&tab.scope, &tab.workspace_id)
                 .find(|open| matches!(open.location, Some(Location::Devices)))
                 .map(|open| open.id),
+            Some(Location::Tasks { .. }) => self
+                .in_workspace(&tab.scope, &tab.workspace_id)
+                .find(|open| matches!(open.location, Some(Location::Tasks { .. })))
+                .map(|open| open.id),
             Some(Location::Review { checkout }) => self
                 .in_workspace(&tab.scope, &tab.workspace_id)
                 .find(|open| {

@@ -130,7 +130,10 @@ CREATE INDEX scan_cursor_updated_idx ON scan_cursor(updated_at);
 "#,
     // 6 → 7: the agent dispatch hub's task trees and each root's limits.
     // AUTOINCREMENT so a pruned task's id, which timelines key, never recurs.
-    // A pane is found by host, Herdr session and pane id, as a run's is.
+    // A pane is found by host, Herdr session and pane id, as a run's is;
+    // its terminal id tells the task's agent from a later one in a reused pane.
+    // A root's limits keep the company it was authorized under, whose push
+    // guard every task of the tree gets.
     r#"
 CREATE TABLE tasks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -149,6 +152,7 @@ CREATE TABLE tasks (
     session TEXT,
     workspace TEXT,
     pane TEXT,
+    terminal TEXT,
     agent_name TEXT,
     worktree TEXT,
     branch TEXT,
@@ -172,8 +176,26 @@ CREATE TABLE task_limits (
     max_total INTEGER NOT NULL DEFAULT 12,
     max_depth INTEGER NOT NULL DEFAULT 2,
     allowed_kinds TEXT NOT NULL DEFAULT '[]',
-    budget_micro_usd INTEGER
+    budget_micro_usd INTEGER,
+    company TEXT
 );
+"#,
+    // 7 → 8: task actions. A paused tree starts no agents; a re-run names the
+    // task it repeats; a launched task keeps the commit it started from, which
+    // its diff and its cleanup's merge check are measured against.
+    r#"
+ALTER TABLE task_limits ADD COLUMN paused INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN retry_of INTEGER;
+ALTER TABLE tasks ADD COLUMN base TEXT;
+"#,
+    // 8 → 9: Claude profiles. A root lists the claude-swap profiles its tree
+    // may use without approval (empty: any enabled one); a task keeps the
+    // profile it asked for (NULL: picked for it) and the one its agent runs
+    // under (NULL: none, as for other AIs and other hosts).
+    r#"
+ALTER TABLE task_limits ADD COLUMN allowed_profiles TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE tasks ADD COLUMN profile TEXT;
+ALTER TABLE tasks ADD COLUMN launch_profile TEXT;
 "#,
 ];
 

@@ -406,6 +406,7 @@ It now belongs to another user	Giờ nó thuộc về người dùng khác
 It now holds a socket, FIFO or device	Giờ bên trong có socket, FIFO hoặc thiết bị
 Something is mounted in it	Có thứ đang được mount bên trong
 It now holds too much to check	Giờ bên trong có quá nhiều thứ để kiểm tra
+A Rust tool is running now	Giờ đang có một công cụ Rust chạy
 It is in use again	Lại đang được dùng
 The container is running again or gone	Container đang chạy lại hoặc đã mất
 Git would now prune something else	Git giờ sẽ dọn thứ khác
@@ -421,6 +422,7 @@ It is now installed by hand	Gói này giờ được cài thủ công
 Another package needs it again	Một gói khác lại cần nó
 It belongs to the running kernel	Nó thuộc kernel đang chạy
 That snap revision is in use again	Bản snap này lại đang được dùng
+It is now the default toolchain	Giờ nó là toolchain mặc định
 Not authorized: the administrator password was not given	Không được cấp quyền: chưa nhập mật khẩu quản trị viên
 Another package manager was running; nothing was changed	Một trình quản lý gói khác đang chạy; chưa có gì thay đổi
 Clean up is running a command as the administrator. Wait for it to finish.	Dọn dẹp đang chạy một lệnh với quyền quản trị viên. Hãy đợi lệnh chạy xong.
@@ -440,6 +442,22 @@ up to {}	tối đa {}
 Could not scan your folders: {}	Không quét được thư mục của bạn: {}
 Unused packages and old kernels	Gói không dùng và kernel cũ
 Old snap revisions	Bản snap cũ
+Rotated system logs	Nhật ký hệ thống đã xoay vòng
+Python environment: may hold packages you installed by hand	Môi trường Python: có thể chứa gói bạn tự cài
+Not in a Git repository	Không nằm trong kho Git
+Not in a Herdr workspace	Không nằm trong workspace Herdr
+A program is working in this project	Có chương trình đang chạy trong dự án này
+Build output (ignored by Git)	Kết quả build (Git bỏ qua)
+Installed packages keep their files	Các gói đã cài vẫn giữ file của chúng
+Downloaded again when tests need them	Sẽ tải lại khi test cần
+Everything you moved to the Trash there	Mọi thứ bạn đã chuyển vào Thùng rác ở đó
+Old compressed and numbered log files; current logs stay	File nhật ký cũ đã nén và đánh số; nhật ký hiện tại vẫn giữ
+Only snapd can read it	Chỉ snapd đọc được
+Crash reports	Báo cáo lỗi ứng dụng
+Core dumps	Bản kết xuất lõi (core dump)
+Snap download cache	Bộ đệm tải về của snap
+Data of a revision no longer installed	Dữ liệu của bản không còn cài
+Not the default toolchain; a project may pin it	Không phải toolchain mặc định; có thể dự án đang ghim nó
 {}: could not be read ({})	{}: không đọc được ({})
 {}: needs {}, which is not installed	{}: cần {} nhưng chưa được cài
 {}: only available on Linux	{}: chỉ có trên Linux
@@ -493,3 +511,15 @@ Width	Độ rộng
 This mockup has no variants.	Mockup này không có phương án nào.
 Pick	Chọn
 Picked	Đã chọn
+Trash on {}	Thùng rác trên {}
+Running	Đang chạy
+{} containers	{} container
+Its project folder is gone	Thư mục dự án đã không còn
+Its project folder is gone from a Git checkout	Thư mục dự án đã không còn trong một bản checkout Git
+Its task has ended	Task của nó đã kết thúc
+Idle for {}	Không hoạt động {}
+Running for {}	Đã chạy {}
+It stopped, restarted or is gone	Nó đã dừng, khởi động lại hoặc không còn
+{} running containers will be stopped, not removed. Their data stays.	{} container đang chạy sẽ được dừng, không bị xoá. Dữ liệu vẫn còn.
+Stopped {} containers	Đã dừng {} container
+Stopped {} of {} containers	Đã dừng {} trên {} container

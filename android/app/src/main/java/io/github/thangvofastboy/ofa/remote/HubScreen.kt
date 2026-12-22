@@ -354,6 +354,7 @@ fun HubScreen(
                             onOpenChat = onOpenChat,
                             onSay = ::say,
                             dispatchHistory = dispatchHistory,
+                            onOpenAgent = onOpenAgent,
                         )
                         HubTab.Agents -> FleetAgentsTab(
                             machines = machines,

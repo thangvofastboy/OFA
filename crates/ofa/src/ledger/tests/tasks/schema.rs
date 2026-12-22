@@ -43,7 +43,7 @@ fn migrating_from_version_6_keeps_rows_and_adds_the_task_tables() {
     assert_eq!(count(&store, "SELECT COUNT(*) FROM cost_samples"), 1);
     assert_eq!(count(&store, "PRAGMA user_version"), SCHEMA_VERSION);
     let root = store
-        .insert_root(&new_task("claude"), &limits(3, 12, 2), now())
+        .insert_root(&new_task("claude"), &limits(3, 12, 2), None, now())
         .unwrap();
     assert_eq!(store.tasks_of_root(root).unwrap().len(), 1);
 }
@@ -73,11 +73,15 @@ fn a_root_and_its_child_keep_every_field() {
         branch: Some("ofa/t2-design".into()),
         agent_name: Some("codex-1".into()),
         pane: None,
+        terminal: None,
+        base: Some("0123abcd".into()),
+        profile: Some("work".into()),
     };
     assert!(store.set_launch(placed.id, &launch, now()).unwrap());
     // A later partial update keeps what the first one recorded.
     let pane = Launch {
         pane: Some("p7".into()),
+        terminal: Some("term_7".into()),
         ..Launch::default()
     };
     assert!(store.set_launch(placed.id, &pane, now()).unwrap());
@@ -92,15 +96,20 @@ fn a_root_and_its_child_keep_every_field() {
         kind,
         model,
         effort,
+        profile,
+        launch_profile,
         state,
         after_id,
+        retry_of,
         host,
         session,
         workspace,
         pane,
+        terminal,
         agent_name,
         worktree,
         branch,
+        base,
         report,
         report_status,
         reason,
@@ -122,7 +131,10 @@ fn a_root_and_its_child_keep_every_field() {
         (model.as_deref(), effort.as_deref()),
         (Some("gpt-5"), Some("high"))
     );
-    assert_eq!((state, after_id), (TaskState::Starting, None));
+    assert_eq!(
+        (state, after_id, retry_of),
+        (TaskState::Starting, None, None)
+    );
     assert_eq!(
         (host.as_deref(), session.as_deref(), workspace.as_deref()),
         (Some("box"), Some("work"), Some("ws1"))
@@ -131,8 +143,11 @@ fn a_root_and_its_child_keep_every_field() {
         (pane.as_deref(), agent_name.as_deref()),
         (Some("p7"), Some("codex-1"))
     );
+    assert_eq!(terminal.as_deref(), Some("term_7"));
     assert_eq!(worktree.as_deref(), Some("/wt/t2"));
     assert_eq!(branch.as_deref(), Some("ofa/t2-design"));
+    assert_eq!(base.as_deref(), Some("0123abcd"));
+    assert_eq!((profile, launch_profile.as_deref()), (None, Some("work")));
     assert_eq!((report, report_status, reason), (None, None, None));
     assert!(!notice_delivered);
     assert_eq!(depth, 1);
@@ -317,15 +332,16 @@ fn a_report_is_bounded_in_bytes() {
         ("é".repeat(MAX_TEXT_BYTES / 2 + 1), false),
     ] {
         let id = child(&mut store, root, "claude", None).id;
-        let result = store.set_report(
+        let result = store.close(
             id,
             &[TaskState::Starting],
             ReportStatus::Failed,
             &text,
+            true,
             now(),
         );
         if fits {
-            assert!(result.unwrap());
+            assert!(reported(result));
             let task = task(&store, id);
             assert_eq!(task.state, TaskState::Failed);
             assert_eq!(task.report_status, Some(ReportStatus::Failed));

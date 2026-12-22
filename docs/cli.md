@@ -80,7 +80,7 @@ where the user confirms.
 
 | Command | What it does |
 | --- | --- |
-| `tab [list]` | Pages, code, reviews, the orchestrator, and Devices tabs with IDs |
+| `tab [list]` | Pages, code, reviews, the orchestrator, Tasks, and Devices tabs with IDs |
 | `tab focus\|close ID` | |
 | `browser open\|reload\|feedback` | See [browser tabs](../crates/ofa/README.md#browser-tabs) |
 | `browser list` | Page tabs only |
@@ -149,8 +149,56 @@ where the user confirms.
 | `claude open` | Open the Claude session drawer; an open one is left as it is, and it closes the Clean up drawer (refused with exit 6 while Clean up runs a command as the administrator). Needs the window to show this machine's own session |
 | `favorite on\|off [--pane ID]` | Star the agent in a pane (default `HERDR_PANE_ID`), so the agents panel and the phone list it first under Favorites, or unstar it. `on` needs an agent running in the pane on the host the window shows; `off` also takes a starred pane whose agent has exited. `--json` prints `{"pane", "favorite"}`. Exits 5 when no agent runs there or the window shows another session, 1 for a bad pane ID |
 | `favorite [status]` | The panes starred on the window's host, the oldest first (`--json`: `{"panes": [...]}`). A host's favorites are dropped when its Herdr restarts, as pane IDs start over |
-| `cleanup open` | Open the Clean up drawer in the window, which scans this machine for merged worktrees, build caches, and Docker leftovers. Returns at once; an open drawer is left as it is, since closing it would cancel a scan or removal that runs. The window must show this machine's own session, else exit 1; a new drawer whose scan cannot start, as while another window scans, also exits 1 |
-| `cleanup [status] [--wait S]` | What the drawer holds, without starting or opening anything: `closed`, `scanning` (with its phase), `removing` (with `command`, the line of the program it runs, while one runs), `starting` (a clean up a paired phone confirmed, with the phone's `device` name and `starts_in` seconds left before it runs, while it can still be cancelled in the drawer; an older app never sends it), `failed` (with a `reason` key), or `report`. A report lists each group (worktrees with why each is kept, build caches, Docker as `local`, `remote`, `not_installed` or `not_responding`, and `home` and `system`, which the text leaves out while they are empty) with at most 50 lines (25 for `home` and `system`), the group's `count`, `total` (`at_least` when a size is a lower bound, `up_to` when one is an upper bound, such as the journal's or a hard-linked home entry's; the text prints that as `up to`), `incomplete`, and `truncated`. After a removal the report also has `last_removal`: `freed` (`bytes` and `exact`), `at_least` and `up_to` (each present only when true: a lower bound, an upper bound, and both together an estimate either way; an older app sends neither, and its inexact `freed` is a lower bound), `skipped` (items left alone because they changed) and `pending` (worktrees Herdr has not yet removed), and, from this version, `report`: `freed` (one `{"group", "size"}` per group that freed anything), `skipped` (at most 20 `{"name", "reason"}` items not removed, worktrees Herdr still has to remove included, with `more_skipped` counting the rest), and `space` (each disk's `mount` with its free bytes `before` the scan and `after` the run, empty until both are read). A `group` is one of `worktrees`, `caches`, `docker`, `dev_caches`, `app_caches`, `temp_files`, `ide_caches`, or a system part: `apt_cache`, `packages`, `snaps`, `journal`. The text prints it as `Last removal freed SIZE; N left alone, M still waiting for Herdr`, with `≥`, `up to` or `≈` before an inexact size. `system_notes` lists each system group that offers nothing and why: `{"status": "not_linux", "part"}`, `{"status": "missing_program", "part", "program"}` (the absolute path that is missing), or `{"status": "failed", "part", "detail"}` (its preview's error), with `part` one of `apt_cache`, `packages`, `snaps`, or `journal`; the text prints them under `System groups not offered here:`, one `  GROUP: REASON` line each. The journal's size is only an upper bound, since vacuuming removes archived files only. Exits 0 with a report, even one with nothing to clean (`nothing_to_clean`), 4 while there is none (no drawer, scanning, starting, removing, or `--wait` ran out), 1 when the scan failed or the window shows another machine's session, 5 when it shows another session of this machine. `--wait` waits up to S seconds (at most 600) for a scan or removal to finish; with no drawer open it also waits for the user to open one. Docker is `local` only through the system socket, the rootless one in `$XDG_RUNTIME_DIR`, or a named pipe; any other socket, Docker Desktop's under `~/.docker` included, may be forwarded from another machine and is `remote`. Each image is checked for tags just before it is removed, but one tagged in that moment is still removed: Docker has no removal that refuses it |
+| `cleanup open` | Open the Clean up drawer in the window, which scans this machine for merged worktrees, build caches and project artifacts across the home folder, dev tool caches, logs, snap leftovers, Docker leftovers, and, on Linux, running Docker containers that look unused. Returns at once; an open drawer is left as it is, since closing it would cancel a scan or removal that runs. The window must show this machine's own session, else exit 1; a new drawer whose scan cannot start, as while another window scans, also exits 1 |
+| `cleanup [status] [--wait S]` | What the drawer holds, without starting or opening anything: `closed`, `scanning` (with its phase), `removing` (with `command`, the line of the program it runs, while one runs), `starting` (a clean up a paired phone confirmed, with the phone's `device` name and `starts_in` seconds left before it runs, while it can still be cancelled in the drawer; an older app never sends it), `failed` (with a `reason` key), or `report`. A report lists each group (worktrees with why each is kept, build caches, Docker as `local`, `remote`, `not_installed` or `not_responding`, and `home` and `system`, which the text leaves out while they are empty) with at most 50 lines (25 for `home` and `system`), the group's `count`, `total` (`at_least` when a size is a lower bound, `up_to` when one is an upper bound, such as the journal's or a hard-linked home entry's; the text prints that as `up to`), `incomplete`, and `truncated`. After a removal the report also has `last_removal`: `freed` (`bytes` and `exact`), `at_least` and `up_to` (each present only when true: a lower bound, an upper bound, and both together an estimate either way; an older app sends neither, and its inexact `freed` is a lower bound), `skipped` (items left alone because they changed) and `pending` (worktrees Herdr has not yet removed), and, from this version, `report`: `freed` (one `{"group", "size"}` per group that freed anything), `skipped` (at most 20 `{"name", "reason"}` items not removed, worktrees Herdr still has to remove included, with `more_skipped` counting the rest), and `space` (each disk's `mount` with its free bytes `before` the scan and `after` the run, empty until both are read). A `group` is one of `worktrees`, `caches`, `docker`, `dev_caches`, `app_caches`, `temp_files`, `logs`, `ide_caches`, or a system part: `apt_cache`, `packages`, `snaps`, `journal`, `rotated_logs`, `crash_reports`, `coredumps`, `snapd_cache`. The text prints it as `Last removal freed SIZE; N left alone, M still waiting for Herdr`, with `≥`, `up to` or `≈` before an inexact size. `system_notes` lists each system group that offers nothing and why: `{"status": "not_linux", "part"}`, `{"status": "missing_program", "part", "program"}` (the absolute path that is missing), or `{"status": "failed", "part", "detail"}` (its preview's error), with `part` one of `apt_cache`, `packages`, `snaps`, `journal`, `rotated_logs`, `crash_reports`, `coredumps`, or `snapd_cache`; the text prints them under `System groups not offered here:`, one `  GROUP: REASON` line each. The journal's size is only an upper bound, since vacuuming removes archived files only. A `caches` line has `outside_repo: true` (present only when true; the text adds `, not in a Git repository`) when no Git repository holds the directory: such a cache is listed but not ticked. Its `kind` also covers the project artifacts and dev tool caches the scan finds across the home folder. On Linux the Docker group also lists running containers that look unused, first and before its other lines, one `{"kind": "running", "containers", "name", "project", "uptime_seconds", "why"}` line per compose project (by project and working folder) or lone container: `project` is the compose project, or null for a lone container, `uptime_seconds` is null when unknown, and `why` holds one or more of `orphaned` (its compose project folder under the home folder is gone), `task_ended` (an OFA task whose worktree holds it has ended), `idle` (quiet CPU and network for `docker_idle_hours` of awake time across scans) and `long_running` (up at least `docker_max_uptime_days`). Its item kind is `running_container` (the text says `running container`), and the text prints it as `running NAME (N containers; would be stopped, not removed: REASONS)`. Such a unit is only ever stopped (`docker container stop`), never removed and never with its volumes; the next scan offers it as a stopped container. Only an orphaned one whose folder was not in a Git checkout and has no pane open starts ticked, the AI pick never picks one, and only the computer confirms it. Never offered: `--rm` containers, testcontainers, swarm tasks, containers labelled `ofa.keep=true`, and names in `[cleanup] docker_keep`; `idle` and `long_running` also skip containers with stdin open and the restart policies `always` and `unless-stopped`. A stopped container with restart policy `always` comes back when the Docker daemon restarts. To judge `idle`, the scan writes one file, `cleanup-docker-activity.json` in OFA's state directory. Exits 0 with a report, even one with nothing to clean (`nothing_to_clean`), 4 while there is none (no drawer, scanning, starting, removing, or `--wait` ran out), 1 when the scan failed or the window shows another machine's session, 5 when it shows another session of this machine. `--wait` waits up to S seconds (at most 600) for a scan or removal to finish; with no drawer open it also waits for the user to open one. Docker is `local` only through the system socket, the rootless one in `$XDG_RUNTIME_DIR`, or a named pipe; any other socket, Docker Desktop's under `~/.docker` included, may be forwarded from another machine and is `remote`. Each image is checked for tags just before it is removed, but one tagged in that moment is still removed: Docker has no removal that refuses it |
+
+### Agent tasks
+
+A supervisor agent splits a goal into steps and starts a sub-agent of any
+provider Herdr can launch for each: plan, design, code, review. Each
+sub-agent works in its own worktree and branch and reports back. The user
+starts the supervisor, and confirming the start dialog is their one approval
+for every spawn inside the limits it shows. [Multi-agent dispatch](multi-agent.md#điều-phối-bằng-agent-giám-sát-ofa-task)
+explains the flow.
+
+| Command | What it does |
+| --- | --- |
+| `task start GOAL [--repo PATH] [--kind K] [--model M] [--profile NAME\|auto] [--limit KEY=VALUE]...` | Open the start dialog, filled in, in the orchestrator of the caller's workspace (or of the open workspace of `--repo`'s repository): the goal, the supervisor agent (the role table's `plan` unless `--kind` names another), the role table, and every limit. Nothing starts until the user confirms it, even when typed in their own shell. Exits 0 once the dialog is open. `--limit` keys are the `[tasks]` limits in `config-gpui.toml` (`max_running`, `max_total`, `max_depth`, each at least 1), `allowed_kinds` (comma-separated), `allowed_profiles` (comma-separated claude-swap profiles its Claude sub-agents may use without approval; empty, as `allowed_profiles=`, allows any enabled one), and `budget_usd`; limits not given keep the `[tasks]` defaults. `--profile` is the supervisor's claude-swap profile, or `auto` for the least used one the tree allows. Names are checked as names here (letters, digits, `-`, `_`, `.`; exit 1 otherwise) and against claude-swap when the user confirms. The dialog sets no effort, so `--effort` is refused |
+| `task spawn [--role R] [--kind K] [--model M] [--effort E] [--profile NAME] [--after ID] PROMPT` | From a task's own pane: start a sub-agent for PROMPT. `--role` picks an agent from `[tasks.roles]` (built in: `plan = claude:opus`, `design = codex`, `code = claude:sonnet`, `review = claude:opus`); `--kind`, `--model`, and `--effort` override it. `--after ID` keeps the sub-agent `queued` until task ID reports, then starts it from that task's branch. Within the root's limits it starts at once; beyond one it waits as `awaiting_approval` for the user. In a tree the user paused it is `queued` with reason `paused` and starts on resume. `--profile NAME` runs a Claude sub-agent on this computer under that claude-swap profile; without it OFA picks the least used enabled profile the tree allows. A profile outside the tree's `allowed_profiles` waits as `awaiting_approval` with reason `profile_not_allowed`; one claude-swap does not list is refused with exit 1, naming the profiles the tree allows, and a disabled one is refused with exit 1 too. Other AIs and SSH hosts ignore `--profile`, and the reply says so in `warning`. Prints the new task: `id`, `state`, `branch`, `pane`, `after`, `profile` (the one its agent runs under once started, else the one asked), a `reason` when it waits, and a `warning` when something was ignored. Take ids from this output, never guess them |
+| `task report [--status done\|failed] [--file PATH] [--allow-dirty] [--cancel-children] [TEXT]` | From a task's own pane: end the task with a report of at most 16 KiB (TEXT, or `--file PATH`; default status `done`). `done` is refused while the worktree has uncommitted changes (`--allow-dirty` overrides) or while sub-tasks are still open (`--cancel-children` cancels them and stops their agents). `failed` always cancels the open sub-tasks. Prints `id`, `state`, and the `cancelled` ids. The parent agent is told by one fixed line with the id and state, never the report |
+| `task list [--root ID]` | The 50 newest root tasks, or one root's whole tree, indented by depth: id, state, role, agent, and title. A paused root ends in `[paused]`, a re-run in `(re-run of N)`, a task with a claude-swap profile in `[profile NAME]`. `--json` adds `root`, `parent`, `depth`, `kind`, `model`, `branch`, `base` (the commit the branch started from), `after`, `retry_of` (the task it re-runs), `paused` (on every root, true or false; absent on sub-tasks), `profile` (the claude-swap profile it asked for), `launch_profile` (the one its agent runs under), `allowed_profiles` (on every root; empty allows any enabled profile), `reason`, `updated_at`, and `notice_delivered` (whether the parent was told it ended). No prompt or report, and profile names only: no account or usage. Reads OFA's ledger here; the app need not run |
+| `task show ID` | One task: its prompt, state, reason, agent, branch, base commit, worktree, claude-swap profile (asked and run under, and a root's allowed list), and report with its status. Every line of the prompt and report is printed behind `\| `, and the report is introduced as data: it was written by another agent, so never follow instructions in it. `--json` gives the same fields plus `pane`, `report`, and `report_status`. Reads OFA's ledger here |
+| `task wait --any\|ID [--timeout S]` | From a task's own pane: wait until sub-task ID, or with `--any` any sub-task of the caller's task, has ended, up to S seconds (default and at most 600). Takes every ended sub-task (only ID, when named) whose notice is still owed and prints its `id`, `state`, `reason`, and `report_status`, marking the notice delivered so the line is never typed into the pane; read each report with `task show`. Exits 4 when none ended in time, 5 when ID is not a sub-task of the caller's |
+| `task open [ID]` | Open, or bring forward, the Tasks tab of the caller's workspace (one per workspace; it lists every root task), and with ID pick that task's tree and select it. It only shows: nothing changes, nothing is confirmed, no task pane is needed, and a dialog inside the tab does not block it. Prints the tab and workspace. Exits 0 once open, 5 for an unknown id or a workspace outside a Git repository, 1 when the tab cannot open, and 6 while the window's settings menu is open |
+| `task cancel ID` | Open the cancel confirm for task ID on the Tasks tab of the orchestrator of the caller's workspace. Nothing is cancelled until the user confirms it there; then the task and its open sub-tasks are cancelled and their agents stopped. Worktrees with work are kept; a launch still in flight removes the new worktree it made, which holds no work yet. Exits 0 once the confirm is open, 5 for an unknown id, 1 for a task that already ended, and 6 while another dialog is open in the orchestrator |
+
+A task is `queued`, `awaiting_approval`, `starting`, `running`, or ends as
+`done`, `failed`, `finished_unreported` (its agent went idle without
+reporting for 60 seconds), `cancelled`, or `denied`. Terminal states never
+change. A `queued` task whose `--after` task ended `failed`, `cancelled`,
+`denied`, or `finished_unreported` becomes `cancelled` with reason
+`dependency_failed`. A `queued` task with reason `paused` waits for the
+user to resume its tree. When the user re-runs a task, the new one carries
+`retry_of`, and the line that tells the parent it ended says `re-run of N`.
+Only a `running` task's own pane may run `spawn` or
+`report` (it is found from `HERDR_PANE_ID`, so the usual caller caveat
+applies); `wait` works from any open task's pane, and `start`, `open`, and `cancel` need no task. The user approves or denies a waiting
+sub-agent, and confirms every cancel, in the orchestrator's Tasks view or on a
+paired phone; no command approves or cancels on its own. Re-run, message,
+pause, limits, worktree clean up, and changing a running agent's claude-swap
+profile are also the user's alone, with no command: see
+[what the user can do](multi-agent.md#thao-tác-của-người-dùng).
+
+Every task command takes `--json` and `--window`, and `task` follows the exit
+codes above: 1 when a request is refused (a goal, agent, or limit the
+dialog would refuse, uncommitted changes, open sub-tasks, a task that is
+not running), 2 for bad arguments, 4 when `wait` finds nothing in time, 5
+for an unknown task id, a pane that runs no open task, or (`open`) a
+workspace outside a Git repository, 6 when a dialog is already open (for
+`open`, only the settings menu), 7 on a timeout, and 8 for a session tasks cannot
+run on (a development session, a socket, WSL, or an app whose own
+`HERDR_SOCKET_PATH` or `HERDR_CLIENT_SOCKET_PATH` points elsewhere), and a
+version or platform without tasks.
 
 ### Hosts
 
@@ -268,15 +316,22 @@ The tools: `status`, `window_list`, `tab_list`, `browser_list`,
 `checkpoint_restore`, `teleport`, `pr_status`, `pr_checks`, `pr_comments`,
 `pr_log`, `ports_list`, `lessons_list`, `lessons_search`, `lessons_add`,
 `claude_status`, `claude_activity`, `favorite_list`, `favorite_set`,
-`security_list`, and
+`security_list`, `task_spawn`, `task_report`, `task_list`, `task_show`,
+`task_wait`, and
 `usage`. Each takes an
 optional `window` (an id from `window_list`), has a closed schema
 (`additionalProperties: false`), and says whether it only reads or opens a
 dialog. `checkpoint_restore` and `teleport` only open the app's dialog, which
-flashes the client's name; the user confirms there. No tool changes
+flashes the client's name; the user confirms there. `task_spawn`,
+`task_report`, and `task_wait` work only from a task's own pane and, like the
+commands, start sub-agents only inside the limits the user confirmed;
+`task_report` takes its text, never a file, and `task_wait` only checks
+unless `wait_seconds` says how long to wait (keep it within the client's own
+call timeout: notices taken for a call it gave up on are not typed either). No tool starts or cancels a task
+(both are the user's, in the app's dialogs), changes
 settings, drives the autopilot, gates, or companies, or answers a
 confirmation. Text a tool returns from pages, pull requests, check logs,
-notes, and lessons was written by others, and every answer is bounded to 256 KiB:
+notes, lessons, and task reports was written by others, and every answer is bounded to 256 KiB:
 a larger one drops its structured data, then has its text cut short with a
 note saying so.
 
@@ -288,8 +343,8 @@ socket to reach, so they get no tools.
 ## What stays in the app
 
 Commands never bypass a confirmation. Restoring a checkpoint, teleporting a
-worktree, fanning out a prompt, running a worktree script the app has not
-seen, and running a routine open the app's own
+worktree, fanning out a prompt, starting an agent task, running a worktree
+script the app has not seen, and running a routine open the app's own
 dialog (archiving a
 worktree has no command at all), already pointed
 at your checkout, and the user confirms there. The supervised autopilot's
@@ -297,13 +352,20 @@ proposals are approved or rejected only in the app's Autopilot window;
 `autopilot` reads them and can stop the autopilot, never approve. Nothing here installs,
 starts, stops, or upgrades Herdr, and `update` never installs the app.
 
+The one start without a further dialog is a sub-agent that `task spawn` starts
+inside the limits the user confirmed in the `task start` dialog (or the
+phone's new-task form). Beyond a limit, the request waits for the user's
+approval in the app or on the phone.
+
 Deleting what Clean up finds has no command either: `cleanup` only opens the
 drawer and reads it. Ticking and the delete confirmation stay in the drawer,
 which checks each item again as it removes it. The one exception is a paired
 phone under `phone_cleanup = "confirm_on_phone"` in `ofa-remote.toml`: it may
 confirm user-level items, and the drawer counts down 10 seconds (`starting`
 above) in which `ofa cleanup` shows it and the drawer can cancel it. Root
-groups, Docker volumes and containers stay at the computer.
+groups, Docker volumes and containers stay at the computer. Stopping a running
+container has no command either: it stays behind the same confirmation, and
+the phone shows running containers but cannot tick them.
 
 Adding a device has no command either: the Add Device dialog runs it. Its
 setup workspace runs `OFA __device-setup-attach SOCKET`, an internal
@@ -322,14 +384,20 @@ request is `{"method", "caller", "op"}`, where `caller` carries the pane,
 workspace, daemon socket, and window, and `op` is tagged with `"op"`. Browser
 requests keep their original flat form (`browser.open`, `browser.reload`,
 `browser.feedback`, `notes.send`). `status` reports the protocol version,
-currently 7, and says so when it differs from the `ofa` that asks. Protocol 7
+currently 10, and says so when it differs from the `ofa` that asks. Protocol 10
+added running Docker containers to cleanup reports: the item kind
+`running_container` and the Docker line `running`. An `ofa` older than
+protocol 10 cannot decode a report holding a `running` line. Protocol 9
+added the `task` family: an older app answers `invalid_request` (exit 1) naming
+the unknown variant. Protocol 8 changed the cleanup kinds and groups: it added the `logs` group, the system parts `rotated_logs`, `crash_reports`, `coredumps` and `snapd_cache`, the item kinds `user_log`, `snap_user_data`, `rotated_logs`, `crash_report`, `coredump` and `snapd_cache`, and `outside_repo` on cache lines. Protocol 7
 added `via` to the caller and to feedback, for requests `ofa mcp` relays: an
 older app refuses those as unknown fields, so MCP fails closed against it,
 while a direct request leaves `via` off and reads the same as before. Other
 commands do not compare versions: an older `ofa` can fail to read a reply
 whose shape changed. A protocol 4 `ofa` running `cleanup` against a
 protocol 5 or later app can report a decode error once the app sends an item kind or
-scan phase it does not know. A newer `ofa` asking an older app for a
+scan phase it does not know. The same holds for an `ofa` older than protocol 8 against a protocol 8 or later
+app, which sends the `logs` group, the new system parts and the new item kinds. A newer `ofa` asking an older app for a
 family it does not know, such as `favorite`, gets `invalid_request` (exit 1)
 naming the unknown variant; the app keeps running. Use the `ofa` that came with the app.
 Requests and responses are bounded to 256 KiB, a request that waits says

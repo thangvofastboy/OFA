@@ -4,7 +4,7 @@ use control::{ControlCommand, Invocation, MAX_NOTE, ReviewCommand, ReviewShows};
 
 fn parse(args: &[&str]) -> Result<Invocation, CliError> {
     LaunchOptions::parse(args.iter().copied()).map(|options| match options.mode {
-        LaunchMode::Control(invocation) => invocation,
+        LaunchMode::Control(invocation) => *invocation,
         mode => panic!("{args:?} parsed as {mode:?}"),
     })
 }

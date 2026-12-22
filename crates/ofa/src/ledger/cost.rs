@@ -19,6 +19,8 @@ const CURSOR_BATCH: i64 = 200;
 /// A local cursor untouched this long is checked for its transcript.
 const CURSOR_IDLE_DAYS: i64 = 30;
 const DAY_MS: i64 = 86_400_000;
+/// The most runs one spend sum binds, well under SQLite's variable limit.
+const RUNS_PER_STATEMENT: usize = 256;
 /// The oldest samples still keyed and past the horizon, oldest first.
 const ROLLUP_IDS: &str = "SELECT id FROM cost_samples WHERE dedupe_key IS NOT NULL \
      AND at < ?1 ORDER BY at, id LIMIT ?2";
@@ -359,6 +361,26 @@ impl Store {
             .connection
             .prepare_cached(&format!("SELECT {SUMS} FROM cost_samples WHERE {FILTER}"))?;
         Ok(statement.query_row(filter_params(filter), |row| totals(row, 0))?)
+    }
+
+    /// What `runs` of repository `repo` spent, in micro-USD. Binds at most
+    /// [`RUNS_PER_STATEMENT`] runs a statement and adds the sums, so a large
+    /// task tree is counted whole.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn spend_of_runs(&self, repo: Uuid, runs: &[String]) -> Result<i64> {
+        let repo = repo.hyphenated().to_string();
+        let mut spend = 0_i64;
+        for chunk in runs.chunks(RUNS_PER_STATEMENT) {
+            let marks = vec!["?"; chunk.len()].join(", ");
+            let mut statement = self.connection.prepare_cached(&format!(
+                "SELECT COALESCE(SUM(cost_micro_usd), 0) FROM cost_samples \
+                 WHERE repo_uuid = ? AND run_id IN ({marks})"
+            ))?;
+            let bound = rusqlite::params_from_iter(std::iter::once(&repo).chain(chunk));
+            let sum: i64 = statement.query_row(bound, |row| row.get(0))?;
+            spend = spend.saturating_add(sum);
+        }
+        Ok(spend)
     }
 
     /// The samples of runs dispatched for the company `slug`, from `since`.

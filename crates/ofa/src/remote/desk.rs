@@ -103,7 +103,7 @@ pub(crate) fn command(name: &str) -> Option<Command> {
 
 /// What a call without `host_id` does when its id is on more than one host.
 #[derive(Clone, Copy)]
-enum Repeated {
+pub(super) enum Repeated {
     /// Acts on the selected endpoint when it holds the id: typing and focus.
     PreferSelected,
     /// Refuses: closing or duplicating on the wrong host cannot be undone.
@@ -112,7 +112,7 @@ enum Repeated {
 
 /// Finds the enabled endpoint matching `host_id` (or, without one, the
 /// endpoint whose snapshot satisfies `matches`, as `repeated` settles a tie).
-fn endpoint_for(
+pub(super) fn endpoint_for(
     view: &crate::window::HerdrWindow,
     host_id: Option<&str>,
     repeated: Repeated,

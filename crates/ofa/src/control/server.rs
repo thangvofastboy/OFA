@@ -14,6 +14,7 @@ mod security;
 mod settings;
 pub(crate) use settings::caffeine_time_left;
 mod tabs;
+mod tasks;
 mod work;
 
 use super::{
@@ -253,6 +254,7 @@ fn named_window(request: &Request) -> Option<u64> {
         Request::Claude(call) => call.caller.window,
         Request::Favorite(call) => call.caller.window,
         Request::Security(call) => call.caller.window,
+        Request::Task(call) => call.caller.window,
     }
 }
 
@@ -266,6 +268,7 @@ fn serve(incoming: socket::Incoming, state: &mut State, cx: &mut App) {
             | Request::Events(_)
             | Request::Cleanup(_)
             | Request::Claude(_)
+            | Request::Task(_)
     );
     // Before anything acts: a relay the app does not allow now asks nothing.
     if let Some(refused) = incoming
@@ -310,6 +313,7 @@ fn serve(incoming: socket::Incoming, state: &mut State, cx: &mut App) {
         Request::Claude(call) => claude::serve(call, incoming, &mut state.watches, cx),
         Request::Favorite(call) => incoming.respond(favorite::serve(call, cx)),
         Request::Security(call) => incoming.respond(security::serve(call, cx)),
+        Request::Task(call) => tasks::serve(call, incoming, &mut state.watches, cx),
     }
 }
 
@@ -375,7 +379,7 @@ pub(crate) fn install(cx: &mut App) {
                     last_request = Some(Instant::now());
                     match event {
                         socket::Event::Request(incoming) if incoming.is_live() => {
-                            serve(incoming, &mut state, cx);
+                            serve(*incoming, &mut state, cx);
                         }
                         socket::Event::Request(_) => {}
                         socket::Event::Undelivered { request, text } => {

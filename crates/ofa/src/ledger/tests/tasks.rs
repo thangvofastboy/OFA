@@ -1,14 +1,19 @@
 use super::*;
 use crate::ledger::tasks::{
     Launch, Limits, MAX_NAME_BYTES, MAX_PATH_BYTES, MAX_TASKS_PER_ROOT, MAX_TEXT_BYTES, NewTask,
-    PRUNE_BATCH, Placed, Reason, ReasonChange, ReportStatus, TERMINAL_SQL, Task, TaskState,
+    PRUNE_BATCH, Placed, ProfileChange, Reason, ReasonChange, ReportStatus, TERMINAL_SQL, Task,
+    TaskState,
 };
 use chrono::{DateTime, Duration, Utc};
 use rusqlite::Connection;
 
+mod cancel_reason;
+mod controls;
 mod guards;
 mod lookup;
 mod placement;
+mod profiles;
+mod report;
 mod schema;
 mod states;
 
@@ -25,6 +30,8 @@ fn new_task(kind: &str) -> NewTask {
         kind: kind.into(),
         model: None,
         effort: None,
+        profile: None,
+        retry_of: None,
     }
 }
 
@@ -34,6 +41,7 @@ fn limits(max_running: u32, max_total: u32, max_depth: u32) -> Limits {
         max_total,
         max_depth,
         allowed_kinds: vec!["claude".into(), "codex".into()],
+        allowed_profiles: Vec::new(),
         budget_micro_usd: None,
     }
 }
@@ -50,13 +58,18 @@ fn move_to(store: &mut Store, id: i64, from: TaskState, to: TaskState) -> bool {
 }
 
 fn report(store: &mut Store, id: i64, from: TaskState, status: ReportStatus) -> bool {
-    store.set_report(id, &[from], status, "ok", now()).unwrap()
+    reported(store.close(id, &[from], status, "ok", true, now()))
+}
+
+/// Whether [`Store::close`] stored the report.
+fn reported(closed: Result<Closed>) -> bool {
+    matches!(closed.unwrap(), Closed::Reported(_))
 }
 
 /// A root whose supervisor is running, as children are spawned under.
 fn running_root(store: &mut Store, limits: &Limits) -> i64 {
     let root = store
-        .insert_root(&new_task("claude"), limits, now())
+        .insert_root(&new_task("claude"), limits, None, now())
         .unwrap();
     assert!(move_to(
         store,

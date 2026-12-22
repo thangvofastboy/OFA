@@ -231,6 +231,10 @@ pub(crate) trait Backend: Send + Sync {
     fn cleanup_ai_pick(&self) -> Result<Value, cleanup::Error> {
         Err(Failure::Unavailable.into())
     }
+    /// The agent task hub's calls, past `tasks::route`'s gate and checks.
+    fn tasks(&self, _call: super::tasks::Call) -> Result<Value, super::tasks::Error> {
+        Err(Failure::Unavailable.into())
+    }
     /// Handles a Phase-3 dev-loop request (`caffeine`, `claude_activity`, `checkpoints`, etc.).
     fn devloop(&self, _call: super::devloop::Call) -> Result<Value, Failure> {
         Err(Failure::Unavailable)
@@ -372,6 +376,7 @@ pub(super) fn host_allowed(settings: &Settings, host: &str) -> bool {
 
 impl Api {
     pub(crate) fn new(settings: Settings, store: Arc<Store>, backend: Arc<dyn Backend>) -> Self {
+        super::tasks::arm();
         let shares = share::Shares::new({
             let store = store.clone();
             move |id| store.is_paired(id)
@@ -421,6 +426,11 @@ impl Api {
     pub(super) fn with_processes(mut self, processes: processes::Processes) -> Self {
         self.processes = processes;
         self
+    }
+
+    /// Whether the terminal, and with it the task hub, is on.
+    pub(super) fn allows_terminal(&self) -> bool {
+        self.settings.allow_terminal
     }
 
     pub(super) fn health_read(&self, now: Instant) -> Option<Value> {
@@ -617,7 +627,10 @@ impl Api {
                 };
             }
             ("/api/agents", true) => self.backend.agents(),
-            ("/api/notifications", true) => Ok(super::notices::snapshot()),
+            ("/api/notifications", true) => {
+                super::tasks::scan(self.settings.allow_terminal);
+                Ok(super::notices::snapshot())
+            }
             ("/api/agents/favorite", false) => return self.favorite(request),
             ("/api/pr", true) => return self.pr_overview(),
             ("/api/pr/merge", false) => return self.pr_merge(request, device),
@@ -715,6 +728,9 @@ impl Api {
                 return error(405, "method", "Use POST");
             }
             _ => {
+                if let Some(response) = super::tasks::route(self, request, now) {
+                    return response;
+                }
                 if let Some(response) = super::devloop::route(self, request, now) {
                     return response;
                 }

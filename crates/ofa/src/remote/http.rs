@@ -18,7 +18,8 @@ use std::{
 };
 
 const MAX_HEAD: usize = 8 * 1024;
-pub(super) const MAX_BODY: usize = 8 * 1024;
+// Fits a 4096-character task message of 4-byte UTF-8 with its JSON around it.
+pub(super) const MAX_BODY: usize = 20 * 1024;
 /// The one route that takes a larger body: a picture from the phone.
 pub(crate) const IMAGE_PATH: &str = "/api/terminal/image";
 /// The route that takes a file from the phone, as large as a picture.

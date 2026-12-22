@@ -28,6 +28,7 @@ mod security;
 mod settings;
 mod skills;
 mod tabs;
+mod task;
 mod work;
 
 use super::CliError;
@@ -65,6 +66,7 @@ pub use settings::{
 pub use skills::{SkillTarget, SkillsCommand};
 use std::ffi::OsString;
 pub use tabs::{CodeCommand, FileAt, Items, OrchestratorCommand, TabCommand};
+pub use task::{ReportText, TaskCommand};
 pub(crate) use work::MAX_TEXT;
 pub use work::{CheckpointCommand, FanOut, NotesCommand, WaitFor};
 
@@ -156,6 +158,8 @@ pub enum ControlCommand {
     Cleanup(CleanupCommand),
     /// The Claude Code session of a pane, or the Claude session drawer.
     Claude(ClaudeCommand),
+    /// The agent dispatch hub: a supervisor's task tree and its sub-agents.
+    Task(TaskCommand),
     /// Star or unstar an agent, or list the starred ones.
     Favorite(FavoriteCommand),
     /// The Dependabot alerts the app's Security tab last read.
@@ -315,6 +319,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     (
         "claude",
         "The Claude Code session of a pane: context, memory, skills, connectors; or open its drawer",
+    ),
+    (
+        "task",
+        "Agent tasks: start a supervisor, spawn sub-agents, report, list, show",
     ),
     (
         "favorite",
@@ -563,6 +571,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "autopilot" => ControlCommand::Autopilot(autopilot::autopilot(args)?),
         "cleanup" => ControlCommand::Cleanup(cleanup::cleanup(args)?),
         "claude" => ControlCommand::Claude(claude::claude(args)?),
+        "task" => ControlCommand::Task(task::task(args)?),
         "favorite" => ControlCommand::Favorite(favorite::favorite(args)?),
         "security" => ControlCommand::Security(security::security(args)?),
         "remote" => ControlCommand::Remote(remote::remote(args)?),

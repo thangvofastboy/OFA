@@ -43,6 +43,8 @@ enum class ActionOutcome(val success: Boolean = false, val refusesReplies: Boole
     TimedOut,
     /** The text reached the prompt but Enter did not: the user must finish it in the app. */
     TypedNotSent,
+    /** An agent task was approved but still waits: its tree's total limit is used up. */
+    StillWaiting,
     Failed,
     /** Nothing left to act on: the computer or proposal is gone, or the app was opened. */
     Gone,
@@ -122,6 +124,21 @@ internal suspend fun bounded(budgetMs: Long, late: () -> ActionOutcome, work: su
     // Not a child: a child's blocked call would hold the caller past the budget.
     val job = CoroutineScope(Dispatchers.IO).async { work() }
     return withTimeoutOrNull(budgetMs) { job.await() } ?: late().also { job.cancel() }
+}
+
+/** Answers agent task `taskId`: an approval that leaves it waiting is not shown as approved. */
+internal suspend fun decideTaskOn(
+    action: NoticeAction,
+    taskId: Long?,
+    approve: suspend (Long) -> AgentTaskState,
+    deny: suspend (Long) -> Unit,
+): ActionOutcome {
+    if (taskId == null || taskId <= 0) return ActionOutcome.Gone
+    if (action != NoticeAction.APPROVE) {
+        deny(taskId)
+        return outcomeOf(action, null)
+    }
+    return if (approve(taskId) == AgentTaskState.AWAITING_APPROVAL) ActionOutcome.StillWaiting else ActionOutcome.Approved
 }
 
 internal suspend fun decideOn(action: NoticeAction, proposalId: Long?, decide: suspend (Long, Boolean) -> Unit): ActionOutcome {
@@ -270,6 +287,7 @@ private fun ActionOutcome.message(): Int = when (this) {
     ActionOutcome.SecretNeeded -> R.string.notice_secret_needed
     ActionOutcome.TerminalOff -> R.string.notice_terminal_off
     ActionOutcome.TypedNotSent -> R.string.notice_typed_not_sent
+    ActionOutcome.StillWaiting -> R.string.agent_task_still_waiting
     ActionOutcome.MovedOn -> R.string.notice_moved_on
     ActionOutcome.Empty -> R.string.notice_empty
     ActionOutcome.TooLong -> R.string.notice_too_long
@@ -331,8 +349,15 @@ class NotificationActions : BroadcastReceiver() {
         val server = Store(context).load().firstOrNull { it.origin == origin } ?: return ActionOutcome.Gone
         val api = Api(server.origin, server.token)
         return when (action) {
-            NoticeAction.APPROVE, NoticeAction.REJECT ->
-                decideOn(action, intent.getLongExtra(NotificationContract.EXTRA_PROPOSAL_ID, 0), api::decide)
+            NoticeAction.APPROVE, NoticeAction.REJECT -> {
+                val id = intent.getLongExtra(NotificationContract.EXTRA_PROPOSAL_ID, 0)
+                if (intent.getStringExtra(NotificationContract.EXTRA_NOTICE_KIND) == NoticeKind.TASK.name) {
+                    // An agent task's approval, not a queue proposal's.
+                    decideTaskOn(action, id, { api.approveTask(it) }, { api.denyTask(it) })
+                } else {
+                    decideOn(action, id, api::decide)
+                }
+            }
             NoticeAction.CHOOSE -> {
                 val paneId = intent.getStringExtra(NotificationContract.EXTRA_PANE_ID)
                 val fingerprint = intent.getStringExtra(NotificationContract.EXTRA_FINGERPRINT)

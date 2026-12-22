@@ -9,9 +9,26 @@
 //! acts on it.
 //!
 //! A queued child starts only through [`Store::promote_queued`], which
-//! checks its parent, its `after` task and the running limit in the same
-//! transaction: a child whose `after` task is done still waits for a free
-//! running slot. `transition` refuses to start a queued task.
+//! checks its parent, its `after` task, the running limit and its tree's
+//! pause in the same transaction: a child whose `after` task is done still
+//! waits for a free running slot. `transition` refuses to start a queued
+//! task.
+mod approve;
+mod controls;
+mod place;
+mod profiles;
+mod report;
+mod watch;
+
+#[cfg(test)]
+pub(crate) use profiles::MAX_PROFILES;
+pub(crate) use profiles::ProfileChange;
+pub(crate) use report::Closed;
+
+use controls::{paused, retried};
+use place::{insert, place, running};
+use profiles::{check_profile, check_profiles, names_json};
+
 use super::{Result, Store};
 use crate::{company::Effort, teleport::AgentKind};
 use chrono::{DateTime, Duration, Utc};
@@ -48,6 +65,10 @@ pub enum Error {
          before it starts"
     )]
     AfterWaitsOnAncestor { after: i64, ancestor: i64 },
+    #[error("Task {id} was already re-run as task {by}")]
+    AlreadyRetried { id: i64, by: i64 },
+    #[error("Not a claude-swap profile name: {name:?}")]
+    BadProfile { name: String },
     #[error("No task {id}")]
     NotFound { id: i64 },
     #[error("Task {id} is {state} and cannot start sub-tasks")]
@@ -58,6 +79,8 @@ pub enum Error {
         size: usize,
         limit: usize,
     },
+    #[error("A tree allows {count} Claude profiles; at most {limit} are kept")]
+    TooManyProfiles { count: usize, limit: usize },
     #[error("Root task {root} already holds {limit} tasks")]
     TooManyTasks { root: i64, limit: usize },
     // keep-sorted end
@@ -98,6 +121,15 @@ macro_rules! stored {
             }
         }
 
+        impl serde::Serialize for $name {
+            fn serialize<S: serde::Serializer>(
+                &self,
+                serializer: S,
+            ) -> std::result::Result<S::Ok, S::Error> {
+                serializer.serialize_str(self.as_str())
+            }
+        }
+
         impl std::fmt::Display for $name {
             fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 formatter.write_str(self.as_str())
@@ -126,13 +158,22 @@ stored! {
 }
 
 stored! {
-    /// Why a task waits for approval or was cancelled when requested.
+    /// Why a task waits for approval, was cancelled when requested, or was
+    /// ended by the watcher.
     Reason in "reason" {
         DependencyFailed = "dependency_failed",
         KindNotAllowed = "kind_not_allowed",
+        /// Its launch never produced a live agent.
+        LaunchLost = "launch_lost",
         MaxDepth = "max_depth",
         MaxRunning = "max_running",
         MaxTotal = "max_total",
+        /// Its parent ended while it was open.
+        ParentEnded = "parent_ended",
+        /// Its tree is paused; it starts once the tree is resumed.
+        Paused = "paused",
+        /// It asked for a Claude profile outside its tree's allowed list.
+        ProfileNotAllowed = "profile_not_allowed",
     }
 }
 
@@ -176,6 +217,9 @@ pub(crate) struct Limits {
     pub(crate) max_depth: u32,
     /// Agent kinds that start without approval; empty allows none.
     pub(crate) allowed_kinds: Vec<String>,
+    /// Claude profiles sub-agents may use without approval; empty allows
+    /// any enabled one, the inverse of `allowed_kinds`.
+    pub(crate) allowed_profiles: Vec<String>,
     /// In millionths of a US dollar, as the ledger counts cost. Only spend
     /// the ledger can measure counts against it.
     pub(crate) budget_micro_usd: Option<i64>,
@@ -191,6 +235,10 @@ pub(crate) struct NewTask {
     pub(crate) kind: String,
     pub(crate) model: Option<String>,
     pub(crate) effort: Option<String>,
+    /// The claude-swap profile it asks for; `None` is picked for it.
+    pub(crate) profile: Option<String>,
+    /// The task this one re-runs.
+    pub(crate) retry_of: Option<i64>,
 }
 
 /// Where a task's agent was launched, as a run's `HerdrSession` records it.
@@ -199,19 +247,29 @@ pub(crate) struct NewTask {
 pub(crate) struct Launch {
     /// An SSH destination; `None` is this machine.
     pub(crate) host: Option<String>,
-    /// The Herdr `--session` name; `None` is the default session.
+    /// The Herdr `--session` name, as `orchestrator::place` gives it: on
+    /// this machine `None` is the default session; an SSH host always names
+    /// one, `"default"` for the default session.
     pub(crate) session: Option<String>,
     pub(crate) workspace: Option<String>,
     pub(crate) pane: Option<String>,
+    /// Herdr's terminal id of the pane's terminal when the agent started:
+    /// a pane id can be reused, a terminal id is not.
+    pub(crate) terminal: Option<String>,
     pub(crate) agent_name: Option<String>,
     pub(crate) worktree: Option<String>,
     pub(crate) branch: Option<String>,
+    /// The commit the worktree's branch started from.
+    pub(crate) base: Option<String>,
+    /// The claude-swap profile the agent runs under.
+    pub(crate) profile: Option<String>,
 }
 
 /// What a state change does to a task's reason.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ReasonChange {
     Keep,
+    #[cfg_attr(not(test), expect(dead_code, reason = "the task commands use it"))]
     Clear,
     Set(Reason),
 }
@@ -229,15 +287,27 @@ pub(crate) struct Task {
     pub(crate) kind: String,
     pub(crate) model: Option<String>,
     pub(crate) effort: Option<String>,
+    /// The claude-swap profile it asked for; `None` is picked for it.
+    pub(crate) profile: Option<String>,
+    /// The claude-swap profile its agent runs under; `None` for none.
+    pub(crate) launch_profile: Option<String>,
     pub(crate) state: TaskState,
     pub(crate) after_id: Option<i64>,
+    /// The task this one re-runs.
+    pub(crate) retry_of: Option<i64>,
     pub(crate) host: Option<String>,
     pub(crate) session: Option<String>,
     pub(crate) workspace: Option<String>,
     pub(crate) pane: Option<String>,
+    /// The pane's terminal id when its agent started; `None` when not
+    /// recorded.
+    pub(crate) terminal: Option<String>,
     pub(crate) agent_name: Option<String>,
     pub(crate) worktree: Option<String>,
     pub(crate) branch: Option<String>,
+    /// The commit its worktree's branch started from; `None` for a task
+    /// launched before it was recorded.
+    pub(crate) base: Option<String>,
     /// Untrusted text from another agent.
     pub(crate) report: Option<String>,
     pub(crate) report_status: Option<ReportStatus>,
@@ -269,32 +339,33 @@ impl Task {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Placed {
     pub(crate) id: i64,
-    /// `Starting` within the limits, `Queued` behind its `after` task,
-    /// `AwaitingApproval` over a limit, or `Cancelled` after a failed one.
+    /// `Starting` within the limits, `Queued` behind its `after` task or
+    /// in a paused tree, `AwaitingApproval` over a limit, or `Cancelled`
+    /// after a failed one.
     pub(crate) state: TaskState,
     pub(crate) reason: Option<Reason>,
 }
 
 const COLUMNS: &str = "id, root_id, parent_id, repo, title, prompt, role, kind, model, effort, \
-     state, after_id, host, session, workspace, pane, agent_name, worktree, branch, report, \
-     report_status, reason, notice_delivered, depth, created_at, started_at, updated_at";
+     state, after_id, host, session, workspace, pane, terminal, agent_name, worktree, branch, report, \
+     report_status, reason, notice_delivered, depth, created_at, started_at, updated_at, retry_of, \
+     base, profile, launch_profile";
 
 impl Store {
-    /// Records a new root task, `Starting`, with its limits, and prunes a
-    /// bounded batch of finished roots past retention in the same
-    /// transaction. Returns its id.
+    /// Records a new root task, `Starting`, with its limits and the slug of
+    /// the company it was authorized under, and prunes a bounded batch of
+    /// finished roots past retention in the same transaction. Returns its id.
     pub(crate) fn insert_root(
         &mut self,
         task: &NewTask,
         limits: &Limits,
+        company: Option<&str>,
         now: DateTime<Utc>,
     ) -> Result<i64> {
         check_new(task)?;
-        let kinds =
-            serde_json::to_string(&limits.allowed_kinds).map_err(|source| super::Error::Json {
-                column: "allowed_kinds",
-                source,
-            })?;
+        bounded_names([("company", company)])?;
+        let kinds = names_json("allowed_kinds", &limits.allowed_kinds)?;
+        let profiles = check_profiles(&limits.allowed_profiles)?;
         let transaction = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -311,14 +382,17 @@ impl Store {
         )?;
         transaction.execute(
             "INSERT INTO task_limits (root_id, max_running, max_total, max_depth, \
-             allowed_kinds, budget_micro_usd) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+             allowed_kinds, budget_micro_usd, company, allowed_profiles) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 id,
                 limits.max_running,
                 limits.max_total,
                 limits.max_depth,
                 kinds,
-                limits.budget_micro_usd
+                limits.budget_micro_usd,
+                company,
+                profiles
             ],
         )?;
         transaction.commit()?;
@@ -330,6 +404,10 @@ impl Store {
     /// `after` must be in the same root, and neither it nor any task it
     /// waits on (through `after`, transitively) may be `parent` or its
     /// ancestor: that task could never report before the child starts.
+    ///
+    /// A re-run (`retry_of` set) is refused when its task already has one
+    /// that was not denied, checked in the same transaction so two taps
+    /// cannot both insert.
     ///
     /// A queued child skips the running check; [`Self::promote_queued`]
     /// makes it when the child starts.
@@ -351,6 +429,11 @@ impl Store {
                 state: parent_task.state,
             }
             .into());
+        }
+        if let Some(id) = task.retry_of
+            && let Some(by) = retried(&transaction, id)?
+        {
+            return Err(Error::AlreadyRetried { id, by }.into());
         }
         let root = parent_task.root_id;
         let limits = read_limits(&transaction, root)?.ok_or(Error::NotFound { id: root })?;
@@ -385,7 +468,15 @@ impl Store {
             }
         };
         let depth = parent_task.depth + 1;
-        let (state, reason) = place(&transaction, root, depth, &limits, &task.kind, dependency)?;
+        let (state, reason) = place(
+            &transaction,
+            root,
+            depth,
+            &limits,
+            &task.kind,
+            task.profile.as_deref(),
+            dependency,
+        )?;
         let id = insert(
             &transaction,
             task,
@@ -447,10 +538,11 @@ impl Store {
     }
 
     /// Starts queued task `id` when its parent is active, its `after` task
-    /// (if any) is done and its root has a free running slot, checking and
-    /// moving it in one transaction so two writers never both take the last
-    /// slot. False otherwise; it then stays queued. A done dependency does
-    /// not lift `max_running`.
+    /// (if any) is done, its tree is not paused and its root has a free
+    /// running slot, checking and moving it in one transaction so two
+    /// writers never both take the last slot. False otherwise; it then
+    /// stays queued. A done dependency does not lift `max_running`. Starting
+    /// clears a `paused` reason.
     pub(crate) fn promote_queued(&mut self, id: i64, now: DateTime<Utc>) -> Result<bool> {
         let transaction = self
             .connection
@@ -473,48 +565,26 @@ impl Store {
         }
         let root = task.root_id;
         let limits = read_limits(&transaction, root)?.ok_or(Error::NotFound { id: root })?;
+        if paused(&transaction, root)? {
+            return Ok(false);
+        }
         if running(&transaction, root)? >= i64::from(limits.max_running) {
             return Ok(false);
         }
         let at = now.timestamp_millis();
         transaction.execute(
-            "UPDATE tasks SET state = ?2, started_at = COALESCE(started_at, ?3), updated_at = ?3 \
+            "UPDATE tasks SET state = ?2, started_at = COALESCE(started_at, ?3), updated_at = ?3, \
+             reason = CASE WHEN reason = ?4 THEN NULL ELSE reason END \
              WHERE id = ?1",
-            params![id, TaskState::Starting.as_str(), at],
+            params![
+                id,
+                TaskState::Starting.as_str(),
+                at,
+                Reason::Paused.as_str()
+            ],
         )?;
         transaction.commit()?;
         Ok(true)
-    }
-
-    /// Stores task `id`'s report and moves it from any of `from` to the
-    /// state `status` names, as one compare-and-set. False when it was in
-    /// none of `from`; terminal states in `from` are ignored.
-    pub(crate) fn set_report(
-        &mut self,
-        id: i64,
-        from: &[TaskState],
-        status: ReportStatus,
-        text: &str,
-        now: DateTime<Utc>,
-    ) -> Result<bool> {
-        bounded("report", text, MAX_TEXT_BYTES)?;
-        let Some(from) = open_states(from, status.state()) else {
-            return Ok(false);
-        };
-        let changed = self.connection.execute(
-            &format!(
-                "UPDATE tasks SET state = ?2, report = ?3, report_status = ?4, updated_at = ?5 \
-                 WHERE id = ?1 AND state IN ({from})"
-            ),
-            params![
-                id,
-                status.state().as_str(),
-                text,
-                status.as_str(),
-                now.timestamp_millis()
-            ],
-        )?;
-        Ok(changed > 0)
     }
 
     /// Records where task `id`'s agent was launched. False when there is no
@@ -531,7 +601,9 @@ impl Store {
                 "UPDATE tasks SET host = COALESCE(?2, host), session = COALESCE(?3, session), \
                  workspace = COALESCE(?4, workspace), pane = COALESCE(?5, pane), \
                  agent_name = COALESCE(?6, agent_name), worktree = COALESCE(?7, worktree), \
-                 branch = COALESCE(?8, branch), updated_at = ?9 \
+                 branch = COALESCE(?8, branch), terminal = COALESCE(?10, terminal), \
+                 base = COALESCE(?11, base), launch_profile = COALESCE(?12, launch_profile), \
+                 updated_at = ?9 \
                  WHERE id = ?1 AND state NOT IN ({TERMINAL_SQL})"
             ),
             params![
@@ -543,7 +615,10 @@ impl Store {
                 launch.agent_name,
                 launch.worktree,
                 launch.branch,
-                now.timestamp_millis()
+                now.timestamp_millis(),
+                launch.terminal,
+                launch.base,
+                launch.profile,
             ],
         )?;
         Ok(changed > 0)
@@ -568,11 +643,7 @@ impl Store {
 
     /// Root `root` and every task under it, oldest first.
     pub(crate) fn tasks_of_root(&self, root: i64) -> Result<Vec<Task>> {
-        select(
-            &self.connection,
-            "root_id = ?1 ORDER BY id LIMIT ?2",
-            params![root, MAX_TASKS_PER_ROOT as i64],
-        )
+        tree(&self.connection, root)
     }
 
     /// The newest roots first, at most `limit` (and never more than
@@ -607,8 +678,8 @@ impl Store {
     }
 
     /// The newest task still open in `pane` of Herdr `session` on `host`,
-    /// where `None` is this machine and the default session, as a run's
-    /// `HerdrSession` records them. Pane ids recur, so finished tasks never
+    /// recorded as [`Launch`] says: `None` is this machine, whose default
+    /// session is `None`; an SSH host's default session is `"default"`. Pane ids recur, so finished tasks never
     /// match.
     pub(crate) fn task_by_pane(
         &self,
@@ -630,6 +701,20 @@ impl Store {
     /// Root `root`'s limits.
     pub(crate) fn limits(&self, root: i64) -> Result<Option<Limits>> {
         read_limits(&self.connection, root)
+    }
+
+    /// The slug of the company root `root` was authorized under; `None`
+    /// for none, or no such root.
+    pub(crate) fn company(&self, root: i64) -> Result<Option<String>> {
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT company FROM task_limits WHERE root_id = ?1",
+                params![root],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten())
     }
 }
 
@@ -690,7 +775,8 @@ fn check_new(task: &NewTask) -> Result<()> {
         ("role", task.role.as_deref()),
         ("model", task.model.as_deref()),
         ("effort", task.effort.as_deref()),
-    ])
+    ])?;
+    task.profile.as_deref().map_or(Ok(()), check_profile)
 }
 
 fn check_launch(launch: &Launch) -> Result<()> {
@@ -702,9 +788,12 @@ fn check_launch(launch: &Launch) -> Result<()> {
         ("session", launch.session.as_deref()),
         ("workspace", launch.workspace.as_deref()),
         ("pane", launch.pane.as_deref()),
+        ("terminal", launch.terminal.as_deref()),
         ("agent_name", launch.agent_name.as_deref()),
         ("branch", launch.branch.as_deref()),
-    ])
+        ("base", launch.base.as_deref()),
+    ])?;
+    launch.profile.as_deref().map_or(Ok(()), check_profile)
 }
 
 /// The task on `after`'s chain (`after`, the task it waits on, and so on)
@@ -726,110 +815,6 @@ fn ancestor_on_chain(connection: &Connection, after: i64, task: i64) -> Result<O
             |row| row.get(0),
         )
         .optional()?)
-}
-
-/// The children of `root` holding a running slot.
-fn running(connection: &Connection, root: i64) -> Result<i64> {
-    let active = sql_list(
-        TaskState::ALL
-            .iter()
-            .copied()
-            .filter(|state| state.is_active()),
-    );
-    Ok(connection.query_row(
-        &format!(
-            "SELECT COUNT(*) FROM tasks WHERE root_id = ?1 AND parent_id IS NOT NULL \
-             AND state IN ({active})"
-        ),
-        params![root],
-        |row| row.get(0),
-    )?)
-}
-
-/// Where a child at `depth` of `kind` lands under `root`. A failed
-/// dependency cancels it outright; then each limit in turn sends it to
-/// approval; a pending dependency queues it; else it starts if a running
-/// slot is free.
-fn place(
-    connection: &Connection,
-    root: i64,
-    depth: u32,
-    limits: &Limits,
-    kind: &str,
-    dependency: Option<TaskState>,
-) -> Result<(TaskState, Option<Reason>)> {
-    if dependency.is_some_and(|state| state.is_terminal() && state != TaskState::Done) {
-        return Ok((TaskState::Cancelled, Some(Reason::DependencyFailed)));
-    }
-    let waiting = |reason| Ok((TaskState::AwaitingApproval, Some(reason)));
-    if depth > limits.max_depth {
-        return waiting(Reason::MaxDepth);
-    }
-    if !limits.allowed_kinds.iter().any(|allowed| allowed == kind) {
-        return waiting(Reason::KindNotAllowed);
-    }
-    // A child uses up the total once it starts, or while it is queued to;
-    // requests that never ran (waiting, denied, or cancelled first, such as
-    // after a failed dependency) do not.
-    let total: i64 = connection.query_row(
-        "SELECT COUNT(*) FROM tasks WHERE root_id = ?1 AND parent_id IS NOT NULL \
-         AND (started_at IS NOT NULL OR state = ?2)",
-        params![root, TaskState::Queued.as_str()],
-        |row| row.get(0),
-    )?;
-    if total >= i64::from(limits.max_total) {
-        return waiting(Reason::MaxTotal);
-    }
-    if dependency.is_some_and(|state| !state.is_terminal()) {
-        return Ok((TaskState::Queued, None));
-    }
-    if running(connection, root)? >= i64::from(limits.max_running) {
-        return waiting(Reason::MaxRunning);
-    }
-    Ok((TaskState::Starting, None))
-}
-
-/// Inserts a task, a root when `tree` (root, parent) is `None`, and
-/// returns its id.
-#[expect(clippy::too_many_arguments, reason = "one row's columns")]
-fn insert(
-    connection: &Connection,
-    task: &NewTask,
-    tree: Option<(i64, i64)>,
-    depth: u32,
-    after: Option<i64>,
-    state: TaskState,
-    reason: Option<Reason>,
-    now: DateTime<Utc>,
-) -> Result<i64> {
-    let at = now.timestamp_millis();
-    connection.execute(
-        "INSERT INTO tasks (root_id, parent_id, repo, title, prompt, role, kind, model, effort, \
-         state, after_id, reason, depth, created_at, started_at, updated_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?14)",
-        params![
-            tree.map_or(0, |(root, _)| root),
-            tree.map(|(_, parent)| parent),
-            task.repo,
-            task.title,
-            task.prompt,
-            task.role,
-            task.kind,
-            task.model,
-            task.effort,
-            state.as_str(),
-            after,
-            reason.map(Reason::as_str),
-            depth,
-            at,
-            state.is_active().then_some(at)
-        ],
-    )?;
-    let id = connection.last_insert_rowid();
-    if tree.is_none() {
-        connection.execute("UPDATE tasks SET root_id = id WHERE id = ?1", params![id])?;
-    }
-    Ok(id)
 }
 
 /// Deletes up to [`PRUNE_BATCH`] roots whose whole tree finished before
@@ -857,8 +842,8 @@ fn prune(connection: &Connection, now: DateTime<Utc>) -> Result<()> {
 fn read_limits(connection: &Connection, root: i64) -> Result<Option<Limits>> {
     let row = connection
         .query_row(
-            "SELECT max_running, max_total, max_depth, allowed_kinds, budget_micro_usd \
-             FROM task_limits WHERE root_id = ?1",
+            "SELECT max_running, max_total, max_depth, allowed_kinds, budget_micro_usd, \
+             allowed_profiles FROM task_limits WHERE root_id = ?1",
             params![root],
             |row| {
                 Ok((
@@ -867,24 +852,34 @@ fn read_limits(connection: &Connection, root: i64) -> Result<Option<Limits>> {
                     row.get(2)?,
                     row.get::<_, String>(3)?,
                     row.get(4)?,
+                    row.get::<_, String>(5)?,
                 ))
             },
         )
         .optional()?;
-    let Some((max_running, max_total, max_depth, kinds, budget_micro_usd)) = row else {
+    let Some((max_running, max_total, max_depth, kinds, budget_micro_usd, profiles)) = row else {
         return Ok(None);
     };
-    let allowed_kinds = serde_json::from_str(&kinds).map_err(|source| super::Error::Json {
-        column: "allowed_kinds",
-        source,
-    })?;
+    let names = |column: &'static str, text: &str| -> Result<Vec<String>> {
+        serde_json::from_str(text).map_err(|source| super::Error::Json { column, source })
+    };
     Ok(Some(Limits {
         max_running,
         max_total,
         max_depth,
-        allowed_kinds,
+        allowed_kinds: names("allowed_kinds", &kinds)?,
+        allowed_profiles: names("allowed_profiles", &profiles)?,
         budget_micro_usd,
     }))
+}
+
+/// Root `root` and every task under it, oldest first.
+fn tree(connection: &Connection, root: i64) -> Result<Vec<Task>> {
+    select(
+        connection,
+        "root_id = ?1 ORDER BY id LIMIT ?2",
+        params![root, MAX_TASKS_PER_ROOT as i64],
+    )
 }
 
 fn read_one(connection: &Connection, id: i64) -> Result<Option<Task>> {
@@ -912,15 +907,20 @@ fn task_from_row(row: &Row<'_>) -> Result<Task> {
         kind: row.get("kind")?,
         model: row.get("model")?,
         effort: row.get("effort")?,
+        profile: row.get("profile")?,
+        launch_profile: row.get("launch_profile")?,
         state: row.get::<_, String>("state")?.parse()?,
         after_id: row.get("after_id")?,
+        retry_of: row.get("retry_of")?,
         host: row.get("host")?,
         session: row.get("session")?,
         workspace: row.get("workspace")?,
         pane: row.get("pane")?,
+        terminal: row.get("terminal")?,
         agent_name: row.get("agent_name")?,
         worktree: row.get("worktree")?,
         branch: row.get("branch")?,
+        base: row.get("base")?,
         report: row.get("report")?,
         report_status: parsed(row, "report_status")?,
         reason: parsed(row, "reason")?,

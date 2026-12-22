@@ -51,6 +51,7 @@ mod screen;
 mod share;
 mod stream;
 mod tab_rename;
+mod tasks;
 mod terminal;
 mod wake;
 mod watchdog;
@@ -133,6 +134,8 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    #[error(transparent)]
+    Tasks(#[from] tasks::Error),
     #[error("Port 0 is not a port")]
     ZeroPort,
     // keep-sorted end

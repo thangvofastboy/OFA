@@ -117,7 +117,7 @@ fn a_new_root_prunes_a_bounded_batch_of_old_finished_roots_with_their_children()
     ));
 
     let fresh = store
-        .insert_root(&new_task("claude"), &limits(3, 12, 2), now())
+        .insert_root(&new_task("claude"), &limits(3, 12, 2), None, now())
         .unwrap();
     let kept: Vec<i64> = store
         .roots(100)

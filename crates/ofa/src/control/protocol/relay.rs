@@ -64,6 +64,7 @@ macro_rules! relay {
             Request::Claude(call) => $($borrow)+ call.caller.via,
             Request::Favorite(call) => $($borrow)+ call.caller.via,
             Request::Security(call) => $($borrow)+ call.caller.via,
+            Request::Task(call) => $($borrow)+ call.caller.via,
         }
     };
 }

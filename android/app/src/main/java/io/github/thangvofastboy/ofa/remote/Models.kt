@@ -473,6 +473,8 @@ data class RemoteNotice(
     val tabId: String?,
     val workspaceId: String?,
     val createdEpoch: Long,
+    /** Set on the computer's `task_approval` and `task_ended` notices. */
+    val taskId: Long? = null,
 )
 
 fun JSONObject.toNotifications(): Pair<Long, List<RemoteNotice>> {
@@ -490,7 +492,211 @@ fun JSONObject.toNotifications(): Pair<Long, List<RemoteNotice>> {
             tabId = item.text("tab_id"),
             workspaceId = item.text("workspace_id"),
             createdEpoch = item.optLong("created_epoch", 0L),
+            taskId = item.long("task_id"),
         )
     }
     return seq to items
+}
+
+/** Where an agent task stands. A name this phone does not know is [UNKNOWN], never an error. */
+enum class AgentTaskState(val wire: String) {
+    QUEUED("queued"),
+    AWAITING_APPROVAL("awaiting_approval"),
+    STARTING("starting"),
+    RUNNING("running"),
+    DONE("done"),
+    FAILED("failed"),
+    FINISHED_UNREPORTED("finished_unreported"),
+    CANCELLED("cancelled"),
+    DENIED("denied"),
+    UNKNOWN("");
+
+    val terminal get() = this == DONE || this == FAILED || this == FINISHED_UNREPORTED || this == CANCELLED || this == DENIED
+
+    /** Cancel is offered while the task is still open; an unknown state may be either, so it is left to the computer. */
+    val cancellable get() = !terminal
+
+    companion object {
+        fun parse(wire: String?) = entries.firstOrNull { it != UNKNOWN && it.wire == wire } ?: UNKNOWN
+    }
+}
+
+/** One task of the computer's ledger; `report` is untrusted text from another agent. */
+data class AgentTask(
+    val id: Long,
+    val rootId: Long,
+    val parentId: Long?,
+    val title: String,
+    val prompt: String?,
+    val kind: String,
+    val model: String?,
+    val effort: String?,
+    val state: AgentTaskState,
+    /** The state exactly as the computer sent it, for showing when [state] is [AgentTaskState.UNKNOWN]. */
+    val rawState: String,
+    val reason: String?,
+    val reportStatus: String?,
+    val report: String?,
+    val branch: String?,
+    val afterId: Long?,
+    val depth: Int,
+    /** On a root: its tree is paused, so nothing new starts. */
+    val paused: Boolean = false,
+    /** The task this one re-runs. */
+    val retryOf: Long? = null,
+    /** A re-run of this task exists already (a denied re-run does not count). */
+    val retried: Boolean = false,
+    /** It has a worktree; where is never sent. */
+    val worktree: Boolean = false,
+    /** It runs on the computer itself, not over SSH. */
+    val local: Boolean = true,
+    /** The Herdr pane its agent runs or ran in, while known. */
+    val pane: String? = null,
+    val role: String? = null,
+    val createdAt: Long? = null,
+    val startedAt: Long? = null,
+    val updatedAt: Long? = null,
+    /** The claude-swap profile asked for: a name, `auto`, or null for none. */
+    val profile: String? = null,
+    /** The claude-swap profile its agent last started under. */
+    val launchProfile: String? = null,
+)
+
+/** A claude-swap profile as the computer lists it: its name only, never an email. */
+data class TaskProfile(val name: String, val disabled: Boolean)
+
+/** An open root's gauges: what its tree runs and spends against its limits. */
+data class AgentTreeUsage(
+    val root: Long,
+    val paused: Boolean,
+    val limits: AgentTaskLimits?,
+    val running: Int,
+    val total: Int,
+    val spendMicroUsd: Long?,
+)
+
+/** What the computer lets a task tree do before it asks; the numbers its own dialog starts from. */
+data class AgentTaskLimits(
+    val maxRunning: Int,
+    val maxTotal: Int,
+    val maxDepth: Int,
+    val allowedKinds: List<String>,
+    val budgetMicroUsd: Long?,
+    /** The Claude profiles sub-agents may use; empty means any enabled one. Kept in the order sent. */
+    val allowedProfiles: List<String> = emptyList(),
+)
+
+/**
+ * `limits` and `kinds` are the new-task form's defaults; `kinds` is every agent kind there is.
+ * `trees` holds the gauges of each open root by its id; an ended root has none.
+ */
+data class AgentTaskList(
+    val tasks: List<AgentTask>,
+    val limits: AgentTaskLimits?,
+    val kinds: List<String> = emptyList(),
+    val truncated: Boolean = false,
+    val trees: Map<Long, AgentTreeUsage> = emptyMap(),
+    /** claude-swap's profiles; empty without claude-swap, which hides every profile control. */
+    val profiles: List<TaskProfile> = emptyList(),
+)
+
+internal fun JSONObject.toAgentTask(): AgentTask? {
+    if (isNull("id")) return null
+    val id = optLong("id")
+    val raw = text("state") ?: ""
+    return AgentTask(
+        id = id,
+        rootId = long("root_id") ?: id,
+        parentId = long("parent_id"),
+        title = text("title") ?: "#$id",
+        prompt = text("prompt"),
+        kind = text("kind") ?: "",
+        model = text("model"),
+        effort = text("effort"),
+        state = AgentTaskState.parse(raw),
+        rawState = raw,
+        reason = text("reason"),
+        reportStatus = text("report_status"),
+        report = text("report"),
+        branch = text("branch"),
+        afterId = long("after_id"),
+        depth = optInt("depth", 0),
+        paused = optBoolean("paused", false),
+        retryOf = long("retry_of"),
+        retried = optBoolean("retried", false),
+        worktree = optBoolean("worktree", false),
+        local = optBoolean("local", true),
+        pane = text("pane"),
+        role = text("role"),
+        createdAt = long("created_at"),
+        startedAt = long("started_at"),
+        updatedAt = long("updated_at"),
+        profile = text("profile"),
+        launchProfile = text("launch_profile"),
+    )
+}
+
+internal fun JSONObject.toAgentTreeUsage(): AgentTreeUsage? {
+    if (isNull("root")) return null
+    return AgentTreeUsage(
+        root = optLong("root"),
+        paused = optBoolean("paused", false),
+        limits = optJSONObject("limits")?.toAgentTaskLimits(),
+        running = optInt("running"),
+        total = optInt("total"),
+        spendMicroUsd = long("spend_micro_usd"),
+    )
+}
+
+/** The body the computer reads limits from, for a new root and for an edit's `was` and `limits`. */
+internal fun AgentTaskLimits.toJson(): JSONObject =
+    JSONObject().put("max_running", maxRunning).put("max_total", maxTotal).put("max_depth", maxDepth)
+        .put("allowed_kinds", JSONArray(allowedKinds)).put("budget_micro_usd", budgetMicroUsd ?: JSONObject.NULL)
+        .put("allowed_profiles", JSONArray(allowedProfiles))
+
+internal fun JSONObject.toAgentTaskLimits(): AgentTaskLimits {
+    val kinds = optJSONArray("allowed_kinds")
+    val profiles = optJSONArray("allowed_profiles")
+    return AgentTaskLimits(
+        maxRunning = optInt("max_running"),
+        maxTotal = optInt("max_total"),
+        maxDepth = optInt("max_depth"),
+        allowedKinds = if (kinds == null) emptyList() else List(kinds.length()) { kinds.optString(it) }.filter(String::isNotEmpty),
+        budgetMicroUsd = long("budget_micro_usd"),
+        allowedProfiles = if (profiles == null) emptyList() else List(profiles.length()) { profiles.optString(it) }.filter(String::isNotEmpty),
+    )
+}
+
+internal fun JSONObject.toAgentTaskList(): AgentTaskList {
+    val defaults = optJSONObject("defaults")
+    val kinds = defaults?.optJSONArray("kinds")
+    return AgentTaskList(
+        tasks = objects("tasks").mapNotNull { it.toAgentTask() },
+        limits = defaults?.optJSONObject("limits")?.toAgentTaskLimits(),
+        kinds = if (kinds == null) emptyList() else List(kinds.length()) { kinds.optString(it) }.filter(String::isNotEmpty),
+        truncated = optBoolean("truncated", false),
+        trees = optJSONObject("trees")?.let { trees ->
+            trees.keys().asSequence().mapNotNull { trees.optJSONObject(it)?.toAgentTreeUsage() }.associateBy { it.root }
+        }.orEmpty(),
+        profiles = defaults?.objects("profiles").orEmpty().mapNotNull { o -> o.text("name")?.let { TaskProfile(it, o.optBoolean("disabled", false)) } },
+    )
+}
+
+/** A task and how deep it sits in its tree, in the order the list shows it. */
+data class AgentTaskRow(val task: AgentTask, val level: Int)
+
+/** Roots newest first, each followed by its children oldest first; a task whose parent is missing counts as a root, and a loop cannot repeat a row. */
+internal fun agentTaskRows(tasks: List<AgentTask>): List<AgentTaskRow> {
+    val ids = tasks.mapTo(HashSet()) { it.id }
+    val children = tasks.filter { it.parentId != null && it.parentId in ids }.groupBy { it.parentId }
+    val roots = tasks.filter { it.parentId == null || it.parentId !in ids }.sortedByDescending { it.id }
+    val seen = HashSet<Long>()
+    val rows = ArrayList<AgentTaskRow>(tasks.size)
+    fun visit(task: AgentTask, level: Int) {
+        if (!seen.add(task.id)) return
+        rows += AgentTaskRow(task, level)
+        children[task.id].orEmpty().sortedBy { it.id }.forEach { visit(it, level + 1) }
+    }
+    roots.forEach { visit(it, 0) }
+    return rows
 }

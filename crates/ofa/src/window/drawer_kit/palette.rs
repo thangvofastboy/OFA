@@ -17,6 +17,11 @@ const HUES: &[(u32, u32)] = &[
     (0xff7b6b, 0xb52a1c),
     (0xb8d860, 0x5f7f00),
     (0xa9b4cc, 0x5c6780),
+    (0x8f63ee, 0x3a1093),
+    (0xee63e9, 0xb814b2),
+    (0x88f2c2, 0x007a62),
+    (0xffc8a0, 0x8a3a10),
+    (0x9bf288, 0x32b814),
 ];
 
 /// How many distinct hues there are; a larger index wraps around.

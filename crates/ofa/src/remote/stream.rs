@@ -147,6 +147,7 @@ pub(super) fn run_with(
             publish(out, "overview", api.overview_for(device), &mut overview)?;
             publish(out, "queue", backend.queue(), &mut queue)?;
             publish(out, "agents", backend.agents(), &mut agents)?;
+            super::tasks::scan(api.allows_terminal());
             let current_notice_seq = super::notices::seq();
             if last_notice_seq != Some(current_notice_seq) {
                 publish(

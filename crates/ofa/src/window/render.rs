@@ -688,11 +688,15 @@ impl Render for HerdrWindow {
                 (Shown::Terminal, _) if self.shows_parked_terminal(slot.id, cx) => {
                     self.render_parked_terminal(slot, parked_font.clone(), cell_height, cx)
                 }
-                // Review and orchestrator tabs are drawn by the app, never pages.
+                // Review, orchestrator and Tasks tabs are drawn by the app,
+                // never pages; a Tasks tab hosts an orchestrator view.
                 (Shown::Page(_), Some(tab))
                     if matches!(
                         tab.location,
-                        Some(crate::browser::Location::Orchestrator { .. })
+                        Some(
+                            crate::browser::Location::Orchestrator { .. }
+                                | crate::browser::Location::Tasks { .. }
+                        )
                     ) =>
                 {
                     self.render_orchestrator_tab(slot, &tab)

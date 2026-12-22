@@ -51,7 +51,7 @@ struct Reply {
 }
 
 pub(crate) enum Event {
-    Request(Incoming),
+    Request(Box<Incoming>),
     Undelivered {
         request: FeedbackRequest,
         text: String,
@@ -210,7 +210,7 @@ impl Server {
     #[cfg(test)]
     pub(super) fn next(&self) -> Option<Incoming> {
         match self.requests.recv_timeout(Duration::from_secs(5)).ok()? {
-            Event::Request(incoming) => Some(incoming),
+            Event::Request(incoming) => Some(*incoming),
             Event::Undelivered { .. } => None,
         }
     }
@@ -277,10 +277,10 @@ fn answer(request: Request, queue: &SyncSender<Event>, stream: &UnixStream) -> R
     let timeout = answer_timeout(&request);
     let (sender, answer) = mpsc::sync_channel(1);
     let reply = Arc::new(Mutex::new(Reply { live: true, sender }));
-    match queue.try_send(Event::Request(Incoming {
+    match queue.try_send(Event::Request(Box::new(Incoming {
         request,
         reply: reply.clone(),
-    })) {
+    }))) {
         Ok(()) => {}
         Err(TrySendError::Full(_)) => {
             return Response::error(ErrorCode::Busy, "OFA is handling other requests");

@@ -39,12 +39,20 @@ internal object Notifier {
             notice.title == null -> context.getString(R.string.alert_private)
             notice.kind == NoticeKind.BLOCKED -> context.getString(R.string.alert_blocked, notice.title)
             notice.kind == NoticeKind.PROPOSAL -> context.getString(R.string.notice_proposal, notice.title)
+            notice.kind == NoticeKind.TASK -> context.getString(R.string.notice_task_approval, notice.title)
+            notice.kind == NoticeKind.TASK_ENDED -> context.getString(R.string.notice_task_finished, notice.title)
             else -> notice.title
+        }
+        // A task notice's detail is the computer's wire reason or state; an unknown reason is left out.
+        val detailText = when (notice.kind) {
+            NoticeKind.TASK -> agentTaskReasonRes(notice.detail)?.let { context.getString(it) }
+            NoticeKind.TASK_ENDED -> notice.detail?.let { context.getString(AgentTaskState.parse(it).labelRes(), it) }
+            else -> notice.detail
         }
         val channelId = when (notice.kind) {
             NoticeKind.BLOCKED -> NotificationContract.CHANNEL_BLOCKED
-            NoticeKind.PROPOSAL -> NotificationContract.CHANNEL_PROPOSALS
-            NoticeKind.EVENT -> NotificationContract.CHANNEL_EVENTS
+            NoticeKind.PROPOSAL, NoticeKind.TASK -> NotificationContract.CHANNEL_PROPOSALS
+            NoticeKind.EVENT, NoticeKind.TASK_ENDED -> NotificationContract.CHANNEL_EVENTS
         }
         val choiceActions = if (locked) emptyList() else notice.quickChoices.mapIndexed { index, choice ->
             choiceAction(context, notice, choice, index)
@@ -52,7 +60,7 @@ internal object Notifier {
         val actions = choiceActions + notice.actions.map { action(context, notice, it, locked) }
         val builder = alertBuilder(context, title, notice.group, channelId, notice.origin, notice.paneId, notice.id)
             .setSubText(notice.computer)
-        notice.detail?.let { detail ->
+        detailText?.let { detail ->
             builder.setContentText(detail)
             if ('\n' in detail || detail.length > 48) {
                 builder.setStyle(Notification.BigTextStyle().bigText(detail))

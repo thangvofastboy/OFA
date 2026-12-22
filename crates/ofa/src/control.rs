@@ -35,6 +35,7 @@ pub use protocol::ErrorCode;
 #[cfg(any(unix, feature = "mockup"))]
 pub(crate) use protocol::NotesTo;
 pub(crate) use protocol::relay::{MAX_CLIENT_NAME, Via};
+pub(crate) use protocol::tasks::LimitsDraft;
 pub use protocol::{
     app::{FontSize, Size, Switch},
     events::{Cursor, EventKind},

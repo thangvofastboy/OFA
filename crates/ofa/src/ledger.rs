@@ -22,10 +22,6 @@ mod migrate;
 mod review;
 mod routines;
 mod store;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the task engine uses it from phase 2")
-)]
 mod tasks;
 mod timeline;
 
@@ -53,6 +49,10 @@ pub(crate) use migrate::SCHEMA_VERSION;
 pub(crate) use review::{ReviewEvent, ReviewState, transition};
 pub(crate) use routines::{FireOutcome, LastFire};
 pub(crate) use store::{Store, StoredMeta};
+pub(crate) use tasks::{
+    Closed, Error as TaskError, Launch as TaskLaunch, Limits, MAX_TEXT_BYTES, NewTask,
+    ProfileChange, Reason, ReasonChange, ReportStatus, Task, TaskState,
+};
 pub(crate) use timeline::{
     Entry, MAX_ROWS, MAX_RUN_CHARS, NewEntry, Query, RunMeta, Subject, TimelineKind, actor,
     excerpt, failure_top,

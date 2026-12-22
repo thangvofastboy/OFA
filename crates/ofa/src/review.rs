@@ -10,5 +10,5 @@ mod view;
 pub(crate) use diff::history::Error as HistoryError;
 pub(crate) use diff::{Anchor, Revision, Scope, Side};
 pub(crate) use notes::{Note as ReviewNote, prompt as review_prompt};
-pub(crate) use phone::changes;
+pub(crate) use phone::{changes, changes_in};
 pub(crate) use view::{Review, token_colour};

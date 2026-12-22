@@ -203,6 +203,8 @@ const val MAX_UPLOAD = 8 * 1024 * 1024
 private const val MAX_FILE_NAME = 120
 // The feed's heartbeat is every 15 s; a longer silence means the link is gone.
 private const val STREAM_READ_MS = 35_000
+/** A profile switch stops one agent and starts another, about 30 s on the computer. */
+private const val SWITCH_READ_MS = 60_000
 private const val PERMIT_TTL_NS = 60_000_000_000L
 
 /**
@@ -265,6 +267,89 @@ class Api(val origin: String, private val token: String?) {
     /** Asks AI (or safe desktop rules) to pick phone-eligible cleanup items; 404 means older desktop OFA. */
     suspend fun cleanupAiPick(secret: String? = null): CleanupAiPick =
         post("/api/cleanup/ai-pick", JSONObject(), secretHeader(secret)).toCleanupAiPick()
+
+    /** The computer's agent tasks and limits; a 403 means its terminal access is off, a 404 an OFA without tasks. */
+    suspend fun agentTasks(secret: String? = null): AgentTaskList =
+        get("/api/tasks", secretHeader(secret)).let { withContext(Dispatchers.Default) { it.toAgentTaskList() } }
+
+    /** One task with its prompt and report; the task may sit under a `task` key. */
+    suspend fun agentTask(id: Long, secret: String? = null): AgentTask? =
+        get("/api/tasks/$id", secretHeader(secret)).let { (it.optJSONObject("task") ?: it).toAgentTask() }
+
+    /**
+     * Starts a new root task in a workspace; sending the limits the phone showed is the user's approval of them.
+     * `profile` is the supervisor's claude-swap profile (a name or `auto`); null sends none.
+     */
+    suspend fun agentTaskStart(goal: String, kind: String, workspaceId: String, hostId: String?, limits: AgentTaskLimits?, secret: String? = null, profile: String? = null) {
+        val body = JSONObject().put("goal", goal).put("kind", kind).put("workspace_id", workspaceId)
+        hostId?.let { body.put("host", it) }
+        profile?.let { body.put("profile", it) }
+        limits?.let { body.put("limits", it.toJson()) }
+        post("/api/tasks", body, secretHeader(secret))
+    }
+
+    /**
+     * Approves a waiting task; the state it is in after. It can still be `awaiting_approval` (the
+     * tree's total limit is used up), so the caller must not read success as "started".
+     * `profile` (a name or `auto`) picks the claude-swap profile; null keeps the one it asked for.
+     */
+    suspend fun approveTask(id: Long, secret: String? = null, profile: String? = null): AgentTaskState =
+        AgentTaskState.parse(post("/api/tasks/$id/approve", profileBody(profile), secretHeader(secret)).optString("state"))
+
+    suspend fun denyTask(id: Long, secret: String? = null) {
+        post("/api/tasks/$id/deny", JSONObject(), secretHeader(secret))
+    }
+
+    suspend fun cancelTask(id: Long, secret: String? = null) {
+        post("/api/tasks/$id/cancel", JSONObject(), secretHeader(secret))
+    }
+
+    /** A local task's work, in the shape of [changes]; 409 `on_host` over SSH, 404 `no_worktree`. */
+    suspend fun taskChanges(id: Long, secret: String? = null): Changes = withContext(Dispatchers.IO) {
+        get("/api/tasks/$id/changes", secretHeader(secret)).toChanges()
+    }
+
+    /** Types `text` (1 to 4096 characters) into a running task's own agent; 409 `not_own_agent`, `not_open`. */
+    suspend fun messageTask(id: Long, text: String, secret: String? = null) {
+        post("/api/tasks/$id/message", JSONObject().put("text", text), secretHeader(secret))
+    }
+
+    /** Re-runs a failed or cancelled sub-task under the same parent; the confirm sheet is the user's approval. */
+    suspend fun retryTask(id: Long, secret: String? = null, profile: String? = null) {
+        post("/api/tasks/$id/retry", profileBody(profile), secretHeader(secret))
+    }
+
+    /**
+     * Restarts a running Claude task's agent under `profile` (a name or `auto`) in the same worktree;
+     * the confirm sheet is the user's confirmation. The computer stops the agent and waits for the
+     * new one, about 30 s, so the read waits longer than usual.
+     */
+    suspend fun switchTaskProfile(id: Long, profile: String, secret: String? = null): ProfileSwitch =
+        post("/api/tasks/$id/profile", JSONObject().put("profile", profile), secretHeader(secret), readMs = SWITCH_READ_MS).let {
+            ProfileSwitch(profile = it.text("profile") ?: profile, resumed = it.optBoolean("resumed", false))
+        }
+
+    suspend fun pauseTask(id: Long, secret: String? = null) {
+        post("/api/tasks/$id/pause", JSONObject(), secretHeader(secret))
+    }
+
+    suspend fun resumeTask(id: Long, secret: String? = null) {
+        post("/api/tasks/$id/resume", JSONObject(), secretHeader(secret))
+    }
+
+    /**
+     * Replaces a root's limits `was`, exactly as the phone was shown them, with `limits`.
+     * 409 `limits_changed` when they moved meanwhile, `not_running` for a raise on a root
+     * that is not running; 403 `kinds_on_computer` when a kind would be added.
+     */
+    suspend fun editTaskLimits(id: Long, was: AgentTaskLimits, limits: AgentTaskLimits, secret: String? = null) {
+        post("/api/tasks/$id/limits", JSONObject().put("was", was.toJson()).put("limits", limits.toJson()), secretHeader(secret))
+    }
+
+    /** Opens the root's worktree clean up dialog on the computer, where the user confirms; 409 `no_window`, `window_busy`. */
+    suspend fun askTaskTidy(id: Long, secret: String? = null) {
+        post("/api/tasks/$id/tidy", JSONObject(), secretHeader(secret))
+    }
 
     suspend fun caffeine(): CaffeineMode = get("/api/caffeine").toCaffeineMode()
 

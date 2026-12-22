@@ -4,6 +4,8 @@
 mod arrive;
 mod page;
 
+pub(super) use arrive::open_there;
+
 use super::{Watches, main_windows, not_found, socket, valid_caller};
 use crate::{
     HerdrWindow,
@@ -59,6 +61,7 @@ fn kind(tab: &Tab) -> TabKind {
         Some(Location::Orchestrator { .. }) => TabKind::Orchestrator,
         Some(Location::Code { .. }) => TabKind::Code,
         Some(Location::Devices) => TabKind::Devices,
+        Some(Location::Tasks { .. }) => TabKind::Tasks,
     }
 }
 
@@ -74,6 +77,7 @@ fn location(tab: &Tab) -> Option<String> {
         Location::Orchestrator { repo } => repo.checkout.clone(),
         Location::Code { file } => file.path.clone(),
         Location::Devices => return None,
+        Location::Tasks { repo } => repo.checkout.clone(),
     })
 }
 

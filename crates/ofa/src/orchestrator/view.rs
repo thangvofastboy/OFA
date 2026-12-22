@@ -8,6 +8,7 @@
 
 mod argocd;
 mod board;
+mod build;
 mod companies;
 mod conversation;
 mod databases;
@@ -39,6 +40,7 @@ mod selection;
 mod show;
 mod skills;
 mod tabs;
+mod tasks;
 mod timeline;
 mod unread;
 
@@ -50,16 +52,17 @@ pub(crate) use look::Look;
 pub(crate) use quality::Refusal as GateRefusal;
 pub(crate) use retry::{MAX_NOTE, RetryRefusal};
 pub(crate) use rows::LiveAgent;
+pub(crate) use tasks::TaskStartPrefill;
 
 use super::{Item, Notice, Request, Service, Snapshot};
-use crate::i18n::{tr, trk};
-use crate::search_input::{self, SearchInput};
+use crate::i18n::trk;
+use crate::search_input::SearchInput;
 use crate::skill_library::Selection;
 use gpui::{prelude::*, *};
 use rows::{Filters, ItemRow, RunLine, Runs, Sort, Tab};
 use std::{collections::HashSet, sync::Arc};
 
-pub(crate) use event::Event;
+pub(crate) use event::{Event, TaskReview};
 
 /// The preview's width bounds, in pixels.
 const PREVIEW_MIN: f32 = 280.;
@@ -227,6 +230,8 @@ pub(crate) struct OrchestratorView {
     hosts: Arc<Vec<crate::dispatch::Candidate>>,
     /// Hosted by a window of its own rather than a tab.
     detached: bool,
+    /// Shows only the Tasks screen, as the Tasks tab hosts it.
+    tasks_only: bool,
     /// The open run's timeline, from OFA's ledger.
     timeline: timeline::Timeline,
     /// A scheduled routine waiting for its dispatch dialog.
@@ -245,134 +250,20 @@ pub(crate) struct OrchestratorView {
     linear_draft: Option<u64>,
     linear_search: Option<u64>,
     linear_ui: linear_bar::State,
+    /// The Tasks tab: the dispatch hub's task trees and the start dialog.
+    tasks: tasks::Panel,
     _subscriptions: Vec<Subscription>,
 }
 
 impl OrchestratorView {
     pub(crate) fn new(request: Request, look: Look, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| {
-            let mut input = SearchInput::new(cx);
-            input.set_placeholder(tr("Filter: title, id, author, label, body\u{2026}"), cx);
-            input.set_frameless(cx);
-            input.set_appearance(look.ui.clone(), look.theme.clone(), cx);
-            input
-        });
-        let files_filter = cx.new(|cx| {
-            let mut input = SearchInput::new(cx);
-            input.set_placeholder(tr("Filter files by name\u{2026}"), cx);
-            input.set_frameless(cx);
-            input.set_appearance(look.ui.clone(), look.theme.clone(), cx);
-            input
-        });
-        let files_subscription =
-            cx.subscribe(&files_filter, |_, _, _: &search_input::Changed, cx| {
-                cx.notify();
-            });
-        let subscription = cx.subscribe(&search, |this, search, _: &search_input::Changed, cx| {
-            this.query = search.read(cx).text().to_owned();
-            this.refresh_rows();
-            cx.notify();
-        });
-        let message = cx.new(|cx| {
-            let mut input = SearchInput::new(cx);
-            input.set_placeholder(tr("Send a message to the agent\u{2026}"), cx);
-            input.set_appearance(look.ui.clone(), look.theme.clone(), cx);
-            input
-        });
-        let comment = cx.new(|cx| {
-            let mut input = SearchInput::new(cx);
-            input.set_placeholder(tr("Leave a comment\u{2026}"), cx);
-            input.set_appearance(look.ui.clone(), look.theme.clone(), cx);
-            input
-        });
-        let (service, error) = match Service::start(request.clone()) {
-            Ok(service) => (Some(service), None),
-            Err(error) => (None, Some(Arc::new(super::Error::Worker(error)))),
-        };
-        let snapshot = Snapshot {
-            error,
-            ..Snapshot::default()
-        };
-        let mut linear_ui = linear_bar::State::default();
-        linear_ui.seed_from_config();
-        Self {
-            service,
-            request,
-            snapshot,
-            look,
-            live: Arc::default(),
-            live_branches: Arc::default(),
-            recorded_runs: Arc::default(),
-            login: None,
-            tab: Tab::default(),
-            sort: Sort::default(),
-            sort_open: false,
-            filters: Filters::default(),
-            mine: false,
-            active_runs: false,
-            collapsed: HashSet::new(),
-            search,
-            query: String::new(),
-            selected: None,
-            detail: None,
-            preview_open: true,
-            preview_width: PREVIEW_DEFAULT,
-            focus: cx.focus_handle(),
-            scroll: UniformListScrollHandle::new(),
-            page: 0,
-            page_basis: None,
-            board: Vec::new(),
-            companies: None,
-            notes: None,
-            databases: None,
-            files: None,
-            kubernetes: Default::default(),
-            argocd: Default::default(),
-            grafana: Default::default(),
-            security: Default::default(),
-            right_bar: Default::default(),
-            visible: false,
-            files_error: None,
-            files_loading: false,
-            files_changed_only: false,
-            files_filter,
-            ready_labels: vec!["ready".to_owned()],
-            skills: Selection::default(),
-            seen: Default::default(),
-            seen_repo: None,
-            lessons: Vec::new(),
-            lesson_panel: Default::default(),
-            unread_only: false,
-            skills_error: None,
-            skills_open: None,
-            issue_rows: Vec::new(),
-            pull_request_rows: Vec::new(),
-            run_lines: Vec::new(),
-            stand_ins: Vec::new(),
-            description: markdown::Markdown::default(),
-            preview_markdown: markdown::Markdown::default(),
-            dialog: None,
-            confirm: None,
-            notice: None,
-            message,
-            pr: crate::pr_actions::Actions::default(),
-            comment,
-            conversation: conversation::Rows::default(),
-            avatars: conversation::Avatars::default(),
-            merge_open: false,
-            hosts: Arc::default(),
-            detached: false,
-            timeline: timeline::Timeline::default(),
-            routine: None,
-            quality: quality::Quality::default(),
-            linear_create: None,
-            linear_seq: 0,
-            linear_waiting: None,
-            linear_draft: None,
-            linear_search: None,
-            linear_ui,
-            _subscriptions: vec![subscription, files_subscription],
-        }
+        Self::build(request, look, false, cx)
+    }
+
+    /// The view the Tasks tab hosts: only the Tasks screen, without the
+    /// GitHub worker, pinned to its tasks.
+    pub(crate) fn tasks_only(request: Request, look: Look, cx: &mut Context<Self>) -> Self {
+        Self::build(request, look, true, cx)
     }
 
     pub(crate) fn focus_handle(&self) -> &FocusHandle {
@@ -381,6 +272,10 @@ impl OrchestratorView {
 
     /// Takes the worker's newest snapshot; called from the host's tick.
     pub(crate) fn poll(&mut self, cx: &mut Context<Self>) {
+        // A Tasks tab reads its tasks once it is first on screen.
+        if self.tasks_only && self.visible {
+            self.ensure_tasks(cx);
+        }
         let mut changed = false;
         if let Some(notice) = self
             .service
@@ -452,6 +347,11 @@ impl OrchestratorView {
     /// The Herdr workspace the view was opened from.
     pub(crate) fn workspace_id(&self) -> &str {
         &self.request.workspace_id
+    }
+
+    /// The checkout whose repository the view lists.
+    pub(crate) fn checkout(&self) -> &str {
+        &self.request.checkout
     }
 
     pub(crate) fn set_hosts(
@@ -743,15 +643,29 @@ impl OrchestratorView {
             || self.confirm.is_some()
             || self.linear_create.is_some()
             || self.linear_search.is_some()
+            || self.tasks.has_dialog()
     }
 
     fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tasks.has_dialog() && self.tasks_dialog_key(&event.keystroke.key, window, cx) {
+            cx.stop_propagation();
+            return;
+        }
         if self.has_dialog() && self.dialog_key(&event.keystroke.key, window, cx) {
             cx.stop_propagation();
             return;
         }
         // A dialog's fields take their own keys; none reaches the list.
-        if self.dialog.is_some() || self.linear_create.is_some() || self.linear_search.is_some() {
+        if self.dialog.is_some()
+            || self.linear_create.is_some()
+            || self.linear_search.is_some()
+            || self.tasks.has_fields()
+            || self.tasks.typing(window, cx)
+        {
+            return;
+        }
+        // A Tasks tab has no list to move through, and Tab must not leave it.
+        if self.tasks_only {
             return;
         }
         // So do the fields of a page tab: typing `j` or `/` in a form is text.
@@ -867,6 +781,7 @@ impl Focusable for OrchestratorView {
 impl Render for OrchestratorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = match self.detail.clone() {
+            _ if self.tasks_only => self.render_tasks(cx),
             Some(detail) => self.render_detail(detail, window, cx),
             None => self.render_inbox(window, cx),
         };

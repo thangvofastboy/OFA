@@ -26,7 +26,11 @@ mod tab;
 mod view;
 mod window;
 
-pub(crate) use actions::{Action, DispatchRequest, valid_model};
+pub(crate) use actions::worktree_agent::{AgentStart, Launch, launch, model_flags, start_agent};
+pub(crate) use actions::{
+    Action, DispatchRequest, agent_name, base_commit, host_snapshot, parent_workspace, place,
+    target_at, valid_model,
+};
 pub(crate) use error::{Error, Result};
 pub(crate) use headless::{Assignment, dispatch_request};
 pub(crate) use location::{Repository, database_path};
@@ -48,7 +52,7 @@ pub(crate) use store::{Access, SCHEMA_VERSION, Store};
 pub(crate) use tab::{LiveCache, Orchestrator};
 pub(crate) use tab::{MAX_POPUP_WIDTH, OrchestratorPopup};
 pub(crate) use view::{
-    Event, GateRefusal, LiveAgent, Look, MAX_NOTE, OrchestratorView, RetryRefusal,
+    Event, GateRefusal, LiveAgent, Look, MAX_NOTE, OrchestratorView, RetryRefusal, TaskStartPrefill,
 };
 pub(crate) use window::Detached;
 

@@ -109,7 +109,7 @@ fn local_folder(path: &Path) -> crate::Result<String> {
 }
 
 /// What `Opened` says, for a person.
-fn opened(what: &str, response: Response) -> crate::Result<Output> {
+pub(super) fn opened(what: &str, response: Response) -> crate::Result<Output> {
     match response {
         Response::Tab { reply } => match &reply {
             Reply::Opened { id, workspace } => Output::data(

@@ -4,7 +4,7 @@ use control::{ControlCommand, LessonPick, LessonsCommand};
 
 fn parse(args: &[&str]) -> Result<control::Invocation, CliError> {
     LaunchOptions::parse(args.iter().copied()).map(|options| match options.mode {
-        LaunchMode::Control(invocation) => invocation,
+        LaunchMode::Control(invocation) => *invocation,
         mode => panic!("{args:?} parsed as {mode:?}"),
     })
 }

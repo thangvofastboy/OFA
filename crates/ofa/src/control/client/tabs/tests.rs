@@ -87,3 +87,10 @@ fn opened_tabs_say_where() {
         .is_err()
     );
 }
+
+#[test]
+fn the_command_line_names_the_tasks_kind() {
+    assert_eq!(TabKind::Tasks.name(), "tasks");
+    assert_eq!(serde_json::to_string(&TabKind::Tasks).unwrap(), "\"tasks\"");
+    assert!(!TabKind::Tasks.is_page());
+}

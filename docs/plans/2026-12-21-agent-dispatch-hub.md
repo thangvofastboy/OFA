@@ -114,11 +114,16 @@ review; the step is unreleased, so it was edited in place):
   `title`, `prompt`, `role`, `kind`, `model`, `effort`, `state`, `after_id`,
   `host`, `session`, `workspace`, `pane`, `agent_name`, `worktree`, `branch`,
   `report`, `report_status`, `reason`, `notice_delivered`, `depth`,
-  `created_at`, `started_at` (first start only), `updated_at` (ms). Indexes on
+  `terminal` (the agent's Herdr terminal id), `created_at`, `started_at` (first start only), `updated_at` (ms). Indexes on
   `root_id`, `parent_id`, `state`, `(pane, host, session)`. `host`/`session`
-  follow `HerdrSession`: `None` is this machine and the default session.
+  follow what `orchestrator::place` gives a target: `host` `None` is this
+  machine, whose default session is `None` (as `HerdrSession` records it);
+  an SSH host always names its session, `"default"` for the default one.
+  A caller's `None` or `"default"` session is read the same way.
 - `task_limits`: `root_id`, `max_running` (3), `max_total` (12),
-  `max_depth` (2), `allowed_kinds` (JSON), `budget_micro_usd INTEGER`.
+  `max_depth` (2), `allowed_kinds` (JSON), `budget_micro_usd INTEGER`,
+  `company TEXT` (the slug the root was authorized under; every task of the
+  tree gets that company's push guard).
 
 Store API (`ledger/tasks.rs`): `insert_root`, `insert_child` (one IMMEDIATE
 transaction; refuses `after` that is the parent or an ancestor), `promote_queued`
@@ -216,7 +221,10 @@ the pane of a task in state `running` under that root, and the request must
 fit the root's limits. The limit check and the insert run in one
 `BEGIN IMMEDIATE` transaction, so two concurrent spawns cannot both take the
 last slot. Over-limit requests go to `awaiting_approval`, which only the user
-resolves (desktop or phone).
+resolves (desktop or phone). The user's approval lifts `max_running`,
+`max_depth` and the allowed kinds for that one task, so an approved task may
+start with every running slot taken; only `max_total` still holds, and with
+it used up the request stays waiting with reason `max_total`.
 
 AGENTS.md exception (needs the user's explicit approval before code lands,
 added as a dated line like the 2026-11-29 one): "Sub-agents started by
@@ -241,6 +249,10 @@ Edge states, so a supervisor never deadlocks:
   "supervisor gone" with a cancel action.
 - `ofa task report --status done` on a task with children not yet terminal is
   refused with the list of open children, unless `--cancel-children`.
+  `--status failed` always cancels the open subtree, so nothing is left
+  running under a failed task. The report and the subtree's cancellation
+  commit in one `BEGIN IMMEDIATE` transaction; the cancelled agents are
+  stopped after it.
   Cancelling a task (dialog on desktop, confirm sheet on phone) cancels its
   open children and stops their agents the way `Action::Stop` does.
 - The dirty-worktree refusal applies to `--status done` only; `failed` always
@@ -248,7 +260,7 @@ Edge states, so a supervisor never deadlocks:
 
 Delivery timing: `ofa task wait` returns at once with every terminal child
 whose notice is not yet delivered. A typed notice is held until the parent's
-agent is Idle (or Blocked), so it never lands mid-generation; how
+agent is Idle or Done, never Blocked, so it never lands mid-generation; how
 `herdr agent prompt` treats a Working agent differs by kind and is not relied
 on.
 
@@ -377,12 +389,85 @@ Carried from the P1.T2 review (must be handled in P2):
 
 | Task | Files | Work | Done when | Difficulty | Severity | Worker | Reviewer |
 |---|---|---|---|---|---|---|---|
-| P2.T1 (Base: 635925855a52) | new `tasks/{mod,model,prompt,spawn,report}.rs`, `error.rs` (one line), `config` role table | spawn (identity, limits, launch via P1.T1, guard install, claude-swap), report (bounds, dirty check on done, open children), child prompt footer, roles from `[tasks.roles]` | `cargo test -p ofa tasks::` green | new logic | critical | opus high | opus high + advisor |
-| P2.T2 | new `tasks/{watch,wake}.rs`, app worker wiring | app-level watcher: grace timer, dependency start/cancel, slot release, exactly-once notice held until parent Idle, rebuild at startup, `agent_message` rate limit reuse | deterministic tests with explicit Instants green | new logic, background IPC | critical | opus high | opus high + advisor |
+| P2.T1 (Base: 635925855a52; 3 review rounds, done) | new `tasks/{mod,model,prompt,spawn,report}.rs`, `error.rs` (one line), `config` role table | spawn (identity, limits, launch via P1.T1, guard install, claude-swap), report (bounds, dirty check on done, open children), child prompt footer, roles from `[tasks.roles]` | `cargo test -p ofa tasks::` green | new logic | critical | opus high | opus high + advisor |
+| P2.T2 (round-3 fixes in; review 3 pending) | new `tasks/{watch,wake}.rs`, app worker wiring | app-level watcher: grace timer, dependency start/cancel, slot release, exactly-once notice held until parent Idle, rebuild at startup, `agent_message` rate limit reuse | deterministic tests with explicit Instants green | new logic, background IPC | critical | opus high | opus high + advisor |
 
 P2.T2 depends on P2.T1 (sequential).
 
+Decisions taken in P2.T2:
+
+- The watcher never ends a root on its own, idle, gone or stuck starting: it
+  may be waiting on the user. A gone root keeps its notices owed and its
+  children running; P4 shows it as "supervisor gone" with a cancel action.
+  Children end `finished_unreported` after 60 s idle with no open child and
+  no notice owed, or 60 s gone.
+- A pane counts as the task's agent only while it shows the task's own
+  kind, whatever its status. No agent or another kind reads as gone; another kind
+  also means the pane id was reused, so no notice or stop keys go there. An
+  own-kind agent with status `unknown` reads as there: a starting task is
+  adopted after the grace, a running one is not ended, and notices still go
+  only on Idle/Done. A gap of more than 2 x the pass interval (20 s) between
+  sightings restarts a grace timer, and so does a sleep: a pass whose wall
+  clock moved on more than its `Instant` plus that bound restarts every
+  timer (Linux's monotonic `Instant` does not count a suspend). Known limit:
+  passes held up past the bound every time (steadily 25 s apart) restart
+  the graces each pass, so nothing ends until passes come closer again; each
+  `herdr` call a pass makes (notice, stop) gives up after 10 s of silence to
+  keep passes short. A pass only claims a queued task's start; its launch
+  runs on a thread of its own, one at a time, and a pass promotes nothing
+  while one is in flight.
+  The task records its agent's `terminal_id` at launch; `stop` asks
+  `herdr agent get` first and sends keys only to its own kind in its own
+  terminal (kind only for rows without a terminal). Notices check kind only:
+  the snapshot carries no terminal id per agent.
+- A starting task whose agent is up after the 5 min starting grace (the app
+  quit mid-launch) is moved to running. A starting sub-task with no agent
+  then fails with reason `launch_lost`; an orphan is cancelled with reason
+  `parent_ended`. Every task the watcher ends gets a `task_ended` timeline
+  entry.
+- A local connection whose socket `HERDR_SOCKET_PATH` or
+  `HERDR_CLIENT_SOCKET_PATH` overrides (as in an app started from a Herdr
+  pane) is not observed: its session is unknown, so its tasks are not
+  judged.
+- Notices carry no report text (reports are untrusted): id, role, state and
+  the `ofa task show <id>` hint, typed with `herdr agent prompt` only while
+  the parent is Idle or Done, never Blocked.
+- Own-kind `unknown` reads as live on purpose, a deviation from the general
+  rule that a watcher acts only on proven liveness. It is the conservative
+  side here: `unknown` never stops an agent or ends a task, it only lets a
+  starting task be adopted as running, which leaves its agent and worktree
+  alone.
+- A handed-off launch is cancelled at `LAUNCH_DEADLINE`, 30 s before the
+  starting grace (more than one 10 s pass interval plus the time a cancelled
+  `herdr` call takes to give up). So a hung launch cancels and cleans up
+  before a pass takes it for lost or adopts its agent. A launch that fails
+  writes `task_ended` only when it moved the task from `starting` to
+  `failed` itself; a cancelled launch whose task was adopted meanwhile
+  keeps its worktree (its claude-swap profile is released, a known limit).
+  A launch whose ledger connection or thread cannot start fails its task
+  at once, from the pass, rather than waiting for the grace.
+
 ### P3: command line and MCP
+
+Carried from the P2.T1 review: `orchestrator::target_at` turns a recorded
+local session into `ConnectTarget::Session { development: false }`, so a task
+in a development daemon's session is reached through the normal one. It is
+pre-existing and left as is; P3.T1 should decide it when it builds callers.
+
+Also carried from the P2.T1 review, for P3 to settle:
+
+- A local root started on an explicit `Session { name: "default" }` is
+  recorded with session `None`, so it reads back as `ConnectTarget::Local`,
+  which follows `HERDR_SESSION` and the socket environment overrides. The
+  P3 wiring must pin the session a task was started on rather than
+  re-resolve it through those overrides.
+- Task worktrees are not in `store.worktrees()`, so `guard::pass` does not
+  retry or refresh a task's push guard and `ofa guard status` does not list
+  it. P3 decides whether tasks join that list or get their own pass.
+- Descendants cancelled with their parent keep `notice_delivered = 0`; the
+  P2.T2 watcher delivers their notices.
+- `ofa task wait` must take `wake::DELIVERING` before it marks notices
+  delivered, so it and the watcher never both hand out one notice.
 
 | Task | Files | Work | Done when | Difficulty | Severity | Worker | Reviewer |
 |---|---|---|---|---|---|---|---|
@@ -391,6 +476,65 @@ P2.T2 depends on P2.T1 (sequential).
 | P3.T3 | `docs/cli.md`, `skills/ofa-browser/SKILL.md`, `docs/multi-agent.md` | document commands; skill table + description | `git diff --check`, links/paths reviewed | docs | normal | sonnet medium | opus medium |
 
 P3.T2 and P3.T3 parallel after P3.T1.
+
+Decisions taken in P3.T1 (control protocol 9, `control/server/tasks.rs`):
+
+- Session pin: the app identifies a caller by the endpoint whose daemon
+  socket is the caller's, and pins that endpoint's target before it is
+  placed (`pin`): `Local` with the app's `HERDR_SESSION` set becomes
+  `Session { name }`, so it is recorded with that name; `Local` with
+  `HERDR_SOCKET_PATH` or `HERDR_CLIENT_SOCKET_PATH` set is refused, as the
+  watcher cannot see its session either; development sessions, sockets and
+  WSL are refused. A recorded `None` session therefore always meant `Local`
+  in an app without those variables, and `target_at` reads it back the same.
+- `target_at` stays `development: false`: no task is ever recorded on a
+  development session (`pin` refuses it, and `start`'s `host_for` would
+  too), so a recorded local session is always a release one.
+- Guard pass: task worktrees get the push guard at launch only
+  (`install_for_dispatch`); `guard::pass` does not retry or refresh it and
+  `ofa guard status` does not list them in release 1. Joining them needs a
+  ledger read of task worktrees in `guard::runs`, outside P3.
+- `list` and `show` read the ledger in the calling process, as `timeline`
+  does; `list` carries no prompt or report, `show` prints the report behind
+  `| ` with a note that it is data.
+- `start` switches the window to the caller's workspace (`tabs::open_there`,
+  as `ofa orchestrator` does), opens the orchestrator of that workspace or
+  of the open workspace whose Git common directory `--repo` names, and calls
+  P4.T1's `OrchestratorView::open_task_start` with a `TaskStartPrefill`:
+  the checked goal, the supervisor (`plan` role without `--kind`) and only
+  the limits given. It answers `asked`; nothing starts until Start. `pin`
+  still refuses up front the sessions tasks cannot run on. Open for P4.T1:
+  the dialog submits `self.request.target` unpinned (a `Local` with the
+  app's `HERDR_SESSION` set is recorded as session `None`), and it has no
+  effort, so `start --effort` is refused rather than dropped.
+- `cancel` opens the Tasks view's confirm through
+  `OrchestratorView::ask_cancel_task_by_id`, which reads a task the panel
+  has not loaded from the ledger on the background executor first, and
+  answers `asked` once the confirm is open: `not_found` for an unknown id,
+  `failed` for a task that already ended, and `window_busy` while another
+  dialog is open in the orchestrator. Nothing is cancelled until the user
+  confirms.
+- `wait` polls the ledger once a second on a command thread, through
+  `tasks::Caller::take_notices` (in `tasks/wake.rs`, the only engine edit):
+  it finds the caller's open task by pane, refuses an id that is not its
+  sub-task, holds `wake::DELIVERING`, and marks each ended sub-task's notice
+  delivered before returning it, so the watcher never types it. The parked
+  request gets `WAIT_GRACE_SECONDS` (5 s) more than the poll, which is
+  capped at `MAX_WAIT_SECONDS` less that grace, so the answer beats the
+  expiry. Once the request is answered, expired, or its client left, the
+  thread sees its slot dropped and marks nothing more; a client killed
+  between the mark and the read loses those notices (as a crash between
+  typing and marking can type one twice). None ended in time is an empty
+  `ended` reply, exit 4.
+- The `mod tasks` lint gate in `main.rs` stays, with `unused_imports` now an
+  `allow`: `spawn`, `report`, `Caller` and `take_notices` are used only by
+  the Unix-only control server, and `tasks::Started` has no user outside the
+  engine. `Store::undelivered` lost its `expect(dead_code)`.
+- MCP (P3.T2): `task_list` and `task_show` read; `task_spawn`,
+  `task_report` (text only, never a file) and `task_wait` (absent id =
+  any; `wait_seconds` defaults to 0, a check, so a client that gives up
+  sooner than the app does not lose notices it never read) act. `wait ID`
+  for a sub-task whose notice was already delivered answers it at once. No tool starts or cancels a task.
 
 ### P4: desktop UI
 
@@ -407,9 +551,27 @@ P3.T2 and P3.T3 parallel after P3.T1.
 
 P5.T1 before P5.T2.
 
+Smoke precondition for P6 (from the P2 reviews): start OFA outside any Herdr
+pane. With `HERDR_SOCKET_PATH` or `HERDR_CLIENT_SOCKET_PATH` set, the watcher
+treats local tasks as unknown, so nothing times out and no parent notice is
+typed; the report-back flow would look broken.
+
+Sequencing with the cleanup plan (2026-12-21-cleanup-wider-scan.md): both
+touch `control/protocol.rs` (`PROTOCOL_VERSION`), `control/client`,
+`docs/cli.md` and the skill. Hub P3 starts only after cleanup P1.T2 lands;
+whichever lands second takes the next protocol version.
+
 ### P6: smoke
 
 One smoke run at the end: `ofa task start` in a sandboxed Herdr
 (`just test-live <herdr>`), spawn of a stub agent kind, report, wake. Then
 `just format`, `just ci`, `just lint-linux`, `just lint-windows`, Android
 gates, and the final advisor review.
+
+Decision (user, 2026-12-22): the phone may confirm cancelling a task
+(`POST /api/tasks/{id}/cancel` calls `tasks::cancel`: ends the open subtree,
+stops its running agents, keeps worktrees). Recorded as an AGENTS.md exception.
+
+Decision (user, 2026-12-22): the phone may approve a task waiting for approval
+(beyond depth, kind or running limits; the total limit still holds). Recorded
+as an AGENTS.md exception.

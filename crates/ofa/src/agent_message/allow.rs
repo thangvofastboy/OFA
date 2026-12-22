@@ -10,9 +10,7 @@ use std::{
 
 /// How long an allowance lasts.
 pub(crate) const LASTS: Duration = Duration::from_secs(60 * 60);
-#[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
 const BURST_WINDOW: Duration = Duration::from_secs(60);
-#[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
 const BURST: usize = 6;
 /// Allowances held at once; the oldest go first.
 const MAX_GRANTS: usize = 16;
@@ -24,7 +22,33 @@ struct Grant {
     to: String,
     until: Instant,
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
+    sent: Burst,
+}
+
+/// How many messages went to one agent lately: at most [`BURST`] within
+/// [`BURST_WINDOW`]. Task notices typed into a supervisor's pane count
+/// against the same pace as messages between agents.
+#[derive(Debug, Default)]
+pub(crate) struct Burst {
     sent: VecDeque<Instant>,
+}
+
+impl Burst {
+    /// Whether one more may go at `now`; counts it when it may.
+    pub(crate) fn take(&mut self, now: Instant) -> bool {
+        while self
+            .sent
+            .front()
+            .is_some_and(|at| now.duration_since(*at) > BURST_WINDOW)
+        {
+            self.sent.pop_front();
+        }
+        if self.sent.len() >= BURST {
+            return false;
+        }
+        self.sent.push_back(now);
+        true
+    }
 }
 
 /// The allowances in force, a global of the app.
@@ -54,7 +78,7 @@ impl Allowances {
             from: from.to_owned(),
             to: message.pane().to_owned(),
             until: now + LASTS,
-            sent: VecDeque::new(),
+            sent: Burst::default(),
         });
     }
 
@@ -71,18 +95,7 @@ impl Allowances {
         }) else {
             return false;
         };
-        while grant
-            .sent
-            .front()
-            .is_some_and(|at| now.duration_since(*at) > BURST_WINDOW)
-        {
-            grant.sent.pop_front();
-        }
-        if grant.sent.len() >= BURST {
-            return false;
-        }
-        grant.sent.push_back(now);
-        true
+        grant.sent.take(now)
     }
 
     /// Ends every allowance; how many there were.

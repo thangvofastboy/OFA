@@ -31,11 +31,14 @@ fn a_state_change_wins_once_and_terminal_states_are_never_rewritten() {
                 .unwrap()
         );
     }
-    assert!(
-        !store
-            .set_report(id, TaskState::ALL, ReportStatus::Done, "late", now())
-            .unwrap()
-    );
+    assert!(!reported(store.close(
+        id,
+        TaskState::ALL,
+        ReportStatus::Done,
+        "late",
+        true,
+        now()
+    )));
     let task = task(&store, id);
     assert_eq!(
         (task.state, task.report),
@@ -64,11 +67,14 @@ fn a_change_may_leave_any_of_several_states() {
                 .unwrap()
         );
     }
-    assert!(
-        store
-            .set_report(running, &open, ReportStatus::Done, "ok", now())
-            .unwrap()
-    );
+    assert!(reported(store.close(
+        running,
+        &open,
+        ReportStatus::Done,
+        "ok",
+        true,
+        now()
+    )));
     // Only the listed states are left.
     let other = child(&mut store, root, "claude", None).id;
     assert!(
@@ -142,7 +148,7 @@ fn started_at_is_set_on_first_start_only() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open(&dir);
     let root = store
-        .insert_root(&new_task("claude"), &limits(0, 12, 2), now())
+        .insert_root(&new_task("claude"), &limits(0, 12, 2), None, now())
         .unwrap();
     let root_started = task(&store, root).started_at;
     assert!(root_started.is_some());

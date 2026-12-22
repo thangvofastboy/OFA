@@ -70,6 +70,16 @@ kinds! {
     FixTaskCreated => "fix_task",
     AutopilotPlan => "autopilot_plan",
     AutopilotDecision => "autopilot_decision",
+    TaskSpawned => "task_spawned",
+    TaskReported => "task_reported",
+    TaskApproved => "task_approved",
+    TaskDenied => "task_denied",
+    TaskEnded => "task_ended",
+    TaskPaused => "task_paused",
+    TaskResumed => "task_resumed",
+    TaskLimitsChanged => "task_limits_changed",
+    TaskWorktreeRemoved => "task_worktree_removed",
+    TaskProfileChanged => "task_profile_changed",
 }
 
 impl TimelineKind {
@@ -95,6 +105,16 @@ impl TimelineKind {
             Self::FixTaskCreated => tr("Fix task sent"),
             Self::AutopilotPlan => tr("Autopilot planned"),
             Self::AutopilotDecision => tr("Autopilot proposal decided"),
+            Self::TaskSpawned => tr("Task requested"),
+            Self::TaskReported => tr("Task reported"),
+            Self::TaskApproved => tr("Task approved"),
+            Self::TaskDenied => tr("Task denied"),
+            Self::TaskEnded => tr("Task ended"),
+            Self::TaskPaused => tr("Task tree paused"),
+            Self::TaskResumed => tr("Task tree resumed"),
+            Self::TaskLimitsChanged => tr("Task limits changed"),
+            Self::TaskWorktreeRemoved => tr("Task worktree removed"),
+            Self::TaskProfileChanged => tr("Agent profile changed"),
         }
     }
 
@@ -202,6 +222,11 @@ impl Entry {
             | TimelineKind::GatePassed
             | TimelineKind::GateFailed
             | TimelineKind::FixTaskCreated => gate_summary(self.kind, payload)?,
+            TimelineKind::TaskProfileChanged => {
+                let from = payload.get("from")?.as_str().unwrap_or("-");
+                let to = payload.get("to")?.as_str()?;
+                format!("{from} → {to}")
+            }
             _ => payload.get("reason")?.as_str()?.to_owned(),
         };
         let line: String = text

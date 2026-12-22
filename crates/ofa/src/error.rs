@@ -849,6 +849,8 @@ pub enum Error {
     #[error("Tailscale did not answer in time")]
     TailscaleTimeout,
     #[error(transparent)]
+    Tasks(#[from] crate::tasks::Error),
+    #[error(transparent)]
     Teleport(#[from] crate::teleport::Error),
     #[error(transparent)]
     TextSearch(#[from] crate::text_search::Error),

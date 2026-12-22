@@ -27,6 +27,15 @@ mod run_report;
 mod security;
 mod sessions;
 mod skills;
+mod task_actions;
+mod task_cancel;
+mod task_detail;
+mod task_dialogs;
+mod task_model;
+mod task_narrow;
+mod task_profiles;
+mod tasks;
+mod tasks_tab;
 mod timeline_summary;
 mod unread;
 

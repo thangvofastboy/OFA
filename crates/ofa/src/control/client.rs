@@ -13,6 +13,7 @@ mod local;
 mod security;
 mod settings;
 mod tabs;
+mod tasks;
 mod work;
 
 use super::{
@@ -463,6 +464,7 @@ pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Res
         ControlCommand::Autopilot(command) => local::autopilot(command, context),
         ControlCommand::Cleanup(command) => cleanup::cleanup(command, context),
         ControlCommand::Claude(command) => claude::claude(command, context),
+        ControlCommand::Task(command) => tasks::task(command, context),
         ControlCommand::Favorite(command) => favorite::favorite(command, context),
         ControlCommand::Security(command) => security::security(command, context),
         ControlCommand::Remote(command) => local::remote(command, context),

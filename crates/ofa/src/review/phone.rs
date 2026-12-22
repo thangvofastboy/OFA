@@ -1,4 +1,5 @@
-//! The focused checkout's uncommitted changes as the phone shows them: each
+//! A checkout's changes as the phone shows them, uncommitted for the focused
+//! one or since a base for an agent task's worktree: each
 //! file with its line counts, and the lines of as many files as fit a small
 //! budget, so the answer stays a few hundred kilobytes whatever the change.
 //! Runs Git, so it belongs off the UI thread.
@@ -42,7 +43,13 @@ pub(crate) struct Row {
 }
 
 pub(crate) fn changes(input: &Input) -> crate::Result<Changes> {
-    let loaded = diff::load(input, Scope::Uncommitted, None, false)?;
+    changes_in(input, Scope::Uncommitted)
+}
+
+/// `input`'s changes in `scope`, such as an agent task's work since the
+/// commit it started from, within the same budget.
+pub(crate) fn changes_in(input: &Input, scope: Scope) -> crate::Result<Changes> {
+    let loaded = diff::load(input, scope, None, false)?;
     let files = &loaded.diff.files;
     let shown = files.len().min(MAX_FILES);
     // Counted lines decide which files are read; context lines come on top,
