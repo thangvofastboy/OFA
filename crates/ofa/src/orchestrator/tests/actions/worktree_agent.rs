@@ -55,7 +55,7 @@ fn the_hook_sees_the_worktree_before_the_agent_starts() {
         calls(dir.path())[1..],
         [
             "agent start ofa-test --kind codex --pane p9 --timeout 90000 -- --model gpt-5.5",
-            "agent prompt p9 Fix the icons.",
+            "agent prompt p9 Fix the icons. --wait --until working --until blocked --timeout 15000",
         ]
     );
 }
@@ -80,7 +80,7 @@ fn a_claude_profile_is_selected_in_the_pane_before_the_agent_starts() {
             "pane run p9 export CLAUDE_CONFIG_DIR='/profiles/work dir'",
             "agent start ofa-test --kind claude --pane p9 --timeout 90000 \
              -- --model gpt-5.5 --effort high",
-            "agent prompt p9 Fix the icons.",
+            "agent prompt p9 Fix the icons. --wait --until working --until blocked --timeout 15000",
         ]
     );
 }

@@ -309,7 +309,13 @@ fn start(
         lane.persona.and_then(crate::personas::find),
         &request.prompt,
     );
-    let prompt = Host::herdr_line(&["agent", "prompt", &checkout.pane_id, &text]);
+    let prompt = Host::herdr_line(
+        &[
+            &["agent", "prompt", &checkout.pane_id, &text],
+            crate::orchestrator::PROMPT_STARTS,
+        ]
+        .concat(),
+    );
     checkout
         .host
         .capture(&prompt, cancelled)

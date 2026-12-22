@@ -26,7 +26,9 @@ mod tab;
 mod view;
 mod window;
 
-pub(crate) use actions::worktree_agent::{AgentStart, Launch, launch, model_flags, start_agent};
+pub(crate) use actions::worktree_agent::{
+    AgentStart, Launch, PROMPT_STARTS, launch, model_flags, start_agent,
+};
 pub(crate) use actions::{
     Action, DispatchRequest, agent_name, base_commit, host_snapshot, parent_workspace, place,
     target_at, valid_model,

@@ -11,6 +11,19 @@ use std::{path::Path, sync::atomic::AtomicBool};
 /// How long `herdr agent start` may wait for the agent to be ready.
 const AGENT_START_TIMEOUT_MS: &str = "90000";
 
+/// Flags after a new agent's first prompt: Herdr fails it with
+/// `agent_prompt_stalled` when the agent never starts on it (a logged-out
+/// profile, a startup dialog), so the launch fails instead of looking busy.
+pub(crate) const PROMPT_STARTS: &[&str] = &[
+    "--wait",
+    "--until",
+    "working",
+    "--until",
+    "blocked",
+    "--timeout",
+    "15000",
+];
+
 /// What [`launch`] creates and starts.
 pub(crate) struct Launch<'a> {
     pub(crate) host: &'a Host,
@@ -83,7 +96,7 @@ pub(crate) fn launch(
     // The pane is the target: a name could match an agent started elsewhere.
     herdr(
         host,
-        &["agent", "prompt", pane, launch.prompt],
+        &[&["agent", "prompt", pane, launch.prompt], PROMPT_STARTS].concat(),
         "Sending the prompt",
         cancelled,
     )?;

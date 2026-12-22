@@ -85,12 +85,10 @@ fn an_auto_member_is_started_with_its_picks_under_its_profile() {
         calls[start]
     );
     // The prompt spans lines in the log; its last line is the skills note.
-    assert!(
-        calls
-            .last()
-            .unwrap()
-            .ends_with("Skills to use where they apply to this work: /security-review.")
-    );
+    assert!(calls.last().unwrap().ends_with(
+        "Skills to use where they apply to this work: /security-review. \
+                 --wait --until working --until blocked --timeout 15000"
+    ));
     let run = Store::open(&site.database)
         .unwrap()
         .runs()

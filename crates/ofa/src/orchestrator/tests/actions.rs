@@ -193,7 +193,8 @@ fn dispatch_creates_the_worktree_starts_the_agent_and_records_the_run() {
     );
     assert_eq!(
         calls[3],
-        "agent prompt p9 Fix the icons; don't break 'quotes'."
+        "agent prompt p9 Fix the icons; don't break 'quotes'. \
+         --wait --until working --until blocked --timeout 15000"
     );
 
     let store = Store::open(&site.database).unwrap();

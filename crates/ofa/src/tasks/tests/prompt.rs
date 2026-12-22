@@ -22,7 +22,11 @@ fn a_child_is_told_its_id_role_branch_and_the_report_command() {
         .unwrap();
     assert_eq!(
         typed,
-        format!("agent prompt p2 Design the dialog\n\n{footer}").replace('\n', "~")
+        format!(
+            "agent prompt p2 Design the dialog\n\n{footer} \
+             --wait --until working --until blocked --timeout 15000"
+        )
+        .replace('\n', "~")
     );
 }
 
