@@ -85,6 +85,8 @@ pub(super) struct Stage {
     handled: usize,
     total: usize,
     requested: Vec<Requested>,
+    /// Running containers the first part stopped.
+    stopped: usize,
     /// The daemon's answer to each of `requested`, by position, copied as
     /// soon as it is seen: the window keeps only its latest few answers, and
     /// drops them all when its connection or cleanup resets.
@@ -106,6 +108,8 @@ pub(super) struct Summary {
     pub(super) skipped: Vec<(String, String)>,
     /// `skipped`, then `requested` as requested: what the report lists.
     pub(super) stayed: Vec<(String, String)>,
+    /// Running containers stopped.
+    pub(super) stopped: usize,
 }
 
 /// Where a requested worktree stands in the daemon's answers.
@@ -302,11 +306,18 @@ impl HerdrWindow {
         };
         let Outcome {
             by_group,
+            done,
             freed,
             skipped,
             workspaces,
-            ..
         } = outcome;
+        let stopped = done
+            .iter()
+            .filter_map(|item| match item.target() {
+                Target::Running { unit, .. } => Some(unit.unit.containers.len()),
+                _ => None,
+            })
+            .sum();
         let cancel = Canceller(Arc::new(AtomicBool::new(false)));
         let flag = cancel.0.clone();
         // The worktrees' bar starts over from empty, never back from where
@@ -321,6 +332,7 @@ impl HerdrWindow {
             handled: 0,
             total: workspaces.len(),
             requested: Vec::new(),
+            stopped,
             answers: Vec::new(),
         }));
         let task = self.follow_worktrees(workspaces, flag, wire, window, cx);
@@ -575,6 +587,7 @@ impl HerdrWindow {
             let mut summary = Summary::new(freed, RunReport::new(&by_group), skipped, requested);
             summary.audit = drawer.phone.audit.take();
             summary.by_group = by_group;
+            summary.stopped = stage.stopped;
             drawer.summary = Some(summary);
         }
         if let Some(space) = space {
@@ -670,6 +683,7 @@ impl Stage {
             handled: 0,
             total: 1,
             requested: Vec::new(),
+            stopped: 0,
             answers: Vec::new(),
         }
     }

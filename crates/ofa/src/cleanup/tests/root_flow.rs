@@ -378,10 +378,13 @@ fn system_items_run_after_everything_in_process_in_their_groups_order() {
         worktrees: Default::default(),
     };
     report.caches.found.push(fixtures::Cache {
+        busy: false,
         kind: Kind::Cargo,
+        outside_repo: false,
         path: machine.root.join("gone/target"),
         root: machine.root.join("gone"),
         size: CacheSize::Exact(1),
+        walked: false,
     });
     items.extend(report.items());
     let (_, messages) = machine.run(items);

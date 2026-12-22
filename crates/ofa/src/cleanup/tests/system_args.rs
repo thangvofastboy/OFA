@@ -1,6 +1,6 @@
 use super::*;
 use crate::cleanup::system::{
-    self, APT_GET, APT_MARK, Absent, DPKG, JOURNALCTL, PKEXEC, SNAP, UNAME, apt_manual_args,
+    self, APT_GET, APT_MARK, Absent, DPKG, FIND, JOURNALCTL, PKEXEC, SNAP, UNAME, apt_manual_args,
     apt_simulate_args, journal_usage_args, kernel_release_args, snap_list_args,
 };
 
@@ -115,7 +115,9 @@ fn machine(root: &Path, programs: &[&str]) -> PathBuf {
 }
 
 #[cfg(unix)]
-const ALL: &[&str] = &[APT_GET, APT_MARK, DPKG, JOURNALCTL, PKEXEC, SNAP, UNAME];
+const ALL: &[&str] = &[
+    APT_GET, APT_MARK, DPKG, FIND, JOURNALCTL, PKEXEC, SNAP, UNAME,
+];
 
 #[cfg(unix)]
 #[test]
@@ -240,7 +242,10 @@ fn an_unlistable_journal_directory_falls_back_to_journalctl() {
 fn a_group_whose_program_is_missing_is_unavailable_and_without_pkexec_none_is_available() {
     let temp = crate::test_tempdir::private_tempdir().unwrap();
     let root = temp.path();
-    let log = machine(root, &[APT_GET, APT_MARK, DPKG, JOURNALCTL, PKEXEC, UNAME]);
+    let log = machine(
+        root,
+        &[APT_GET, APT_MARK, DPKG, FIND, JOURNALCTL, PKEXEC, UNAME],
+    );
     let found = system::scan_with(Some(root), &mut |_| {}, &|| false).unwrap();
     assert_eq!(
         found.unavailable,

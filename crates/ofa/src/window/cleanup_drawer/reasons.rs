@@ -1,5 +1,7 @@
 //! Why an item was left alone, as the drawer's result says it.
 use super::rows::kept_reason;
+#[cfg(target_os = "linux")]
+use crate::cleanup::{RemoveError, StopError};
 use crate::{
     cleanup::{Changed, Kept, Reason},
     i18n::{tr, trf},
@@ -12,13 +14,16 @@ fn changed(changed: Changed) -> &'static str {
         Changed::Endpoint => tr("Docker now talks to another daemon"),
         Changed::GitKeeps => tr("Git now tracks it or no longer ignores it"),
         Changed::Gone => tr("It is already gone"),
+        Changed::InUse => tr("It is now the default toolchain"),
         Changed::Link => tr("It is now a symbolic link"),
         Changed::Manual => tr("It is now installed by hand"),
         Changed::MarkerGone => tr("The file that marks its kind is gone"),
         Changed::Mounted => tr("Something is mounted in it"),
         Changed::Moved => tr("It now resolves somewhere else"),
         Changed::NoLongerDangling => tr("It is in use again"),
+        Changed::NoLongerRunning => tr("It stopped, restarted or is gone"),
         Changed::NoLongerStopped => tr("The container is running again or gone"),
+        Changed::NoLongerUnused => tr("It is in use again"),
         Changed::NotAutoremovable => tr("Another package needs it again"),
         Changed::NotOld => tr("Something in it changed within the last week"),
         Changed::Owner => tr("It now belongs to another user"),
@@ -26,6 +31,7 @@ fn changed(changed: Changed) -> &'static str {
         Changed::RunningKernel => tr("It belongs to the running kernel"),
         Changed::SnapActive => tr("That snap revision is in use again"),
         Changed::Special => tr("It now holds a socket, FIFO or device"),
+        Changed::ToolchainRunning => tr("A Rust tool is running now"),
         Changed::TooMany => tr("It now holds too much to check"),
         Changed::Workspace => tr("The workspace changed since the scan"),
     }
@@ -48,6 +54,18 @@ pub(super) fn text(reason: &Reason) -> String {
         Reason::Busy => tr("Another worktree removal was still waiting").to_owned(),
         Reason::Cancelled => tr("Cancelled").to_owned(),
         Reason::Changed(what) => changed(*what).to_owned(),
+        #[cfg(target_os = "linux")]
+        Reason::Failed(RemoveError::Stop(StopError::Partial {
+            stopped,
+            total,
+            source,
+        })) => {
+            let partial = trf("Stopped {} of {} containers", &[stopped, total]);
+            match source {
+                Some(source) => trf("Failed: {}", &[&format!("{partial}: {}", chain(&**source))]),
+                None => partial,
+            }
+        }
         Reason::Failed(error) => trf("Failed: {}", &[&chain(error)]),
         Reason::Focused => tr("You are in that workspace now").to_owned(),
         Reason::Kept(skip) => kept_reason(Kept::Skip(*skip)).to_owned(),

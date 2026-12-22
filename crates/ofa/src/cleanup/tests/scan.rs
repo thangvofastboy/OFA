@@ -119,6 +119,7 @@ fn a_plain_folder_workspace_finds_its_repositorys_worktrees_and_caches() {
         || Ok(Docker::Unavailable(Unavailable::NotInstalled)),
         |_| Ok(Default::default()),
         |_| crate::cleanup::home::Home::default(),
+        |_, _, _| Ok(()),
     )
     .unwrap();
 
@@ -176,6 +177,7 @@ fn a_plain_folder_workspace_finds_its_repositorys_worktrees_and_caches() {
         || panic!("Docker is not scanned once cancelled"),
         |_| panic!("the system groups are not scanned once cancelled"),
         |_| panic!("the home groups are not scanned once cancelled"),
+        |_, _, _| panic!("the home folder is not walked once cancelled"),
     );
     assert!(matches!(cancelled, Err(Error::Cancelled)));
 }
@@ -199,6 +201,58 @@ fn cancelling_while_the_scan_runs_reaches_it_through_the_shared_flag() {
         || panic!("Docker is not scanned once cancelled"),
         |_| panic!("the system groups are not scanned once cancelled"),
         |_| panic!("the home groups are not scanned once cancelled"),
+        |_, _, _| panic!("the home folder is not walked once cancelled"),
+    );
+    assert!(matches!(result, Err(Error::Cancelled)));
+}
+
+#[test]
+fn the_home_walk_follows_the_checkouts_and_sees_their_caches() {
+    let (_temp, root) = repo();
+    fs::write(root.join(".gitignore"), "target/\n").unwrap();
+    touch(&root, "Cargo.toml");
+    touch(&root, "target/CACHEDIR.TAG");
+    let input = Input {
+        directories: vec![root.clone()],
+        ..Input::default()
+    };
+    let mut steps = Vec::new();
+    let mut walked = None;
+    let report = scan_with(
+        &input,
+        &AtomicBool::new(false),
+        |step| steps.push(step),
+        || Ok(Docker::Unavailable(Unavailable::NotInstalled)),
+        |_| Ok(Default::default()),
+        |_| crate::cleanup::home::Home::default(),
+        |roots, caches, progress| {
+            walked = Some((roots.to_vec(), caches.found.len()));
+            caches.found[0].busy = true;
+            progress(0, 2);
+            progress(1, 2);
+            Ok(())
+        },
+    )
+    .unwrap();
+    let (roots, found) = walked.unwrap();
+    assert_eq!(roots, vec![root.clone()]);
+    assert_eq!(found, 1, "the checkouts' caches come first");
+    assert!(report.caches.found[0].busy);
+    let caches: Vec<(usize, usize)> = steps
+        .iter()
+        .filter(|step| step.phase == Phase::Caches)
+        .map(|step| (step.done, step.total))
+        .collect();
+    assert_eq!(caches, [(0, 1), (1, 3), (2, 3)]);
+
+    let result = scan_with(
+        &input,
+        &AtomicBool::new(false),
+        |_| {},
+        || panic!("Docker is not scanned once the walk is cancelled"),
+        |_| panic!("the system groups are not scanned once the walk is cancelled"),
+        |_| panic!("the home groups are not scanned once the walk is cancelled"),
+        |_, _, _| Err(Error::Cancelled),
     );
     assert!(matches!(result, Err(Error::Cancelled)));
 }

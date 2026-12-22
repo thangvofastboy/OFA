@@ -252,8 +252,8 @@ impl HerdrWindow {
             )
     }
 
-    /// The question before anything is removed: what, how many, and the
-    /// warning for volumes.
+    /// The question before anything is removed: what, how many, the
+    /// warning for volumes, and the running containers that will stop.
     pub(super) fn render_cleanup_confirm(&self, listing: &Listing, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let danger = crate::menu::danger(theme);
@@ -280,6 +280,7 @@ impl HerdrWindow {
                 .cursor_pointer()
                 .hover(|style| style.bg(rgb(theme.hover())))
         };
+        let running = listing.running_chosen();
         let card = div()
             .debug_selector(|| "cleanup-confirm".into())
             .flex()
@@ -313,6 +314,29 @@ impl HerdrWindow {
                         .child(tr(
                             "Volumes may hold database data. Deleting them cannot be undone.",
                         )),
+                )
+            })
+            .when(!running.is_empty(), |card| {
+                let count: usize = running.iter().map(|(_, containers, _)| containers).sum();
+                card.child(
+                    div()
+                        .debug_selector(|| "cleanup-confirm-running".into())
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.))
+                        .child(trf(
+                            "{} running containers will be stopped, not removed. Their data stays.",
+                            &[&count],
+                        ))
+                        .children(running.iter().map(|(name, _, gone)| {
+                            div()
+                                .text_xs()
+                                .text_color(rgb(theme.subtext()))
+                                .child(match gone {
+                                    Some(folder) => format!("{name}: {folder}"),
+                                    None => name.clone(),
+                                })
+                        })),
                 )
             })
             .when(prompts > 0, |card| {

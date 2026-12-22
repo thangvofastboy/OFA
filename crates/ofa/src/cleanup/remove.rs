@@ -15,12 +15,14 @@ mod local;
 mod outcome;
 mod selection;
 #[cfg(target_os = "linux")]
+mod stop;
+#[cfg(target_os = "linux")]
 mod system;
 
 use super::{
     Error as ScanError, Report,
     caches::Cache,
-    docker::{Container, Docker, Image, Volume},
+    docker::{Container, Docker, Image, Volume, running::RunningUnit},
     home::Entry as HomeEntry,
     worktrees::{Prune, Worktree, WorktreeState},
 };
@@ -33,12 +35,16 @@ pub(super) use home::{
     remove_with as remove_home_with,
 };
 pub(crate) use local::remove;
+#[cfg(all(test, target_os = "linux"))]
+pub(super) use local::remove_cache_with;
 #[cfg(test)]
 pub(super) use local::{Command, Privileged, RELIST, Tools, listed, remove_with};
 #[cfg(test)]
 pub(in crate::cleanup) use outcome::command_line;
 pub(crate) use outcome::{Freed, Message, Outcome, Progress, Requested, confirmed};
 pub(crate) use selection::{Probed, Refused, Selection, WorkspaceJob, probe_workspace, verdict};
+#[cfg(target_os = "linux")]
+pub(crate) use stop::Error as StopError;
 #[cfg(target_os = "linux")]
 pub(crate) use system::prompts;
 #[cfg(all(test, target_os = "linux"))]
@@ -90,6 +96,9 @@ pub enum Error {
     },
     #[cfg(target_os = "linux")]
     #[error(transparent)]
+    Stop(#[from] stop::Error),
+    #[cfg(target_os = "linux")]
+    #[error(transparent)]
     System(#[from] system::Error),
     // keep-sorted end
 }
@@ -98,14 +107,31 @@ pub enum Error {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Target {
     // keep-sorted start
-    BuildCache { host: String, size: u64 },
+    BuildCache {
+        host: String,
+        size: u64,
+    },
     Cache(Cache),
-    Container { container: Container, host: String },
+    Container {
+        container: Container,
+        host: String,
+    },
     Home(HomeEntry),
-    Image { host: String, image: Image },
+    Image {
+        host: String,
+        image: Image,
+    },
     Prune(Prune),
+    /// Running containers to stop, never to remove.
+    Running {
+        host: String,
+        unit: RunningUnit,
+    },
     System(super::system::Entry),
-    Volume { host: String, volume: Volume },
+    Volume {
+        host: String,
+        volume: Volume,
+    },
     Workspace(Worktree),
     // keep-sorted end
 }
@@ -122,10 +148,10 @@ impl Item {
 
 impl Report {
     /// Everything this report offers for removal: caches, this machine's
-    /// Docker leftovers on the host that was scanned, what the home groups
-    /// found, prunable worktree metadata, what the system groups found, and
-    /// removable workspace worktrees. Kept or unknown worktrees and unmanaged
-    /// checkouts are never offered.
+    /// Docker leftovers on the host that was scanned and its running units
+    /// to stop, what the home groups found, prunable worktree metadata,
+    /// what the system groups found, and removable workspace worktrees.
+    /// Kept or unknown worktrees and unmanaged checkouts are never offered.
     pub(crate) fn items(&self) -> Vec<Item> {
         let mut items: Vec<Item> = self
             .caches
@@ -136,6 +162,12 @@ impl Report {
             .collect();
         if let Docker::Local { host, items: found } = &self.docker {
             let host = || host.clone();
+            items.extend(found.offered.iter().map(|unit| {
+                Item(Target::Running {
+                    host: host(),
+                    unit: unit.clone(),
+                })
+            }));
             items.extend(found.images.iter().map(|image| {
                 Item(Target::Image {
                     host: host(),
@@ -202,6 +234,9 @@ pub enum Changed {
     GitKeeps,
     /// It is no longer there.
     Gone,
+    /// It is in use now: a toolchain became the default or an override.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux removes home entries
+    InUse,
     /// It is now a symbolic link.
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     Link,
@@ -219,8 +254,15 @@ pub enum Changed {
     Moved,
     /// The image is tagged or the volume is used again.
     NoLongerDangling,
+    /// A running container stopped, restarted, or is gone.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux stops containers
+    NoLongerRunning,
     /// The container is running again, or gone.
     NoLongerStopped,
+    /// A running unit is in use again: a reason it was offered no longer
+    /// holds, or it gained a container.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux stops containers
+    NoLongerUnused,
     /// autoremove would no longer remove the package.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux has system groups
     NotAutoremovable,
@@ -241,6 +283,9 @@ pub enum Changed {
     /// A temp entry now holds a socket, FIFO, or device node.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux removes home entries
     Special,
+    /// A Rust tool runs, maybe from the toolchain about to go.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux removes home entries
+    ToolchainRunning,
     /// A temp entry now holds too much to check in full.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux removes home entries
     TooMany,

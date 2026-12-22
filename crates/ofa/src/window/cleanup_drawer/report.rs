@@ -164,6 +164,7 @@ impl Summary {
             requested,
             skipped,
             stayed,
+            stopped: 0,
         }
     }
 
@@ -240,6 +241,13 @@ impl HerdrWindow {
                             .child(trf("Freed {}", &[&summary.freed_text()])),
                     ),
             )
+            .when(summary.stopped > 0, |col| {
+                col.child(
+                    div()
+                        .debug_selector(|| "cleanup-stopped".into())
+                        .child(trf("Stopped {} containers", &[&summary.stopped])),
+                )
+            })
             .when_some(summary.audit.as_ref(), |col, audit| {
                 col.child(
                     div()

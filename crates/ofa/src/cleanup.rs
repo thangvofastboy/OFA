@@ -2,9 +2,11 @@
 //! requests, rebuildable build caches in the checkouts Herdr knows, and
 //! Docker leftovers, and removing what the user picked from them. The scan
 //! only reads: every program it runs gets its arguments from a pure function
-//! in its group's module, so a test can prove none of them writes. Every
-//! command that removes lives in `remove`, which accepts only what a scan
-//! offered and checks each item again first.
+//! in its group's module, so a test can prove none of them writes. Its one
+//! write is a file of its own, the running Docker containers' activity
+//! samples in OFA's state directory (`docker/activity.rs`). Every command
+//! that removes, or stops a running container, lives in `remove`, which
+//! accepts only what a scan offered and checks each item again first.
 
 pub(crate) mod ai_pick;
 mod caches;
@@ -13,6 +15,7 @@ mod home;
 mod overview;
 mod phone;
 pub(crate) mod polkit;
+mod projects;
 mod remove;
 mod report;
 mod scan;
@@ -22,17 +25,22 @@ mod worktrees;
 
 pub(crate) use ai_pick::{AiCandidate, AiPickResult, AiPickSource};
 pub(crate) use caches::CacheSize;
-pub(crate) use docker::{Docker, DockerItems, Unavailable};
-pub(crate) use home::{Entry as HomeEntry, Scope as HomeScope};
+pub(crate) use docker::{
+    Docker, DockerItems, Unavailable,
+    running::{RunningPolicy, RunningUnit, Why},
+};
+pub(crate) use home::{Entry as HomeEntry, PLAYWRIGHT_BROWSERS, PNPM_STORE, Scope as HomeScope};
 pub(crate) use overview::{
     Availability, Bound, CacheLine, DockerLine, EntryLine, Group, ItemKind, ItemRef, KeptBecause,
-    MAX_ENTRY_LINES, MAX_LINES, Mark, Overview, Size, SystemNote, Total, Verdict, WorktreeLine,
-    bound, clip, inside,
+    MAX_ENTRY_LINES, MAX_LINES, Mark, Overview, RunningWhy, Size, SystemNote, Total, Verdict,
+    WorktreeLine, bound, clip, inside,
 };
 pub(crate) use phone::{
     MAX_PHONE_IDS, PHONE_DELAY_SECS, PhoneLine, PhoneRefusal, PhoneRefused, PhoneRequest,
     PhoneView, ScanRef,
 };
+#[cfg(target_os = "linux")]
+pub(crate) use remove::StopError;
 pub(crate) use remove::{
     Changed, Error as RemoveError, Freed, Item, Outcome, Probed, Progress as RemoveProgress,
     Reason, Refused, Requested, Selection, Skipped, Target, WorkspaceJob, confirmed,
@@ -51,7 +59,10 @@ pub(crate) use worktrees::{Kept, WorktreeState};
 pub(crate) mod fixtures {
     pub(crate) use super::{
         caches::Cache,
-        docker::{Container, Image, Volume},
+        docker::{
+            Container, Image, Volume,
+            running::{Inspected, Labels, Unit},
+        },
         home::FileId,
         overview::MAX_ENTRY_LINES,
         system::{Package, Snap},
@@ -69,37 +80,130 @@ pub(crate) enum Kind {
     // keep-sorted start
     /// `target/` beside `Cargo.toml`, tagged by Cargo.
     Cargo,
+    /// `coverage/` beside `package.json`, holding a coverage report.
+    Coverage,
+    /// `dist/` beside `package.json`; offered only where Git ignores it.
+    Dist,
     /// `.gradle/` beside `settings.gradle*`.
     Gradle,
     /// `build/` beside `build.gradle*`.
     GradleBuild,
+    /// `.mypy_cache/`, tagged as a cache directory.
+    MypyCache,
+    /// `.next/` beside `package.json`.
+    Next,
     /// `node_modules/` beside `package.json`.
     Node,
+    /// `.parcel-cache/` beside `package.json`.
+    ParcelCache,
+    /// `.pytest_cache/`, tagged as a cache directory.
+    PytestCache,
     /// `__pycache__/`, which only Python writes.
     Python,
+    /// `.ruff_cache/`, tagged as a cache directory.
+    RuffCache,
+    /// `.tox/` beside a tox configuration.
+    Tox,
+    /// `.turbo/` beside `turbo.json` or `package.json`.
+    Turbo,
+    /// `.venv/` holding `pyvenv.cfg`; it may hold packages installed by hand.
+    Venv,
     // keep-sorted end
 }
 
-/// Directories a build or a package manager makes again, by name. A worktree
-/// keeps ignored files under any of them without counting them as precious;
-/// only those with a kind are offered for cleaning, and only after their
-/// kind's marker is found.
-pub(crate) const REBUILDABLE: &[(&str, Option<Kind>)] = &[
+impl Kind {
+    /// Whether one may start ticked. What may hold something made by hand
+    /// (a venv's packages, a release in `dist/`, a coverage report, tox's
+    /// environments) never does.
+    pub(crate) fn ticked(self) -> bool {
+        match self {
+            Self::Coverage | Self::Dist | Self::Tox | Self::Venv => false,
+            Self::Cargo
+            | Self::Gradle
+            | Self::GradleBuild
+            | Self::MypyCache
+            | Self::Next
+            | Self::Node
+            | Self::ParcelCache
+            | Self::PytestCache
+            | Self::Python
+            | Self::RuffCache
+            | Self::Turbo => true,
+        }
+    }
+
+    /// Whether one may be offered outside a repository, on its marker
+    /// alone. `build/` and `dist/` are names too common to trust without
+    /// Git ignoring them.
+    #[cfg_attr(not(unix), allow(dead_code, reason = "only Unix removes caches"))]
+    pub(crate) fn outside_repo(self) -> bool {
+        match self {
+            Self::Dist | Self::GradleBuild => false,
+            Self::Cargo
+            | Self::Coverage
+            | Self::Gradle
+            | Self::MypyCache
+            | Self::Next
+            | Self::Node
+            | Self::ParcelCache
+            | Self::PytestCache
+            | Self::Python
+            | Self::RuffCache
+            | Self::Tox
+            | Self::Turbo
+            | Self::Venv => true,
+        }
+    }
+}
+
+/// Each directory name a project artifact has, and its kind. A name is
+/// offered only after its kind's marker is found.
+pub(crate) const ARTIFACTS: &[(&str, Kind)] = &[
     // keep-sorted start
-    (".gradle", Some(Kind::Gradle)),
-    (".next", None),
-    (".turbo", None),
-    ("__pycache__", Some(Kind::Python)),
-    ("build", Some(Kind::GradleBuild)),
-    ("dist", None),
-    ("node_modules", Some(Kind::Node)),
-    ("target", Some(Kind::Cargo)),
+    (".gradle", Kind::Gradle),
+    (".mypy_cache", Kind::MypyCache),
+    (".next", Kind::Next),
+    (".parcel-cache", Kind::ParcelCache),
+    (".pytest_cache", Kind::PytestCache),
+    (".ruff_cache", Kind::RuffCache),
+    (".tox", Kind::Tox),
+    (".turbo", Kind::Turbo),
+    (".venv", Kind::Venv),
+    ("__pycache__", Kind::Python),
+    ("build", Kind::GradleBuild),
+    ("coverage", Kind::Coverage),
+    ("dist", Kind::Dist),
+    ("node_modules", Kind::Node),
+    ("target", Kind::Cargo),
+    // keep-sorted end
+];
+
+/// Directories a build or a package manager makes again, by name. A merged
+/// worktree keeps ignored files under any of them without counting them as
+/// precious. Deliberately narrower than [`ARTIFACTS`]: a hand-built `.venv`,
+/// `.tox` or `coverage` report must still keep its worktree.
+pub(crate) const REBUILDABLE: &[&str] = &[
+    // keep-sorted start
+    ".gradle",
+    ".next",
+    ".turbo",
+    "__pycache__",
+    "build",
+    "dist",
+    "node_modules",
+    "target",
     // keep-sorted end
 ];
 
 /// Whether `name` is a rebuildable directory name.
 pub(crate) fn rebuildable(name: &str) -> bool {
-    REBUILDABLE.iter().any(|(known, _)| *known == name)
+    REBUILDABLE.contains(&name)
+}
+
+/// Whether `name` could be a Docker container's or compose project's name,
+/// as `[cleanup] docker_keep` must hold.
+pub(crate) fn valid_docker_name(name: &str) -> bool {
+    docker::valid_name(name)
 }
 
 /// The most of one program's output kept.
@@ -125,6 +229,8 @@ pub enum Error {
         program: &'static str,
         operation: &'static str,
     },
+    #[error(transparent)]
+    Projects(#[from] projects::Error),
     #[error("could not read {}", path.display())]
     Read {
         path: PathBuf,
@@ -166,6 +272,47 @@ fn git(checkout: &str, args: &[&str], operation: &'static str) -> Result<crate::
     git_input(checkout, args, "", operation)
 }
 
+/// What Git itself clears before it runs in another repository
+/// (`git rev-parse --local-env-vars`): each points it at a repository,
+/// index or object store other than the one `-C` names. Inherited from
+/// OFA's own environment, one would make Git answer for that other one.
+const GIT_LOCAL_ENV: &[&str] = &[
+    // keep-sorted start
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_CONFIG",
+    "GIT_CONFIG_COUNT",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_DIR",
+    "GIT_GRAFT_FILE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_INTERNAL_SUPER_PREFIX",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_PREFIX",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_SHALLOW_FILE",
+    "GIT_WORK_TREE",
+    // keep-sorted end
+];
+
+/// Git with `args`, untranslated, taking no optional locks, run from the
+/// temp directory and without [`GIT_LOCAL_ENV`].
+fn git_command(
+    args: impl IntoIterator<Item = impl AsRef<std::ffi::OsStr>>,
+) -> std::process::Command {
+    let mut command = std::process::Command::new("git");
+    command
+        .args(args)
+        .envs([("LC_ALL", "C"), ("GIT_OPTIONAL_LOCKS", "0")])
+        .current_dir(std::env::temp_dir());
+    for name in GIT_LOCAL_ENV {
+        command.env_remove(name);
+    }
+    command
+}
+
 /// [`git`] fed `input`.
 fn git_input(
     checkout: &str,
@@ -173,10 +320,8 @@ fn git_input(
     input: &str,
     operation: &'static str,
 ) -> Result<crate::process::Output> {
-    crate::process::run_bounded(
-        "git",
-        git_args(checkout, args),
-        [("LC_ALL", "C"), ("GIT_OPTIONAL_LOCKS", "0")],
+    crate::process::run_command(
+        git_command(git_args(checkout, args)),
         input,
         GIT_TIMEOUT,
         MAX_OUTPUT,

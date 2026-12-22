@@ -2,7 +2,7 @@ use super::*;
 use crate::cleanup::{
     CacheSize,
     polkit::{
-        ACTION_ID, HELPER_PATH, HELPER_VERSION, POLICY_PATH, RULES_PATH, batch_args,
+        ACTION_ID, HELPER_PATH, HELPER_VERSION, Ops, POLICY_PATH, RULES_PATH, batch_args,
         helper_installed, helper_script, inline_batch_script, install_and_run_script, is_installed,
         policy_xml, remembered_command_lines, rules_js, stale_helper_installed, valid_username,
     },
@@ -47,12 +47,13 @@ fn rules_js_and_policy_xml_bind_exact_action_helper_and_user() {
 
 #[test]
 fn batch_args_validates_every_package_and_snap() {
-    let args = batch_args(
-        true,
-        &["libold1".into(), "linux-image-6.8.0-45-generic".into()],
-        &[("core20", "1974")],
-        true,
-    )
+    let args = batch_args(&Ops {
+        apt_clean: true,
+        journal: true,
+        packages: &["libold1".into(), "linux-image-6.8.0-45-generic".into()],
+        snaps: &[("core20", "1974")],
+        sweeps: &[],
+    })
     .unwrap();
     assert_eq!(
         args,
@@ -68,9 +69,22 @@ fn batch_args_validates_every_package_and_snap() {
             "--journal-vacuum"
         ]
     );
-    assert_eq!(batch_args(false, &[], &[], false), None);
-    assert_eq!(batch_args(false, &["../bad".into()], &[], false), None);
-    assert_eq!(batch_args(false, &[], &[("core20", "1;rm")], false), None);
+    assert_eq!(batch_args(&Ops::default()), None);
+    let bad = ["../bad".to_owned()];
+    assert_eq!(
+        batch_args(&Ops {
+            packages: &bad,
+            ..Ops::default()
+        }),
+        None
+    );
+    assert_eq!(
+        batch_args(&Ops {
+            snaps: &[("core20", "1;rm")],
+            ..Ops::default()
+        }),
+        None
+    );
 }
 
 #[test]

@@ -1,6 +1,6 @@
 //! The groups in the user's own folders: dev tool, app, IDE and agent
-//! caches, Trash, and old temp files. Linux only: elsewhere the scan finds
-//! nothing, so the report holds no entry of theirs.
+//! caches, Trash, old temp files, and logs. Linux only: elsewhere the scan
+//! finds nothing, so the report holds no entry of theirs.
 //!
 //! Every group root is resolved once from the environment and made
 //! canonical, and becomes the root its entries must stay strictly under.
@@ -12,7 +12,13 @@ mod dirs;
 #[cfg(target_os = "linux")]
 mod find;
 #[cfg(target_os = "linux")]
-mod procs;
+pub(in crate::cleanup) mod mounts;
+#[cfg(target_os = "linux")]
+pub(in crate::cleanup) mod procs;
+#[cfg(target_os = "linux")]
+pub(in crate::cleanup) mod rustup;
+#[cfg(target_os = "linux")]
+pub(in crate::cleanup) mod snaps;
 #[cfg(target_os = "linux")]
 mod table;
 #[cfg(target_os = "linux")]
@@ -28,6 +34,7 @@ use std::{
 pub(super) use {
     dirs::Dirs,
     find::{MAX_TEMP_ENTRIES, cutoff, scan_in},
+    table::TOOLCHAINS,
 };
 #[cfg(all(test, target_os = "linux"))]
 pub(super) use {
@@ -37,11 +44,16 @@ pub(super) use {
     tree::{Limits, measure, mount_root},
 };
 
+/// The names of the rows whose line says why they start unticked; the
+/// table names them, the drawer words them.
+pub(crate) const PNPM_STORE: &str = "pnpm store";
+pub(crate) const PLAYWRIGHT_BROWSERS: &str = "Playwright browsers";
+
 /// How old every file of a temp tree or a Claude Code file must be.
 pub(crate) const OLD: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 /// How long the home groups may take to scan and size, together.
 #[cfg(target_os = "linux")]
-const DEADLINE: Duration = Duration::from_secs(60);
+const DEADLINE: Duration = Duration::from_secs(90);
 
 /// What removing an entry takes, and what is checked again before.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,9 +61,15 @@ pub(crate) enum Scope {
     /// Only the files directly in the directory that are older than
     /// [`OLD`]; the directory itself stays.
     OldFiles,
+    /// A snap revision's data: that snapd still does not mount the
+    /// revision is checked again.
+    OldRevision,
     /// A `/tmp` entry: its owner, its age and that it holds no socket or
     /// FIFO are checked again.
     Temp,
+    /// A Rust toolchain: that it is still neither the default nor an
+    /// override is checked again.
+    Toolchain,
     /// The Trash: `files/`, then `info/`, then `expunged/`.
     Trash,
     /// The whole directory or file.

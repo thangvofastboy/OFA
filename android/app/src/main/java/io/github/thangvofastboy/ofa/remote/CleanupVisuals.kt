@@ -76,6 +76,7 @@ private fun groupColor(group: String): Color = when (group) {
     "app_caches" -> Color(0xFFFBBF24)
     "temp_files" -> Color(0xFFF87171)
     "ide_caches" -> Color(0xFFF472B6)
+    "logs" -> Color(0xFF2DD4BF)
     else -> Color(0xFF94A3B8)
 }
 
@@ -358,6 +359,9 @@ internal fun CleanupGroupCard(
                                 Box(Modifier.size(7.dp).clip(CircleShape).background(Palette.accent))
                             }
                         }
+                        kindLabel(line.kind)?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                        }
                         if (!line.phone) {
                             Text(stringResource(R.string.cleanup_computer_only), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
                         }
@@ -542,7 +546,21 @@ internal fun groupLabel(group: String): String = when (group) {
     "dev_caches" -> stringResource(R.string.cleanup_group_dev_caches)
     "docker" -> stringResource(R.string.cleanup_group_docker)
     "ide_caches" -> stringResource(R.string.cleanup_group_ide_caches)
+    "logs" -> stringResource(R.string.cleanup_group_logs)
     "temp_files" -> stringResource(R.string.cleanup_group_temp_files)
     "worktrees" -> stringResource(R.string.cleanup_group_worktrees)
     else -> group.replace('_', ' ').replaceFirstChar { it.uppercase() }
+}
+
+/** A word for kinds whose name alone could mislead; null shows the line's name only. */
+@Composable
+internal fun kindLabel(kind: String): String? = when (kind) {
+    "coredump" -> stringResource(R.string.cleanup_kind_coredump)
+    "crash_report" -> stringResource(R.string.cleanup_kind_crash_report)
+    "rotated_logs" -> stringResource(R.string.cleanup_kind_rotated_logs)
+    "running_container" -> stringResource(R.string.cleanup_kind_running_container)
+    "snap_user_data" -> stringResource(R.string.cleanup_kind_snap_user_data)
+    "snapd_cache" -> stringResource(R.string.cleanup_kind_snapd_cache)
+    "user_log" -> stringResource(R.string.cleanup_kind_user_log)
+    else -> null
 }

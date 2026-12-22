@@ -33,6 +33,7 @@ class CleanupAiPickTest {
             line(2L, "docker", "volume", phone = true, ticked = false),
             line(3L, "system", "apt_cache", phone = false, ticked = false),
             line(4L, "worktrees", "workspace", phone = true, ticked = true),
+            line(5L, "docker", "running_container", phone = true, ticked = false),
         )
         val pick = smartRulePick(lines)
         assertEquals("rules", pick.source)

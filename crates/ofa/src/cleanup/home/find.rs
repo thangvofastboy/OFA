@@ -5,7 +5,9 @@
 use super::{
     CacheSize, Entry, Error, FileId, Home, OLD, Scope,
     dirs::Dirs,
+    mounts,
     procs::{self, Process},
+    rustup, snaps,
     table::{Base, Find, HOME_GROUPS, Marker, Source},
     tree::{self, Limits},
 };
@@ -198,6 +200,10 @@ impl<C: Fn() -> bool> Scan<'_, C> {
 
     fn source(&mut self, source: &Source) {
         let dirs = self.dirs;
+        if source.find == Find::MountTrash {
+            self.mount_trash(source);
+            return;
+        }
         let base = dirs.base(source.base);
         // A cache folder named by the environment is the entry itself, so
         // its parent is the root it must stay under.
@@ -238,16 +244,70 @@ impl<C: Fn() -> bool> Scan<'_, C> {
                     (path, name)
                 })
                 .collect(),
+            Find::Snap(which) => snaps::find(which, &root.join("snap"), Path::new("/"))
+                .into_iter()
+                .map(|(path, matched)| (path, format!("{} ({matched})", source.name)))
+                .collect(),
+            Find::Toolchains => rustup::unused(&root)
+                .into_iter()
+                .map(|(path, toolchain)| (path, format!("{} {toolchain}", source.name)))
+                .collect(),
+            // Handled above: each mount is its own root.
+            Find::MountTrash => Vec::new(),
         };
+        self.offer(source, &root, root_id, candidates);
+    }
+
+    /// The Trash of each local mount other than the home folder's, each
+    /// under the mount as its root. A mount table that cannot be read
+    /// offers none.
+    fn mount_trash(&mut self, source: &Source) {
+        let Ok(table) = mounts::read_mountinfo(self.dirs.proc.join("self/mountinfo")) else {
+            return;
+        };
+        for mount in mounts::others(&table, &self.home) {
+            // Only a mount with a Trash is resolved, so a mount point the
+            // user cannot read is not reported as a failure.
+            if mounts::trash_in(&mount, self.owner).is_empty() {
+                continue;
+            }
+            // The root may be `/`, which holds the home folder; an entry
+            // holding it is still refused as protected.
+            let Some((root, root_id)) = self.root(&mount, true) else {
+                continue;
+            };
+            let name = mount.to_string_lossy().into_owned();
+            let candidates = mounts::trash_in(&root, self.owner)
+                .into_iter()
+                .map(|path| (path, name.clone()))
+                .collect();
+            self.offer(source, &root, root_id, candidates);
+        }
+    }
+
+    /// Offers each of `candidates` under `root` that passes the checks, with
+    /// its size and whether it starts ticked.
+    fn offer(
+        &mut self,
+        source: &Source,
+        root: &Path,
+        root_id: FileId,
+        candidates: Vec<(PathBuf, String)>,
+    ) {
         let ticked = source.ticked && !procs::any_running(source.running, &self.processes);
         let device = root_id.dev;
         for (path, name) in candidates {
             if (self.cancelled)() {
                 return;
             }
-            let Some(meta) = self.offerable(&path, &root, device) else {
+            let Some(meta) = self.offerable(&path, root, device) else {
                 continue;
             };
+            // Old files are taken from a folder; a file where the folder
+            // belongs is not one.
+            if source.scope == Scope::OldFiles && !meta.is_dir() {
+                continue;
+            }
             let Some(size) = self.size(&path, source.scope, device) else {
                 continue;
             };
@@ -263,7 +323,7 @@ impl<C: Fn() -> bool> Scan<'_, C> {
                 id: FileId::from(&meta),
                 kind: source.kind,
                 name,
-                root: root.clone(),
+                root: root.to_path_buf(),
                 root_id,
                 scope: source.scope,
                 size,
@@ -324,7 +384,9 @@ impl<C: Fn() -> bool> Scan<'_, C> {
                 )
                 .size(),
             ),
-            Scope::Whole => Some(tree::measure([path], device, self.limits(), cancelled).size()),
+            Scope::OldRevision | Scope::Toolchain | Scope::Whole => {
+                Some(tree::measure([path], device, self.limits(), cancelled).size())
+            }
         }
     }
 
@@ -337,7 +399,12 @@ impl<C: Fn() -> bool> Scan<'_, C> {
             .filter(|source| source.base == Base::Cache)
             .filter_map(|source| match source.find {
                 Find::At(path) => path.split('/').next().map(OsString::from),
-                Find::Itself | Find::Others | Find::Temp => None,
+                Find::Itself
+                | Find::MountTrash
+                | Find::Others
+                | Find::Snap(_)
+                | Find::Temp
+                | Find::Toolchains => None,
             })
             .collect();
         let dirs = self.dirs;
@@ -407,7 +474,7 @@ fn expand(root: &Path, pattern: &str) -> Vec<(PathBuf, Vec<String>)> {
 
 /// The first [`MAX_CHILDREN`] entries in `dir`, sorted; none when it
 /// cannot be read.
-fn children(dir: &Path) -> Vec<PathBuf> {
+pub(super) fn children(dir: &Path) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(dir) else {
         return Vec::new();
     };

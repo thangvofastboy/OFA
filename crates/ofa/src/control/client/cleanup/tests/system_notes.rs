@@ -40,3 +40,29 @@ fn no_note_prints_nothing_about_the_system_groups() {
     assert!(!text.contains("not offered"), "{text}");
     assert_eq!(json["report"]["system_notes"], serde_json::json!([]));
 }
+
+#[test]
+fn each_system_part_has_a_plain_name_in_a_note() {
+    let mut overview = Overview::new(&empty(), &[]);
+    overview.system_notes = [
+        SystemPart::RotatedLogs,
+        SystemPart::CrashReports,
+        SystemPart::Coredumps,
+        SystemPart::SnapdCache,
+    ]
+    .into_iter()
+    .map(|part| SystemNote::NotLinux { part })
+    .collect();
+    let (text, ..) = run(&State::Report {
+        last_removal: None,
+        report: Box::new(overview),
+    });
+    for shown in [
+        "rotated system logs: only on Linux",
+        "crash reports: only on Linux",
+        "core dumps: only on Linux",
+        "snapd download cache: only on Linux",
+    ] {
+        assert!(text.contains(shown), "{text}");
+    }
+}

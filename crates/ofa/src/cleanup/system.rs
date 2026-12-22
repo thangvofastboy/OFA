@@ -6,6 +6,8 @@
 //! preview and its removal run exist at their absolute paths, `pkexec`
 //! included, and only on Linux.
 
+pub(super) mod sweep;
+
 use super::{CacheSize, EntryLine, ItemKind, MAX_OUTPUT, Phase, Result, Size, Step};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -13,13 +15,14 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 
 /// The programs the groups run, by absolute path. Only these are ever run.
 pub(super) const APT_GET: &str = "/usr/bin/apt-get";
 pub(super) const APT_MARK: &str = "/usr/bin/apt-mark";
 pub(super) const DPKG: &str = "/usr/bin/dpkg";
+pub(super) const FIND: &str = "/usr/bin/find";
 pub(super) const JOURNALCTL: &str = "/usr/bin/journalctl";
 pub(super) const PKEXEC: &str = "/usr/bin/pkexec";
 pub(super) const SNAP: &str = "/usr/bin/snap";
@@ -82,10 +85,23 @@ pub(crate) enum Part {
     Packages,
     Snaps,
     Journal,
+    RotatedLogs,
+    CrashReports,
+    Coredumps,
+    SnapdCache,
 }
 
 impl Part {
-    pub(crate) const ALL: &[Self] = &[Self::AptCache, Self::Packages, Self::Snaps, Self::Journal];
+    pub(crate) const ALL: &[Self] = &[
+        Self::AptCache,
+        Self::Packages,
+        Self::Snaps,
+        Self::Journal,
+        Self::RotatedLogs,
+        Self::CrashReports,
+        Self::Coredumps,
+        Self::SnapdCache,
+    ];
 
     /// The programs its preview and its removal need.
     fn programs(self) -> &'static [&'static str] {
@@ -94,6 +110,9 @@ impl Part {
             Self::Packages => &[PKEXEC, APT_GET, APT_MARK, DPKG],
             Self::Snaps => &[PKEXEC, SNAP],
             Self::Journal => &[PKEXEC, JOURNALCTL],
+            Self::RotatedLogs | Self::CrashReports | Self::Coredumps | Self::SnapdCache => {
+                &[PKEXEC, FIND]
+            }
         }
     }
 }
@@ -135,6 +154,13 @@ pub(crate) enum Entry {
     Journal(u64),
     Package(Package),
     Snap(Snap),
+    /// What one of the sweeps deletes, as one item: `files` files of
+    /// `size` in all, unknown where only root can read the folder.
+    Sweep {
+        files: usize,
+        part: Part,
+        size: Option<CacheSize>,
+    },
     // keep-sorted end
 }
 
@@ -145,13 +171,23 @@ impl Entry {
             Self::Journal(_) => ItemKind::Journal,
             Self::Package(_) => ItemKind::AptPackage,
             Self::Snap(_) => ItemKind::SnapRevision,
+            Self::Sweep { part, .. } => match part {
+                Part::AptCache => ItemKind::AptCache,
+                Part::Packages => ItemKind::AptPackage,
+                Part::Snaps => ItemKind::SnapRevision,
+                Part::Journal => ItemKind::Journal,
+                Part::RotatedLogs => ItemKind::RotatedLogs,
+                Part::CrashReports => ItemKind::CrashReport,
+                Part::Coredumps => ItemKind::Coredump,
+                Part::SnapdCache => ItemKind::SnapdCache,
+            },
         }
     }
 
     /// The name that says which; empty for the groups of one item.
     pub(crate) fn name(&self) -> String {
         match self {
-            Self::AptCache(_) | Self::Journal(_) => String::new(),
+            Self::AptCache(_) | Self::Journal(_) | Self::Sweep { .. } => String::new(),
             Self::Package(package) => package.name.clone(),
             Self::Snap(snap) => format!("{} {}", snap.name, snap.revision),
         }
@@ -167,6 +203,7 @@ impl Entry {
             }),
             Self::Package(_) => None,
             Self::Snap(snap) => snap.size.map(|bytes| Size { bytes, exact: true }),
+            Self::Sweep { size, .. } => size.map(Into::into),
         }
     }
 
@@ -568,6 +605,12 @@ fn preview(
                 }
             };
             system.found.extend(journal_entry(usage));
+        }
+        // Only a directory root owns is swept, as the helper checks too.
+        Part::RotatedLogs | Part::CrashReports | Part::Coredumps | Part::SnapdCache => {
+            system
+                .found
+                .extend(sweep::preview(root, part, 0, SystemTime::now()));
         }
     }
     Ok(())

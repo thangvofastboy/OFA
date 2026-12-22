@@ -2,11 +2,16 @@
 //! All command arguments are validated before invoking `pkexec` and re-validated
 //! inside the helper script using strict POSIX regexes and absolute tool paths.
 
-use super::system::{valid_package, valid_revision, valid_snap};
+use super::system::{
+    FIND, Part,
+    sweep::{sweep_dir, sweep_find_args},
+    valid_package, valid_revision, valid_snap,
+};
 use std::{
     fs,
     io::{self, Read},
     path::Path,
+    sync::LazyLock,
 };
 
 pub(crate) const ACTION_ID: &str = "io.github.thangvofastboy.ofa.cleanup";
@@ -14,7 +19,7 @@ pub(crate) const HELPER_PATH: &str = "/usr/local/libexec/ofa-cleanup-helper";
 pub(crate) const POLICY_PATH: &str =
     "/usr/share/polkit-1/actions/io.github.thangvofastboy.ofa.cleanup.policy";
 pub(crate) const RULES_PATH: &str = "/etc/polkit-1/rules.d/50-ofa-cleanup.rules";
-pub(crate) const HELPER_VERSION: &str = "# OFA-CLEANUP-HELPER-V3";
+pub(crate) const HELPER_VERSION: &str = "# OFA-CLEANUP-HELPER-V4";
 /// What every OFA helper starts with, whatever its version.
 const HELPER_MARKER: &str = "# OFA-CLEANUP-HELPER-V";
 
@@ -36,9 +41,8 @@ else
 fi
 exec /usr/local/libexec/ofa-cleanup-helper "$@""#;
 
-const HELPER_SCRIPT: &str = r#"#!/bin/sh
-# OFA-CLEANUP-HELPER-V3
-export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+/// The helper after its version line, up to its loop's first word.
+const HELPER_PRELUDE: &str = r#"export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export LC_ALL=C
 cd / || exit 1
 
@@ -54,13 +58,21 @@ valid_rev() {
     printf '%s' "$1" | /bin/grep -Ezq '^x?[0-9]{1,20}$'
 }
 
+# A sweep runs only in a real directory root owns, never through a link.
+root_dir() {
+    [ -d "$1" ] && [ ! -L "$1" ] && [ "$(/usr/bin/stat -c %u "$1")" = 0 ]
+}
+
 if [ "$#" -eq 0 ]; then
     echo "ofa-cleanup-helper: no operations requested" >&2
     exit 2
 fi
 
 rc=0
-while [ "$#" -gt 0 ]; do
+"#;
+
+/// The loop's arms for the ops that run as they are read.
+const HELPER_ARMS: &str = r#"while [ "$#" -gt 0 ]; do
     case "$1" in
         --apt-clean)
             shift
@@ -108,23 +120,94 @@ while [ "$#" -gt 0 ]; do
             /usr/bin/dpkg --remove -- $pkgs || rc=$?
             set +f
             ;;
-        *)
+"#;
+
+/// The loop's end: any other word stops the helper before a sweep runs.
+const HELPER_UNKNOWN: &str = r#"        *)
             echo "ofa-cleanup-helper: unknown argument" >&2
             exit 2
             ;;
     esac
 done
-exit "$rc""#;
+"#;
+
+/// The helper: the fixed ops run as their flags are read, and the sweeps,
+/// whose flags take no argument, only after every word was read, so a bad
+/// word stops it before anything is swept. Each sweep's line is
+/// [`sweep_find_args`] on its fixed directory, the same expression the tests
+/// run on a temporary one.
+static HELPER_SCRIPT: LazyLock<String> = LazyLock::new(|| {
+    let sweeps: Vec<(&str, &str, String)> = Part::ALL
+        .iter()
+        .filter_map(|part| Some((sweep_flag(*part)?, sweep_dir(*part)?, sweep_line(*part)?)))
+        .collect();
+    let mut script = format!("#!/bin/sh\n{HELPER_VERSION}\n{HELPER_PRELUDE}");
+    // Set here, so nothing inherited can ask for a sweep.
+    for (flag, ..) in &sweeps {
+        script.push_str(&format!("{}=\n", sweep_variable(flag)));
+    }
+    script.push_str(HELPER_ARMS);
+    for (flag, ..) in &sweeps {
+        script.push_str(&format!(
+            "        {flag})\n            shift\n            {}=1\n            ;;\n",
+            sweep_variable(flag)
+        ));
+    }
+    script.push_str(HELPER_UNKNOWN);
+    for (flag, dir, line) in &sweeps {
+        let dir = quoted(dir);
+        script.push_str(&format!(
+            "if [ -n \"${variable}\" ]; then\n    if root_dir {dir}; then\n        {line} || rc=$?\n    else\n        echo \"ofa-cleanup-helper: \"{dir}\" is not a directory root owns\" >&2\n        rc=3\n    fi\nfi\n",
+            variable = sweep_variable(flag),
+        ));
+    }
+    script.push_str("exit \"$rc\"\n");
+    script
+});
+
+/// The helper flag that runs `part`'s sweep; `None` for the parts that are
+/// not sweeps.
+pub(crate) fn sweep_flag(part: Part) -> Option<&'static str> {
+    match part {
+        Part::RotatedLogs => Some("--rotated-logs"),
+        Part::CrashReports => Some("--crash-reports"),
+        Part::Coredumps => Some("--coredumps"),
+        Part::SnapdCache => Some("--snapd-cache"),
+        Part::AptCache | Part::Packages | Part::Snaps | Part::Journal => None,
+    }
+}
+
+/// The shell variable a sweep's flag sets: `sweep_rotated_logs` for
+/// `--rotated-logs`.
+fn sweep_variable(flag: &str) -> String {
+    format!("sweep_{}", flag.trim_start_matches('-').replace('-', "_"))
+}
+
+/// `word` single-quoted for the shell.
+fn quoted(word: &str) -> String {
+    format!("'{}'", word.replace('\'', r"'\''"))
+}
+
+/// The line the helper runs for `part`'s sweep: `find` with
+/// [`sweep_find_args`] on its fixed directory, each word quoted.
+pub(crate) fn sweep_line(part: Part) -> Option<String> {
+    let args = sweep_find_args(part, sweep_dir(part)?)?;
+    Some(
+        std::iter::once(FIND.to_owned())
+            .chain(args.iter().map(String::as_str).map(quoted))
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
+}
 
 /// Inline shell body (without `#!`) for `/bin/sh -c` single-prompt batches.
 pub(crate) fn inline_batch_script() -> &'static str {
-    HELPER_SCRIPT
-        .strip_prefix("#!/bin/sh\n")
-        .unwrap_or(HELPER_SCRIPT)
+    let script = helper_script();
+    script.strip_prefix("#!/bin/sh\n").unwrap_or(script)
 }
 
 pub(crate) fn helper_script() -> &'static str {
-    HELPER_SCRIPT
+    HELPER_SCRIPT.as_str()
 }
 
 pub(crate) fn install_and_run_script() -> &'static str {
@@ -159,7 +242,7 @@ pub(crate) fn policy_xml() -> String {
 <policyconfig>
   <vendor>OFA</vendor>
   <action id="{ACTION_ID}">
-    <description>Clean up system caches, old packages, snaps, and journal archives</description>
+    <description>Clean up system caches, old packages, snaps, journal archives, old logs, crash reports, and core dumps</description>
     <message>Authentication is required to run OFA system clean up</message>
     <defaults>
       <allow_any>auth_admin_keep</allow_any>
@@ -175,11 +258,17 @@ pub(crate) fn policy_xml() -> String {
 
 /// The exact helper command lines the remembered rule lets run without a
 /// password: the low-risk apt clean and journal vacuum, never package or
-/// snap removal, which keep `auth_admin_keep`.
+/// snap removal or a sweep, which keep `auth_admin_keep`.
 pub(crate) fn remembered_command_lines() -> Vec<String> {
     [(true, false), (false, true), (true, true)]
         .into_iter()
-        .filter_map(|(apt, journal)| batch_args(apt, &[], &[], journal))
+        .filter_map(|(apt_clean, journal)| {
+            batch_args(&Ops {
+                apt_clean,
+                journal,
+                ..Ops::default()
+            })
+        })
         .map(|flags| format!("{HELPER_PATH} {}", flags.join(" ")))
         .collect()
 }
@@ -212,21 +301,27 @@ pub(crate) fn rules_js(username: &str) -> Option<String> {
     })
 }
 
-/// Builds validated helper flags for one combined privileged batch.
-/// Returns `None` if no operations are requested or any identifier is invalid.
-pub(crate) fn batch_args<'a>(
-    apt_clean: bool,
-    packages: &'a [String],
-    snaps: &[(&'a str, &'a str)],
-    journal: bool,
-) -> Option<Vec<String>> {
+/// The ops of one combined privileged batch.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Ops<'a> {
+    pub(crate) apt_clean: bool,
+    pub(crate) journal: bool,
+    pub(crate) packages: &'a [String],
+    pub(crate) snaps: &'a [(&'a str, &'a str)],
+    pub(crate) sweeps: &'a [Part],
+}
+
+/// Builds validated helper flags for one combined privileged batch, the
+/// sweeps last. Returns `None` if no operations are requested, any
+/// identifier is invalid, or a sweep names a part that is not one.
+pub(crate) fn batch_args(ops: &Ops<'_>) -> Option<Vec<String>> {
     let mut args = Vec::new();
-    if apt_clean {
+    if ops.apt_clean {
         args.push("--apt-clean".to_owned());
     }
-    if !packages.is_empty() {
+    if !ops.packages.is_empty() {
         args.push("--dpkg-start".to_owned());
-        for pkg in packages {
+        for pkg in ops.packages {
             if !valid_package(pkg) {
                 return None;
             }
@@ -234,7 +329,7 @@ pub(crate) fn batch_args<'a>(
         }
         args.push("--dpkg-end".to_owned());
     }
-    for (name, rev) in snaps {
+    for (name, rev) in ops.snaps {
         if !valid_snap(name) || !valid_revision(rev) {
             return None;
         }
@@ -242,8 +337,11 @@ pub(crate) fn batch_args<'a>(
         args.push((*name).to_owned());
         args.push((*rev).to_owned());
     }
-    if journal {
+    if ops.journal {
         args.push("--journal-vacuum".to_owned());
+    }
+    for part in ops.sweeps {
+        args.push(sweep_flag(*part)?.to_owned());
     }
     (!args.is_empty()).then_some(args)
 }

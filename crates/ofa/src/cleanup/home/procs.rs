@@ -28,7 +28,7 @@ pub(in crate::cleanup) struct Process {
 }
 
 /// The processes listed under `proc`.
-pub(super) fn processes(proc: &Path, cancelled: &impl Fn() -> bool) -> Vec<Process> {
+pub(in crate::cleanup) fn processes(proc: &Path, cancelled: &impl Fn() -> bool) -> Vec<Process> {
     processes_within(proc, MAX_PROCESSES, cancelled)
 }
 
@@ -117,7 +117,7 @@ fn named(text: &str, name: &str) -> bool {
 }
 
 /// Whether any of `running` runs among `processes`.
-pub(super) fn any_running(running: &[Running], processes: &[Process]) -> bool {
+pub(in crate::cleanup) fn any_running(running: &[Running], processes: &[Process]) -> bool {
     running
         .iter()
         .any(|program| processes.iter().any(|process| program.matches(process)))

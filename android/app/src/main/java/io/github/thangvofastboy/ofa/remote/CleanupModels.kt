@@ -224,7 +224,7 @@ internal fun JSONObject.toCleanupAiPick(): CleanupAiPick {
 fun smartRulePick(lines: List<CleanupLine>): CleanupAiPick {
     val safeGroups = setOf("caches", "dev_caches", "app_caches", "ide_caches", "docker", "worktrees")
     val picked = lines.filter { line ->
-        line.phone && (line.ticked || (line.group in safeGroups && line.kind != "container" && line.kind != "volume"))
+        line.phone && (line.ticked || (line.group in safeGroups && line.kind != "container" && line.kind != "running_container" && line.kind != "volume"))
     }
     val ids = picked.map { it.id }
     val protectedCount = lines.count { !it.phone }

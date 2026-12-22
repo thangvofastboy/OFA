@@ -3,17 +3,19 @@
 use super::rows::{Group, Kind, Line, Total, claim, of_kind, size_text, up_to};
 use crate::{
     cleanup::{
-        CacheSize, HomeEntry, HomeScope, Item, ItemKind, Report, SystemEntry, SystemNote,
-        SystemPart, Target, clip,
+        CacheSize, HomeEntry, HomeScope, Item, ItemKind, PLAYWRIGHT_BROWSERS, PNPM_STORE, Report,
+        SystemEntry, SystemNote, SystemPart, Target, clip,
     },
     i18n::{tr, trf},
 };
 
 /// What a home entry is called: its tool or folder, or the path of a temp
-/// entry; the Trash has no name of its own.
+/// entry; the home folder's Trash has no name of its own, and another
+/// mount's is named by that mount.
 pub(super) fn home_label(entry: &HomeEntry) -> String {
     match entry.kind {
-        ItemKind::Trash => tr("Trash").to_owned(),
+        ItemKind::Trash if entry.name.is_empty() => tr("Trash").to_owned(),
+        ItemKind::Trash => trf("Trash on {}", &[&entry.name]),
         _ => entry.name.clone(),
     }
 }
@@ -21,22 +23,36 @@ pub(super) fn home_label(entry: &HomeEntry) -> String {
 fn home_reason(entry: &HomeEntry) -> Option<&'static str> {
     match entry.scope {
         HomeScope::OldFiles => Some(tr("Only files older than a week")),
+        HomeScope::OldRevision => Some(tr("Data of a revision no longer installed")),
         HomeScope::Temp => Some(tr("Untouched for over a week")),
-        HomeScope::Trash => Some(tr("Everything you moved to the Trash")),
-        HomeScope::Whole => None,
+        HomeScope::Toolchain => Some(tr("Not the default toolchain; a project may pin it")),
+        HomeScope::Trash if entry.name.is_empty() => Some(tr("Everything you moved to the Trash")),
+        HomeScope::Trash => Some(tr("Everything you moved to the Trash there")),
+        HomeScope::Whole => match entry.name.as_str() {
+            PNPM_STORE => Some(tr("Installed packages keep their files")),
+            PLAYWRIGHT_BROWSERS => Some(tr("Downloaded again when tests need them")),
+            _ => None,
+        },
     }
 }
 
-/// The four home groups, in display order. The scan's entries are read once,
+/// The five home groups, in display order. The scan's entries are read once,
 /// in its order, which is the order of their items; each line goes to its
 /// kind's group. An entry of no home kind goes to the first group, so it
 /// keeps its checkbox.
 pub(super) fn home(report: &Report, items: &[Item]) -> Vec<Group> {
-    const KINDS: [Kind; 4] = [Kind::DevCaches, Kind::AppCaches, Kind::TempFiles, Kind::Ide];
+    const KINDS: &[Kind] = &[
+        Kind::DevCaches,
+        Kind::AppCaches,
+        Kind::TempFiles,
+        Kind::Logs,
+        Kind::Ide,
+    ];
     let found = &report.home;
     let mut claimed = of_kind(items, |target| matches!(target, Target::Home(_)));
     let mut groups: Vec<Group> = KINDS
-        .into_iter()
+        .iter()
+        .copied()
         .map(|kind| Group {
             kind,
             lines: Vec::new(),
@@ -116,6 +132,10 @@ pub(super) fn part_title(part: SystemPart) -> &'static str {
         SystemPart::Packages => tr("Unused packages and old kernels"),
         SystemPart::Snaps => tr("Old snap revisions"),
         SystemPart::Journal => tr("System journal"),
+        SystemPart::RotatedLogs => tr("Rotated system logs"),
+        SystemPart::CrashReports => tr("Crash reports"),
+        SystemPart::Coredumps => tr("Core dumps"),
+        SystemPart::SnapdCache => tr("Snap download cache"),
     }
 }
 
@@ -140,33 +160,47 @@ pub(super) fn system_label(entry: &SystemEntry) -> String {
         SystemEntry::Journal(_) => tr("System journal").to_owned(),
         SystemEntry::Package(package) => package.name.clone(),
         SystemEntry::Snap(snap) => trf("{} revision {}", &[&snap.name, &snap.revision]),
+        SystemEntry::Sweep { part, .. } => part_title(*part).to_owned(),
+    }
+}
+
+/// What a sweep's line says beside its title, where the title alone could
+/// mislead.
+fn sweep_reason(part: SystemPart) -> Option<&'static str> {
+    match part {
+        SystemPart::RotatedLogs => Some(tr(
+            "Old compressed and numbered log files; current logs stay",
+        )),
+        SystemPart::SnapdCache => Some(tr("Only snapd can read it")),
+        _ => None,
     }
 }
 
 fn system_line(entry: &SystemEntry) -> (Line, Option<CacheSize>) {
     let (reason, size, bound) = match entry {
         SystemEntry::AptCache(size) => (
-            tr("Downloaded packages, fetched again when needed"),
+            Some(tr("Downloaded packages, fetched again when needed")),
             size_text(Some(*size)),
             Some(*size),
         ),
         SystemEntry::Journal(bytes) => (
-            tr("Archived journal files; the active ones stay"),
+            Some(tr("Archived journal files; the active ones stay")),
             Some(up_to(&super::rows::bytes_text(*bytes))),
             None,
         ),
-        SystemEntry::Package(package) if package.kernel => (tr("Old kernel"), None, None),
-        SystemEntry::Package(_) => (tr("No longer needed"), None, None),
+        SystemEntry::Package(package) if package.kernel => (Some(tr("Old kernel")), None, None),
+        SystemEntry::Package(_) => (Some(tr("No longer needed")), None, None),
         SystemEntry::Snap(snap) => (
-            tr("Old revision; the active one stays"),
+            Some(tr("Old revision; the active one stays")),
             snap.size.map(super::rows::bytes_text),
             snap.size.map(CacheSize::Exact),
         ),
+        SystemEntry::Sweep { part, size, .. } => (sweep_reason(*part), size_text(*size), *size),
     };
     let line = Line {
         label: system_label(entry),
         lock: true,
-        reason: Some(reason.to_owned()),
+        reason: reason.map(str::to_owned),
         size,
         ..Line::default()
     };

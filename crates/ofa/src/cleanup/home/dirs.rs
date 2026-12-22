@@ -32,8 +32,15 @@ pub(in crate::cleanup) struct Dirs {
     pub(in crate::cleanup) pip: PathBuf,
     /// Where running processes are listed; `/proc` but in tests.
     pub(in crate::cleanup) proc: PathBuf,
+    /// `$RUSTUP_HOME`, or `~/.rustup`.
+    pub(in crate::cleanup) rustup: PathBuf,
+    /// `$XDG_STATE_HOME`, or `~/.local/state`.
+    pub(in crate::cleanup) state: PathBuf,
     /// The temp folder whose old entries are offered; `/tmp` but in tests.
     pub(in crate::cleanup) tmp: PathBuf,
+    /// The other temp folder whose old entries are offered; `/var/tmp` but
+    /// in tests.
+    pub(in crate::cleanup) var_tmp: PathBuf,
     /// `$XAUTHORITY`, the display's key, which is never offered even when
     /// it sits old in the temp folder.
     pub(in crate::cleanup) xauthority: Option<PathBuf>,
@@ -64,7 +71,10 @@ impl Dirs {
             owner: rustix::process::geteuid().as_raw(),
             pip: absolute("PIP_CACHE_DIR").unwrap_or_else(|| cache.join("pip")),
             proc: PathBuf::from("/proc"),
+            rustup: absolute("RUSTUP_HOME").unwrap_or_else(|| home.join(".rustup")),
+            state: absolute("XDG_STATE_HOME").unwrap_or_else(|| home.join(".local/state")),
             tmp: PathBuf::from("/tmp"),
+            var_tmp: PathBuf::from("/var/tmp"),
             xauthority: absolute("XAUTHORITY"),
             cache,
             home,
@@ -82,14 +92,17 @@ impl Dirs {
             Base::Home => &self.home,
             Base::Npm => &self.npm,
             Base::Pip => &self.pip,
+            Base::Rustup => &self.rustup,
+            Base::State => &self.state,
             Base::Tmp => &self.tmp,
+            Base::VarTmp => &self.var_tmp,
         }
     }
 
     /// The folders an entry must never be or hold: removing it would take
     /// the home folder or a whole group root with it. `pip` and `go` are
     /// left out, since those are themselves entries.
-    pub(super) fn protected(&self) -> [&Path; 8] {
+    pub(in crate::cleanup) fn protected(&self) -> [&Path; 11] {
         [
             &self.cache,
             &self.cargo,
@@ -98,7 +111,10 @@ impl Dirs {
             &self.gradle,
             &self.home,
             &self.npm,
+            &self.rustup,
+            &self.state,
             &self.tmp,
+            &self.var_tmp,
         ]
     }
 }

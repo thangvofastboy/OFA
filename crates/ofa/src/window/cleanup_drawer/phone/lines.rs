@@ -9,49 +9,69 @@ use crate::cleanup::{
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Whether a phone may remove `target`: never what asks for the
-/// administrator's password, what may hold data (volumes, containers), or
-/// a worktree a pane is `open` in.
+/// administrator's password, a running container to stop, what may hold
+/// data (volumes, containers, a venv, a snap revision's data), an artifact
+/// outside a repository, or a worktree a pane is `open` in.
 fn from_phone(target: &Target, open: bool) -> bool {
     // Every variant named, so a new kind of item must be decided here.
     match target {
-        Target::BuildCache { .. }
-        | Target::Cache(_)
-        | Target::Home(_)
-        | Target::Image { .. }
-        | Target::Prune(_) => true,
-        Target::Container { .. } | Target::System(_) | Target::Volume { .. } => false,
+        Target::BuildCache { .. } | Target::Image { .. } | Target::Prune(_) => true,
+        Target::Cache(cache) => cache.phone_ok(),
+        Target::Home(entry) => entry.kind != ItemKind::SnapUserData,
+        Target::Container { .. }
+        | Target::Running { .. }
+        | Target::System(_)
+        | Target::Volume { .. } => false,
         Target::Workspace(_) => !open,
     }
 }
 
-/// The lines a phone is shown, at most Overview's caps per group, and how
-/// many each group leaves to the computer.
+/// The lines a phone is shown, at most Overview's caps per report group,
+/// and how many each group leaves to the computer.
 pub(in super::super) fn offered(
     listing: &Listing,
 ) -> (Vec<PhoneLine>, BTreeMap<FreedGroup, usize>) {
     let mut lines = Vec::new();
     let mut more: BTreeMap<FreedGroup, usize> = BTreeMap::new();
     for group in &listing.groups {
-        let cap = match group.kind {
-            Kind::Caches | Kind::Docker | Kind::Worktrees => MAX_LINES,
-            Kind::AppCaches | Kind::DevCaches | Kind::Ide | Kind::System | Kind::TempFiles => {
-                MAX_ENTRY_LINES
-            }
-        };
-        let mut shown = 0;
-        let mut first = None;
-        for line in &group.lines {
-            let Some((id, item)) = line.item.and_then(|id| Some((id, listing.item(id)?))) else {
-                continue;
-            };
+        let mut items: Vec<_> = group
+            .lines
+            .iter()
+            .filter_map(|line| {
+                let id = line.item?;
+                Some((line, id, listing.item(id)?))
+            })
+            .collect();
+        // The drawer's first line, taken before the sort below.
+        let first = items
+            .first()
+            .map(|(_, _, item)| FreedGroup::of(item.target()));
+        // Largest first where Overview sorts too, so the cap hides the
+        // smallest; stable, so equal lines keep the drawer's order.
+        if !matches!(group.kind, Kind::Docker | Kind::Worktrees) {
+            items.sort_by_key(|(_, id, _)| std::cmp::Reverse(listing.item_size(*id).bytes));
+        }
+        let mut shown: BTreeMap<FreedGroup, usize> = BTreeMap::new();
+        for (line, id, item) in items {
             let target = item.target();
             let freed = FreedGroup::of(target);
-            first.get_or_insert(freed);
-            if shown == cap {
+            // Each report group has its own cap: the home drawer groups
+            // hold several, so a small one such as Logs keeps its lines.
+            let cap = match Kind::of(freed) {
+                Kind::Caches | Kind::Docker | Kind::Worktrees => MAX_LINES,
+                Kind::AppCaches
+                | Kind::DevCaches
+                | Kind::Ide
+                | Kind::Logs
+                | Kind::System
+                | Kind::TempFiles => MAX_ENTRY_LINES,
+            };
+            let count = shown.entry(freed).or_default();
+            if *count == cap {
                 *more.entry(freed).or_default() += 1;
                 continue;
             }
-            shown += 1;
+            *count += 1;
             let phone = from_phone(target, line.open);
             let size = listing.item_size(id);
             lines.push(PhoneLine {

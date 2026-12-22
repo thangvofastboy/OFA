@@ -21,6 +21,11 @@ fn index(group: Group) -> usize {
         Group::System(Part::Packages) => 8,
         Group::System(Part::Snaps) => 9,
         Group::System(Part::Journal) => 10,
+        Group::Logs => 11,
+        Group::System(Part::RotatedLogs) => 12,
+        Group::System(Part::CrashReports) => 13,
+        Group::System(Part::Coredumps) => 14,
+        Group::System(Part::SnapdCache) => 15,
     }
 }
 

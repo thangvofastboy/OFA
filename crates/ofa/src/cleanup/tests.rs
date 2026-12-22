@@ -7,29 +7,43 @@ use std::{
 };
 
 mod ai_pick;
+mod artifacts;
 mod bounds;
+#[cfg(target_os = "linux")]
+mod cache_mounts;
 mod caches;
+mod caps;
 mod docker;
 #[cfg(unix)]
 mod docker_desktop;
 mod docker_df;
+mod git_env;
 #[cfg(target_os = "linux")]
 mod home;
+mod home_checkout;
 #[cfg(target_os = "linux")]
 mod home_race;
 #[cfg(target_os = "linux")]
 mod home_remove;
+#[cfg(target_os = "linux")]
+mod home_rows;
 mod overview;
 #[cfg(unix)]
 mod pathspec;
 mod polkit;
+mod polkit_v4;
 mod progress;
 mod remove;
+mod remove_artifacts;
 mod remove_lists;
 mod report;
 #[cfg(target_os = "linux")]
 mod root_flow;
+#[cfg(target_os = "linux")]
+mod running_endpoint;
+mod running_wire;
 mod scan;
+mod scan_docker;
 mod system_args;
 #[cfg(target_os = "linux")]
 mod system_args_remove;
@@ -39,6 +53,7 @@ mod system_parse;
 #[cfg(target_os = "linux")]
 mod tmp_rules;
 mod wire;
+mod wire_groups;
 mod worktrees;
 
 /// A file at `path` under `root`, with its parent directories.
@@ -137,24 +152,18 @@ fn no_command_the_scan_runs_can_remove_or_prune() {
 }
 
 #[test]
-fn the_rebuildable_table_names_each_directory_once_and_merged_cleanup_reads_it() {
-    let names: Vec<&str> = REBUILDABLE.iter().map(|(name, _)| *name).collect();
+fn the_artifact_table_names_each_directory_once_and_merged_cleanup_reads_rebuildable() {
+    let names: Vec<&str> = ARTIFACTS.iter().map(|(name, _)| *name).collect();
     for (index, name) in names.iter().enumerate() {
         assert!(!names[..index].contains(name), "{name} twice");
+    }
+    for name in REBUILDABLE {
         assert!(rebuildable(name));
+        assert!(names.contains(name), "{name} has no kind");
     }
     assert!(!rebuildable(".env"));
-    for kind in [
-        Kind::Cargo,
-        Kind::Gradle,
-        Kind::GradleBuild,
-        Kind::Node,
-        Kind::Python,
-    ] {
-        assert!(
-            REBUILDABLE.iter().any(|(_, known)| *known == Some(kind)),
-            "{kind:?}"
-        );
+    for kind in wire_groups::KINDS {
+        assert!(ARTIFACTS.iter().any(|(_, known)| known == kind), "{kind:?}");
     }
     assert!(!crate::merged_cleanup::keeps_ignored_files(
         "!! target/\n!! web/node_modules/\n"

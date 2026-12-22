@@ -1,8 +1,10 @@
 //! A finished scan as data for the command line: the groups and lines the
 //! drawer shows, with stable keys instead of its translated text. Built once
 //! when the scan ends, from the same report the drawer's lines come from, and
-//! bounded: a group keeps its first [`MAX_LINES`] lines and the totals of all
-//! of them, so a reply always fits the control socket.
+//! bounded: a group keeps its first [`MAX_LINES`] lines (caches, home and
+//! system sorted largest first) and the totals of all of them, so a reply
+//! always fits the control socket.
+use super::docker::running::Why;
 use super::system::{Absent, Part};
 use super::{
     CacheSize, Docker, DockerItems, Kept, Kind as CacheKind, Report, Target, Unavailable,
@@ -144,6 +146,9 @@ pub(crate) enum WorktreeLine {
 pub(crate) struct CacheLine {
     pub kind: CacheKind,
     pub open: bool,
+    /// No repository holds it; sent only when true.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub outside_repo: bool,
     pub path: String,
     pub size: Size,
 }
@@ -163,10 +168,44 @@ pub(crate) enum DockerLine {
         id: String,
         size: Option<Size>,
     },
+    /// Running containers that look unused: a compose project or a lone
+    /// container. A removal only stops them.
+    Running {
+        containers: usize,
+        name: String,
+        project: Option<String>,
+        uptime_seconds: Option<u64>,
+        why: Vec<RunningWhy>,
+    },
     Volume {
         name: String,
         size: Option<Size>,
     },
+}
+
+/// Why running containers are offered to stop, in the drawer's order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum RunningWhy {
+    /// Its compose project's folder is gone.
+    Orphaned,
+    /// The OFA task whose worktree holds it has ended.
+    TaskEnded,
+    /// Quiet for the configured awake hours.
+    Idle,
+    /// Up for at least the configured days.
+    LongRunning,
+}
+
+impl From<&Why> for RunningWhy {
+    fn from(why: &Why) -> Self {
+        match why {
+            Why::Orphaned { .. } => Self::Orphaned,
+            Why::TaskEnded => Self::TaskEnded,
+            Why::Idle => Self::Idle,
+            Why::LongRunning => Self::LongRunning,
+        }
+    }
 }
 
 /// One line of the home or system groups: what it is, the name that says
@@ -346,13 +385,22 @@ fn home(found: &super::home::Home) -> Group<EntryLine> {
 /// A home or system group from its lines; a group with none counts
 /// nothing, so it shows no total.
 fn entries(lines: impl IntoIterator<Item = EntryLine>) -> Group<EntryLine> {
-    let lines: Vec<EntryLine> = lines
+    let mut lines: Vec<EntryLine> = lines
         .into_iter()
         .map(|line| EntryLine {
             name: clip(&line.name),
             ..line
         })
         .collect();
+    // Largest first, so the cap hides the smallest; a system part of one
+    // entry goes before the per-package and per-snap lists, which home
+    // never has. Stable, so equal lines keep the scan's order.
+    lines.sort_by_key(|line| {
+        (
+            matches!(line.kind, ItemKind::AptPackage | ItemKind::SnapRevision),
+            std::cmp::Reverse(line.size.map(|size| size.bytes)),
+        )
+    });
     if lines.is_empty() {
         return Group::new(lines, None, false);
     }
@@ -431,7 +479,7 @@ fn worktrees(report: &Report, open: &[PathBuf]) -> Group<WorktreeLine> {
 fn caches(report: &Report, open: &[PathBuf]) -> Group<CacheLine> {
     let found = &report.caches;
     let mut total = Total::default();
-    let lines = found
+    let mut lines: Vec<CacheLine> = found
         .found
         .iter()
         .map(|cache| {
@@ -439,11 +487,14 @@ fn caches(report: &Report, open: &[PathBuf]) -> Group<CacheLine> {
             CacheLine {
                 kind: cache.kind,
                 open: inside(open, &cache.root),
+                outside_repo: cache.outside_repo,
                 path: clip(&cache.path.to_string_lossy()),
                 size: cache.size.into(),
             }
         })
         .collect();
+    // Largest first, so the cap hides the smallest.
+    lines.sort_by_key(|line| std::cmp::Reverse(line.size.bytes));
     let incomplete = !found.incomplete.is_empty() || !found.failed.is_empty();
     total.at_least |= incomplete;
     Group::new(lines, Some(total), incomplete)
@@ -452,7 +503,18 @@ fn caches(report: &Report, open: &[PathBuf]) -> Group<CacheLine> {
 fn docker_lines(found: &DockerItems) -> (Vec<DockerLine>, Total) {
     let mut total = Total::default();
     let exact = |bytes: u64| Size { bytes, exact: true };
-    let mut lines = Vec::new();
+    // Running units first, so the line cap never hides one.
+    let mut lines: Vec<DockerLine> = found
+        .offered
+        .iter()
+        .map(|unit| DockerLine::Running {
+            containers: unit.unit.containers.len(),
+            name: clip(unit.name()),
+            project: unit.unit.project.as_deref().map(clip),
+            uptime_seconds: unit.uptime.map(|up| up.as_secs()),
+            why: unit.why.iter().map(RunningWhy::from).collect(),
+        })
+        .collect();
     for image in &found.images {
         total.add_bytes(image.size);
         lines.push(DockerLine::Image {
@@ -524,14 +586,21 @@ pub(crate) enum ItemKind {
     BuildCache,
     Cache,
     Container,
+    Coredump,
+    CrashReport,
     DevCache,
     IdeCache,
     Image,
     Journal,
     Prune,
+    RotatedLogs,
+    RunningContainer,
+    SnapdCache,
     SnapRevision,
+    SnapUserData,
     TempEntry,
     Trash,
+    UserLog,
     Volume,
     Workspace,
     // keep-sorted end
@@ -578,6 +647,7 @@ impl ItemKind {
             Target::Home(entry) => entry.kind,
             Target::Image { .. } => Self::Image,
             Target::Prune(_) => Self::Prune,
+            Target::Running { .. } => Self::RunningContainer,
             Target::System(entry) => entry.kind(),
             Target::Volume { .. } => Self::Volume,
             Target::Workspace(_) => Self::Workspace,
@@ -593,20 +663,29 @@ impl ItemKind {
         let size = size?;
         match self {
             Self::Journal => (!size.exact).then_some(Bound::UpTo),
-            Self::AppCache | Self::DevCache | Self::IdeCache | Self::TempEntry | Self::Trash => {
-                Some(if size.exact {
-                    Bound::UpTo
-                } else {
-                    Bound::AtLeast
-                })
-            }
+            Self::AppCache
+            | Self::DevCache
+            | Self::IdeCache
+            | Self::SnapUserData
+            | Self::TempEntry
+            | Self::Trash
+            | Self::UserLog => Some(if size.exact {
+                Bound::UpTo
+            } else {
+                Bound::AtLeast
+            }),
             Self::AptCache
             | Self::AptPackage
             | Self::BuildCache
             | Self::Cache
             | Self::Container
+            | Self::Coredump
+            | Self::CrashReport
             | Self::Image
             | Self::Prune
+            | Self::RotatedLogs
+            | Self::RunningContainer
+            | Self::SnapdCache
             | Self::SnapRevision
             | Self::Volume
             | Self::Workspace => (!size.exact).then_some(Bound::AtLeast),
@@ -630,6 +709,7 @@ impl From<&Target> for ItemRef {
             Target::Home(entry) => entry.name.clone(),
             Target::Image { image, .. } => image.id.clone(),
             Target::Prune(prune) => prune.repo.clone(),
+            Target::Running { unit, .. } => unit.name().to_owned(),
             Target::System(entry) => entry.name(),
             Target::Volume { volume, .. } => volume.name.clone(),
             Target::Workspace(tree) => tree.label.clone(),

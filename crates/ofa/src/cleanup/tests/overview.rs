@@ -36,10 +36,13 @@ fn tree(label: &str, state: WorktreeState) -> Worktree {
 
 fn cache(root: &str, size: CacheSize) -> Cache {
     Cache {
+        busy: false,
         kind: Kind::GradleBuild,
+        outside_repo: false,
         path: Path::new(root).join("build"),
         root: PathBuf::from(root),
         size,
+        walked: false,
     }
 }
 

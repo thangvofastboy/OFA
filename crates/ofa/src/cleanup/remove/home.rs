@@ -8,8 +8,13 @@
 //! A child on another device or a mount point is left alone, with the
 //! folders that hold it, and the entry is reported as not wholly removed.
 
+mod precheck;
+
 use super::{Changed, Reason};
-use crate::cleanup::home::{Entry, FileId, MAX_TEMP_ENTRIES, Scope, cutoff};
+use crate::cleanup::home::{
+    Entry, FileId, MAX_TEMP_ENTRIES, Scope, cutoff,
+    mounts::{MOUNTINFO, read_mountinfo, unescape},
+};
 use rustix::{
     fd::{AsFd, BorrowedFd, OwnedFd},
     fs::{
@@ -21,7 +26,7 @@ use rustix::{
 use std::{
     collections::HashSet,
     ffi::{CStr, CString, OsStr},
-    io::{self, Read},
+    io,
     os::unix::ffi::OsStrExt,
     path::{Component, Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
@@ -37,9 +42,6 @@ const DIRECTORY: OFlags = OFlags::RDONLY
     .union(OFlags::CLOEXEC);
 /// The Trash's parts, emptied in this order and themselves kept.
 const TRASH: [&CStr; 3] = [c"files", c"info", c"expunged"];
-const MOUNTINFO: &str = "/proc/self/mountinfo";
-/// The most of the mount table read; a longer one is not trusted.
-const MAX_MOUNTINFO: u64 = 4 << 20;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -68,6 +70,12 @@ pub enum Error {
         #[source]
         source: io::Error,
     },
+    #[error("could not tell from {} which toolchains rustup keeps", path.display())]
+    Settings {
+        path: PathBuf,
+        #[source]
+        source: crate::cleanup::home::rustup::Error,
+    },
     #[error("deleted part of {}, then stopped: {}", path.display(), why(*changed))]
     Stopped { changed: Changed, path: PathBuf },
     // keep-sorted end
@@ -92,7 +100,7 @@ pub(super) fn remove(entry: &Entry, cancelled: &AtomicBool) -> Result<(), Reason
     // Without the kernel marking mount points, refuse any entry holding one.
     let marks = kernel_marks_mounts();
     if !marks {
-        refuse_mounts(&entry.path, read_mountinfo())?;
+        refuse_mounts(&entry.path, read_mountinfo(MOUNTINFO))?;
     }
     remove_with(
         entry,
@@ -140,6 +148,7 @@ pub(in crate::cleanup) fn remove_with<M: FnMut(BorrowedFd<'_>) -> bool>(
     let Some(name) = names.pop() else {
         return Err(Reason::Changed(Changed::Moved));
     };
+    precheck::check(entry)?;
     let root = open_root(&entry.root)?;
     if id(&stat_fd(&root, &entry.root)?) != entry.root_id {
         return Err(Reason::Changed(Changed::Moved));
@@ -311,7 +320,7 @@ impl<B: FnMut(&OsStr), M: FnMut(BorrowedFd<'_>) -> bool> Walk<'_, B, M> {
                 }
                 if kept { Err(self.kept()) } else { Ok(()) }
             }
-            Scope::Whole => self.remove_entry(target),
+            Scope::OldRevision | Scope::Toolchain | Scope::Whole => self.remove_entry(target),
         }
     }
 
@@ -576,19 +585,6 @@ fn mount_root_or_unknown(dir: BorrowedFd<'_>) -> bool {
     })
 }
 
-/// This process's mount table, up to [`MAX_MOUNTINFO`]; a longer one is an
-/// error, since a mount past the end could not be seen.
-fn read_mountinfo() -> io::Result<Vec<u8>> {
-    let mut table = Vec::new();
-    std::fs::File::open(MOUNTINFO)?
-        .take(MAX_MOUNTINFO + 1)
-        .read_to_end(&mut table)?;
-    if table.len() as u64 > MAX_MOUNTINFO {
-        return Err(io::Error::from(io::ErrorKind::FileTooLarge));
-    }
-    Ok(table)
-}
-
 /// Refuses `path` when the mount table `mountinfo` has a mount point at or
 /// under it, or could not be read. A path check is enough here: it only
 /// ever refuses.
@@ -618,32 +614,6 @@ fn mount_points(table: &[u8]) -> impl Iterator<Item = Vec<u8>> + '_ {
         .split(|&byte| byte == b'\n')
         .filter_map(|line| line.split(|&byte| byte == b' ').nth(4))
         .map(unescape)
-}
-
-fn unescape(field: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(field.len());
-    let mut rest = field;
-    while let Some((&byte, tail)) = rest.split_first() {
-        let octal = match tail {
-            [a, b, c, ..]
-                if byte == b'\\' && [a, b, c].iter().all(|d| (b'0'..=b'7').contains(d)) =>
-            {
-                Some(((a - b'0') << 6) | ((b - b'0') << 3) | (c - b'0'))
-            }
-            _ => None,
-        };
-        match octal {
-            Some(decoded) => {
-                out.push(decoded);
-                rest = &tail[3..];
-            }
-            None => {
-                out.push(byte);
-                rest = tail;
-            }
-        }
-    }
-    out
 }
 
 fn dir_fd<'a>(dir: &'a Dir, path: &Path) -> Result<BorrowedFd<'a>, Reason> {

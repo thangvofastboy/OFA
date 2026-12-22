@@ -1,5 +1,5 @@
 use super::*;
-use crate::cleanup::{EntryLine, Group, Total};
+use crate::cleanup::{CacheLine, EntryLine, Group, Total};
 
 fn removing(kind: ItemKind, name: &str, command: Option<&str>) -> String {
     run(&State::Removing {
@@ -26,8 +26,14 @@ fn each_new_kind_is_named_in_the_removing_line() {
             "package linux-image-6.1.0-9",
         ),
         (ItemKind::DevCache, "npm", "dev tool cache npm"),
+        (ItemKind::Coredump, "", "core dumps"),
+        (ItemKind::CrashReport, "", "crash reports"),
         (ItemKind::IdeCache, "VS Code", "IDE cache VS Code"),
         (ItemKind::Journal, "", "system journal"),
+        (ItemKind::RotatedLogs, "", "rotated system logs"),
+        (ItemKind::SnapdCache, "", "snapd download cache"),
+        (ItemKind::SnapUserData, "firefox", "snap data firefox"),
+        (ItemKind::UserLog, "/home/u/app.log", "log /home/u/app.log"),
         (
             ItemKind::SnapRevision,
             "core22 1380",
@@ -243,4 +249,45 @@ fn a_group_total_with_both_bounds_is_an_estimate() {
         text.contains("Your caches and temp files: 1 found, \u{2248} 2.0 MiB"),
         "{text}"
     );
+}
+
+#[test]
+fn a_build_cache_outside_a_repository_says_so() {
+    let line = |outside_repo, open| CacheLine {
+        kind: crate::cleanup::Kind::Node,
+        open,
+        outside_repo,
+        path: "/home/u/x/node_modules".into(),
+        size: Size {
+            bytes: 2 << 20,
+            exact: true,
+        },
+    };
+    let shown = |lines| {
+        let mut overview = Overview::new(&empty(), &[]);
+        overview.caches = Group {
+            count: 1,
+            incomplete: false,
+            lines,
+            total: None,
+            truncated: false,
+        };
+        run(&State::Report {
+            last_removal: None,
+            report: Box::new(overview),
+        })
+        .0
+    };
+    let text = shown(vec![line(true, false)]);
+    assert!(
+        text.contains("/home/u/x/node_modules (2.0 MiB, not in a Git repository)"),
+        "{text}"
+    );
+    let text = shown(vec![line(true, true)]);
+    assert!(
+        text.contains("(2.0 MiB, not in a Git repository, you are in it)"),
+        "{text}"
+    );
+    let text = shown(vec![line(false, false)]);
+    assert!(!text.contains("Git repository"), "{text}");
 }

@@ -272,11 +272,12 @@ impl HerdrWindow {
             return;
         };
         let cache = &self.menu.pr_cache;
-        let input = Input::new(
+        let mut input = Input::new(
             snapshot,
             |input| cache.get(input),
             |input| cache.looked_up(input),
         );
+        input.running = cleanup::RunningPolicy::from(&self.config.cleanup);
         let cwds: Vec<PathBuf> = snapshot
             .panes
             .iter()

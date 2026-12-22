@@ -48,8 +48,8 @@ fn a_directory_is_a_cache_only_beside_its_kinds_marker() {
     assert_eq!(kind_of(root, "build"), Some(Kind::GradleBuild));
     touch(root, "settings.gradle");
     assert_eq!(kind_of(root, ".gradle"), Some(Kind::Gradle));
-    // `dist` is rebuildable for merged_cleanup but never offered here.
-    assert_eq!(kind_of(root, "dist"), None);
+    // `dist` beside `package.json` is a kind; only Git decides it is offered.
+    assert_eq!(kind_of(root, "dist"), Some(Kind::Dist));
 }
 
 #[test]
@@ -171,10 +171,10 @@ fn past_its_deadline_a_checkout_checks_nothing_more_and_is_incomplete() {
     let (_temp, root) = repo();
     fs::write(root.join(".gitignore"), "__pycache__/\n").unwrap();
     touch(&root, "__pycache__/m.pyc");
-    let scanned = scan_root(&root, Instant::now(), &never).unwrap();
+    let scanned = scan_root(&root, None, Instant::now(), &never).unwrap();
     assert!(scanned.incomplete);
     assert!(scanned.caches.is_empty());
-    let scanned = scan_root(&root, later(), &never).unwrap();
+    let scanned = scan_root(&root, None, later(), &never).unwrap();
     assert!(!scanned.incomplete);
     assert_eq!(scanned.caches.len(), 1);
 }
@@ -193,7 +193,7 @@ fn a_cache_must_be_ignored_and_hold_no_tracked_file() {
     // A Gradle build directory Git does not ignore.
     touch(&root, "build.gradle");
     touch(&root, "build/out.class");
-    let scanned = scan_root(&root, later(), &never).unwrap();
+    let scanned = scan_root(&root, None, later(), &never).unwrap();
     assert!(!scanned.incomplete);
     let caches = scanned.caches;
     assert_eq!(caches.len(), 1, "{caches:?}");
@@ -210,7 +210,7 @@ fn outside_a_repository_nothing_is_offered() {
     touch(&root, "__pycache__/m.pyc");
     // check-ignore fails outside a repository: an error, never a yes.
     assert!(matches!(
-        scan_root(&root, later(), &never),
+        scan_root(&root, None, later(), &never),
         Err(Error::Failed { operation: "check ignored files", details, .. })
             if details.contains("not a git repository")
     ));

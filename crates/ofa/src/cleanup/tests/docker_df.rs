@@ -45,6 +45,7 @@ case "$3 $4 $5" in
   "version"*) echo 29.0.0 ;;
   "image ls"*) ;;
   "container ls"*) ;;
+  "container inspect"*) echo "unexpected inspect" >&2; exit 2 ;;
   "system df --verbose") echo verbose >> '{log}'
     echo '{{"Volumes":[{{"Name":"pgdata","Links":0,"Size":"1GB"}}]{cache}}}' ;;
   "system df"*) echo plain >> '{log}'

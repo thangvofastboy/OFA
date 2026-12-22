@@ -43,6 +43,8 @@ fn fixture_with(vars: &[(&str, &str)]) -> Fixture {
     let mut dirs = Dirs::from_env(env(&pairs)).unwrap();
     dirs.proc = base.join("proc");
     dirs.tmp = base.join("tmp");
+    // Never there, so the real `/var/tmp` is not read.
+    dirs.var_tmp = base.join("var_tmp");
     Fixture {
         base,
         dirs,
@@ -134,7 +136,10 @@ fn the_folders_come_from_the_environment_with_their_defaults() {
             owner: rustix::process::geteuid().as_raw(),
             pip: "/h/.cache/pip".into(),
             proc: "/proc".into(),
+            rustup: "/h/.rustup".into(),
+            state: "/h/.local/state".into(),
             tmp: "/tmp".into(),
+            var_tmp: "/var/tmp".into(),
             xauthority: None,
         }
     );

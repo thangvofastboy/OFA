@@ -48,6 +48,7 @@ groups! {
     DevCaches,
     AppCaches,
     TempFiles,
+    Logs,
     IdeCaches,
 }
 
@@ -72,16 +73,24 @@ impl From<ItemKind> for Group {
             ItemKind::AppCache => Self::AppCaches,
             ItemKind::AptCache => Self::System(SystemPart::AptCache),
             ItemKind::AptPackage => Self::System(SystemPart::Packages),
-            ItemKind::BuildCache | ItemKind::Container | ItemKind::Image | ItemKind::Volume => {
-                Self::Docker
-            }
+            ItemKind::BuildCache
+            | ItemKind::Container
+            | ItemKind::Image
+            | ItemKind::RunningContainer
+            | ItemKind::Volume => Self::Docker,
             ItemKind::Cache => Self::Caches,
+            ItemKind::Coredump => Self::System(SystemPart::Coredumps),
+            ItemKind::CrashReport => Self::System(SystemPart::CrashReports),
             ItemKind::DevCache => Self::DevCaches,
             ItemKind::IdeCache => Self::IdeCaches,
             ItemKind::Journal => Self::System(SystemPart::Journal),
             ItemKind::Prune | ItemKind::Workspace => Self::Worktrees,
+            ItemKind::RotatedLogs => Self::System(SystemPart::RotatedLogs),
             ItemKind::SnapRevision => Self::System(SystemPart::Snaps),
+            ItemKind::SnapUserData => Self::AppCaches,
+            ItemKind::SnapdCache => Self::System(SystemPart::SnapdCache),
             ItemKind::TempEntry | ItemKind::Trash => Self::TempFiles,
+            ItemKind::UserLog => Self::Logs,
         }
     }
 }

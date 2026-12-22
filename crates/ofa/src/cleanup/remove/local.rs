@@ -9,7 +9,7 @@ use crate::cleanup::{
     Error as ScanError, ItemKind, MAX_OUTPUT, Size,
     caches::Cache,
     docker::{self, Endpoint, Environment},
-    git_args,
+    git_args, git_command,
     worktrees::{Prune, prune_preview},
 };
 use std::{
@@ -26,12 +26,12 @@ use std::{
 const REMOVE_TIMEOUT: Duration = Duration::from_secs(600);
 
 macro_rules! destructive {
-    ($($name:ident => |$host:pat_param, $target:pat_param| $args:expr,)*) => {
-        /// Every command that removes something, declared once so a test
-        /// can read them all.
+    ($($(#[$meta:meta])* $name:ident => |$host:pat_param, $target:pat_param| $args:expr,)*) => {
+        /// Every command that removes or stops something, declared once so
+        /// a test can read them all.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub(in crate::cleanup) enum Command {
-            $($name,)*
+            $($(#[$meta])* $name,)*
         }
 
         impl Command {
@@ -55,6 +55,9 @@ macro_rules! destructive {
 destructive! {
     BuilderPrune => |host, _| ["--host", host, "builder", "prune", "-f"],
     ContainerRm => |host, id| ["--host", host, "container", "rm", id],
+    // No `-t`: the daemon's default (the container's `StopTimeout`) applies.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux stops containers
+    ContainerStop => |host, id| ["--host", host, "container", "stop", id],
     ImageRm => |host, id| ["--host", host, "image", "rm", id],
     VolumeRm => |host, name| ["--host", host, "volume", "rm", name],
     WorktreePrune => |repo, _| git_args(repo, &["worktree", "prune", "--verbose"]),
@@ -213,7 +216,8 @@ pub(in crate::cleanup) fn freed(target: &Target) -> Freed {
     let size = match target {
         Target::BuildCache { size, .. } => Some(inexact(*size)),
         Target::Cache(cache) => Some(cache.size.into()),
-        Target::Container { .. } => None,
+        // A stop frees nothing it can measure.
+        Target::Container { .. } | Target::Running { .. } => None,
         // `size_bound` makes it an upper bound: another hard link may keep
         // a file's blocks.
         Target::Home(entry) => Some(entry.size.into()),
@@ -356,6 +360,10 @@ impl Remover<'_> {
                 )
             }
             Target::Prune(prune) => prune_worktrees(prune, running),
+            Target::Running { host, unit } => {
+                self.pin(host)?;
+                stop_unit(unit, host, self.tools.docker, self.cancelled, running)
+            }
             // Set apart before the loop: `remove_system` runs them last.
             Target::System(_) => Err(Reason::Unsupported),
             Target::Volume { host, volume } => {
@@ -425,7 +433,7 @@ fn list(tools: Tools<'_>, args: &[String], operation: &'static str) -> Result<St
 /// Runs a removal command to its end, which must succeed, telling
 /// `running` its line, under `name`, first, and `None` once it returned,
 /// whether it succeeded or not.
-fn run(
+pub(super) fn run(
     name: &'static str,
     program: &OsStr,
     args: &[String],
@@ -433,15 +441,24 @@ fn run(
     operation: &'static str,
     running: &mut impl FnMut(Option<String>),
 ) -> Result<(), ScanError> {
+    let mut command = std::process::Command::new(program);
+    command
+        .args(args)
+        .envs(env.iter().copied())
+        .current_dir(std::env::temp_dir());
+    run_command(name, command, args, operation, running)
+}
+
+/// [`run`] of a `command` the caller built, shown as `name` and `args`.
+fn run_command(
+    name: &'static str,
+    command: std::process::Command,
+    args: &[String],
+    operation: &'static str,
+    running: &mut impl FnMut(Option<String>),
+) -> Result<(), ScanError> {
     running(Some(command_line(name, args)));
-    let output = crate::process::run_bounded(
-        program,
-        args,
-        env.iter().copied(),
-        "",
-        REMOVE_TIMEOUT,
-        MAX_OUTPUT,
-    );
+    let output = crate::process::run_command(command, "", REMOVE_TIMEOUT, MAX_OUTPUT);
     running(None);
     let output = output.map_err(|source| ScanError::Run {
         program: name,
@@ -470,26 +487,42 @@ fn prune_worktrees(prune: &Prune, running: &mut impl FnMut(Option<String>)) -> R
     if previewed != current {
         return Err(Reason::Changed(Changed::Prune));
     }
-    run(
-        "git",
-        OsStr::new("git"),
-        &Command::WorktreePrune.args(&prune.repo, ""),
-        &[("LC_ALL", "C"), ("GIT_OPTIONAL_LOCKS", "0")],
-        "prune worktrees",
-        running,
-    )
-    .map_err(|error| Reason::Failed(Error::Command(Box::new(error))))
+    let args = Command::WorktreePrune.args(&prune.repo, "");
+    run_command("git", git_command(&args), &args, "prune worktrees", running)
+        .map_err(|error| Reason::Failed(Error::Command(Box::new(error))))
 }
 
 /// Delete a cache after checking, in this order: the path is a directory
 /// and not a link, the checkout still resolves to the scanned root, the path
-/// resolves to itself under it, its kind's marker is still beside it, and
-/// Git still ignores it and tracks nothing in it. The paths are resolved
-/// once more right before the delete, and the checked canonical path is what
-/// is deleted.
+/// resolves to itself under it, and its kind's marker is still beside it.
+/// Then the nearest repository is found again, never the home folder or
+/// above it: in one, Git must still ignore the path and track nothing in it;
+/// outside any, the scan must have found it outside one too, and its kind
+/// must be trusted on its marker alone. The paths are resolved once more
+/// right before the delete, and the checked canonical path is what is
+/// deleted.
 #[cfg(unix)]
 fn remove_cache(cache: &Cache) -> Result<(), Reason> {
-    use crate::cleanup::caches::{git_allows, kind_of};
+    // shortcut: only Linux reads a mount table, other Unixes delete without
+    // that check; add one there if caches are ever offered on them.
+    #[cfg(target_os = "linux")]
+    let mounts = |path: &Path| {
+        use crate::cleanup::home::mounts::{MOUNTINFO, read_mountinfo};
+        super::home::refuse_mounts(path, read_mountinfo(MOUNTINFO))
+    };
+    #[cfg(not(target_os = "linux"))]
+    let mounts = |_: &Path| Ok(());
+    remove_cache_with(cache, mounts)
+}
+
+/// [`remove_cache`], refusing what `mounts` refuses: a path holding a mount
+/// point, whose files `remove_dir_all` would delete on that other disk.
+#[cfg(unix)]
+pub(in crate::cleanup) fn remove_cache_with(
+    cache: &Cache,
+    mounts: impl FnOnce(&Path) -> Result<(), Reason>,
+) -> Result<(), Reason> {
+    use crate::cleanup::caches::{home_dir, kind_of, repo_allows, repo_top};
     use std::{fs, io::ErrorKind};
     let read = |path: &PathBuf, source: std::io::Error| {
         if source.kind() == ErrorKind::NotFound {
@@ -520,22 +553,28 @@ fn remove_cache(cache: &Cache) -> Result<(), Reason> {
     if kind_of(parent, name) != Some(cache.kind) {
         return Err(Reason::Changed(Changed::MarkerGone));
     }
-    let (Some(root_text), Some(relative)) = (
-        root.to_str(),
-        path.strip_prefix(&root).ok().and_then(|path| path.to_str()),
-    ) else {
-        return Err(Reason::Changed(Changed::Moved));
-    };
-    let allowed = git_allows(root_text, &[relative])
-        .map_err(|error| Reason::Failed(Error::Check(Box::new(error))))?;
-    if !allowed.contains(&relative) {
-        return Err(Reason::Changed(Changed::GitKeeps));
+    // A dotfiles repository at the home folder often ignores everything,
+    // so it never counts; the scan's walk judged the same way.
+    match repo_top(&path, home_dir().as_deref()) {
+        Some(top) => {
+            let Some(relative) = path.strip_prefix(&top).ok().and_then(|path| path.to_str()) else {
+                return Err(Reason::Changed(Changed::Moved));
+            };
+            let allowed = repo_allows(&top, &[relative])
+                .map_err(|error| Reason::Failed(Error::Check(Box::new(error))))?;
+            if !allowed.contains(&relative) {
+                return Err(Reason::Changed(Changed::GitKeeps));
+            }
+        }
+        None if cache.outside_repo && cache.kind.outside_repo() => {}
+        None => return Err(Reason::Changed(Changed::MarkerGone)),
     }
     // Git took a while: resolve again just before deleting.
     let still = |at: &PathBuf, was: &PathBuf| fs::canonicalize(at).ok().as_ref() == Some(was);
     if !still(&cache.root, &root) || !still(&cache.path, &path) {
         return Err(Reason::Changed(Changed::Moved));
     }
+    mounts(&path)?;
     // `remove_dir_all` unlinks a link at `path` itself and links inside the
     // tree without following them. A parent directory swapped for a link
     // after the check above is still followed: the checks narrow that
@@ -548,6 +587,21 @@ use super::home::remove as remove_home;
 
 #[cfg(target_os = "linux")]
 use super::system::remove as remove_system;
+
+#[cfg(target_os = "linux")]
+use super::stop::stop as stop_unit;
+
+/// Running containers are only listed, and stopped, on Linux.
+#[cfg(not(target_os = "linux"))]
+fn stop_unit(
+    _: &crate::cleanup::RunningUnit,
+    _: &str,
+    _: &OsStr,
+    _: &AtomicBool,
+    _: &mut impl FnMut(Option<String>),
+) -> Result<(), Reason> {
+    Err(Reason::Unsupported)
+}
 
 /// The system groups are only offered, and removed, on Linux.
 #[cfg(not(target_os = "linux"))]

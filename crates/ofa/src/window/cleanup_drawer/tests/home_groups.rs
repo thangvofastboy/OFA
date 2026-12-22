@@ -60,6 +60,7 @@ fn the_home_groups_follow_docker_in_display_order() {
             Kind::DevCaches,
             Kind::AppCaches,
             Kind::TempFiles,
+            Kind::Logs,
             Kind::Ide,
             Kind::System,
         ]

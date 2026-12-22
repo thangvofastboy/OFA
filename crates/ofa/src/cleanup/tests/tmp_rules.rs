@@ -156,6 +156,8 @@ fn scan_tmp(home: &Path, tmp: &Path, proc: &Path, now: SystemTime) -> crate::cle
     .unwrap();
     dirs.proc = proc.to_path_buf();
     dirs.tmp = tmp.to_path_buf();
+    // Never there, so the real `/var/tmp` is not read.
+    dirs.var_tmp = proc.join("var_tmp");
     dirs.xauthority = Some(tmp.join("xauth_abc"));
     scan_in(
         &dirs,

@@ -2,8 +2,8 @@
 //! each group says is tested without a window, and render only walks it.
 use crate::{
     cleanup::{
-        CacheSize, Docker, DockerItems, FreedGroup, Item, Kept, Mark, Phase, Report, Step,
-        SystemNote, Target, Unavailable, WorktreeState, bound, clip, inside,
+        CacheSize, Docker, DockerItems, FreedGroup, Item, Kept, Mark, Phase, Report, RunningUnit,
+        Step, SystemNote, Target, Unavailable, Why, WorktreeState, bound, clip, inside,
     },
     i18n::{tr, trf},
     merged_cleanup::Skip,
@@ -20,6 +20,7 @@ pub(super) enum Kind {
     DevCaches,
     AppCaches,
     TempFiles,
+    Logs,
     Ide,
     System,
 }
@@ -33,6 +34,7 @@ impl Kind {
         Self::DevCaches,
         Self::AppCaches,
         Self::TempFiles,
+        Self::Logs,
         Self::Ide,
         Self::System,
     ];
@@ -45,6 +47,7 @@ impl Kind {
             Self::DevCaches => "cleanup-group-dev-caches",
             Self::AppCaches => "cleanup-group-app-caches",
             Self::TempFiles => "cleanup-group-temp-files",
+            Self::Logs => "cleanup-group-logs",
             Self::Ide => "cleanup-group-ide",
             Self::System => "cleanup-group-system",
         }
@@ -58,6 +61,7 @@ impl Kind {
             Self::DevCaches => "cleanup-group-dev-caches-header",
             Self::AppCaches => "cleanup-group-app-caches-header",
             Self::TempFiles => "cleanup-group-temp-files-header",
+            Self::Logs => "cleanup-group-logs-header",
             Self::Ide => "cleanup-group-ide-header",
             Self::System => "cleanup-group-system-header",
         }
@@ -72,6 +76,7 @@ impl Kind {
             FreedGroup::DevCaches => Self::DevCaches,
             FreedGroup::AppCaches => Self::AppCaches,
             FreedGroup::TempFiles => Self::TempFiles,
+            FreedGroup::Logs => Self::Logs,
             FreedGroup::IdeCaches => Self::Ide,
             FreedGroup::System(_) => Self::System,
         }
@@ -85,6 +90,7 @@ impl Kind {
             Self::DevCaches => tr("Dev tool caches"),
             Self::AppCaches => tr("App caches"),
             Self::TempFiles => tr("Trash and old temp files"),
+            Self::Logs => tr("Logs"),
             Self::Ide => tr("IDE and agent caches"),
             Self::System => tr("System (administrator)"),
         }
@@ -264,6 +270,46 @@ fn volume_label(name: &str) -> String {
     trf("Volume {}", &[&name])
 }
 
+/// A compose project with its container count, or the lone container.
+fn running_label(unit: &RunningUnit) -> String {
+    let count = unit.unit.containers.len();
+    match &unit.unit.project {
+        Some(project) if count > 1 => {
+            format!("{project} ({})", trf("{} containers", &[&count]))
+        }
+        _ => unit.name().to_owned(),
+    }
+}
+
+/// "Running; " and each reason, in the scan's order.
+fn running_reason(unit: &RunningUnit) -> String {
+    let hours = Duration::from_secs(unit.policy.idle_hours.saturating_mul(3600));
+    let days = Duration::from_secs(unit.policy.max_uptime_days.saturating_mul(86_400));
+    let reasons: Vec<String> = unit
+        .why
+        .iter()
+        .map(|why| match why {
+            Why::Orphaned {
+                in_work_tree: false,
+            } => tr("Its project folder is gone").to_owned(),
+            Why::Orphaned { in_work_tree: true } => {
+                tr("Its project folder is gone from a Git checkout").to_owned()
+            }
+            Why::TaskEnded => tr("Its task has ended").to_owned(),
+            Why::Idle => trf("Idle for {}", &[&age_text(hours)]),
+            Why::LongRunning => trf("Running for {}", &[&age_text(unit.uptime.unwrap_or(days))]),
+        })
+        .collect();
+    format!("{}; {}", tr("Running"), reasons.join("; "))
+}
+
+/// Whether a pane is in `unit`'s folder, as the scan resolved it.
+fn running_open(open: &[std::path::PathBuf], unit: &RunningUnit) -> bool {
+    unit.folder
+        .as_deref()
+        .is_some_and(|folder| inside(open, folder))
+}
+
 /// What a removable item is called, in the lines and in the result.
 pub(super) fn label(target: &Target) -> String {
     match target {
@@ -275,6 +321,7 @@ pub(super) fn label(target: &Target) -> String {
         Target::Home(entry) => super::home_rows::home_label(entry),
         Target::Image { image, .. } => image_label(&image.id),
         Target::Prune(prune) => prune.repo.clone(),
+        Target::Running { unit, .. } => running_label(unit),
         Target::System(entry) => super::home_rows::system_label(entry),
         Target::Volume { volume, .. } => volume_label(&volume.name),
         Target::Workspace(tree) => workspace_label(&tree.label, tree.number),
@@ -379,7 +426,8 @@ fn caches(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Group
         lines.push(Line {
             label: cache.path.display().to_string(),
             open: inside(open, &cache.root),
-            reason: None,
+            reason: cache_reason(cache.busy, cache.kind, cache.outside_repo, cache.walked)
+                .map(str::to_owned),
             size: size_text(Some(cache.size)),
             item: claim(
                 &mut caches,
@@ -410,6 +458,30 @@ fn caches(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Group
     }
 }
 
+/// Why a project artifact is not simply a build cache to drop, the most
+/// pressing first: a program in its project, a kind that may hold what the
+/// user made, then where it was found.
+fn cache_reason(
+    busy: bool,
+    kind: crate::cleanup::Kind,
+    outside_repo: bool,
+    walked: bool,
+) -> Option<&'static str> {
+    use crate::cleanup::Kind as Cache;
+    if busy {
+        return Some(tr("A program is working in this project"));
+    }
+    match kind {
+        Cache::Venv => Some(tr(
+            "Python environment: may hold packages you installed by hand",
+        )),
+        Cache::Dist => Some(tr("Build output (ignored by Git)")),
+        _ if outside_repo => Some(tr("Not in a Git repository")),
+        _ if walked => Some(tr("Not in a Herdr workspace")),
+        _ => None,
+    }
+}
+
 /// `3d`, `5h`, or `12m`, for a container's age.
 fn age_text(age: Duration) -> String {
     let minutes = age.as_secs() / 60;
@@ -420,9 +492,28 @@ fn age_text(age: Duration) -> String {
     }
 }
 
-fn docker_items(found: &DockerItems, items: &[Item]) -> (Vec<Line>, Total) {
+fn docker_items(
+    found: &DockerItems,
+    open: &[std::path::PathBuf],
+    items: &[Item],
+) -> (Vec<Line>, Total) {
     let mut total = Total::default();
     let mut lines = Vec::new();
+    // Running units first, before images, so no cap hides a ticked one.
+    let mut running = of_kind(items, |target| matches!(target, Target::Running { .. }));
+    for unit in &found.offered {
+        lines.push(Line {
+            label: running_label(unit),
+            open: running_open(open, unit),
+            reason: Some(running_reason(unit)),
+            item: claim(
+                &mut running,
+                items,
+                |target| matches!(target, Target::Running { unit: u, .. } if u == unit),
+            ),
+            ..Line::default()
+        });
+    }
     let mut images = of_kind(items, |target| matches!(target, Target::Image { .. }));
     let mut containers = of_kind(items, |target| matches!(target, Target::Container { .. }));
     let mut volumes = of_kind(items, |target| matches!(target, Target::Volume { .. }));
@@ -487,10 +578,10 @@ fn docker_items(found: &DockerItems, items: &[Item]) -> (Vec<Line>, Total) {
     (lines, total)
 }
 
-fn docker(report: &Report, items: &[Item]) -> Group {
+fn docker(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Group {
     let (lines, notes, total) = match &report.docker {
         Docker::Local { host, items: found } => {
-            let (lines, mut total) = docker_items(found, items);
+            let (lines, mut total) = docker_items(found, open, items);
             let mut notes: Vec<String> = found
                 .failed
                 .iter()
@@ -549,7 +640,7 @@ pub(super) fn groups_of(
     let mut groups = vec![
         worktrees(report, open, items),
         caches(report, open, items),
-        docker(report, items),
+        docker(report, open, items),
     ];
     groups.extend(super::home_rows::home(report, items));
     groups.push(super::home_rows::system(report, items, system_notes));

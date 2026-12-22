@@ -9,7 +9,7 @@ use crate::remote::{
     cleanup::{cancel_in_window, read_window, remove_in_window, window_by_id},
     config::{PhoneCleanup, Settings},
     devices::Store,
-    http::{Method, Request},
+    http::{MAX_BODY, Method, Request},
 };
 use crate::sidebar::layout_tests::fixture_window;
 use serde_json::{Value, json};
@@ -258,8 +258,8 @@ fn a_malformed_pick_is_refused_before_the_window_and_takes_no_slot() {
         r#"{ "scan": 4, "window": "9", "ids": [-1] }"#.to_owned(),
         r#"{ "scan": 4, "window": "9", "ids": ["1"] }"#.to_owned(),
         json!({ "scan": 4, "window": "9", "ids": too_many }).to_string(),
-        // Past the 8 KiB a body may be.
-        json!({ "scan": 4, "window": "9", "ids": [1], "pad": "x".repeat(9000) }).to_string(),
+        // Past the most a body may be.
+        json!({ "scan": 4, "window": "9", "ids": [1], "pad": "x".repeat(MAX_BODY) }).to_string(),
     ];
     for body in &bodies {
         let answer = phone.send(&phone.post(REMOVE, body));

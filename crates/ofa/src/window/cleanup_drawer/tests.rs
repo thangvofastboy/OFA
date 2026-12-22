@@ -9,6 +9,8 @@ use std::{path::Path, time::Instant};
 
 mod ai_pick;
 mod answers_kept;
+mod artifact_reasons;
+mod artifact_ticks;
 mod cached;
 mod control;
 mod escape;
@@ -28,6 +30,9 @@ mod remove_flow;
 mod report;
 mod root_flow;
 mod run_space;
+mod running_confirm;
+mod running_ticks;
+mod stop_reasons;
 mod system_rows;
 mod ticks;
 mod worktrees;
@@ -72,10 +77,13 @@ fn kept(label: &str, path: &str, kept: Kept) -> fixtures::Worktree {
 
 fn cache(root: &str, name: &str, size: CacheSize) -> fixtures::Cache {
     fixtures::Cache {
+        busy: false,
         kind: cleanup::Kind::Cargo,
+        outside_repo: false,
         path: Path::new(root).join(name),
         root: PathBuf::from(root),
         size,
+        walked: false,
     }
 }
 

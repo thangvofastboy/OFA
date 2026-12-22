@@ -212,11 +212,17 @@ fn a_missing_cli_or_a_remote_host_is_a_state_not_an_error() {
     ));
 }
 
+/// The one running container the fake daemon lists.
+#[cfg(unix)]
+const RUNNING_ID: &str = "abababababababababababababababababababababababababababababababab";
+
 /// A stand-in Docker CLI answering each listing with canned output.
 #[cfg(unix)]
-fn fake_docker(dir: &std::path::Path, daemon: bool) -> std::path::PathBuf {
+fn fake_docker(dir: &std::path::Path, daemon: bool, running_fails: bool) -> std::path::PathBuf {
     let path = dir.join("docker");
     let daemon = if daemon { "29.0.0" } else { "" };
+    let running = RUNNING_ID;
+    let running_fails = if running_fails { "exit 1" } else { ":" };
     let script = format!(
         r#"#!/bin/sh
 if [ "$1" = context ]; then echo unix:///var/run/docker.sock; exit 0; fi
@@ -226,7 +232,12 @@ case "$3 $4 $5" in
     echo {daemon} ;;
   "image ls"*) printf 'sha256:aa\nsha256:bb\n' ;;
   "image inspect"*) printf 'sha256:aa\t100\nsha256:bb\t200\n' ;;
-  "container ls"*) printf 'c1\tweb-db-1\tweb\t2026-11-19 10:00:00 +0000 UTC\n' ;;
+  "container ls"*)
+    case "$*" in
+      *status=running*) {running_fails}; printf '%s\tweb-app-1\t"web"\t"/w/web"\t""\t""\t""\n' {running} ;;
+      *) printf 'c1\tweb-db-1\tweb\t2026-11-19 10:00:00 +0000 UTC\n' ;;
+    esac ;;
+  "container inspect"*) printf '%s\ttrue\t2026-11-19T10:00:00Z\t42\tfalse\tno\tbridge\tfalse\tfalse\tfalse\n' {running} ;;
   "system df --verbose") echo '{{"Volumes":[{{"Name":"pgdata","Links":0,"Size":"1GB"}}]}}' ;;
   "system df"*) echo '{{"Type":"Build Cache","Reclaimable":"5MB","Size":"6MB"}}' ;;
   "volume ls"*) echo pgdata ;;
@@ -242,7 +253,7 @@ esac
 #[test]
 fn a_daemon_that_does_not_answer_is_not_responding() {
     let temp = crate::test_tempdir::private_tempdir().unwrap();
-    let docker = fake_docker(temp.path(), false);
+    let docker = fake_docker(temp.path(), false, false);
     let found = crate::cleanup::docker::scan_with(
         docker.as_os_str(),
         Environment::default(),
@@ -264,7 +275,7 @@ fn a_daemon_that_does_not_answer_is_not_responding() {
 #[test]
 fn a_local_daemon_lists_every_kind_by_id_with_sizes() {
     let temp = crate::test_tempdir::private_tempdir().unwrap();
-    let docker = fake_docker(temp.path(), true);
+    let docker = fake_docker(temp.path(), true, false);
     let now: DateTime<Utc> = "2026-11-20T10:00:00Z".parse().unwrap();
     let found =
         crate::cleanup::docker::scan_with(docker.as_os_str(), Environment::default(), now, &|| {
@@ -294,6 +305,19 @@ fn a_local_daemon_lists_every_kind_by_id_with_sizes() {
         items.containers[0].age,
         Some(Duration::from_secs(24 * 3600))
     );
+    // Linux only: the running listing, grouped and inspected.
+    #[cfg(target_os = "linux")]
+    {
+        assert_eq!(items.running.len(), 1, "{:?}", items.running);
+        let unit = &items.running[0];
+        assert_eq!(unit.project.as_deref(), Some("web"));
+        assert_eq!(unit.working_dir.as_deref(), Some("/w/web"));
+        assert_eq!(unit.containers[0].id, RUNNING_ID);
+        assert_eq!(unit.containers[0].name, "web-app-1");
+        assert_eq!(unit.containers[0].pid, 42);
+    }
+    #[cfg(not(target_os = "linux"))]
+    assert!(items.running.is_empty());
     assert_eq!(items.build_cache, Some(5_000_000));
     assert_eq!(items.volumes.len(), 1);
     assert_eq!(items.volumes[0].name, "pgdata");
@@ -304,4 +328,30 @@ fn a_local_daemon_lists_every_kind_by_id_with_sizes() {
         }),
         Err(crate::cleanup::Error::Cancelled)
     ));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_failed_running_listing_leaves_the_other_lists() {
+    let temp = crate::test_tempdir::private_tempdir().unwrap();
+    let docker = fake_docker(temp.path(), true, true);
+    let found = crate::cleanup::docker::scan_with(
+        docker.as_os_str(),
+        Environment::default(),
+        Utc::now(),
+        &|| false,
+    )
+    .unwrap();
+    let crate::cleanup::docker::Docker::Local { items, .. } = found else {
+        panic!("{found:?}");
+    };
+    assert!(items.running.is_empty());
+    assert_eq!(items.failed.len(), 1, "{:?}", items.failed);
+    assert!(matches!(
+        &items.failed[0],
+        crate::cleanup::Error::Failed { operation, .. } if *operation == "list running containers"
+    ));
+    assert_eq!(items.images.len(), 2);
+    assert_eq!(items.containers.len(), 1);
+    assert_eq!(items.volumes.len(), 1);
 }

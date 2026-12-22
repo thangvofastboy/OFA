@@ -5,9 +5,13 @@
 use super::{
     Error, Result,
     caches::{self, Caches},
-    docker::{self, Docker},
+    docker::{
+        self, Docker,
+        running::{self, RunningPolicy},
+    },
     git_ok,
     home::{self, Home},
+    projects,
     system::{self, System},
     worktrees::{self, Job, Worktree, WorktreeState, Worktrees},
 };
@@ -48,6 +52,9 @@ pub(crate) struct Input {
     /// Linked worktrees whose pull request was never looked up.
     pub(crate) no_pr_data: Vec<Worktree>,
     pub(crate) repositories: Vec<Repository>,
+    /// Which running Docker containers may be offered to stop; the
+    /// window sets it from `[cleanup]`, so the scan never reads the config.
+    pub(crate) running: RunningPolicy,
 }
 
 impl Input {
@@ -131,6 +138,7 @@ impl Input {
             jobs,
             no_pr_data,
             repositories,
+            running: RunningPolicy::default(),
         }
     }
 }
@@ -194,8 +202,10 @@ pub(super) fn parse_locate(stdout: &str) -> Option<(String, PathBuf)> {
 }
 
 /// Scan every group. Blocking and minutes long: run it on a thread of its
-/// own. Nothing it runs writes; only cancellation fails it. `cancelled` is
-/// shared with every check, so setting it reaches one already running.
+/// own. Nothing it runs writes; its one write is the running containers'
+/// activity samples in OFA's own state directory, saved unless cancelled,
+/// whose failure is only logged. Only cancellation fails it. `cancelled`
+/// is shared with every check, so setting it reaches one already running.
 pub(crate) fn scan(
     input: &Input,
     now: DateTime<Utc>,
@@ -207,7 +217,15 @@ pub(crate) fn scan(
         input,
         cancelled,
         progress,
-        || docker::scan(now, &stop),
+        || {
+            judged(
+                docker::scan(now, &stop),
+                &input.running,
+                &running::Paths::live(),
+                now,
+                stop,
+            )
+        },
         |progress| system::scan(progress, &stop),
         |progress| {
             home::scan(now.into(), &stop, |done, total| {
@@ -218,11 +236,31 @@ pub(crate) fn scan(
                 });
             })
         },
+        |roots, caches, progress| projects::scan(roots, caches, &stop, progress),
     )
 }
 
+/// The Docker group `found`, with its running units judged by `policy`
+/// and their samples kept at `paths` when the daemon is this machine's;
+/// nothing is saved once `cancelled`.
+pub(super) fn judged(
+    found: Result<Docker>,
+    policy: &RunningPolicy,
+    paths: &running::Paths,
+    now: DateTime<Utc>,
+    cancelled: impl Fn() -> bool,
+) -> Result<Docker> {
+    let mut found = found?;
+    if let Docker::Local { items, .. } = &mut found {
+        running::classify(items, policy, paths, now, cancelled);
+    }
+    Ok(found)
+}
+
 /// [`scan`] with `docker` as the Docker group's scan, `system` as the
-/// system groups', and `home` as the home groups'.
+/// system groups', `home` as the home groups', and `projects` as the walk
+/// of the home folder for artifacts outside the Herdr checkouts, which also
+/// marks the caches found in them busy.
 pub(super) fn scan_with<P: FnMut(Step)>(
     input: &Input,
     flag: &AtomicBool,
@@ -230,6 +268,7 @@ pub(super) fn scan_with<P: FnMut(Step)>(
     docker: impl FnOnce() -> Result<Docker>,
     system: impl FnOnce(&mut P) -> Result<System>,
     home: impl FnOnce(&mut P) -> Home,
+    projects: impl FnOnce(&[PathBuf], &mut Caches, &mut dyn FnMut(usize, usize)) -> Result<()>,
 ) -> Result<Report> {
     let cancelled = &|| flag.load(Ordering::Relaxed);
     let stop = || {
@@ -265,13 +304,19 @@ pub(super) fn scan_with<P: FnMut(Step)>(
     let worktrees = scan_worktrees(input, &repositories, &mut roots, flag, &mut progress)?;
     let roots = distinct(roots);
     let mut caches = Caches::default();
+    let home_folder = caches::home_dir();
     for (done, root) in roots.iter().enumerate() {
         progress(Step {
             done,
             phase: Phase::Caches,
             total: roots.len(),
         });
-        match caches::scan_root(root, Instant::now() + ROOT_DEADLINE, cancelled) {
+        match caches::scan_root(
+            root,
+            home_folder.as_deref(),
+            Instant::now() + ROOT_DEADLINE,
+            cancelled,
+        ) {
             Ok(scanned) => {
                 caches.found.extend(scanned.caches);
                 if scanned.incomplete {
@@ -282,6 +327,16 @@ pub(super) fn scan_with<P: FnMut(Step)>(
             Err(error) => caches.failed.push((root.clone(), error)),
         }
     }
+    stop()?;
+    // The walk's steps follow the checkouts' in the same phase.
+    let herdr = roots.len();
+    projects(&roots, &mut caches, &mut |done: usize, total: usize| {
+        progress(Step {
+            done: herdr + done,
+            phase: Phase::Caches,
+            total: herdr + total,
+        });
+    })?;
     stop()?;
     progress(Step {
         done: 0,

@@ -4,7 +4,7 @@
 //! never leaves its root, and stops at `.git`, `node_modules`, and nested
 //! repositories.
 
-use super::{Error, Kind, REBUILDABLE, Result, git_input};
+use super::{ARTIFACTS, Error, Kind, Result, git_input};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -12,7 +12,7 @@ use std::{
 };
 
 /// The most directories one Git command is asked about.
-const GIT_BATCH: usize = 256;
+pub(super) const GIT_BATCH: usize = 256;
 /// The deepest directory the walk looks in, counted from the root.
 const MAX_DEPTH: usize = 8;
 /// The most directories one root's walk reads.
@@ -41,11 +41,34 @@ impl CacheSize {
 /// One rebuildable directory.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Cache {
+    /// A program works in its project, so it is not picked for the user.
+    pub(crate) busy: bool,
     pub(crate) kind: Kind,
+    /// No repository holds it; only its marker says what it is.
+    pub(crate) outside_repo: bool,
     pub(crate) path: PathBuf,
-    /// The checkout it was found in.
+    /// The checkout it was found in; for one outside a repository, the
+    /// folder holding its marker.
     pub(crate) root: PathBuf,
     pub(crate) size: CacheSize,
+    /// Found by the walk of the home folder, not in a Herdr checkout.
+    pub(crate) walked: bool,
+}
+
+impl Cache {
+    /// Whether a phone may remove it: its kind may start ticked and a
+    /// repository ignores it. Being busy or found by the walk only keeps it
+    /// unticked; the phone still sees it and may pick it.
+    pub(crate) fn phone_ok(&self) -> bool {
+        self.kind.ticked() && !self.outside_repo
+    }
+
+    /// Whether it may be picked for the user, by default or by the AI: as
+    /// [`Self::phone_ok`], in a Herdr checkout, and no program works in its
+    /// project.
+    pub(crate) fn safe(&self) -> bool {
+        self.phone_ok() && !self.walked && !self.busy
+    }
 }
 
 /// The caches of every checkout, and the checkouts that could not be read.
@@ -73,26 +96,109 @@ pub(super) struct Walk {
     pub(super) incomplete: bool,
 }
 
-/// The kind `name` is in `parent`, when its marker is there too.
+/// The kind `name` is in `parent`, when its marker is there too. Neither the
+/// directory nor a marker counts when it is a symbolic link.
 pub(super) fn kind_of(parent: &Path, name: &str) -> Option<Kind> {
-    let kind = REBUILDABLE
+    let kind = ARTIFACTS
         .iter()
         .find(|(known, _)| *known == name)
-        .and_then(|(_, kind)| *kind)?;
+        .map(|(_, kind)| *kind)?;
     let dir = parent.join(name);
     let file = |path: PathBuf| fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file());
+    let folder = |path: PathBuf| fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir());
     let any = |names: &[&str]| names.iter().any(|name| file(parent.join(name)));
+    let package = || file(parent.join("package.json"));
+    let tagged = || file(dir.join("CACHEDIR.TAG"));
+    if !folder(dir.clone()) {
+        return None;
+    }
     let marked = match kind {
         Kind::Cargo => {
-            file(parent.join("Cargo.toml"))
-                && (file(dir.join("CACHEDIR.TAG")) || file(dir.join(".rustc_info.json")))
+            file(parent.join("Cargo.toml")) && (tagged() || file(dir.join(".rustc_info.json")))
         }
+        Kind::Coverage => {
+            package()
+                && (file(dir.join("lcov.info"))
+                    || file(dir.join("coverage-final.json"))
+                    || folder(dir.join("lcov-report")))
+        }
+        Kind::Dist | Kind::Node | Kind::ParcelCache => package(),
         Kind::Gradle => any(&["settings.gradle", "settings.gradle.kts"]),
         Kind::GradleBuild => any(&["build.gradle", "build.gradle.kts"]),
-        Kind::Node => file(parent.join("package.json")),
-        Kind::Python => true,
+        Kind::MypyCache | Kind::PytestCache | Kind::RuffCache => tagged(),
+        Kind::Next => package() && (file(dir.join("BUILD_ID")) || folder(dir.join("cache"))),
+        Kind::Python => pycache_only_pyc(&dir),
+        Kind::Tox => {
+            file(parent.join("tox.ini"))
+                || holds(&parent.join("setup.cfg"), b"[tox")
+                || holds(&parent.join("pyproject.toml"), b"[tool.tox")
+        }
+        Kind::Turbo => any(&["turbo.json", "package.json"]),
+        Kind::Venv => file(dir.join("pyvenv.cfg")),
     };
     marked.then_some(kind)
+}
+
+/// The most entries of a `__pycache__` read before it is refused.
+const MAX_PYCACHE_ENTRIES: usize = 4_096;
+/// How much of a tox configuration is read looking for its section.
+const MAX_TOX_CONFIG: u64 = 64 * 1024;
+
+/// Whether every direct child of `dir` is a regular `*.pyc` file. Python
+/// writes nothing else there, so anything else, an unreadable entry, or more
+/// than [`MAX_PYCACHE_ENTRIES`] refuses it.
+fn pycache_only_pyc(dir: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return false;
+    };
+    let mut count = 0;
+    for entry in entries {
+        count += 1;
+        let Ok(entry) = entry else {
+            return false;
+        };
+        let pyc = Path::new(&entry.file_name())
+            .extension()
+            .is_some_and(|extension| extension == "pyc");
+        // `DirEntry::file_type` does not follow links.
+        if count > MAX_PYCACHE_ENTRIES || !pyc || !entry.file_type().is_ok_and(|t| t.is_file()) {
+            return false;
+        }
+    }
+    true
+}
+
+/// Whether `path` is a regular file whose first [`MAX_TOX_CONFIG`] bytes
+/// hold `needle`.
+fn holds(path: &Path, needle: &[u8]) -> bool {
+    use std::io::Read;
+    if !fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file()) {
+        return false;
+    }
+    let Ok(file) = open_plain(path) else {
+        return false;
+    };
+    if !file.metadata().is_ok_and(|meta| meta.is_file()) {
+        return false;
+    }
+    let mut text = Vec::new();
+    file.take(MAX_TOX_CONFIG).read_to_end(&mut text).is_ok()
+        && text.windows(needle.len()).any(|window| window == needle)
+}
+
+/// `path` opened for reading without following a final link, and without
+/// waiting on a FIFO put there after a check.
+#[cfg(unix)]
+fn open_plain(path: &Path) -> std::io::Result<fs::File> {
+    use rustix::fs::{Mode, OFlags};
+    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    Ok(rustix::fs::open(path, flags, Mode::empty())?.into())
+}
+
+/// `path` opened for reading; [`holds`] checks it is a regular file.
+#[cfg(not(unix))]
+fn open_plain(path: &Path) -> std::io::Result<fs::File> {
+    fs::File::open(path)
 }
 
 /// The directories under `root` whose name and marker make them a cache.
@@ -264,6 +370,49 @@ pub(super) fn git_allows<'a>(root: &str, relatives: &[&'a str]) -> Result<Vec<&'
     Ok(untracked(&ignored, &output.stdout, output.truncated))
 }
 
+/// The canonical home folder, when `HOME` names an absolute one.
+pub(super) fn home_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .filter(|home| home.is_absolute())
+        .and_then(|home| fs::canonicalize(home).ok())
+}
+
+/// The nearest folder above `path` that holds `.git`, a file or a folder,
+/// stopping at the home folder: a top that is `home` or holds it is no
+/// repository, since a dotfiles repository there often ignores everything.
+/// The scan's walk and removal both ask this, so they cannot disagree.
+#[cfg_attr(not(unix), allow(dead_code, reason = "only Unix removes caches"))]
+pub(super) fn repo_top(path: &Path, home: Option<&Path>) -> Option<PathBuf> {
+    for dir in path.ancestors().skip(1) {
+        if home.is_some_and(|home| home.starts_with(dir)) {
+            return None;
+        }
+        if fs::symlink_metadata(dir.join(".git")).is_ok() {
+            return Some(dir.to_path_buf());
+        }
+    }
+    None
+}
+
+/// [`git_allows`] in the repository whose top is `top`, after Git agrees
+/// that `top` is where its work tree starts. Git answers from a parent
+/// repository when `top/.git` is empty or broken, so such a top allows
+/// nothing.
+#[cfg_attr(not(unix), allow(dead_code, reason = "only Unix removes caches"))]
+pub(super) fn repo_allows<'a>(top: &Path, relatives: &[&'a str]) -> Result<Vec<&'a str>> {
+    let Some(top_text) = top.to_str() else {
+        return Ok(Vec::new());
+    };
+    let stdout = super::git_ok(top_text, &super::scan::locate_args(), "find the checkout")?;
+    let found = super::scan::parse_locate(&String::from_utf8_lossy(&stdout))
+        .and_then(|(_, found)| fs::canonicalize(found).ok());
+    if found.is_none() || found != fs::canonicalize(top).ok() {
+        return Ok(Vec::new());
+    }
+    git_allows(top_text, relatives)
+}
+
 /// How much `dir` holds on disk, adding up until `deadline`. Links are
 /// counted as themselves, never followed.
 pub(super) fn size(dir: &Path, deadline: Instant, cancelled: &impl Fn() -> bool) -> CacheSize {
@@ -321,6 +470,7 @@ fn disk_bytes(meta: &fs::Metadata) -> u64 {
 /// incomplete.
 pub(super) fn scan_root(
     root: &Path,
+    home: Option<&Path>,
     deadline: Instant,
     cancelled: &impl Fn() -> bool,
 ) -> Result<RootScan> {
@@ -328,6 +478,12 @@ pub(super) fn scan_root(
         path: root.to_path_buf(),
         source,
     })?;
+    // A checkout at the home folder or above is no repository to removal
+    // (see [`repo_top`]), so nothing in it is offered; the walk of the home
+    // folder looks at it instead.
+    if home.is_some_and(|home| home.starts_with(&root)) {
+        return Ok(RootScan::default());
+    }
     // Git is given text arguments; a checkout whose path is not UTF-8 is
     // left alone rather than named lossily.
     let Some(root_text) = root.to_str() else {
@@ -365,10 +521,13 @@ pub(super) fn scan_root(
             }
             let size = size(path, deadline, cancelled);
             scan.caches.push(Cache {
+                busy: false,
                 kind: *kind,
+                outside_repo: false,
                 path: (*path).clone(),
                 root: root.clone(),
                 size,
+                walked: false,
             });
         }
     }

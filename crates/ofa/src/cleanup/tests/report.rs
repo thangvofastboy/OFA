@@ -10,10 +10,13 @@ use std::path::PathBuf;
 
 fn items() -> Vec<Item> {
     let cache = |path: &str, size| fixtures::Cache {
+        busy: false,
         kind: Kind::Cargo,
+        outside_repo: false,
         path: path.into(),
         root: "/r".into(),
         size: CacheSize::Exact(size),
+        walked: false,
     };
     let report = Report {
         caches: crate::cleanup::caches::Caches {

@@ -1,6 +1,7 @@
 use super::*;
 use crate::cleanup::{
-    FreedGroup, ItemKind, MAX_LINES, MAX_PHONE_IDS, PhoneRefusal, SystemEntry, SystemPart,
+    FreedGroup, ItemKind, MAX_ENTRY_LINES, MAX_LINES, MAX_PHONE_IDS, PhoneRefusal, SystemEntry,
+    SystemPart,
 };
 use phone::{Audit, lines};
 
@@ -116,6 +117,46 @@ fn lines_past_the_cap_are_counted_and_cannot_be_picked() {
         lines::picked(&listing, &[hidden]),
         Err(PhoneRefusal::Unknown(_))
     ));
+}
+
+#[test]
+fn the_cap_hides_the_smallest_lines() {
+    let mut scanned = offered();
+    // Smallest first, so the drawer's order alone would keep the smallest.
+    scanned.report.caches.found = (1..=MAX_LINES as u64 + 10)
+        .map(|n| cache(&format!("/w/{n}"), "target", CacheSize::Exact(n)))
+        .collect();
+    let (lines, _) = lines::offered(&listing_of(&scanned));
+    let sizes: Vec<u64> = lines
+        .iter()
+        .filter(|line| line.group == FreedGroup::Caches)
+        .map(|line| line.size.bytes)
+        .collect();
+    assert_eq!(sizes.len(), MAX_LINES);
+    assert!(sizes.iter().all(|bytes| *bytes > 10), "{sizes:?}");
+}
+
+#[test]
+fn each_report_group_has_its_own_cap() {
+    let mut scanned = offered();
+    // One drawer group, two report groups: the journal is the smallest
+    // line but is not pushed out by the snap revisions.
+    scanned.report.system.found = (0..MAX_ENTRY_LINES + 1)
+        .map(|n| {
+            SystemEntry::Snap(fixtures::Snap {
+                name: format!("snap{n}"),
+                revision: "1".into(),
+                size: Some(1 << 20),
+            })
+        })
+        .chain([SystemEntry::Journal(1)])
+        .collect();
+    let (lines, more) = lines::offered(&listing_of(&scanned));
+    let count = |group| lines.iter().filter(|line| line.group == group).count();
+    let snaps = FreedGroup::System(SystemPart::Snaps);
+    assert_eq!(count(snaps), MAX_ENTRY_LINES);
+    assert_eq!(count(FreedGroup::System(SystemPart::Journal)), 1);
+    assert_eq!(more.get(&snaps), Some(&1));
 }
 
 #[test]

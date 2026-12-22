@@ -2,7 +2,7 @@
 //! Hard safety guardrails ensure AI suggestions can never tick Docker volumes,
 //! containers, open checkouts, or computer-only items on phone requests.
 
-use super::{MAX_PHONE_IDS, Target, overview::clip};
+use super::{MAX_PHONE_IDS, SystemEntry, Target, overview::clip};
 use serde::Serialize;
 use std::collections::{BTreeSet, HashSet};
 
@@ -37,17 +37,25 @@ pub(crate) struct AiPickResult {
     pub summary: String,
 }
 
-/// Hard safety guardrail: never auto-select volumes, containers, metadata-only
-/// prune tasks, unknown home caches, or checkouts open in a terminal pane.
+/// Hard safety guardrail: never auto-select volumes, containers, running
+/// containers to stop, metadata-only
+/// prune tasks, unknown home caches, project artifacts that are not
+/// [`super::caches::Cache::safe`], the administrator's sweeps, or checkouts
+/// open in a terminal pane.
 pub(crate) fn is_safe_auto(target: &Target, open: bool) -> bool {
     if open {
         return false;
     }
     match target {
-        Target::BuildCache { .. } | Target::Image { .. } | Target::System(_) => true,
-        Target::Cache(_) | Target::Workspace(_) => true,
+        Target::BuildCache { .. } | Target::Image { .. } | Target::Workspace(_) => true,
+        Target::Cache(cache) => cache.safe(),
+        // Never logs, crash reports, core dumps or snapd's cache.
+        Target::System(entry) => !matches!(entry, SystemEntry::Sweep { .. }),
         Target::Home(entry) => entry.ticked,
-        Target::Container { .. } | Target::Prune(_) | Target::Volume { .. } => false,
+        Target::Container { .. }
+        | Target::Prune(_)
+        | Target::Running { .. }
+        | Target::Volume { .. } => false,
     }
 }
 

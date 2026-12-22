@@ -50,7 +50,7 @@ fn cached_repo() -> (tempfile::TempDir, PathBuf, Report) {
     touch(&root, "target/debug/app");
     touch(&root, "package.json");
     touch(&root, "node_modules/left-pad/index.js");
-    let found = scan_root(&root, later(), &|| false).unwrap().caches;
+    let found = scan_root(&root, None, later(), &|| false).unwrap().caches;
     assert_eq!(found.len(), 2, "{found:?}");
     let caches = Caches {
         found,
@@ -195,7 +195,7 @@ fn a_cache_moved_outside_the_root_is_skipped() {
     touch(&root, "web/package.json");
     fs::write(root.join(".gitignore"), "node_modules/\n").unwrap();
     touch(&root, "web/node_modules/x/index.js");
-    let found = scan_root(&root, later(), &|| false).unwrap().caches;
+    let found = scan_root(&root, None, later(), &|| false).unwrap().caches;
     let report = report(
         Caches {
             found,
@@ -451,6 +451,8 @@ fn no_destructive_command_forces_and_docker_ones_are_pinned_to_the_host() {
             .collect();
         let allowed: &[&str] = match command {
             Command::BuilderPrune => &["--host", "-f"],
+            // No `-t`: the container's own stop timeout applies.
+            Command::ContainerStop => &["--host"],
             Command::WorktreePrune => &["-c", "--no-optional-locks", "-C", "--verbose"],
             _ => &["--host"],
         };

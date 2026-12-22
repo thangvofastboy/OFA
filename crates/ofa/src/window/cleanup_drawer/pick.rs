@@ -1,7 +1,9 @@
 //! What the user ticked in a finished scan, and what ticking it would free.
 //! Pure, so the defaults and the totals are tested without a window.
 use super::rows::{self, Kind};
-use crate::cleanup::{AiCandidate, CacheSize, FreedGroup, Item, Overview, Report, Target, ai_pick};
+use crate::cleanup::{
+    AiCandidate, CacheSize, FreedGroup, Item, Overview, Report, Target, Why, ai_pick, clip,
+};
 use std::{collections::HashSet, path::PathBuf};
 
 /// A scan's groups with the items they can remove and which are ticked.
@@ -42,13 +44,23 @@ impl Size {
 
 /// Whether a scan's `target` starts ticked: what is rebuilt or merged is,
 /// unless it is in an open checkout; what may hold data (containers,
-/// volumes) or only tidies Git is not.
+/// volumes, a venv), lies outside a Herdr checkout or a repository, or only
+/// tidies Git is not.
 fn ticked_by_default(target: &Target, open: bool) -> bool {
     match target {
         Target::BuildCache { .. } | Target::Image { .. } => true,
-        Target::Cache(_) | Target::Workspace(_) => !open,
+        Target::Cache(cache) => !open && cache.safe(),
+        Target::Workspace(_) => !open,
         Target::Container { .. } | Target::Prune(_) | Target::Volume { .. } => false,
         Target::Home(entry) => entry.ticked,
+        // Only a stack whose folder is gone, outside a Git checkout a
+        // branch switch could bring it back in, and with no pane in it.
+        Target::Running { unit, .. } => {
+            !open
+                && unit.why.contains(&Why::Orphaned {
+                    in_work_tree: false,
+                })
+        }
         // Each asks for the administrator's password: the user picks them.
         Target::System(_) => false,
     }
@@ -70,7 +82,8 @@ fn size_of(target: &Target) -> Size {
         // Up to: another hard link may keep a file's blocks.
         Target::Home(entry) => sized(Some(entry.size.bytes())),
         Target::Image { image, .. } => sized(image.size),
-        Target::Prune(_) => Size::default(),
+        // A stop frees nothing it can measure.
+        Target::Prune(_) | Target::Running { .. } => Size::default(),
         Target::System(entry) => entry.size().map_or_else(
             || sized(None),
             |size| Size {
@@ -160,8 +173,11 @@ impl Listing {
     /// administrator's password is ticked one at a time.
     fn bulk_tickable(&self, item: usize) -> bool {
         match self.items[item].target() {
+            // A venv or an artifact outside a repository may hold work.
+            Target::Cache(cache) => cache.safe(),
             Target::Home(entry) => entry.ticked,
-            Target::System(_) => false,
+            // Stopping is chosen one unit at a time.
+            Target::Running { .. } | Target::System(_) => false,
             _ => true,
         }
     }
@@ -235,6 +251,31 @@ impl Listing {
     pub(super) fn volume_chosen(&self) -> bool {
         self.chosen_targets()
             .any(|target| matches!(target, Target::Volume { .. }))
+    }
+
+    /// The ticked running units, for the confirmation to name: each one's
+    /// name, container count, and its folder when that is gone.
+    pub(super) fn running_chosen(&self) -> Vec<(String, usize, Option<String>)> {
+        self.chosen_targets()
+            .filter_map(|target| {
+                let Target::Running { unit, .. } = target else {
+                    return None;
+                };
+                let orphaned = unit
+                    .why
+                    .iter()
+                    .any(|why| matches!(why, Why::Orphaned { .. }));
+                // The daemon's label is untrusted: no control or bidi
+                // character may disguise the folder being confirmed.
+                let gone = unit
+                    .unit
+                    .working_dir
+                    .as_deref()
+                    .filter(|_| orphaned)
+                    .map(|dir| clip(&crate::pull_request::clean(dir)));
+                Some((unit.name().to_owned(), unit.unit.containers.len(), gone))
+            })
+            .collect()
     }
 
     pub(super) fn any_chosen(&self) -> bool {
@@ -333,6 +374,7 @@ impl Listing {
                     FreedGroup::DevCaches => "dev_caches",
                     FreedGroup::AppCaches => "app_caches",
                     FreedGroup::TempFiles => "temp_files",
+                    FreedGroup::Logs => "logs",
                     FreedGroup::IdeCaches => "ide_caches",
                     FreedGroup::System(_) => "system",
                 };

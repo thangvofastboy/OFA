@@ -2,8 +2,8 @@
 use crate::{
     cleanup::{
         Availability, Bound, CacheLine, DockerLine, EntryLine, Group, ItemKind, ItemRef,
-        KeptBecause, Mark, Overview, Phase, RemovalStage, Removed, Size, State, SystemNote,
-        SystemPart, Total, Verdict, WorktreeLine, bound,
+        KeptBecause, Mark, Overview, Phase, RemovalStage, Removed, RunningWhy, Size, State,
+        SystemNote, SystemPart, Total, Verdict, WorktreeLine, bound,
     },
     control::client::hosts::bytes,
 };
@@ -68,14 +68,21 @@ fn named(kind: ItemKind, name: &str) -> String {
         ItemKind::BuildCache => return "Docker build cache".into(),
         ItemKind::Cache => "cache",
         ItemKind::Container => "container",
+        ItemKind::Coredump => "core dumps",
+        ItemKind::CrashReport => "crash reports",
         ItemKind::DevCache => "dev tool cache",
         ItemKind::IdeCache => "IDE cache",
         ItemKind::Image => "image",
         ItemKind::Journal => "system journal",
         ItemKind::Prune => "stale worktree entries of",
+        ItemKind::RotatedLogs => "rotated system logs",
+        ItemKind::RunningContainer => "running container",
+        ItemKind::SnapdCache => "snapd download cache",
         ItemKind::SnapRevision => "old snap revision",
+        ItemKind::SnapUserData => "snap data",
         ItemKind::TempEntry => "old temp entry",
         ItemKind::Trash => "Trash",
+        ItemKind::UserLog => "log",
         ItemKind::Volume => "volume",
         ItemKind::Workspace => "worktree",
         // keep-sorted end
@@ -166,7 +173,12 @@ fn worktree(line: &WorktreeLine) -> String {
 
 fn cache(line: &CacheLine) -> String {
     let open = if line.open { ", you are in it" } else { "" };
-    format!("{} ({}{open})", line.path, size(line.size))
+    let outside = if line.outside_repo {
+        ", not in a Git repository"
+    } else {
+        ""
+    };
+    format!("{} ({}{outside}{open})", line.path, size(line.size))
 }
 
 fn docker_line(line: &DockerLine) -> String {
@@ -175,12 +187,33 @@ fn docker_line(line: &DockerLine) -> String {
         DockerLine::BuildCache { size: found } => format!("build cache ({})", size(*found)),
         DockerLine::Container { name, .. } => format!("container {name} (stopped; may hold data)"),
         DockerLine::Image { id, size } => format!("image {id}{}", sized(size)),
+        DockerLine::Running {
+            containers,
+            name,
+            why,
+            ..
+        } => {
+            let reasons: Vec<&str> = why.iter().copied().map(running_why).collect();
+            format!(
+                "running {name} ({containers} containers; would be stopped, not removed: {})",
+                reasons.join(", ")
+            )
+        }
         DockerLine::Volume { name, size } => {
             format!(
                 "volume {name}{} (unused; may hold database data)",
                 sized(size)
             )
         }
+    }
+}
+
+fn running_why(why: RunningWhy) -> &'static str {
+    match why {
+        RunningWhy::Orphaned => "its project folder is gone",
+        RunningWhy::TaskEnded => "its task has ended",
+        RunningWhy::Idle => "idle",
+        RunningWhy::LongRunning => "running for long",
     }
 }
 
@@ -224,6 +257,10 @@ fn system_note(note: &SystemNote) -> String {
         SystemPart::Packages => "unused packages and old kernels",
         SystemPart::Snaps => "old snap revisions",
         SystemPart::Journal => "system journal",
+        SystemPart::RotatedLogs => "rotated system logs",
+        SystemPart::CrashReports => "crash reports",
+        SystemPart::Coredumps => "core dumps",
+        SystemPart::SnapdCache => "snapd download cache",
     };
     format!("{part}: {why}")
 }

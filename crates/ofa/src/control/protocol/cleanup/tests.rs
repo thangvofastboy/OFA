@@ -199,10 +199,13 @@ fn the_largest_report_fits_one_response() {
     };
     found.caches.found = (0..200)
         .map(|_| fixtures::Cache {
+            busy: false,
             kind: crate::cleanup::Kind::Node,
+            outside_repo: false,
             path: PathBuf::from(&long),
             root: PathBuf::from(&long),
             size: CacheSize::AtLeast(u64::MAX),
+            walked: false,
         })
         .collect();
     found.worktrees.workspaces = (0..200)
@@ -269,4 +272,11 @@ fn the_largest_report_fits_one_response() {
         serde_json::from_slice::<Response>(&serde_json::to_vec(&response).unwrap()).unwrap(),
         response
     );
+}
+
+#[test]
+fn the_control_protocol_says_the_cleanup_report_changed_shape() {
+    // 8: the wider scan's kinds, groups, system parts and `outside_repo`.
+    // Later changes raise it further, so only the floor is pinned.
+    const { assert!(crate::control::protocol::PROTOCOL_VERSION >= 8) };
 }

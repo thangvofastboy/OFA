@@ -8,6 +8,7 @@ use crate::merged_cleanup::Skip;
 use std::path::PathBuf;
 
 mod kinds;
+mod running;
 mod system_notes;
 
 fn report(found: &Report, removed: Option<Removed>) -> State {
@@ -162,10 +163,13 @@ fn a_cut_group_says_how_many_lines_it_left_out() {
     let mut found = empty();
     found.caches.found = (0..60)
         .map(|n| fixtures::Cache {
+            busy: false,
             kind: crate::cleanup::Kind::Cargo,
+            outside_repo: false,
             path: PathBuf::from(format!("/w/{n}/target")),
             root: PathBuf::from(format!("/w/{n}")),
             size: CacheSize::Exact(1),
+            walked: false,
         })
         .collect();
     let (text, _, json) = run(&report(&found, None));

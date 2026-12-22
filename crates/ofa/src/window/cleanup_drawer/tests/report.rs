@@ -203,6 +203,11 @@ fn every_row_s_item_lands_in_a_bar_of_its_swatch() {
         home(ItemKind::Trash, HomeScope::Trash, ""),
         home(ItemKind::TempEntry, HomeScope::Temp, "/tmp/old"),
         home(ItemKind::IdeCache, HomeScope::OldFiles, "Claude"),
+        home(
+            ItemKind::UserLog,
+            HomeScope::OldFiles,
+            "state logs (goose/logs)",
+        ),
     ];
     report.system.found = vec![
         SystemEntry::AptCache(CacheSize::Exact(1)),
@@ -217,6 +222,20 @@ fn every_row_s_item_lands_in_a_bar_of_its_swatch() {
         }),
         SystemEntry::Journal(1),
     ];
+    report
+        .system
+        .found
+        .extend(Part::ALL.iter().filter_map(|part| {
+            matches!(
+                part,
+                Part::RotatedLogs | Part::CrashReports | Part::Coredumps | Part::SnapdCache
+            )
+            .then_some(SystemEntry::Sweep {
+                files: 1,
+                part: *part,
+                size: Some(CacheSize::Exact(1)),
+            })
+        }));
     let items = report.items();
     let listing = Listing::new(&report, &[]);
     let mut seen = Vec::new();

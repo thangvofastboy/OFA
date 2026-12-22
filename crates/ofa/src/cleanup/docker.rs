@@ -1,9 +1,10 @@
 //! Docker leftovers on this machine's daemon: dangling images, stopped
-//! containers, the builder cache, and volumes no container uses. Each is
-//! recorded by ID so a later removal acts on exactly what was shown. Only a
-//! daemon reached through a local socket is cleanable; any other endpoint is
-//! reported and left alone. Every command is pinned to the endpoint that was
-//! resolved, with `--host`.
+//! containers, the builder cache, and volumes no container uses, and the
+//! running containers that look unused (`running`), which are only ever
+//! stopped. Each is recorded by ID so a later removal acts on exactly what
+//! was shown. Only a daemon reached through a local socket is cleanable;
+//! any other endpoint is reported and left alone. Every command is pinned
+//! to the endpoint that was resolved, with `--host`.
 
 use super::{Error, MAX_OUTPUT, Result};
 use chrono::{DateTime, Utc};
@@ -13,6 +14,9 @@ use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
+
+pub(crate) mod activity;
+pub(crate) mod running;
 
 /// How long a listing may take; `system df --verbose` measures volumes.
 const TIMEOUT: Duration = Duration::from_secs(60);
@@ -87,6 +91,16 @@ pub(crate) struct DockerItems {
     pub(crate) containers: Vec<Container>,
     pub(crate) failed: Vec<Error>,
     pub(crate) images: Vec<Image>,
+    /// The id of every running, paused or restarting container the listing
+    /// showed and the inspect did not prove gone; `None` when that listing
+    /// failed or was not run, which leaves the activity samples alone.
+    pub(crate) listed: Option<Vec<String>>,
+    /// The running units offered to stop, with why; see
+    /// [`running::classify`].
+    pub(crate) offered: Vec<running::RunningUnit>,
+    /// Running containers in complete units, listed and inspected; Linux
+    /// only, empty elsewhere.
+    pub(crate) running: Vec<running::Unit>,
     pub(crate) volumes: Vec<Volume>,
 }
 
@@ -567,6 +581,20 @@ pub(super) fn scan_with(
     match listing(program, &containers_args(&host), "list stopped containers") {
         Ok(stdout) => items.containers = parse_containers(&stdout, now),
         Err(error) => items.failed.push(error),
+    }
+    // Only Linux: the activity samples need `/proc`, and elsewhere the
+    // daemon runs in a VM.
+    #[cfg(target_os = "linux")]
+    {
+        stop()?;
+        match running::list(program, &host, &stop) {
+            Ok((running, listed)) => {
+                items.running = running;
+                items.listed = Some(listed);
+            }
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
+            Err(error) => items.failed.push(error),
+        }
     }
     stop()?;
     match listing(program, &volumes_args(&host), "list unused volumes") {
