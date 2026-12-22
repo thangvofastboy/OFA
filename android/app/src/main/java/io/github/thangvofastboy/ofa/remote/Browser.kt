@@ -3,6 +3,7 @@ package io.github.thangvofastboy.ofa.remote
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Lifecycle
+import java.io.ByteArrayInputStream
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
@@ -13,6 +14,8 @@ import android.webkit.WebResourceRequest
 import androidx.core.net.toUri
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.webkit.HttpAuthHandler
+import android.webkit.WebResourceResponse
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -65,6 +68,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.core.content.ContextCompat
+import androidx.webkit.ProxyConfig
+import androidx.webkit.ProxyController
+import androidx.webkit.WebViewFeature
 
 /**
  * A web page of the computer, on the phone: pick a server its workspaces run
@@ -80,6 +88,7 @@ fun BrowserScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
     val messages = Messages.current()
     var ports by remember { mutableStateOf<Ports?>(null) }
     var page by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var pageProxy by remember { mutableStateOf<TailnetProxy?>(null) }
     var typed by remember { mutableStateOf("") }
     var opening by remember { mutableStateOf(false) }
     val openedTabText = stringResource(R.string.pc_browser_opened_tab)
@@ -91,7 +100,9 @@ fun BrowserScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
         opening = true
         scope.launch {
             try {
-                page = port to api.share(port, secret)
+                val url = api.share(port, secret)
+                pageProxy = withContext(Dispatchers.IO) { Tailnet.proxyFor(url.toUri().host.orEmpty().removePrefix("[").removeSuffix("]")) }
+                page = port to url
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
@@ -128,7 +139,7 @@ fun BrowserScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
 
     val current = page
     if (current != null) {
-        PageView(current.second) { leave() }
+        PageView(current.second, pageProxy) { leave() }
         return
     }
     BackHandler(onBack = close)
@@ -196,10 +207,24 @@ fun BrowserScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
     }
 }
 
-/** The page itself, with back, forward, reload, open outside, and close. */
+/**
+ * WebView's proxy override is process-wide, so it is set only while this page shows. With
+ * reverse bypass only the computer's host goes through the node, and the page's other hosts
+ * (fonts, CDNs) use the phone's network; an older WebView sends everything to the node, which
+ * reaches only the tailnet.
+ */
+private fun pageProxyConfig(proxy: TailnetProxy, host: String): ProxyConfig {
+    val builder = ProxyConfig.Builder().addProxyRule("http://${proxy.host}:${proxy.port}")
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE_REVERSE_BYPASS)) {
+        builder.addBypassRule(if (':' in host) "[$host]" else host).setReverseBypassEnabled(true)
+    }
+    return builder.build()
+}
+
+/** The page itself, with back, forward, reload, open outside, and close. `proxy`: the app's Tailscale node carries it. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun PageView(url: String, close: () -> Unit) {
+private fun PageView(url: String, proxy: TailnetProxy?, close: () -> Unit) {
     val context = LocalContext.current
     var web by remember { mutableStateOf<WebView?>(null) }
     var progress by remember { mutableIntStateOf(0) }
@@ -208,7 +233,15 @@ private fun PageView(url: String, close: () -> Unit) {
         val view = web
         if (view != null && view.canGoBack()) view.goBack() else close()
     }
-    DisposableEffect(Unit) { onDispose { web?.destroy() } }
+    val overridden = proxy != null && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)
+    DisposableEffect(Unit) {
+        onDispose {
+            web?.destroy()
+            if (overridden && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+                ProxyController.getInstance().clearProxyOverride(ContextCompat.getMainExecutor(context)) {}
+            }
+        }
+    }
     // A dev server page keeps its timers and sockets running; paused with the app.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -253,6 +286,27 @@ private fun PageView(url: String, close: () -> Unit) {
                             address = finished
                         }
 
+                        // Chromium sends loopback past the proxy, and any app on the phone can read
+                        // the realm from the proxy's 407. A loopback server could then ask with that
+                        // realm and get the password, so while the node carries the page no loopback
+                        // request is made at all.
+                        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                            if (proxy != null && isLoopbackHost(request.url.host)) {
+                                WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                            } else {
+                                null
+                            }
+
+                        // The node's proxy asks for its password. The callback is not told the
+                        // port, so the realm, new on every node start, tells it from any other server.
+                        override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String, realm: String) {
+                            if (proxy != null && host == proxy.host && realm == proxy.realm) {
+                                handler.proceed(proxy.user, proxy.password)
+                            } else {
+                                super.onReceivedHttpAuthRequest(view, handler, host, realm)
+                            }
+                        }
+
                         // Only the shared page loads here, with its script and
                         // storage on; a link elsewhere opens in the phone's browser.
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -279,11 +333,29 @@ private fun PageView(url: String, close: () -> Unit) {
                             progress = newProgress
                         }
                     }
-                    loadUrl(url)
+                    if (proxy != null && overridden && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+                        // The override applies asynchronously; loading before it lands would skip the node.
+                        val pageHost = url.toUri().host.orEmpty().removePrefix("[").removeSuffix("]")
+                        ProxyController.getInstance().setProxyOverride(pageProxyConfig(proxy, pageHost), ContextCompat.getMainExecutor(context)) {
+                            if (web === this) loadUrl(url)
+                        }
+                    } else {
+                        loadUrl(url)
+                    }
                     web = this
                 }
             },
             modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = bottomClearance()),
         )
     }
+}
+
+/** Whether `host` (from a URL, brackets allowed) names this device: localhost, 127.0.0.0/8, ::1 or 0.0.0.0. */
+internal fun isLoopbackHost(host: String?): Boolean {
+    val bare = host?.trim()?.removePrefix("[")?.removeSuffix("]")?.trimEnd('.')?.lowercase() ?: return false
+    if (bare == "localhost" || bare.endsWith(".localhost")) return true
+    if (bare == "::1" || bare == "0:0:0:0:0:0:0:1" || bare == "0.0.0.0" || bare == "::") return true
+    if (bare.startsWith("::ffff:")) return isLoopbackHost(bare.removePrefix("::ffff:"))
+    val parts = bare.split('.')
+    return parts.size == 4 && parts[0] == "127" && parts.all { part -> part.toIntOrNull()?.let { it in 0..255 } == true }
 }

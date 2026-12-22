@@ -251,6 +251,15 @@ private const val STREAM_READ_MS = 30_000
 /** A profile switch stops one agent and starts another, about 30 s on the computer. */
 private const val SWITCH_READ_MS = 60_000
 private const val PERMIT_TTL_NS = 60_000_000_000L
+/** Set by the app's Tailscale proxy (`android/tailnet/proxy.go`) when it could not reach the computer. */
+private const val TAILNET_NOT_SENT = "X-Ofa-Not-Sent"
+
+/** Only the app's own proxy's 502 proves nothing was sent; the header on any other reply is not trusted. */
+internal fun tailnetNotSent(viaProxy: Boolean, status: Int, header: String?): Boolean =
+    viaProxy && status == 502 && header != null
+
+/** An address [Api] checked and, when the app's Tailscale node carries it, the node's proxy. */
+private class Target(val address: InetAddress, val proxy: TailnetProxy?)
 
 /**
  * One paired OFA, spoken to over its remote-control HTTP API
@@ -277,8 +286,8 @@ class Api(val origin: String, private val token: String?) {
     @Volatile
     private var batches = true
 
-    /** The addresses a lookup passed, until when, and the one in use. */
-    private class Checked(val addresses: List<InetAddress>, val until: Long) {
+    /** The addresses a lookup passed, until when, whether through the app's Tailscale node, and the one in use. */
+    private class Checked(val addresses: List<InetAddress>, val until: Long, val proxied: Boolean) {
         @Volatile var next = 0
     }
 
@@ -675,8 +684,8 @@ class Api(val origin: String, private val token: String?) {
         extra: Map<String, String>,
     ) = withContext(Dispatchers.IO) {
         refuseUnusableToken()
-        val address = checkPermitted()
-        val connection = open(path, address, buildMap {
+        val target = checkPermitted()
+        val connection = open(path, target, buildMap {
             secret?.let { put("X-OFA-Terminal-Secret", it) }
             paneId?.let { put("X-OFA-Pane-Id", it) }
             putAll(extra)
@@ -690,11 +699,11 @@ class Api(val origin: String, private val token: String?) {
             connection.setRequestProperty("Content-Type", mime)
             connection.setRequestProperty("X-OFA-Remote", "1")
             connection.outputStream.use { it.write(bytes) }
-            val status = connection.responseCode
+            val status = statusOf(connection)
             if (status !in 200..299) throw failure(connection, status)
             connection.inputStream.use(::readBounded)
         } catch (failure: IOException) {
-            unreachable(address)
+            unreachable(target.address)
             throw failure
         } finally {
             connection.disconnect()
@@ -838,8 +847,8 @@ class Api(val origin: String, private val token: String?) {
             secret?.let { put("X-OFA-Terminal-Secret", it) }
         }
         refuseUnusableToken()
-        val address = checkPermitted()
-        val connection = open("/api/stream", address, headers)
+        val target = checkPermitted()
+        val connection = open("/api/stream", target, headers)
         // Set before the request starts, which is when the socket takes it.
         connection.readTimeout = STREAM_READ_MS
         try {
@@ -863,7 +872,7 @@ class Api(val origin: String, private val token: String?) {
         } catch (failure: IOException) {
             // Closed on purpose when the collector left; anything else is real.
             if (currentCoroutineContext().isActive) {
-                unreachable(address)
+                unreachable(target.address)
                 throw failure
             }
         } finally {
@@ -873,7 +882,7 @@ class Api(val origin: String, private val token: String?) {
 
     /** Reads the event stream on `connection`, handing each part to `emit`. */
     private suspend fun read(connection: HttpURLConnection, emit: suspend (Live) -> Unit) {
-        val status = connection.responseCode
+        val status = statusOf(connection)
         if (status !in 200..299) throw failure(connection, status)
         run {
             InputStreamReader(connection.inputStream, Charsets.UTF_8).use { reader ->
@@ -926,17 +935,25 @@ class Api(val origin: String, private val token: String?) {
      * is refused too, not only the address typed at pairing. Every address the
      * name resolves to must pass; the first is the one connected to.
      */
+    private fun checkPermitted(): Target {
+        // Outside the lock: the app's Tailscale node may take seconds to come up,
+        // and calls on the other route must not wait for it.
+        val proxy = Tailnet.proxyFor(host)
+        return Target(checkAddress(proxy != null), proxy)
+    }
+
     // Synchronized with `unreachable`: calls fail together when the link
     // drops, and the index must never pass the last address.
     @Synchronized
-    private fun checkPermitted(): InetAddress {
+    private fun checkAddress(proxied: Boolean): InetAddress {
         val now = System.nanoTime()
-        checked?.let { if (now < it.until) return it.addresses[it.next] }
+        checked?.let { if (now < it.until && it.proxied == proxied) return it.addresses[it.next] }
+        // Through the node a name is a tailnet peer, never the system's DNS.
         // An IPv6 link-local address can only be reached by name (see `open`),
         // so every other address is tried before it.
-        val addresses = InetAddress.getAllByName(host).sortedBy(::needsName)
+        val addresses = if (proxied) listOfNotNull(Tailnet.resolve(host)) else InetAddress.getAllByName(host).sortedBy(::needsName)
         if (addresses.isEmpty() || !addresses.all(::permitted)) throw NotPermitted(host)
-        checked = Checked(addresses, now + PERMIT_TTL_NS)
+        checked = Checked(addresses, now + PERMIT_TTL_NS, proxied)
         return addresses.first()
     }
 
@@ -954,21 +971,25 @@ class Api(val origin: String, private val token: String?) {
         if (current.next + 1 < current.addresses.size) current.next++ else checked = null
     }
 
-    /** A connection to `address`, which [checkPermitted] gave, for `path` on this computer. */
-    private fun open(path: String, address: InetAddress, headers: Map<String, String>): HttpURLConnection {
+    /** A connection to the address [checkPermitted] gave, for `path` on this computer. */
+    private fun open(path: String, target: Target, headers: Map<String, String>): HttpURLConnection {
         val named = URI(origin + path)
+        val proxy = target.proxy
         // Sent to the checked address, under the name OFA's host check expects.
         // An IPv6 link-local address needs its zone, which a URL cannot carry
         // well, so it is reached by name: reached only once every other
         // address failed, and then the name is resolved again by the
-        // connection, which is the one gap the pinning leaves.
-        val target = if (needsName(address)) {
+        // connection, which is the one gap the pinning leaves. The node's
+        // proxy takes the name too: it sends the URL's host as Host, and
+        // resolves the name from the same peer list the check read.
+        val url = if (proxy != null || needsName(target.address)) {
             named
         } else {
-            URI(named.scheme, null, address.hostAddress, named.port, named.path, named.query, null)
+            URI(named.scheme, null, target.address.hostAddress, named.port, named.path, named.query, null)
         }
-        val connection = target.toURL().openConnection() as HttpURLConnection
-        if (target.authority != named.authority) connection.setRequestProperty("Host", named.authority)
+        val connection = (if (proxy != null) url.toURL().openConnection(proxy.proxy) else url.toURL().openConnection()) as HttpURLConnection
+        if (url.authority != named.authority) connection.setRequestProperty("Host", named.authority)
+        proxy?.let { connection.setRequestProperty("Proxy-Authorization", it.authorization) }
         connection.connectTimeout = CONNECT_MS
         connection.readTimeout = READ_MS
         connection.useCaches = false
@@ -989,6 +1010,8 @@ class Api(val origin: String, private val token: String?) {
             try {
                 once(path, body, headers, blames = body != null, readMs)
             } catch (stale: IOException) {
+                // The node already had its wait; another would pass a notification's time budget.
+                if (stale.cause is TailnetNotReady) throw stale
                 val retryableWrite = body != null && stale is NotSent
                 val retryableRead = body == null && retriesRead(stale, readMs)
                 if (!retryableWrite && !retryableRead) throw stale
@@ -1000,9 +1023,9 @@ class Api(val origin: String, private val token: String?) {
     private fun once(path: String, body: JSONObject?, headers: Map<String, String>, blames: Boolean, readMs: Int): JSONObject {
             // A lookup that fails sends nothing: a write may then be queued (Outbox).
             refuseUnusableToken()
-            val address = beforeSend { checkPermitted() }
+            val target = beforeSend { checkPermitted() }
             val startedNs = System.nanoTime()
-            val connection = open(path, address, headers)
+            val connection = open(path, target, headers)
             connection.readTimeout = readMs
             try {
                 if (body != null) {
@@ -1015,7 +1038,7 @@ class Api(val origin: String, private val token: String?) {
                     beforeSend { connection.connect() }
                     connection.outputStream.use { it.write(body.toString().toByteArray()) }
                 }
-                val status = connection.responseCode
+                val status = statusOf(connection)
                 if (status !in 200..299) throw failure(connection, status)
                 // Read to the end and close: the connection then returns to the pool.
                 val text = connection.inputStream.use(::readBounded)
@@ -1028,9 +1051,21 @@ class Api(val origin: String, private val token: String?) {
                 }
             } catch (error: Throwable) {
                 connection.disconnect()
-                if (blames && error is IOException) unreachable(address)
+                if (blames && error is IOException) unreachable(target.address)
                 throw error
             }
+    }
+
+    /**
+     * The reply's status. Only the app's Tailscale proxy sets [TAILNET_NOT_SENT], when it could not
+     * reach the computer: nothing reached OFA, so it fails as a direct connection that was refused.
+     */
+    private fun statusOf(connection: HttpURLConnection): Int {
+        val status = connection.responseCode
+        if (tailnetNotSent(connection.usingProxy(), status, connection.getHeaderField(TAILNET_NOT_SENT))) {
+            throw NotSent(IOException("The computer did not answer over Tailscale"))
+        }
+        return status
     }
 
     private fun failure(connection: HttpURLConnection, status: Int): ApiError {

@@ -32,3 +32,6 @@ mise.local.toml
 
 # Python bytecode from running the repo scripts.
 __pycache__/
+
+# The phone app's embedded Tailscale node, built by `just android-tailnet`.
+/android/app/libs/

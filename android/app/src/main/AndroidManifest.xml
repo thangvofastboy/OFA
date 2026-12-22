@@ -22,6 +22,7 @@
 
     <!-- Device tokens stay on this phone: no cloud backup, no device transfer. -->
     <application
+        android:name=".OfaApp"
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
         android:fullBackupContent="false"

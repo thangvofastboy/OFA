@@ -284,6 +284,8 @@ class Messages(
     fun describe(failure: Throwable): String = when (failure) {
         is ApiError -> failure.message ?: unreachable
         is NotPermitted -> notPermitted
+        is TailnetNotReady -> failure.message ?: unreachable
+        is NotSent -> (failure.cause as? TailnetNotReady)?.message ?: unreachable
         is IOException -> unreachable
         else -> failure.message ?: unreachable
     }

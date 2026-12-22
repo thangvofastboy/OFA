@@ -104,6 +104,7 @@ private enum class SettingsSection(val labelRes: Int) {
     Terminal(R.string.settings_terminal),
     Voice(R.string.settings_voice),
     Background(R.string.settings_background),
+    Network(R.string.settings_network),
     Security(R.string.settings_security),
 }
 
@@ -549,6 +550,10 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                 }
             }
 
+            if (show(SettingsSection.Network)) {
+                Group(R.string.settings_network) { TailnetSettings() }
+            }
+
             if (show(SettingsSection.Security)) {
                 Group(R.string.settings_security) {
                     Toggle(R.string.lock, R.string.lock_hint, Icons.Rounded.Fingerprint, lock) {
@@ -637,7 +642,7 @@ private fun HourStepperRow(label: String, onMinus: () -> Unit, onPlus: () -> Uni
 }
 
 @Composable
-private fun Toggle(title: Int, hint: Int, icon: ImageVector, on: Boolean, change: (Boolean) -> Unit) {
+internal fun Toggle(title: Int, hint: Int, icon: ImageVector, on: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
         Column(Modifier.weight(1f).padding(end = 12.dp)) {

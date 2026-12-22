@@ -117,3 +117,9 @@ Portions of crates/ofa are adapted from Sheprd
 (https://github.com/sheprd-labs/sheprd, Apache-2.0, revision 3689ee169e86).
 The adapted modules and Sheprd's verbatim upstream NOTICE text are recorded in
 crates/ofa/SHEPRD-NOTICE.md.
+
+The OFA Remote Android app embeds a Tailscale node built from android/tailnet,
+which links tailscale.com (https://github.com/tailscale/tailscale,
+BSD-3-Clause, Copyright (c) Tailscale Inc & contributors) and the Go modules it
+depends on (BSD, MIT and Apache-2.0 licensed). The modules, versions and
+licenses are listed in android/tailnet/NOTICE.md.
