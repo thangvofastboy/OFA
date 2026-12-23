@@ -51,6 +51,25 @@ import kotlin.math.abs
 private const val SCREEN_OFF_POLL_MS = 15_000L
 
 /**
+ * How long the watch loop sleeps after a round with nothing polled, or null to wait for a wake.
+ * Screen off, it waits for both the screen-off cadence and the next computer due, so computers all
+ * backing off or refused leave it asleep instead of waking each second.
+ */
+internal fun watchSleepMs(
+    visible: Boolean,
+    interactive: Boolean,
+    screenOffPoll: Boolean,
+    screenOffNextAt: Long,
+    nextDue: Long?,
+    now: Long,
+): Long? = when {
+    visible || nextDue == null -> null
+    interactive -> (nextDue - now).coerceAtLeast(0)
+    screenOffPoll -> (maxOf(screenOffNextAt, nextDue) - now).coerceAtLeast(1_000L)
+    else -> null
+}
+
+/**
  * Background monitor & optional floating OFA overlay:
  * - Always polls paired computers when [Prefs.alerts] or [Prefs.bubble] is on, posting system
  *   notifications for agent questions/prompts (`blocked`), pending proposals, and PC/agent events
@@ -257,12 +276,7 @@ class BubbleService : Service() {
                 FleetWidget.refresh(this)
             }
             if (due.isNotEmpty()) continue
-            val sleepUntil = when {
-                appVisible() -> null
-                !interactive && screenOffPoll -> (screenOffNextAt - SystemClock.elapsedRealtime()).coerceAtLeast(1_000L)
-                interactive -> fleet.nextDue()?.let { (it - SystemClock.elapsedRealtime()).coerceAtLeast(0) }
-                else -> null
-            }
+            val sleepUntil = watchSleepMs(appVisible(), interactive, screenOffPoll, screenOffNextAt, fleet.nextDue(), SystemClock.elapsedRealtime())
             if (sleepUntil == null) wake.receive() else withTimeoutOrNull(sleepUntil) { wake.receive() }
         }
     }
@@ -493,7 +507,9 @@ class BubbleService : Service() {
             addView(icon, FrameLayout.LayoutParams(size, size))
             addView(status, FrameLayout.LayoutParams(dotSize, dotSize, Gravity.TOP or Gravity.END))
         }
-        frame.setOnTouchListener(Drag(params) { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
+        // The click, not the touch, opens the app, so TalkBack's double tap reaches it too.
+        frame.setOnClickListener { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        frame.setOnTouchListener(Drag(params))
         // HyperOS and MIUI keep a second overlay switch of their own ("pop-up
         // windows while in the background"): canDrawOverlays() can say yes and
         // addView still throw. Then there is no bubble, but alerts still come.
@@ -513,8 +529,8 @@ class BubbleService : Service() {
         dot = null
     }
 
-    /** Moves the bubble with the finger; a touch that barely moved is a tap. */
-    private inner class Drag(private val params: WindowManager.LayoutParams, private val tap: () -> Unit) : View.OnTouchListener {
+    /** Moves the bubble with the finger; a touch that barely moved is a click. */
+    private inner class Drag(private val params: WindowManager.LayoutParams) : View.OnTouchListener {
         private var startX = 0
         private var startY = 0
         private var touchX = 0f
@@ -536,7 +552,6 @@ class BubbleService : Service() {
                 MotionEvent.ACTION_UP -> {
                     if (abs(event.rawX - touchX) < TAP_SLOP && abs(event.rawY - touchY) < TAP_SLOP) {
                         view.performClick()
-                        tap()
                     } else {
                         // Snap smoothly to nearest screen edge
                         val screenWidth = resources.displayMetrics.widthPixels

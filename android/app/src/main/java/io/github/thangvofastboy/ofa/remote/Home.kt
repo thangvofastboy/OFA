@@ -73,6 +73,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -174,6 +175,9 @@ fun HomeScreen(
     // The terminal's inputs, one request at a time; here, not in its tab, so a
     // send still going when the tab is left keeps its place in line.
     val inputs = remember { Mutex() }
+    // Chat's queued follow-ups and its send in flight, kept here so leaving the tab loses neither.
+    val chatPromptQueue = remember { mutableStateOf(PromptQueueState()) }
+    val chatInFlight = remember { mutableStateOf<ChatInFlight?>(null) }
     val capture = remember { TermCapture() }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val haze = rememberHazeState()
@@ -249,12 +253,18 @@ fun HomeScreen(
     val sentTo = stringResource(R.string.sent_to)
     val alertBlockedFmt = stringResource(R.string.alert_blocked)
 
+    // Said in the same turn (an outbox pass and the failure that stopped it) shows as one message,
+    // rather than each dismissing the last before it is read.
+    val unsaid = remember { mutableListOf<String>() }
     fun say(text: String?) {
-        text?.let {
-            scope.launch {
-                snackbar.currentSnackbarData?.dismiss()
-                snackbar.showSnackbar(it)
-            }
+        text ?: return
+        unsaid += text
+        if (unsaid.size > 1) return
+        scope.launch {
+            val joined = joinSaid(unsaid) { context.resources.getQuantityString(R.plurals.say_more, it, it) }
+            unsaid.clear()
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(joined)
         }
     }
 
@@ -355,35 +365,44 @@ fun HomeScreen(
                                             if (!NoticeLedger.tryClaimBlocked(context, server.origin, agent.paneId, agent.stateSeq)) {
                                                 return@forEach
                                             }
-                                            var notifiedOrQuiet = quietNow || !Prefs.notifyInForeground
-                                            if (!quietNow && Prefs.notifyInForeground) {
-                                                val question = if (agent.paneId == focusedId) {
-                                                    try {
-                                                        api.question(agent.paneId, secret.value)
-                                                    } catch (c: CancellationException) {
-                                                        throw c
-                                                    } catch (_: Exception) {
-                                                        null
+                                            // Its own coroutine: a slow question (an agent stuck answering) must not hold up the feed.
+                                            scope.launch {
+                                                try {
+                                                    var notifiedOrQuiet = quietNow || !Prefs.notifyInForeground
+                                                    if (!quietNow && Prefs.notifyInForeground) {
+                                                        val question = if (agent.paneId == focusedId) {
+                                                            try {
+                                                                api.question(agent.paneId, secret.value)
+                                                            } catch (c: CancellationException) {
+                                                                throw c
+                                                            } catch (_: Exception) {
+                                                                null
+                                                            }
+                                                        } else {
+                                                            null
+                                                        }
+                                                        val notice = blockedNotice(
+                                                            origin = server.origin,
+                                                            computerLabel = server.label,
+                                                            many = computers.size > 1,
+                                                            agent = agent,
+                                                            detail = null,
+                                                            question = question,
+                                                            can = Abilities(overview?.approve, ReplyRefusals.contains(server.origin)),
+                                                            locked = locked,
+                                                            sdkBelow31 = Build.VERSION.SDK_INT < Build.VERSION_CODES.S,
+                                                            quickActions = filter.quickActions,
+                                                        )
+                                                        notifiedOrQuiet = Notifier.postIfFresh(context, notice, locked)
                                                     }
-                                                } else {
-                                                    null
+                                                    if (notifiedOrQuiet) {
+                                                        say(alertBlockedFmt.format(agent.label))
+                                                    }
+                                                } catch (c: CancellationException) {
+                                                    throw c
+                                                } catch (_: Exception) {
+                                                    // A notice that cannot be built is dropped; this coroutine has no feed loop to catch it.
                                                 }
-                                                val notice = blockedNotice(
-                                                    origin = server.origin,
-                                                    computerLabel = server.label,
-                                                    many = computers.size > 1,
-                                                    agent = agent,
-                                                    detail = null,
-                                                    question = question,
-                                                    can = Abilities(overview?.approve, ReplyRefusals.contains(server.origin)),
-                                                    locked = locked,
-                                                    sdkBelow31 = Build.VERSION.SDK_INT < Build.VERSION_CODES.S,
-                                                    quickActions = filter.quickActions,
-                                                )
-                                                notifiedOrQuiet = Notifier.postIfFresh(context, notice, locked)
-                                            }
-                                            if (notifiedOrQuiet) {
-                                                say(alertBlockedFmt.format(agent.label))
                                             }
                                         }
                                 }
@@ -510,7 +529,8 @@ fun HomeScreen(
         }
     }
 
-    val terminalReady = (screen != null || tab == CHAT_TAB) && terminalRefused == null
+    // Derived, so a terminal frame does not recompose all of Home: only the answer matters here.
+    val terminalReady by remember { derivedStateOf { (screen != null || tab == CHAT_TAB) && terminalRefused == null } }
     LaunchedEffect(pendingFocus, terminalReady) {
         val pane = pendingFocus ?: return@LaunchedEffect
         if (!terminalReady) return@LaunchedEffect
@@ -999,6 +1019,9 @@ fun HomeScreen(
                     online = offline == null,
                     inputs = inputs,
                     outbox = outbox,
+                    work = scope,
+                    promptQueueState = chatPromptQueue,
+                    inFlightState = chatInFlight,
                     onOpenAgent = { agent ->
                         if (agent.status == "done") seenDone = seenDone + agent.paneId
                         scope.launch { guarded { api.focus(agent.paneId, secret.value, agent.hostId) } }

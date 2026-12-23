@@ -70,10 +70,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,53 +101,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-
-internal const val CHAT_ACTIVE_POLL_MS = 1_500L
-internal const val CHAT_IDLE_POLL_MS = 4_000L
-internal const val CHAT_UNAVAILABLE_POLL_MS = 6_000L
-
-/** Adapts chat transcript polling cadence to agent activity and transcript availability. */
-internal fun chatPollIntervalMs(
-    status: String?,
-    unavailable: Boolean,
-    mode: ChatPollMode = ChatPollMode.Normal,
-): Long = when {
-    unavailable -> mode.unavailableMs
-    status == "working" || status == "blocked" -> mode.activeMs
-    else -> mode.idleMs
-}
-
-/** Filters chat items by tool visibility (default off), system notes, and optional case-insensitive search query. */
-internal fun filterChatItems(
-    items: List<ChatItem>,
-    showTools: Boolean,
-    query: String,
-    showNotes: Boolean = true,
-): List<ChatItem> {
-    val visible = items.filter { item ->
-        when (item) {
-            is ChatItem.Tool -> showTools
-            is ChatItem.Note -> showNotes
-            else -> true
-        }
-    }
-    val needle = query.trim().lowercase()
-    if (needle.isEmpty()) return visible
-    return visible.filter { item ->
-        when (item) {
-            is ChatItem.User -> item.text.lowercase().contains(needle)
-            is ChatItem.Assistant -> item.text.lowercase().contains(needle)
-            is ChatItem.Tool -> item.name.lowercase().contains(needle) || item.detail.lowercase().contains(needle)
-            is ChatItem.Note -> item.text.lowercase().contains(needle)
-        }
-    }
-}
 
 @Composable
 fun ChatTab(
@@ -158,6 +120,10 @@ fun ChatTab(
     online: Boolean,
     inputs: Mutex,
     outbox: Outbox,
+    // Home's, so a send or upload still going when the tab is left is not cancelled halfway.
+    work: CoroutineScope,
+    promptQueueState: MutableState<PromptQueueState>,
+    inFlightState: MutableState<ChatInFlight?>,
     onOpenAgent: (Agent) -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenActivity: (() -> Unit)? = null,
@@ -195,9 +161,16 @@ fun ChatTab(
     var lastSavedDraft by remember(focusedAgent?.paneId) { mutableStateOf("") }
     var feed by remember(focusedAgent?.paneId) { mutableStateOf<ChatFeed?>(null) }
     var unavailable by remember(focusedAgent?.paneId) { mutableStateOf(false) }
-    var sending by remember { mutableStateOf(false) }
+    var inFlight by inFlightState
+    val sending = inFlight?.landed == false
     val localSent = remember(focusedAgent?.paneId) { mutableStateListOf<String>() }
     val drafts = remember(api) { Drafts(context.applicationContext, api.origin) }
+    // A focus change or leaving the tab cancels the debounced save below: the text so far is kept here.
+    // The captured state is the old pane's, as `draft` is keyed by the pane.
+    DisposableEffect(drafts, focusedAgent?.paneId) {
+        val pane = focusedAgent?.paneId
+        onDispose { if (pane != null && draft != lastSavedDraft) drafts.save(pane, draft) }
+    }
 
     LaunchedEffect(focusedAgent?.paneId) {
         val pane = focusedAgent?.paneId ?: return@LaunchedEffect
@@ -215,6 +188,13 @@ fun ChatTab(
         drafts.save(pane, draft)
         lastSavedDraft = draft
     }
+    // A landed send empties the field here, not in its own closure: the tab may have been left and
+    // come back meanwhile, and then only this composition's field is the one shown.
+    LaunchedEffect(inFlight) {
+        val sent = inFlight?.takeIf { it.landed } ?: return@LaunchedEffect
+        if (clearsField(focusedAgent?.paneId, draft, sent)) draft = ""
+        inFlight = null
+    }
 
     val copiedText = stringResource(R.string.copied)
     val voicePrompt = stringResource(R.string.voice_prompt)
@@ -224,7 +204,7 @@ fun ChatTab(
     val tooLarge = stringResource(R.string.file_too_large)
     val queuedToast = stringResource(R.string.chat_prompt_queued)
     var attachMenu by remember { mutableStateOf(false) }
-    var promptQueue by remember { mutableStateOf(PromptQueueState()) }
+    var promptQueue by promptQueueState
     var lastPaneId by remember { mutableStateOf<String?>(null) }
     var lastAgentStatus by remember { mutableStateOf<String?>(null) }
     var keysShown by rememberSaveable { mutableStateOf(false) }
@@ -250,7 +230,7 @@ fun ChatTab(
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         onSay(attachSending)
-        scope.launch {
+        work.launch {
             try {
                 val jpeg = withContext(Dispatchers.Default) { shrink(context, uri) }
                 api.sendImage(jpeg, "image/jpeg", focusedAgent?.paneId, secret.value)
@@ -267,7 +247,7 @@ fun ChatTab(
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         onSay(attachSending)
-        scope.launch {
+        work.launch {
             try {
                 val (name, bytes) = withContext(Dispatchers.IO) { readFile(context, uri) }
                 if (bytes == null) onSay(tooLarge) else api.sendFile(bytes, name, focusedAgent?.paneId, secret.value)
@@ -284,12 +264,22 @@ fun ChatTab(
 
     val latestStatus by rememberUpdatedState(focusedAgent?.status)
 
+    // The chat's own refusal: without the terminal open (narrow Chat tab) Home's feed never asks for the secret.
+    var chatRefused by remember { mutableStateOf<ApiError?>(null) }
+    var pollError by remember(focusedAgent?.paneId) { mutableStateOf<String?>(null) }
+    var pollRetry by remember { mutableIntStateOf(0) }
+    val messages = Messages.current()
+
     // Poll structured chat transcript only while actively resumed and online.
-    LaunchedEffect(api, focusedAgent?.paneId, secret.value, online, refused) {
+    LaunchedEffect(api, focusedAgent?.paneId, secret.value, online, refused, pollRetry) {
         val paneId = focusedAgent?.paneId ?: return@LaunchedEffect
-        if (!online || refused != null) return@LaunchedEffect
+        if (!online || refused != null) {
+            pollError = null
+            return@LaunchedEffect
+        }
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var rev: String? = feed?.revision
+            var failures = 0
             while (true) {
                 try {
                     when (val result = api.agentChat(paneId, rev, secret.value)) {
@@ -304,20 +294,25 @@ fun ChatTab(
                             rev = null
                         }
                     }
+                    failures = 0
+                    pollError = null
+                    chatRefused = null
                 } catch (c: CancellationException) {
                     throw c
-                } catch (e: ApiError) {
-                    if (e.status == 401) {
+                } catch (e: Exception) {
+                    if (signsOut(e)) {
                         onSignedOut()
                         return@repeatOnLifecycle
                     }
-                    if (e.code == "terminal_secret") {
+                    if (e is ApiError && e.code == "terminal_secret") {
+                        chatRefused = e
                         secret.value = null
                         return@repeatOnLifecycle
                     }
-                } catch (_: Exception) {
+                    failures += 1
+                    if (failures >= CHAT_ERROR_AFTER) pollError = messages.describe(e)
                 }
-                delay(chatPollIntervalMs(latestStatus, unavailable, Prefs.chatPollMode))
+                delay(chatPollDelayMs(latestStatus, unavailable, Prefs.chatPollMode, failures))
             }
         }
     }
@@ -353,8 +348,10 @@ fun ChatTab(
             }
             return
         }
-        sending = true
-        scope.launch {
+        val sent = ChatInFlight(target?.paneId, text)
+        inFlight = sent
+        work.launch {
+            var landed = false
             try {
                 inputs.withLock {
                     val steps = typing(trimmed, enter = true)
@@ -362,22 +359,20 @@ fun ChatTab(
                     else api.type(steps, secret.value)
                 }
                 localSent += trimmed
-                if (text == draft) {
-                    draft = ""
-                    if (target != null) drafts.save(target.paneId, "")
-                }
+                if (target != null && clearsStoredDraft(drafts.load(target.paneId), sent)) drafts.save(target.paneId, "")
+                landed = true
             } catch (c: CancellationException) {
                 throw c
             } catch (e: Exception) {
                 if (signsOut(e)) onSignedOut() else onSay(e.message ?: "Error")
             } finally {
-                sending = false
+                inFlight = if (landed) sent.copy(landed = true) else null
             }
         }
     }
 
     fun sendKey(input: Input) {
-        scope.launch {
+        work.launch {
             try {
                 inputs.withLock {
                     if (focusedAgent != null) api.typeInto(focusedAgent.paneId, input, secret.value)
@@ -489,13 +484,18 @@ fun ChatTab(
             }
         }
 
-        if (refused != null) {
-            if (refused.code == "terminal_secret") {
+        val refusal = refused ?: chatRefused
+        if (refusal != null) {
+            if (refusal.code == "terminal_secret") {
                 SecretForm { secret.value = it }
             } else {
-                Box(Modifier.padding(12.dp)) { Banner(refused.message ?: stringResource(R.string.not_answering)) }
+                Box(Modifier.padding(12.dp)) { Banner(refusal.message ?: stringResource(R.string.not_answering)) }
             }
             return@Column
+        }
+
+        pollError?.let { error ->
+            Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { Banner(error, retry = { pollRetry++ }) }
         }
 
         if (unavailable) {
@@ -593,7 +593,7 @@ fun ChatTab(
                     asking = true,
                     revision = null,
                     answer = { failed, act ->
-                        scope.launch {
+                        work.launch {
                             try {
                                 inputs.withLock { act() }
                             } catch (c: CancellationException) {
@@ -633,7 +633,7 @@ fun ChatTab(
                         Spacer(Modifier.width(10.dp))
                         Text(about, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         IconButton(
-                            onClick = { sendText(command); draft = "" },
+                            onClick = { if (!sending) { sendText(command); draft = "" } },
                             modifier = Modifier.size(28.dp),
                         ) {
                             Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send), Modifier.size(14.dp), tint = Palette.accent)
@@ -653,7 +653,7 @@ fun ChatTab(
                 onExpandAll = onOpenAllKeys,
                 onPress = { quick ->
                     if (Prefs.haptics) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    scope.launch {
+                    work.launch {
                         try {
                             inputs.withLock {
                                 if (focusedAgent != null) api.typeInto(focusedAgent.paneId, quick.inputs(), secret.value)
@@ -796,7 +796,8 @@ fun ChatTab(
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    if (focusedAgent?.status == "working" && draft.isNotBlank()) {
+                    // Not while a send is going: the field may show its text again, which would go twice.
+                    if (focusedAgent?.status == "working" && draft.isNotBlank() && !sending) {
                         IconButton(
                             onClick = {
                                 val paneId = focusedAgent.paneId
@@ -851,7 +852,7 @@ fun ChatTab(
             snippets = snippets,
             current = draft,
             fill = { draft = it; snippetsOpen = false },
-            send = { sendText(it); snippetsOpen = false },
+            send = { if (!sending) sendText(it); snippetsOpen = false },
             change = {
                 snippets = it
                 snippetStore.save(it)
