@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -64,6 +65,9 @@ func Start(dir, hostname, authKey string, l Listener) (err error) {
 		return nil
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := appEnv(dir); err != nil {
 		return err
 	}
 	srv := &tsnet.Server{
@@ -305,4 +309,24 @@ func recoverInto(err *error) {
 	if r := recover(); r != nil {
 		*err = errors.Join(*err, fmt.Errorf("tailnet: %v", r))
 	}
+}
+
+// appEnv gives tsnet somewhere to write inside the app's own storage. An
+// Android app process has no $HOME, runs in /, and cannot write the default
+// temp dir, so logpolicy.LogsDir finds no place and panics ("no safe place
+// found to store log state"). Variables already set are left alone.
+func appEnv(dir string) error {
+	for name, sub := range map[string]string{"XDG_CACHE_HOME": "cache", "TMPDIR": "tmp"} {
+		if os.Getenv(name) != "" {
+			continue
+		}
+		path := filepath.Join(dir, sub)
+		if err := os.MkdirAll(path, 0o700); err != nil {
+			return err
+		}
+		if err := os.Setenv(name, path); err != nil {
+			return err
+		}
+	}
+	return nil
 }
