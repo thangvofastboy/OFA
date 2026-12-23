@@ -100,7 +100,7 @@ impl HerdrWindow {
             count += 1;
             children += 1;
             let cell = self.agent_cell(index, agent, snapshot, &row_cx, lines, gap, favorite, cx);
-            list = list.child(cell);
+            list = list.child(self.with_sub_agents(cell, index, agent, &row_cx, cx));
         }
         (list, count, focused)
     }

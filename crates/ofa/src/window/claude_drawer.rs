@@ -10,6 +10,7 @@ mod read;
 mod render;
 mod rows;
 
+pub(crate) use self::activity::job_mark;
 pub(crate) use self::cached::DrawerView;
 use self::read::{Ask, AskKind};
 pub(crate) use self::read::{Found, NoSession, Read, Target};

@@ -49,6 +49,7 @@ mod sidebar_style;
 mod sound_volume;
 mod status_bar;
 mod status_icons;
+mod sub_agents;
 mod system_themes;
 mod tasks;
 mod terminal_padding;

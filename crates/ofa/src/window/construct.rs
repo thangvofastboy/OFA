@@ -167,6 +167,7 @@ impl HerdrWindow {
             cx.notify();
         });
         let window_closed = Self::give_back_torn_tabs(cx);
+        let sub_agents_poll = Self::poll_sub_agents(cx);
         let mut this = Self {
             // keep-sorted start
             _activation: activation,
@@ -180,6 +181,7 @@ impl HerdrWindow {
             _poll: poll,
             _prefix_interceptor: prefix_interceptor,
             _sidebar_invalidation: sidebar_invalidation,
+            _sub_agents_poll: sub_agents_poll,
             _window_closed: window_closed,
             _worktree_notes: worktree_notes,
             activation_deadline: None,
@@ -329,6 +331,7 @@ impl HerdrWindow {
             split_drag: None,
             status_bar_visible,
             strip_navigation_fits: true,
+            sub_agents: Default::default(),
             surface_signal,
             system_load: Default::default(),
             tab_drag: None,

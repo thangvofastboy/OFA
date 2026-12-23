@@ -237,6 +237,18 @@ impl SettingsWindow {
                     )),
             )
             .child(
+                ui::row(theme, "sidebar-show-sub-agents", tr("Show sub-agents"))
+                    .description(tr(
+                        "Under the focused Claude Code agent, its sub-agents and how long each ran.",
+                    ))
+                    .control(self.preference_toggle(
+                        "sidebar-show-sub-agents-toggle",
+                        self.config.show_sub_agents,
+                        Preference::ShowSubAgents(!self.config.show_sub_agents),
+                        cx,
+                    )),
+            )
+            .child(
                 ui::row(
                     theme,
                     "sidebar-repository-icons",

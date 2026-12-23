@@ -225,6 +225,12 @@ pub(super) const CATALOG: &[Entry] = &[
     ),
     entry(
         Section::Sidebar,
+        "sidebar-show-sub-agents",
+        trk("Show sub-agents"),
+        trk("Under the focused Claude Code agent, its sub-agents and how long each ran."),
+    ),
+    entry(
+        Section::Sidebar,
         "sidebar-repository-icons",
         trk("Show repository icons"),
         trk("The repository owner's avatar at the start of each workspace row."),

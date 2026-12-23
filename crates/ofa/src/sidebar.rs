@@ -22,6 +22,7 @@ mod reorder;
 mod row;
 mod search;
 mod sticky;
+mod sub_agents;
 mod tokens;
 mod view;
 mod wash;
@@ -45,6 +46,7 @@ pub(crate) use {
     reorder::WorkspaceDrag,
     row::{compact, github_mark, label_text, styled as styled_token},
     search::SidebarSearch,
+    sub_agents::SubAgents,
     view::SidebarView,
     workspaces::workspace_label,
 };

@@ -29,6 +29,7 @@ use gpui::{prelude::*, *};
 
 mod agent_rows;
 mod device_tree;
+mod sub_agent_rows;
 
 impl HerdrWindow {
     pub(crate) fn render_sidebar(

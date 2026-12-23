@@ -697,6 +697,10 @@ fun HomeScreen(
         closeAgent = ::requestCloseAgent,
         duplicateTab = ::duplicateTab,
         closeTab = ::requestCloseTab,
+        subAgents = { agent, sent -> api.claudeActivity(agent.paneId, sent).subAgents },
+        subAgentsServer = api.origin,
+        subAgentsToken = server.token,
+        subAgentsSecret = secret.value,
     )
 
     val clipPulled = stringResource(R.string.clipboard_pulled)
