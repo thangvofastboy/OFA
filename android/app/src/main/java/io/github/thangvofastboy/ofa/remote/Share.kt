@@ -2,10 +2,10 @@ package io.github.thangvofastboy.ofa.remote
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -269,6 +269,12 @@ private class SendState {
 class ShareActivity : FragmentActivity() {
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language.wrap(newBase))
 
+    // The manifest keeps uiMode changes in-process, so Follow system repaints here.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Palette.followSystem(newConfig)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // A system restore inside the sender's task (Exit cannot remove it) is not the user opening OFA.
@@ -277,9 +283,9 @@ class ShareActivity : FragmentActivity() {
             return
         }
         AppExit.resume(this)
-        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         Palette.load(applicationContext)
+        Palette.followSystem(resources.configuration)
+        enableEdgeToEdge(statusBarStyle = followingBars(), navigationBarStyle = followingBars())
         Prefs.load(applicationContext)
         val store = Store(applicationContext)
         val first = readShare(intent)

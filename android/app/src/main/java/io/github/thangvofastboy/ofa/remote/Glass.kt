@@ -64,10 +64,15 @@ fun GlassChip(
     leading: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     longClickLabel: String? = null,
+    hue: FeatureHue? = null,
 ) {
     val shape = RoundedCornerShape(50)
     val background = if (selected) Palette.accentSoft else Palette.surfaceContainerHigh
-    val border = if (selected) BorderStroke(1.dp, Palette.accent.copy(alpha = 0.65f)) else Hairline
+    val border = when {
+        selected -> BorderStroke(1.dp, Palette.accent.copy(alpha = 0.65f))
+        hue != null -> BorderStroke(1.dp, hue.edge(Palette.theme))
+        else -> Hairline
+    }
     Row(
         modifier
             // Bounded here: in a lazy row the chip gets no width limit, so a long label would never ellipsize.
@@ -110,9 +115,14 @@ fun GlassIconButton(
     size: Dp = 40.dp,
     accent: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    hue: FeatureHue? = null,
 ) {
     val bg = if (accent) Palette.accent else Palette.surfaceContainerHigh
-    val iconTint = if (accent) Palette.theme.onAccent else Palette.text
+    val iconTint = when {
+        accent -> Palette.theme.onAccent
+        hue != null -> hue.color
+        else -> Palette.text
+    }
     // The clickable wraps the 48 dp minimum, so the whole target responds, not only the drawn circle.
     Box(
         modifier.minimumInteractiveComponentSize().clip(CircleShape).combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button),

@@ -305,7 +305,7 @@ fun ChangesScreen(
                 TextButton(onClick = {
                     draftNotes = draftNotes.filterNot { it.path == target.path && it.line == target.line && it.side == target.side }
                     targetLine = null
-                }) { Text(stringResource(R.string.remove)) }
+                }) { Text(stringResource(R.string.remove), color = Palette.bad) }
             },
             confirmButton = {
                 Button(

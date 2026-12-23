@@ -112,6 +112,14 @@
     <string name="split_down">Chia dưới</string>
     <string name="split_right">Chia phải</string>
     <string name="theme">Giao diện</string>
+    <string name="appearance">Chế độ sáng tối</string>
+    <string name="appearance_hint">Theo hệ thống, hoặc luôn tối hay luôn sáng</string>
+    <string name="theme_mode_system">Hệ thống</string>
+    <string name="theme_mode_dark">Tối</string>
+    <string name="theme_mode_light">Sáng</string>
+    <string name="themes_dark">Giao diện tối</string>
+    <string name="themes_light">Giao diện sáng</string>
+    <string name="theme_in_use_now">Đang dùng</string>
     <string name="bubble_blocked">Máy chặn bong bóng. Trên Xiaomi, hãy cho OFA Remote hiện pop-up khi chạy nền.</string>
     <string name="bubble_failed">Không chạy được bong bóng. Hãy cho OFA Remote chạy nền.</string>
     <string name="scroll_top">Lên đầu lịch sử</string>

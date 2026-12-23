@@ -902,7 +902,7 @@ private fun AssistantBubble(
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
         HudCard(
             modifier = Modifier.widthIn(max = 340.dp),
-            accentEdge = Palette.accent,
+            accentEdge = FeatureHue.Chat.color,
         ) {
             MarkdownText(text = text, onCopyCode = onCopyCode)
             Spacer(Modifier.height(4.dp))

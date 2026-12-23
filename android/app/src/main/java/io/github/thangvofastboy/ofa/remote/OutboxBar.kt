@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,7 +43,12 @@ fun OutboxBar(outbox: Outbox, online: Boolean, retry: () -> Unit = {}, send: () 
             title = { Text(stringResource(R.string.outbox_clear)) },
             text = { Text(stringResource(R.string.outbox_clear_body, count)) },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
-            confirmButton = { Button(onClick = { confirm = false; outbox.clear() }) { Text(stringResource(R.string.outbox_clear_confirm)) } },
+            confirmButton = {
+                Button(
+                    onClick = { confirm = false; outbox.clear() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Palette.bad, contentColor = Palette.theme.on(Palette.bad)),
+                ) { Text(stringResource(R.string.outbox_clear_confirm)) }
+            },
         )
     }
     Row(

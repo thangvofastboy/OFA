@@ -169,6 +169,6 @@ object UiPrefs {
         cardOrder = OverviewCard.entries.toList()
         hiddenCards = emptySet()
         of(context).edit { clear() }
-        Palette.choose(context, THEMES.first())
+        Palette.reset(context)
     }
 }

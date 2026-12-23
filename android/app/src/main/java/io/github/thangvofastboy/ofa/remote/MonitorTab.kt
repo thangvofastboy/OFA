@@ -94,6 +94,7 @@ fun MonitorTab(
                 item(key = "header") {
                     SectionHeader(
                         stringResource(R.string.servers_title),
+                        hue = FeatureHue.Monitor.color,
                         trailing = {
                             Text(
                                 "${summary.online}/${summary.total}",
@@ -124,7 +125,7 @@ fun MonitorTab(
 
 @Composable
 private fun EmptySystemCard(onAddComputer: () -> Unit) {
-    HudCard(accentEdge = Palette.accent) {
+    HudCard(accentEdge = FeatureHue.Monitor.color) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
@@ -133,7 +134,7 @@ private fun EmptySystemCard(onAddComputer: () -> Unit) {
                     .background(Palette.accentSoft),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Computer, null, tint = Palette.accent)
+                Icon(Icons.Rounded.Computer, null, tint = FeatureHue.Monitor.color)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -256,7 +257,7 @@ private fun FleetProgressFlowCard(
         }
     }
 
-    HudCard(accentEdge = Palette.accent) {
+    HudCard(accentEdge = FeatureHue.Tasks.color) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.charts_work_flow_title).uppercase(),
@@ -269,7 +270,7 @@ private fun FleetProgressFlowCard(
             GlassChip(
                 stringResource(R.string.dispatch_quick_action),
                 onClick = { onDispatch(null) },
-                leading = { Icon(Icons.Rounded.RocketLaunch, null, Modifier.size(14.dp), tint = Palette.good) },
+                leading = { Icon(Icons.Rounded.RocketLaunch, null, Modifier.size(14.dp), tint = FeatureHue.Tasks.color) },
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -370,11 +371,11 @@ private fun MachineMonitorCard(
             }
             if (machine.link == MachineLink.Online) {
                 IconButton(onClick = onDispatch, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Rounded.RocketLaunch, stringResource(R.string.dispatch_quick_action), Modifier.size(18.dp), tint = Palette.good)
+                    Icon(Icons.Rounded.RocketLaunch, stringResource(R.string.dispatch_quick_action), Modifier.size(18.dp), tint = FeatureHue.Tasks.color)
                 }
             }
             IconButton(onClick = onInspect, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Rounded.Insights, stringResource(R.string.machine_details), Modifier.size(18.dp), tint = Palette.accent)
+                Icon(Icons.Rounded.Insights, stringResource(R.string.machine_details), Modifier.size(18.dp), tint = FeatureHue.Monitor.color)
             }
             IconButton(onClick = onRename, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Rounded.Edit, stringResource(R.string.rename), Modifier.size(18.dp), tint = Palette.muted)
@@ -479,7 +480,7 @@ private fun MachineMonitorCard(
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Rounded.CleaningServices, null, Modifier.size(12.dp), tint = Palette.accent)
+                            Icon(Icons.Rounded.CleaningServices, null, Modifier.size(12.dp), tint = FeatureHue.Cleanup.color)
                             Spacer(Modifier.width(4.dp))
                             Text(stringResource(R.string.cleanup_short), style = MaterialTheme.typography.labelSmall, color = Palette.accent)
                         }

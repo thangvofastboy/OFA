@@ -389,6 +389,7 @@ fun HubScreen(
                 selected = tab,
                 haze = haze,
                 badges = if (attentionCount > 0) mapOf(HubTab.Agents.ordinal to attentionCount) else emptyMap(),
+                hues = HubTab.entries.map { it.hue },
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) { tab = it }
         }
@@ -487,9 +488,9 @@ fun HubScreen(
                             is HubConfirm.Remove -> onRemoveComputer(asked.server)
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (asked is HubConfirm.Approve) Palette.good else Palette.bad,
-                    ),
+                    colors = (if (asked is HubConfirm.Approve) Palette.good else Palette.bad).let { fill ->
+                        ButtonDefaults.buttonColors(containerColor = fill, contentColor = Palette.theme.on(fill))
+                    },
                 ) { Text(stringResource(action)) }
             },
         )
@@ -555,7 +556,7 @@ private fun HubHeader(
         }
         if (canDispatch) {
             IconButton(onClick = onDispatch, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Rounded.RocketLaunch, stringResource(R.string.dispatch_quick_action), Modifier.size(20.dp), tint = Palette.good)
+                Icon(Icons.Rounded.RocketLaunch, stringResource(R.string.dispatch_quick_action), Modifier.size(20.dp), tint = FeatureHue.Tasks.color)
             }
         }
         IconButton(onClick = onAdd, modifier = Modifier.size(48.dp)) {

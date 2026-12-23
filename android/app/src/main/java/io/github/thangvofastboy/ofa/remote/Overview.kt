@@ -225,23 +225,23 @@ fun OverviewTab(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            QuickActionPill(stringResource(R.string.dispatch_quick_action), Icons.Rounded.RocketLaunch, actions.assignTask)
-                            QuickActionPill(stringResource(R.string.new_agent), Icons.Rounded.SmartToy, actions.newAgent)
-                            if (ComputerTab.Chat !in hiddenTabs) QuickActionPill(stringResource(R.string.tab_chat), Icons.Rounded.Forum, actions.openChatTab)
-                            if (ComputerTab.Terminal !in hiddenTabs) QuickActionPill(stringResource(R.string.tab_terminal), Icons.Default.Edit, actions.openTerminal)
-                            if (Prefs.shows(AppFeature.Browser)) QuickActionPill(stringResource(R.string.browser), Icons.Rounded.Public, actions.openBrowser)
-                            if (Prefs.shows(AppFeature.Changes)) QuickActionPill(stringResource(R.string.changes), Icons.Rounded.Difference, actions.openChanges)
-                            QuickActionPill(stringResource(R.string.dev_section_activity), Icons.Rounded.Timeline, { actions.openDevLoop(DevLoopSection.Activity) })
-                            if (Prefs.shows(AppFeature.Reports)) QuickActionPill(stringResource(R.string.dev_section_reports), Icons.Rounded.BarChart, { actions.openDevLoop(DevLoopSection.Reports) })
-                            if (Prefs.shows(AppFeature.DevTools)) QuickActionPill(stringResource(R.string.dev_tools_title), Icons.Rounded.Build, { actions.openDevLoop(DevLoopSection.CostAndAwake) })
-                            if (offline == null && Prefs.shows(AppFeature.PcControl)) QuickActionPill(stringResource(R.string.pc_control_title), Icons.Rounded.Computer, actions.openPcControl)
+                            QuickActionPill(stringResource(R.string.dispatch_quick_action), Icons.Rounded.RocketLaunch, FeatureHue.Tasks, actions.assignTask)
+                            QuickActionPill(stringResource(R.string.new_agent), Icons.Rounded.SmartToy, FeatureHue.Agents, actions.newAgent)
+                            if (ComputerTab.Chat !in hiddenTabs) QuickActionPill(stringResource(R.string.tab_chat), Icons.Rounded.Forum, FeatureHue.Chat, actions.openChatTab)
+                            if (ComputerTab.Terminal !in hiddenTabs) QuickActionPill(stringResource(R.string.tab_terminal), Icons.Default.Edit, FeatureHue.Terminal, actions.openTerminal)
+                            if (Prefs.shows(AppFeature.Browser)) QuickActionPill(stringResource(R.string.browser), Icons.Rounded.Public, AppFeature.Browser.hue, actions.openBrowser)
+                            if (Prefs.shows(AppFeature.Changes)) QuickActionPill(stringResource(R.string.changes), Icons.Rounded.Difference, AppFeature.Changes.hue, actions.openChanges)
+                            QuickActionPill(stringResource(R.string.dev_section_activity), Icons.Rounded.Timeline, FeatureHue.DevLoop, { actions.openDevLoop(DevLoopSection.Activity) })
+                            if (Prefs.shows(AppFeature.Reports)) QuickActionPill(stringResource(R.string.dev_section_reports), Icons.Rounded.BarChart, AppFeature.Reports.hue, { actions.openDevLoop(DevLoopSection.Reports) })
+                            if (Prefs.shows(AppFeature.DevTools)) QuickActionPill(stringResource(R.string.dev_tools_title), Icons.Rounded.Build, AppFeature.DevTools.hue, { actions.openDevLoop(DevLoopSection.CostAndAwake) })
+                            if (offline == null && Prefs.shows(AppFeature.PcControl)) QuickActionPill(stringResource(R.string.pc_control_title), Icons.Rounded.Computer, AppFeature.PcControl.hue, actions.openPcControl)
                             if (offline == null) {
-                                QuickActionPill(stringResource(R.string.clipboard_pull), Icons.Rounded.ContentPaste, actions.pullClipboard)
-                                QuickActionPill(stringResource(R.string.clipboard_push), Icons.Rounded.ContentCopy, actions.pushClipboard)
+                                QuickActionPill(stringResource(R.string.clipboard_pull), Icons.Rounded.ContentPaste, FeatureHue.PcControl, actions.pullClipboard)
+                                QuickActionPill(stringResource(R.string.clipboard_push), Icons.Rounded.ContentCopy, FeatureHue.PcControl, actions.pushClipboard)
                             }
-                            QuickActionPill(stringResource(R.string.quick_switch), Icons.Rounded.SwapHoriz, actions.openSwitcher)
-                            QuickActionPill(stringResource(R.string.refresh), Icons.Default.Refresh, actions.refreshUsage)
-                            if (offline == null && Prefs.shows(AppFeature.Cleanup)) QuickActionPill(stringResource(R.string.cleanup_title), Icons.Rounded.CleaningServices, actions.openCleanup)
+                            QuickActionPill(stringResource(R.string.quick_switch), Icons.Rounded.SwapHoriz, FeatureHue.General, actions.openSwitcher)
+                            QuickActionPill(stringResource(R.string.refresh), Icons.Default.Refresh, FeatureHue.General, actions.refreshUsage)
+                            if (offline == null && Prefs.shows(AppFeature.Cleanup)) QuickActionPill(stringResource(R.string.cleanup_title), Icons.Rounded.CleaningServices, AppFeature.Cleanup.hue, actions.openCleanup)
                         }
                     }
                     OverviewCard.Usage -> item(key = "card_usage") { UsageCard(overview?.usage, refreshing, actions.refreshUsage) }
@@ -322,7 +322,7 @@ private fun MachineProgressCard(
             FlowStage.Done -> FlowNode("done", stringResource(R.string.linear_state_done), sc.count, Palette.accent, sc.count > 0)
         }
     }
-    HudCard(accentEdge = Palette.accent) {
+    HudCard(accentEdge = FeatureHue.Tasks.color) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.studio_card_progress).uppercase(),
@@ -367,7 +367,7 @@ private fun AnalyticsReportCard(
     val activePct = percentOf(mix.working, mix.total)
     val hasWindows = overview?.usage?.providers?.any { it.windows.isNotEmpty() } == true
 
-    HudCard(accentEdge = Palette.accent) {
+    HudCard(accentEdge = FeatureHue.DevLoop.color) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.reports_title).uppercase(),
@@ -380,7 +380,8 @@ private fun AnalyticsReportCard(
             GlassChip(
                 stringResource(R.string.reports_full_action),
                 onClick = onOpenFullReport,
-                leading = { Icon(Icons.Rounded.BarChart, null, Modifier.size(14.dp), tint = Palette.accent) },
+                hue = FeatureHue.DevLoop,
+                leading = { Icon(Icons.Rounded.BarChart, null, Modifier.size(14.dp), tint = FeatureHue.DevLoop.color) },
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -489,14 +490,15 @@ fun Dot(color: Color) {
 }
 
 @Composable
-fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    HudCard(modifier = modifier, content = { content() })
+fun Panel(modifier: Modifier = Modifier, accentEdge: Color? = null, content: @Composable () -> Unit) {
+    HudCard(modifier = modifier, accentEdge = accentEdge, content = { content() })
 }
 
 @Composable
 private fun QuickActionPill(
     label: String,
     icon: ImageVector,
+    hue: FeatureHue,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -505,12 +507,12 @@ private fun QuickActionPill(
         modifier
             .clip(shape)
             .background(Palette.surfaceContainerHigh)
-            .border(Hairline, shape)
+            .border(1.dp, hue.edge(Palette.theme), shape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(15.dp), tint = Palette.accent)
+        Icon(icon, null, Modifier.size(15.dp), tint = hue.color)
         Spacer(Modifier.width(6.dp))
         Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

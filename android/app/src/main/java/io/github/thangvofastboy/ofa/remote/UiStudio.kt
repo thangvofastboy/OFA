@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -93,25 +94,30 @@ fun UiStudioTab(
         // Theme presets
         item(key = "themes_hdr") { SectionHeader(stringResource(R.string.theme)) }
         item(key = "themes_card") {
-            HudCard(accentEdge = Palette.accent) {
-                THEMES.forEach { theme ->
-                    val selected = theme.key == Palette.theme.key
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) Palette.accentSoft else Color.Transparent)
-                            .selectable(selected = selected, role = Role.RadioButton) { Palette.choose(context, theme) }
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier.size(28.dp).clip(CircleShape).background(theme.canvas).border(1.dp, theme.line, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) { Box(Modifier.size(12.dp).clip(CircleShape).background(theme.accent)) }
-                        Spacer(Modifier.width(12.dp))
-                        Text(theme.name, modifier = Modifier.weight(1f), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
-                        if (selected) Icon(Icons.Default.Check, null, tint = Palette.accent)
+            HudCard(accentEdge = FeatureHue.General.color) {
+                THEME_GROUPS.forEach { (light, themes) ->
+                    ThemeGroupTitle(light)
+                    Column(Modifier.selectableGroup()) {
+                        themes.forEach { theme ->
+                            val selected = Palette.picked(theme)
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) Palette.accentSoft else Color.Transparent)
+                                    .selectable(selected = selected, role = Role.RadioButton) { Palette.choose(context, theme) }
+                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    Modifier.size(28.dp).clip(CircleShape).background(theme.canvas).border(1.dp, theme.line, CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) { Box(Modifier.size(12.dp).clip(CircleShape).background(theme.accent)) }
+                                Spacer(Modifier.width(12.dp))
+                                Text(theme.name, modifier = Modifier.weight(1f), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                                if (selected) Icon(Icons.Default.Check, null, tint = Palette.accent)
+                            }
+                        }
                     }
                 }
             }
@@ -247,11 +253,11 @@ fun UiStudioTab(
         }
 
         // Connection Boost Diagnostics
-        item(key = "conn_hdr") { SectionHeader(stringResource(R.string.studio_network_title)) }
+        item(key = "conn_hdr") { SectionHeader(stringResource(R.string.studio_network_title), hue = FeatureHue.Tailnet.color) }
         item(key = "conn_card") {
             HudCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Speed, null, tint = Palette.accent, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Speed, null, tint = FeatureHue.Tailnet.color, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.studio_network_hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
                 }

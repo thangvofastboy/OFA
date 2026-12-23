@@ -1066,6 +1066,7 @@ fun HomeScreen(
                     haze = haze,
                     modifier = Modifier.align(Alignment.BottomCenter),
                     badges = buildMap { if (agentsAttention > 0 && agentsAt >= 0) put(agentsAt, agentsAttention) },
+                    hues = bar.map { it.hue },
                 ) { position ->
                     browserOpen = false
                     changesOpen = false

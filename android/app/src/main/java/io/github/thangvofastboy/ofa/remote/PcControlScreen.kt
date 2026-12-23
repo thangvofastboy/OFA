@@ -213,7 +213,7 @@ fun PcControlScreen(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp + LocalReadableGutter.current, vertical = 10.dp),
         ) {
-            Icon(Icons.Rounded.Computer, null, Modifier.size(22.dp), tint = Palette.accent)
+            FeatureIcon(Icons.Rounded.Computer, FeatureHue.PcControl, null, size = 30.dp)
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.pc_control_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -241,7 +241,7 @@ fun PcControlScreen(
 
             item(key = "layout_toggles") {
                 val cur = state
-                HudCard(accentEdge = Palette.accent) {
+                HudCard(accentEdge = FeatureHue.PcControl.color) {
                     Text(stringResource(R.string.pc_section_layout), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -268,7 +268,7 @@ fun PcControlScreen(
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Rounded.SwapHoriz, null, Modifier.size(18.dp), tint = Palette.accent)
+                        Icon(Icons.Rounded.SwapHoriz, null, Modifier.size(18.dp), tint = FeatureHue.PcControl.color)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.pc_toggle_interface), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         StatusPill(modeLabel.uppercase(), Palette.accent)
@@ -355,9 +355,9 @@ fun PcControlScreen(
                     }
                     Spacer(Modifier.height(12.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassChip(stringResource(R.string.pc_split_right), { runDesk(Desk.SplitRight) }, leading = { Icon(Icons.Rounded.VerticalSplit, null, Modifier.size(16.dp), tint = Palette.accent) })
-                        GlassChip(stringResource(R.string.pc_split_down), { runDesk(Desk.SplitDown) }, leading = { Icon(Icons.Rounded.HorizontalSplit, null, Modifier.size(16.dp), tint = Palette.accent) })
-                        GlassChip(stringResource(R.string.new_tab_action), { runDesk(Desk.Tab) }, leading = { Icon(Icons.Rounded.Tab, null, Modifier.size(16.dp), tint = Palette.accent) })
+                        GlassChip(stringResource(R.string.pc_split_right), { runDesk(Desk.SplitRight) }, hue = FeatureHue.Terminal, leading = { Icon(Icons.Rounded.VerticalSplit, null, Modifier.size(16.dp), tint = FeatureHue.Terminal.color) })
+                        GlassChip(stringResource(R.string.pc_split_down), { runDesk(Desk.SplitDown) }, hue = FeatureHue.Terminal, leading = { Icon(Icons.Rounded.HorizontalSplit, null, Modifier.size(16.dp), tint = FeatureHue.Terminal.color) })
+                        GlassChip(stringResource(R.string.new_tab_action), { runDesk(Desk.Tab) }, hue = FeatureHue.Terminal, leading = { Icon(Icons.Rounded.Tab, null, Modifier.size(16.dp), tint = FeatureHue.Terminal.color) })
                         GlassChip(stringResource(R.string.pc_prev_tab), { runDesk(Desk.PreviousTab) })
                         GlassChip(stringResource(R.string.pc_next_tab), { runDesk(Desk.NextTab) })
                         GlassChip(stringResource(R.string.pc_move_tab_prev), { runDesk(Desk.MoveTabPrevious) })
@@ -378,7 +378,7 @@ fun PcControlScreen(
             }
 
             item(key = "pc_browser") {
-                HudCard(accentEdge = Palette.accent) {
+                HudCard(accentEdge = AppFeature.Browser.hue.color) {
                     Text(stringResource(R.string.pc_section_browser), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -424,7 +424,8 @@ fun PcControlScreen(
                         GlassChip(
                             stringResource(R.string.pc_focus_window),
                             { runWork { api.focusPcWindow(secret); say(windowFocusedText) } },
-                            leading = { Icon(Icons.Rounded.Computer, null, Modifier.size(15.dp), tint = Palette.accent) },
+                            hue = FeatureHue.PcControl,
+                            leading = { Icon(Icons.Rounded.Computer, null, Modifier.size(15.dp), tint = FeatureHue.PcControl.color) },
                         )
                         if (onPullClipboard != null) {
                             GlassChip(
@@ -469,7 +470,7 @@ fun PcControlScreen(
                     Text(stringResource(R.string.pc_section_panels), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassChip(stringResource(R.string.pc_open_palette), { runDesk(Desk.Palette) }, leading = { Icon(Icons.Rounded.Search, null, Modifier.size(16.dp), tint = Palette.accent) })
+                        GlassChip(stringResource(R.string.pc_open_palette), { runDesk(Desk.Palette) }, hue = FeatureHue.PcControl, leading = { Icon(Icons.Rounded.Search, null, Modifier.size(16.dp), tint = FeatureHue.PcControl.color) })
                         GlassChip(stringResource(R.string.pc_open_orchestrator), { runDesk(Desk.OpenOrchestrator) })
                         GlassChip(stringResource(R.string.pc_new_browser_tab), { runDesk(Desk.NewBrowserTab) })
                         GlassChip(stringResource(R.string.pc_find_in_pc), { runDesk(Desk.Find) })
@@ -485,7 +486,7 @@ fun PcControlScreen(
                         GlassChip(
                             stringResource(R.string.pc_ring_bell),
                             { runWork { api.ringPcBell(secret); say(bellSentText) } },
-                            leading = { Icon(Icons.Rounded.NotificationsActive, null, Modifier.size(16.dp), tint = Palette.warn) },
+                            leading = { Icon(Icons.Rounded.NotificationsActive, null, Modifier.size(16.dp), tint = FeatureHue.General.color) },
                         )
                     }
                 }

@@ -4,12 +4,12 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -76,6 +76,12 @@ class MainActivity : FragmentActivity() {
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language.wrap(newBase))
 
+    // The manifest keeps uiMode changes in-process, so Follow system repaints here.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Palette.followSystem(newConfig)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         AppExit.resume(this)
@@ -107,10 +113,9 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         // Opening OFA undoes Exit.
         AppExit.resume(this)
-        // Transparent bars: the screens paint the theme's canvas behind them.
-        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         Palette.load(applicationContext)
+        Palette.followSystem(resources.configuration)
+        enableEdgeToEdge(statusBarStyle = followingBars(), navigationBarStyle = followingBars())
         UiPrefs.load(applicationContext)
         Prefs.load(applicationContext)
         Notifier.ensureChannels(applicationContext)
