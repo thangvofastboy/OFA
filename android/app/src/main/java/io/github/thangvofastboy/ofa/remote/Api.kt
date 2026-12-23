@@ -279,17 +279,16 @@ class Api(val origin: String, private val token: String?) {
     // a passed check is reused instead of resolving on every request. The
     // address it passed is the one connected to, so the name cannot resolve
     // somewhere else between the check and the connection.
-    @Volatile
-    private var checked: Checked? = null
+    private val pin = AddressPin(host, PERMIT_TTL_NS) { proxied ->
+        // Through the node a name is a tailnet peer, never the system's DNS.
+        // An IPv6 link-local address can only be reached by name (see `open`),
+        // so every other address is tried before it.
+        if (proxied) listOfNotNull(Tailnet.resolve(host)) else InetAddress.getAllByName(host).sortedBy(::needsName)
+    }
 
     /** Cleared once this computer answered a batch as an older OFA does: it then gets one input per request. */
     @Volatile
     private var batches = true
-
-    /** The addresses a lookup passed, until when, whether through the app's Tailscale node, and the one in use. */
-    private class Checked(val addresses: List<InetAddress>, val until: Long, val proxied: Boolean) {
-        @Volatile var next = 0
-    }
 
     suspend fun pair(code: String, name: String): Paired {
         val answer = post("/api/pair", JSONObject().put("code", code).put("name", name))
@@ -703,7 +702,7 @@ class Api(val origin: String, private val token: String?) {
             if (status !in 200..299) throw failure(connection, status)
             connection.inputStream.use(::readBounded)
         } catch (failure: IOException) {
-            unreachable(target.address)
+            pin.unreachable(target.address)
             throw failure
         } finally {
             connection.disconnect()
@@ -872,7 +871,7 @@ class Api(val origin: String, private val token: String?) {
         } catch (failure: IOException) {
             // Closed on purpose when the collector left; anything else is real.
             if (currentCoroutineContext().isActive) {
-                unreachable(target.address)
+                pin.unreachable(target.address)
                 throw failure
             }
         } finally {
@@ -939,36 +938,9 @@ class Api(val origin: String, private val token: String?) {
         // Outside the lock: the app's Tailscale node may take seconds to come up,
         // and calls on the other route must not wait for it.
         val proxy = Tailnet.proxyFor(host)
-        return Target(checkAddress(proxy != null), proxy)
-    }
-
-    // Synchronized with `unreachable`: calls fail together when the link
-    // drops, and the index must never pass the last address.
-    @Synchronized
-    private fun checkAddress(proxied: Boolean): InetAddress {
-        val now = System.nanoTime()
-        checked?.let { if (now < it.until && it.proxied == proxied) return it.addresses[it.next] }
-        // Through the node a name is a tailnet peer, never the system's DNS.
-        // An IPv6 link-local address can only be reached by name (see `open`),
-        // so every other address is tried before it.
-        val addresses = if (proxied) listOfNotNull(Tailnet.resolve(host)) else InetAddress.getAllByName(host).sortedBy(::needsName)
-        if (addresses.isEmpty() || !addresses.all(::permitted)) throw NotPermitted(host)
-        checked = Checked(addresses, now + PERMIT_TTL_NS, proxied)
-        return addresses.first()
-    }
-
-    /**
-     * The address in use did not answer: the next one the lookup passed is
-     * tried, and past the last the name is looked up again, so a computer
-     * that moved to a new address is found without waiting out the cache.
-     * Only a failure on the address in use moves on: calls that failed on it
-     * together move one step, not one each, so no address is skipped.
-     */
-    @Synchronized
-    private fun unreachable(failed: InetAddress) {
-        val current = checked ?: return
-        if (current.addresses[current.next] != failed) return
-        if (current.next + 1 < current.addresses.size) current.next++ else checked = null
+        // Read after: a request that waited through a stop and start must not reuse the old tailnet's address.
+        val node = Tailnet.epoch
+        return Target(pin.check(proxy != null, node), proxy)
     }
 
     /** A connection to the address [checkPermitted] gave, for `path` on this computer. */
@@ -1051,7 +1023,7 @@ class Api(val origin: String, private val token: String?) {
                 }
             } catch (error: Throwable) {
                 connection.disconnect()
-                if (blames && error is IOException) unreachable(target.address)
+                if (blames && error is IOException) pin.unreachable(target.address)
                 throw error
             }
     }

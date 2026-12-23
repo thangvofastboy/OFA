@@ -79,6 +79,16 @@ fun findAll(text: String, query: String): List<IntRange> {
     return found
 }
 
+/** Matches of `query` in the cached history; counted apart from the live rows, so only a frame that pushes rows into history rescans it. */
+internal fun historyMatches(rows: List<AnnotatedString>, query: String): Int = rows.sumOf { findAll(it.text, query).size }
+
+/** Matches of `query` in the frame's rows, without the agent's input box when it is hidden. */
+internal fun liveMatches(frame: Frame?, hideInput: Boolean, query: String): Int {
+    if (frame == null || query.isEmpty()) return 0
+    val hidden = if (hideInput) inputBox(frame.lines) else null
+    return keptRows(frame.rows.size, hidden).sumOf { findAll(frame.lines[it], query).size }
+}
+
 private fun highlight(row: AnnotatedString, query: String): AnnotatedString {
     val found = findAll(row.text, query)
     if (found.isEmpty()) return row
@@ -186,34 +196,33 @@ internal fun TermCanvas(
                 index to frame.rows[index].let { if (query.isEmpty()) it else highlight(it, query) }
             }
         }
-        val cachedRows = remember(historyState.historyRows, query) {
-            if (query.isEmpty()) {
-                historyState.historyRows
-            } else {
-                historyState.historyRows.map { highlight(it, query) }
-            }
-        }
+        // Highlighted per visible row: a row scrolling into history must not re-highlight all 2000.
+        val cachedRows = historyState.historyRows
         val histCount = cachedRows.size
         val totalItems = histCount + liveRows.size
 
-        // Preserve user's scroll position when older rows are prepended or live lines roll into history.
-        var lastHistCount by remember(paneKey) { mutableIntStateOf(histCount) }
-        LaunchedEffect(histCount) {
-            val delta = histCount - lastHistCount
-            lastHistCount = histCount
-            if (delta > 0 && !following) {
-                val target = (listState.firstVisibleItemIndex + delta).coerceIn(0, (totalItems - 1).coerceAtLeast(0))
+        // Keep a scrolled-up view on the same row when older rows are prepended or the oldest trimmed at the cap.
+        // Items are keyed by position, so LazyList never moves the view itself and an append needs nothing.
+        var lastHistory by remember(paneKey) { mutableStateOf(historyState) }
+        // A drag or fling would cancel the jump: it waits for the gesture to end, and a cancelled one carries over.
+        LaunchedEffect(historyState.rowBase, listState.isScrollInProgress) {
+            if (listState.isScrollInProgress) return@LaunchedEffect
+            val shift = historyAnchorShift(lastHistory, historyState)
+            if (shift != 0 && !following) {
+                val target = (listState.firstVisibleItemIndex + shift).coerceIn(0, (totalItems - 1).coerceAtLeast(0))
                 listState.scrollToItem(target, listState.firstVisibleItemScrollOffset)
             }
+            lastHistory = historyState
         }
 
         // Sync bottom-follow state cleanly without recomposing parent on every pixel delta.
+        val scrollOffset by rememberUpdatedState(frame.scrollOffset)
         LaunchedEffect(listState, paneKey) {
             snapshotFlow { Triple(listState.isScrollInProgress, listState.canScrollForward, listState.lastScrolledBackward) }.collect { (moving, canForward, back) ->
                 val atBottom = !canForward
                 if (moving && back && !atBottom) {
                     following = false
-                } else if (!moving && atBottom && frame.scrollOffset == 0) {
+                } else if (!moving && atBottom && scrollOffset == 0) {
                     following = true
                 }
             }
@@ -296,11 +305,10 @@ internal fun TermCanvas(
                     ) {
                         itemsIndexed(
                             items = cachedRows,
-                            key = { index, _ -> "h:$index" },
                             contentType = { _, _ -> "row" },
                         ) { _, row ->
                             Text(
-                                text = row,
+                                text = remember(row, query) { if (query.isEmpty()) row else highlight(row, query) },
                                 style = style,
                                 softWrap = wrap,
                                 maxLines = if (wrap) Int.MAX_VALUE else 1,
@@ -308,7 +316,6 @@ internal fun TermCanvas(
                         }
                         itemsIndexed(
                             items = liveRows,
-                            key = { _, item -> "l:${item.first}" },
                             contentType = { _, _ -> "row" },
                         ) { _, (frameRowIdx, row) ->
                             TermRow(row, frameRowIdx, style, wrap, rowTap)

@@ -118,3 +118,7 @@ fun shouldPanHorizontally(
     sizeSp: Float,
     fittedSp: Float,
 ): Boolean = !wrap && (!fit || sizeSp > fittedSp + 0.01f)
+
+/** Items to move a scrolled-up view by when the history changes from `before` to `after`. */
+internal fun historyAnchorShift(before: PaneHistoryState, after: PaneHistoryState): Int =
+    (before.rowBase - after.rowBase).toInt()
