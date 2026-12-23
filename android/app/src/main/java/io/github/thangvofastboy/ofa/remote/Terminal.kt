@@ -85,6 +85,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -556,7 +557,7 @@ fun TerminalTab(
                         ) {
                             Text(command, fontFamily = FontFamily.Monospace, color = Palette.accent)
                             Spacer(Modifier.size(10.dp))
-                            Text(about, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1)
+                            Text(about, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

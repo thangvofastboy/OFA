@@ -7,8 +7,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -158,13 +160,15 @@ fun UiStudioTab(
                     R.string.studio_density_standard,
                     R.string.studio_density_spacious,
                 )
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                     UiDensity.entries.forEachIndexed { index, d ->
                         SegmentedButton(
                             selected = UiPrefs.density == d,
                             onClick = { UiPrefs.setDensity(context, d) },
                             shape = SegmentedButtonDefaults.itemShape(index, UiDensity.entries.size),
-                        ) { Text(stringResource(densityLabels[index]), maxLines = 1) }
+                            modifier = Modifier.fillMaxHeight(),
+                            contentPadding = SegmentTightPadding,
+                        ) { SegmentLabel(stringResource(densityLabels[index])) }
                     }
                 }
 
@@ -176,13 +180,15 @@ fun UiStudioTab(
                     1.0f to R.string.studio_font_normal,
                     1.12f to R.string.studio_font_large,
                 )
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                     scales.forEachIndexed { index, (scale, labelRes) ->
                         SegmentedButton(
                             selected = kotlin.math.abs(UiPrefs.fontScale - scale) < 0.02f,
                             onClick = { UiPrefs.setFontScale(context, scale) },
                             shape = SegmentedButtonDefaults.itemShape(index, scales.size),
-                        ) { Text(stringResource(labelRes), maxLines = 1) }
+                            modifier = Modifier.fillMaxHeight(),
+                            contentPadding = SegmentTightPadding,
+                        ) { SegmentLabel(stringResource(labelRes)) }
                     }
                 }
 
@@ -190,13 +196,14 @@ fun UiStudioTab(
                 Text(stringResource(R.string.studio_start_screen), style = MaterialTheme.typography.labelMedium, color = Palette.muted)
                 Spacer(Modifier.height(6.dp))
                 val startLabels = listOf(R.string.studio_start_hub, R.string.studio_start_last)
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                     StartDestination.entries.forEachIndexed { index, dest ->
                         SegmentedButton(
                             selected = UiPrefs.startDestination == dest,
                             onClick = { UiPrefs.setStartDestination(context, dest) },
                             shape = SegmentedButtonDefaults.itemShape(index, StartDestination.entries.size),
-                        ) { Text(stringResource(startLabels[index]), maxLines = 1) }
+                            modifier = Modifier.fillMaxHeight(),
+                        ) { SegmentLabel(stringResource(startLabels[index])) }
                     }
                 }
 

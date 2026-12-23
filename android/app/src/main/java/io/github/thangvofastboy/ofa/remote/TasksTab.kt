@@ -105,7 +105,7 @@ fun TasksTab(
                     onClick = { agentView = agents },
                     shape = SegmentedButtonDefaults.itemShape(idx, 2),
                     icon = {},
-                ) { Text(stringResource(label), style = MaterialTheme.typography.labelSmall, maxLines = 1) }
+                ) { SegmentLabel(stringResource(label), MaterialTheme.typography.labelSmall, maxLines = 1) }
             }
         }
         Box(Modifier.weight(1f)) {
@@ -375,12 +375,7 @@ private fun LinearTasksTab(
                                     shape = SegmentedButtonDefaults.itemShape(idx, 2),
                                     icon = {},
                                 ) {
-                                    Text(
-                                        stringResource(labelRes),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                    SegmentLabel(stringResource(labelRes), MaterialTheme.typography.labelSmall, maxLines = 1)
                                 }
                             }
                         }

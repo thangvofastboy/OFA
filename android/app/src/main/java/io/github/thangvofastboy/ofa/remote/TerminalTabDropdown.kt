@@ -899,6 +899,7 @@ private fun MiniStatusPill(text: String, color: Color) {
         fontWeight = FontWeight.SemiBold,
         color = color,
         maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(color.copy(alpha = 0.14f))

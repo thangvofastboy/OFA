@@ -283,7 +283,7 @@ fun CompactHeader(
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             // The number, not only the bar: a 22 dp bar cannot tell 60 % from 70 %.
-                            Text("$tag ${percent.toInt()}%", fontSize = 9.sp, color = Palette.muted, maxLines = 1)
+                            Text("$tag ${percent.toInt()}%", fontSize = 9.sp, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Meter(percent, Modifier.width(if (compact) 26.dp else 30.dp), thickness = 4)
                         }
                     }
@@ -304,7 +304,7 @@ fun CompactHeader(
                                     )
                                     val quota = if (p.disabled) stringResource(R.string.profile_disabled)
                                     else listOfNotNull(p.fiveHour?.let { "5h ${it.toInt()}%" }, p.sevenDay?.let { "7d ${it.toInt()}%" }).joinToString(" · ")
-                                    if (quota.isNotEmpty()) Text(quota, fontSize = 11.sp, color = Palette.muted, maxLines = 1)
+                                    if (quota.isNotEmpty()) Text(quota, fontSize = 11.sp, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             },
                             trailingIcon = if (pick.current) {

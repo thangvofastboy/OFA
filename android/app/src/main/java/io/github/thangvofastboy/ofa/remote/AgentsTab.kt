@@ -168,7 +168,7 @@ private fun WorkspaceCard(
                     )
                     if (showHost) workspace.hostLabel?.let { StatusPill(it, Palette.accent) }
                 }
-                workspace.branch?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1) }
+                workspace.branch?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             Badge(workspace.status)
         }
@@ -536,7 +536,7 @@ fun Sidebar(agents: Agents, actions: DeskActions, computers: () -> Unit, browser
                             )
                             if (showHost) workspace.hostLabel?.let { StatusPill(it, Palette.accent) }
                         }
-                        workspace.branch?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = 1) }
+                        workspace.branch?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                 }
                 tabsBy[workspace.hostId to workspace.id].orEmpty().forEach { tab ->

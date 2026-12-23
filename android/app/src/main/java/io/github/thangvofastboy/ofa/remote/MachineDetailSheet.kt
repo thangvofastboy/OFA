@@ -155,7 +155,7 @@ fun MachineDetailSheet(
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.machine_open_control), maxLines = 1)
+                        Text(stringResource(R.string.machine_open_control), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (machine.link == MachineLink.Online) {
                         OutlinedButton(
@@ -164,7 +164,7 @@ fun MachineDetailSheet(
                         ) {
                             Icon(Icons.Rounded.CleaningServices, null, Modifier.size(16.dp), tint = Palette.accent)
                             Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.cleanup_ask), color = Palette.accent, maxLines = 1)
+                            Text(stringResource(R.string.cleanup_ask), color = Palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -330,7 +330,7 @@ fun MachineDetailSheet(
                                 StatusPill(":${p.port}", Palette.accent)
                                 Spacer(Modifier.width(10.dp))
                                 Text(p.process.ifEmpty { "—" }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                p.workspace?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = 1) }
+                                p.workspace?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             }
                         }
                     }

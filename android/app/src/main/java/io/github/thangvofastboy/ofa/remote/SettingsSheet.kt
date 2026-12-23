@@ -14,13 +14,18 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,6 +35,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BubbleChart
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Compress
@@ -63,6 +69,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -70,6 +77,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -84,9 +92,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -212,7 +226,7 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                     FilterChip(
                         selected = selectedSection == section,
                         onClick = { selectedSection = section },
-                        label = { Text(stringResource(section.labelRes), maxLines = 1) },
+                        label = { Text(stringResource(section.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     )
                 }
             }
@@ -335,13 +349,15 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                     }
                     Spacer(Modifier.size(10.dp))
                     val names = listOf(stringResource(R.string.language_system), "Tiếng Việt", "English")
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         Language.tags.forEachIndexed { index, tag ->
                             SegmentedButton(
                                 selected = language == tag,
                                 onClick = { if (language != tag && activity != null) Language.set(activity, tag) },
                                 shape = SegmentedButtonDefaults.itemShape(index, Language.tags.size),
-                            ) { Text(names[index], maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                modifier = Modifier.fillMaxHeight(),
+                                contentPadding = SegmentTightPadding,
+                            ) { SegmentLabel(names[index]) }
                         }
                     }
 
@@ -354,13 +370,21 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                         R.string.tab_terminal,
                         R.string.tab_chat,
                     )
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    // Chips, not four segments: on a narrow phone a quarter of the row cannot hold "Tổng quan".
+                    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         DefaultComputerTab.entries.forEachIndexed { index, dest ->
-                            SegmentedButton(
-                                selected = Prefs.defaultComputerTab == dest,
+                            val picked = Prefs.defaultComputerTab == dest
+                            FilterChip(
+                                selected = picked,
                                 onClick = { Prefs.setDefaultComputerTab(context, dest) },
-                                shape = SegmentedButtonDefaults.itemShape(index, DefaultComputerTab.entries.size),
-                            ) { Text(stringResource(tabLabels[index]), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                label = { Text(stringResource(tabLabels[index]), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier.semantics { role = Role.RadioButton },
+                                leadingIcon = if (picked) {
+                                    { Icon(Icons.Rounded.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
+                                } else {
+                                    null
+                                },
+                            )
                         }
                     }
 
@@ -375,7 +399,7 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                                 onClick = { Prefs.toggleTabShown(context, tab) },
                                 // The last shown tab stays: the bar is never empty.
                                 enabled = shownTabs != listOf(tab),
-                                label = { Text(stringResource(tab.label), maxLines = 1) },
+                                label = { Text(stringResource(tab.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             )
                         }
                     }
@@ -383,7 +407,7 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                     Spacer(Modifier.size(14.dp))
                     SubHeader(R.string.notice_opens)
                     Spacer(Modifier.size(8.dp))
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         NoticeOpens.entries.forEachIndexed { index, opens ->
                             SegmentedButton(
                                 selected = Prefs.noticeOpens == opens,
@@ -391,7 +415,8 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                                 // A hidden tab is never opened; a tap then lands on the first shown tab.
                                 enabled = opens.tab !in Prefs.hiddenTabs,
                                 shape = SegmentedButtonDefaults.itemShape(index, NoticeOpens.entries.size),
-                            ) { Text(stringResource(opens.tab.label), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                modifier = Modifier.fillMaxHeight(),
+                            ) { SegmentLabel(stringResource(opens.tab.label)) }
                         }
                     }
 
@@ -403,7 +428,7 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                             FilterChip(
                                 selected = Prefs.shows(feature),
                                 onClick = { Prefs.toggleFeatureShown(context, feature) },
-                                label = { Text(stringResource(feature.label), maxLines = 1) },
+                                label = { Text(stringResource(feature.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             )
                         }
                     }
@@ -444,13 +469,15 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                     SubHeader(R.string.chat_poll_mode)
                     Spacer(Modifier.size(8.dp))
                     val pollLabels = listOf(R.string.chat_poll_fast, R.string.chat_poll_normal, R.string.chat_poll_battery)
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         ChatPollMode.entries.forEachIndexed { index, mode ->
                             SegmentedButton(
                                 selected = Prefs.chatPollMode == mode,
                                 onClick = { Prefs.setChatPollMode(context, mode) },
                                 shape = SegmentedButtonDefaults.itemShape(index, ChatPollMode.entries.size),
-                            ) { Text(stringResource(pollLabels[index]), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                modifier = Modifier.fillMaxHeight(),
+                                contentPadding = SegmentTightPadding,
+                            ) { SegmentLabel(stringResource(pollLabels[index])) }
                         }
                     }
                 }
@@ -498,14 +525,16 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                     Spacer(Modifier.size(14.dp))
                     SubHeader(R.string.speech_rate)
                     Spacer(Modifier.size(8.dp))
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         SPEECH_RATE_OPTIONS.forEachIndexed { index, rate ->
                             val label = if (rate == 1.0f) "1.0x" else "${rate}x"
                             SegmentedButton(
                                 selected = abs(Prefs.speechRate - rate) < 0.04f,
                                 onClick = { Prefs.setSpeechRate(context, rate) },
                                 shape = SegmentedButtonDefaults.itemShape(index, SPEECH_RATE_OPTIONS.size),
-                            ) { Text(label, maxLines = 1) }
+                                modifier = Modifier.fillMaxHeight(),
+                                contentPadding = SegmentTightPadding,
+                            ) { SegmentLabel(label) }
                         }
                     }
                 }
@@ -521,7 +550,7 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.size(10.dp))
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         BACKGROUND_POLL_OPTIONS.forEachIndexed { index, sec ->
                             val label = if (sec >= 60) "${sec / 60}m" else "${sec}s"
                             SegmentedButton(
@@ -531,7 +560,9 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                                     BubbleService.sync(context)
                                 },
                                 shape = SegmentedButtonDefaults.itemShape(index, BACKGROUND_POLL_OPTIONS.size),
-                            ) { Text(label, maxLines = 1) }
+                                modifier = Modifier.fillMaxHeight(),
+                                contentPadding = SegmentTightPadding,
+                            ) { SegmentLabel(label) }
                         }
                     }
                     Spacer(Modifier.size(14.dp))
@@ -639,6 +670,32 @@ private fun HourStepperRow(label: String, onMinus: () -> Unit, onPlus: () -> Uni
         TextButton(onClick = onMinus) { Text("−1h") }
         TextButton(onClick = onPlus) { Text("+1h") }
     }
+}
+
+/** Narrower sides for three or four segments on a phone; the vertical padding stays Material's 8dp. */
+internal val SegmentTightPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+
+/**
+ * A segmented button's label. Material3 measures the label at the full cell
+ * width and then adds the check icon's room beside it, so a long label spills
+ * out of its cell; this keeps the label inside and lets it wrap.
+ */
+@Composable
+internal fun SegmentLabel(text: String, style: TextStyle = LocalTextStyle.current, maxLines: Int = 2) {
+    Text(
+        text,
+        style = style,
+        // One word never wraps: it would break mid-word ("Engli/sh"), so it ellipsizes instead.
+        maxLines = if (text.any(Char::isWhitespace)) maxLines else 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.layout { measurable, constraints ->
+            val room = (SegmentedButtonDefaults.IconSize + 8.dp).roundToPx()
+            val max = if (constraints.hasBoundedWidth) (constraints.maxWidth - room).coerceAtLeast(0) else constraints.maxWidth
+            val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = max))
+            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        },
+    )
 }
 
 @Composable

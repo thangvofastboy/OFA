@@ -303,25 +303,25 @@ fun PcControlScreen(
 
             item(key = "pane_nav") {
                 HudCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.pc_section_panes), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            GlassChip(
-                                stringResource(R.string.pc_pad_focus),
-                                { padArrange = PadArrange.None },
-                                selected = padArrange == PadArrange.None,
-                            )
-                            GlassChip(
-                                stringResource(R.string.pc_pad_swap),
-                                { padArrange = PadArrange.Swap },
-                                selected = padArrange == PadArrange.Swap,
-                            )
-                            GlassChip(
-                                stringResource(R.string.pc_pad_resize),
-                                { padArrange = PadArrange.Resize },
-                                selected = padArrange == PadArrange.Resize,
-                            )
-                        }
+                    Text(stringResource(R.string.pc_section_panes), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    // Below the title, not beside it: three Vietnamese chips leave the title no width on a phone.
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        GlassChip(
+                            stringResource(R.string.pc_pad_focus),
+                            { padArrange = PadArrange.None },
+                            selected = padArrange == PadArrange.None,
+                        )
+                        GlassChip(
+                            stringResource(R.string.pc_pad_swap),
+                            { padArrange = PadArrange.Swap },
+                            selected = padArrange == PadArrange.Swap,
+                        )
+                        GlassChip(
+                            stringResource(R.string.pc_pad_resize),
+                            { padArrange = PadArrange.Resize },
+                            selected = padArrange == PadArrange.Resize,
+                        )
                     }
                     Spacer(Modifier.height(10.dp))
                     val upCmd = when (padArrange) {
@@ -503,7 +503,7 @@ fun PcControlScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.pc_section_themes), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             activeTheme?.let {
-                                Text(it, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = Palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(it, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = Palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                             }
                         }
                         if (themes.size > 8) {
@@ -562,6 +562,7 @@ private fun PcToggleChip(label: String, active: Boolean, onClick: () -> Unit) {
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
             color = if (active) Palette.accent else Palette.text,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

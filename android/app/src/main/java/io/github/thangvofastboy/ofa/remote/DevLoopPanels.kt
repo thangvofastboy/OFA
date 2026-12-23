@@ -8,6 +8,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -371,6 +373,7 @@ private fun StatTile(label: String, main: String, sub: String, modifier: Modifie
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NotesAndLessonsPanel(
     notes: List<NotebookItem>,
@@ -392,7 +395,13 @@ internal fun NotesAndLessonsPanel(
     var lessonText by remember { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Wraps the Create button to its own line when the two chips' labels leave it no room.
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             GlassChip(stringResource(R.string.dev_notebook), { showLessons = false }, selected = !showLessons)
             GlassChip(stringResource(R.string.dev_lessons), { showLessons = true }, selected = showLessons)
             Spacer(Modifier.weight(1f))

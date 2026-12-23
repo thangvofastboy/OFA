@@ -99,6 +99,7 @@ fun HudMetricBar(
                 letterSpacing = 0.6.sp,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 value,

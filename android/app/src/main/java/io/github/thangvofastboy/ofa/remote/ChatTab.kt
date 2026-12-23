@@ -629,7 +629,7 @@ fun ChatTab(
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(command, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, color = Palette.accent)
+                        Text(command, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, color = Palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp))
                         Spacer(Modifier.width(10.dp))
                         Text(about, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         IconButton(
