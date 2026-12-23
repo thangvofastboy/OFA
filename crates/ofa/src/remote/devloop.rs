@@ -2,7 +2,8 @@
 //! - App layout state, theme switcher, and ring bell (`GET /api/app/state`,
 //!   `POST /api/app/theme`, `POST /api/app/bell`)
 //! - Caffeine control (`GET`/`POST /api/caffeine`)
-//! - Claude session activity (`GET /api/claude/activity`)
+//! - Claude session activity (`GET /api/claude/activity`) and the listed
+//!   agents' sub-agents (`POST /api/claude/sub_agents`)
 //! - Estimated agent cost (`GET /api/cost`)
 //! - Checkpoints (`GET`/`POST /api/checkpoints`, `GET /api/checkpoints/diff`)
 //! - PR stack (`GET /api/pr/stack`)
@@ -18,6 +19,7 @@
 
 pub(in crate::remote) mod pc;
 mod read;
+pub(in crate::remote) mod sub_agents;
 
 use super::{
     api::{Api, Failure, error, failure_response, json_response, parse_body},
@@ -66,6 +68,9 @@ pub(crate) enum Call {
     CheckpointsList,
     ClaudeActivity {
         pane: Option<String>,
+    },
+    ClaudeSubAgents {
+        panes: Vec<String>,
     },
     ClipboardGet,
     ClipboardSet(String),
@@ -287,6 +292,15 @@ pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Respon
                 .filter(|s| !s.is_empty());
             Call::ClaudeActivity { pane }
         }
+        ("/api/claude/sub_agents", false) => {
+            if let Err(denied) = api.secret_gate(request, now) {
+                return Some(denied);
+            }
+            let Some(panes) = parse_body(request).as_ref().and_then(sub_agents::panes) else {
+                return Some(error(400, "bad_request", "Send {\"panes\": [..]}"));
+            };
+            Call::ClaudeSubAgents { panes }
+        }
         ("/api/clipboard", true) => {
             if let Err(denied) = api.secret_gate(request, now) {
                 return Some(denied);
@@ -478,6 +492,7 @@ pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Respon
         }
         (
             "/api/cost/refresh"
+            | "/api/claude/sub_agents"
             | "/api/checkpoints/diff"
             | "/api/notebook/toggle"
             | "/api/notebook/delete"

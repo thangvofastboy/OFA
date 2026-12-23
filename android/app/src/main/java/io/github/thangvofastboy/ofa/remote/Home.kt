@@ -697,7 +697,7 @@ fun HomeScreen(
         closeAgent = ::requestCloseAgent,
         duplicateTab = ::duplicateTab,
         closeTab = ::requestCloseTab,
-        subAgents = { agent, sent -> api.claudeActivity(agent.paneId, sent).subAgents },
+        subAgents = { panes, sent -> api.claudeSubAgents(panes, sent) },
         subAgentsServer = api.origin,
         subAgentsToken = server.token,
         subAgentsSecret = secret.value,

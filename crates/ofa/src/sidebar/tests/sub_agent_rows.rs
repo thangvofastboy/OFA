@@ -1,9 +1,9 @@
-//! The rows under the focused Claude agent, drawn headless: where they sit,
+//! The rows under Claude agents, drawn headless: where they sit,
 //! how many, and that the agent's own row and the other host's stay as they
 //! were. In the agents panel and in the Devices layout.
 use super::*;
 use crate::claude_session::activity::{Job, State};
-use crate::sidebar::sub_agents::{ReadKey, SubAgents};
+use crate::sidebar::sub_agents::{Held, ReadKey, SubAgents};
 use crate::state::ConnectionStatus;
 use gpui::{AppContext as _, Entity, TestAppContext, VisualTestContext, px, size};
 use herdr_client::ConnectTarget;
@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 /// This machine and a remote host, each listing `p0` (focused) and `p1`,
 /// both Claude, so pane ids repeat across hosts.
-fn window(
+pub(super) fn window(
     cx: &mut TestAppContext,
     devices: bool,
 ) -> (Entity<crate::HerdrWindow>, &mut VisualTestContext) {
@@ -21,6 +21,8 @@ fn window(
             if devices {
                 view.config.layout.mode = crate::config::LayoutMode::Devices;
             }
+            // The focused agent alone; `sub_agents_all` tests turn it on.
+            view.config.show_sub_agents_all = false;
             let mut listing = layout_tests::snapshot(2);
             listing.agents[0].focused = true;
             listing.agents[1].workspace_id = "w0".into();
@@ -56,7 +58,7 @@ fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
-fn job(label: &str, state: State, ended_ago: Option<i64>) -> Job {
+pub(super) fn job(label: &str, state: State, ended_ago: Option<i64>) -> Job {
     Job {
         ended: ended_ago.map(|ago| now() - ago),
         label: label.into(),
@@ -67,16 +69,24 @@ fn job(label: &str, state: State, ended_ago: Option<i64>) -> Job {
 
 /// Holds `jobs` as read for the local host's `pane`, and draws.
 fn hold(view: &Entity<crate::HerdrWindow>, cx: &mut VisualTestContext, pane: &str, jobs: Vec<Job>) {
+    hold_each(view, cx, vec![(pane, jobs)]);
+}
+
+/// Holds each pane's jobs, as read for the local host, and draws.
+pub(super) fn hold_each(
+    view: &Entity<crate::HerdrWindow>,
+    cx: &mut VisualTestContext,
+    reads: Vec<(&str, Vec<Job>)>,
+) {
     cx.update(|window, cx| {
         view.update(cx, |view, cx| {
+            let open = std::mem::take(&mut view.sub_agents.open);
             view.sub_agents = SubAgents {
-                jobs,
-                key: Some(ReadKey {
-                    boot_id: "layout-test".into(),
-                    endpoint: crate::endpoint::LOCAL.into(),
-                    pane_id: pane.into(),
-                    terminal_id: None,
-                }),
+                agents: reads
+                    .into_iter()
+                    .map(|(pane, jobs)| (pane.to_owned(), held(pane, jobs)))
+                    .collect(),
+                open,
                 ..Default::default()
             };
             cx.notify();
@@ -85,7 +95,24 @@ fn hold(view: &Entity<crate::HerdrWindow>, cx: &mut VisualTestContext, pane: &st
     });
 }
 
-fn rows(cx: &mut VisualTestContext) -> usize {
+fn held(pane: &str, jobs: Vec<Job>) -> Held {
+    Held {
+        jobs,
+        key: ReadKey {
+            boot_id: "layout-test".into(),
+            endpoint: crate::endpoint::LOCAL.into(),
+            pane_id: pane.into(),
+            terminal_id: None,
+        },
+        located: None,
+        parsed: None,
+        read_at: std::time::Instant::now(),
+        shown: 0,
+        status: AgentStatus::Working,
+    }
+}
+
+pub(super) fn rows(cx: &mut VisualTestContext) -> usize {
     // Selectors are `'static`; more than the four rows ever drawn.
     [
         "sub-agent-p0-0",

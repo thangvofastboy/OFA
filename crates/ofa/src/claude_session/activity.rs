@@ -4,7 +4,10 @@
 //! What a Claude Code session does beside its conversation, read from the
 //! end of its transcript: the plan of its latest `TodoWrite`, the sub-agents
 //! and background shells it started and how they ended, and the files its
-//! edits touched, its sub-agents' included.
+//! edits touched, its sub-agents' included. Besides, one job per pair of
+//! its sub-agents folder (`folder`), its state from the pair's meta or a
+//! teammate's own transcript end, so one spawned before that end still
+//! lists.
 //!
 //! Checked on this machine's transcripts (Claude Code 2.1.x, 2026-12-10):
 //! - A sub-agent is an `Agent` (older versions: `Task`) `tool_use`. In the
@@ -37,6 +40,9 @@ use super::{
     locate::{self, Located},
 };
 use crate::notifications::safe_text;
+#[cfg(test)]
+pub(crate) use folder::{MAX_JOB_FILES, STALE};
+pub(crate) use folder::{Stamp, stamp, unchanged};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
@@ -64,6 +70,8 @@ const MAX_TEXT: usize = 120;
 const MAX_PLAN_CHARS: usize = 2048;
 /// Characters of a teammate's name in a `<teammate-message>` tag.
 const MAX_NAME: usize = 128;
+
+mod folder;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -143,6 +151,20 @@ pub(crate) fn elapsed(seconds: i64) -> String {
         60..3_600 => format!("{}m", seconds / 60),
         _ => format!("{}h {:02}m", seconds / 3_600, seconds % 3_600 / 60),
     }
+}
+
+/// How long an ended sub-agent stays listed under its agent, in seconds.
+/// The phone keeps the same (`ENDED_SHOWN_SEC` in Android's
+/// `SubAgentRows.kt`).
+pub(crate) const ENDED_FOR: i64 = 10 * 60;
+
+/// Whether `job` is listed at `now`, in Unix seconds: it runs, or ended
+/// within [`ENDED_FOR`] (one with no end time counts as old).
+pub(crate) fn listed(job: &Job, now: i64) -> bool {
+    job.state == State::Running
+        || job
+            .ended
+            .is_some_and(|ended| now.saturating_sub(ended) <= ENDED_FOR)
 }
 
 /// How many of `jobs` still run.
@@ -546,12 +568,13 @@ impl Parser {
     }
 }
 
-/// What runs in the order it started, then what ended, most recent first,
-/// capped.
+/// What runs in the order it started (an unknown start last, in the order
+/// found), then what ended, most recent first, capped.
 fn ordered(jobs: Vec<Job>) -> Vec<Job> {
     let (mut running, mut ended): (Vec<_>, Vec<_>) = jobs
         .into_iter()
         .partition(|job| job.state == State::Running);
+    running.sort_by_key(|job| (job.started.is_none(), job.started));
     // Started later first, so jobs with the same end, or none, keep that.
     ended.reverse();
     ended.sort_by_key(|job| Reverse(job.ended));
@@ -610,16 +633,34 @@ pub(super) fn sub_agent_files(transcript: &Path) -> Vec<PathBuf> {
     newest.into_iter().map(|(_, path)| path).collect()
 }
 
-/// Reads the end of `located`'s transcript and of its newest sub-agents'.
-/// Blocking: off the UI thread only. A sub-agent file that cannot be read
-/// is skipped.
+/// Reads the end of `located`'s transcript and of its newest sub-agents',
+/// and one job per pair of its sub-agents folder. Blocking: off the UI
+/// thread only. A sub-agent file that cannot be read is skipped.
 pub(crate) fn read(located: &Located) -> Result<Activity> {
+    read_at(located, true, unix_now())
+}
+
+/// [`read`]'s sub-agents, without the sub-agents' edits: for rows that
+/// show only them.
+pub(crate) fn read_sub_agents(located: &Located) -> Result<Vec<Job>> {
+    Ok(read_at(located, false, unix_now())?.sub_agents)
+}
+
+fn unix_now() -> i64 {
+    chrono::Utc::now().timestamp()
+}
+
+/// [`read`] at `now`, in Unix seconds; `edits` reads the sub-agents' edits.
+pub(super) fn read_at(located: &Located, edits: bool, now: i64) -> Result<Activity> {
     let mut parser = Parser::default();
     parser.feed(&locate::tail(&located.transcript, TAIL)?, false);
-    for file in sub_agent_files(&located.transcript) {
-        if let Ok(bytes) = locate::tail(&file, SUB_AGENT_TAIL) {
-            parser.feed(&bytes, true);
+    if edits {
+        for file in sub_agent_files(&located.transcript) {
+            if let Ok(bytes) = locate::tail(&file, SUB_AGENT_TAIL) {
+                parser.feed(&bytes, true);
+            }
         }
     }
+    parser.adopt(&located.transcript, now);
     Ok(parser.finish())
 }

@@ -17,6 +17,8 @@ pub(crate) enum Preference {
     ShowListeningPorts(bool),
     ShowSidebarSearch(bool),
     ShowSubAgents(bool),
+    ShowSubAgentsAll(bool),
+    ShowSubAgentsExpanded(bool),
     ShowRepositoryIcons(bool),
     /// `colorful_icons`: accent colors on the chrome's icons.
     ColorfulIcons(bool),
@@ -227,6 +229,12 @@ impl Config {
                     (None, "show_sidebar_search", Some(value.into()))
                 }
                 Preference::ShowSubAgents(value) => (None, "show_sub_agents", Some(value.into())),
+                Preference::ShowSubAgentsAll(value) => {
+                    (None, "show_sub_agents_all", Some(value.into()))
+                }
+                Preference::ShowSubAgentsExpanded(value) => {
+                    (None, "show_sub_agents_expanded", Some(value.into()))
+                }
                 Preference::ShowRepositoryIcons(value) => {
                     (None, "show_repository_icons", Some(value.into()))
                 }

@@ -690,11 +690,14 @@ spaces list. Up and Down move through them, Enter opens one, and Escape
 clears the search. Set top-level `show_sidebar_search = false`, or turn off
 **Show search** in **Settings > Sidebar**, to hide it.
 
-Under the focused Claude Code agent's row, on this machine's daemon, the
-sidebar lists that agent's sub-agents and named teammates: those running and
-those that ended in the last 10 minutes, with how long each ran. Set
-top-level `show_sub_agents = false`, or turn off **Show sub-agents** in
-**Settings > Sidebar**, to hide them.
+Under each Claude Code agent's row, on this machine's daemon, the sidebar
+lists that agent's sub-agents and named teammates: those running and those
+that ended in the last 10 minutes, with how long each ran. Set top-level
+`show_sub_agents = false`, or turn off **Show sub-agents** in
+**Settings > Sidebar**, to hide them. To list them under the focused agent
+only, set `show_sub_agents_all = false` or turn off **Sub-agents of every
+agent**. To start with them closed, set `show_sub_agents_expanded = false` or
+turn off **Expand sub-agents**; a summary line then opens them on click.
 
 In the Normal, Compact, and Comfortable layouts and in Superset, each space's
 sidebar row starts with its repository owner's avatar, or the GitHub mark;

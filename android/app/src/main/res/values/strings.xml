@@ -717,6 +717,11 @@
     <string name="pc_control_title">PC Remote Control</string>
     <string name="sub_agents_feature">Sub-agents</string>
     <string name="sub_agents_no_label">(no description)</string>
+    <string name="sub_agents_all_feature">Sub-agents of every agent</string>
+    <string name="sub_agents_expanded_feature">Expand sub-agents</string>
+    <string name="sub_agents_summary">%1$d/%2$d sub-agents</string>
+    <string name="sub_agents_expand">Show sub-agents</string>
+    <string name="sub_agents_collapse">Hide sub-agents</string>
     <plurals name="sub_agents_more">
         <item quantity="one">%d more</item>
         <item quantity="other">%d more</item>

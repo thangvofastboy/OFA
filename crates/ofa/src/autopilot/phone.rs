@@ -136,6 +136,8 @@ pub(super) fn agent_json(
         "host_id": short(host_id),
         "host_label": short(host_label),
         "label": label,
+        // Which agent runs, so the phone asks Claude Code's for sub-agents.
+        "kind": agent.agent.as_deref().map(short),
         "title": agent.terminal_title_stripped.as_deref().map(short),
         "status": status_key(agent.agent_status),
         "focused": focused,

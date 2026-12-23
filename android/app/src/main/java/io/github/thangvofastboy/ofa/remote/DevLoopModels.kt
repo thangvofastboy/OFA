@@ -28,16 +28,21 @@ data class ClaudeActivity(
     val files: List<String>,
 )
 
+private fun JSONObject.jobs(key: String) = objects(key).mapNotNull { obj ->
+    val label = obj.text("label") ?: return@mapNotNull null
+    ActivityJob(
+        label = label,
+        state = obj.text("state") ?: "running",
+        started = if (obj.has("started") && !obj.isNull("started")) obj.optLong("started") else null,
+        ended = if (obj.has("ended") && !obj.isNull("ended")) obj.optLong("ended") else null,
+    )
+}
+
+/** The `/api/claude/sub_agents` answer, by pane id. */
+internal fun JSONObject.toSubAgents(): Map<String, List<ActivityJob>> =
+    objects("agents").mapNotNull { agent -> agent.text("pane_id")?.let { it to agent.jobs("sub_agents") } }.toMap()
+
 internal fun JSONObject.toClaudeActivity(): ClaudeActivity {
-    fun parseJobs(key: String) = objects(key).mapNotNull { obj ->
-        val label = obj.text("label") ?: return@mapNotNull null
-        ActivityJob(
-            label = label,
-            state = obj.text("state") ?: "running",
-            started = if (obj.has("started") && !obj.isNull("started")) obj.optLong("started") else null,
-            ended = if (obj.has("ended") && !obj.isNull("ended")) obj.optLong("ended") else null,
-        )
-    }
     val filesArr = optJSONArray("files") ?: JSONArray()
     val files = buildList {
         for (i in 0 until filesArr.length()) {
@@ -50,8 +55,8 @@ internal fun JSONObject.toClaudeActivity(): ClaudeActivity {
             val t = obj.text("text") ?: return@mapNotNull null
             PlanStep(obj.text("status") ?: "pending", t)
         },
-        subAgents = parseJobs("sub_agents"),
-        shells = parseJobs("shells"),
+        subAgents = jobs("sub_agents"),
+        shells = jobs("shells"),
         files = files,
     )
 }

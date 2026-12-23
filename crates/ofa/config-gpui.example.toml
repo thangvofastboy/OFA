@@ -61,9 +61,15 @@ show_agents = true
 # Show the search field at the top of the sidebar, which finds devices,
 # worktrees, and branches. Also under Settings > Sidebar.
 show_sidebar_search = true
-# Under the focused Claude Code agent's sidebar row, its sub-agents and how
-# long each ran. Also under Settings > Sidebar.
+# Under Claude Code agents' sidebar rows, their sub-agents and how long each
+# ran. Also under Settings > Sidebar.
 show_sub_agents = true
+# Under every Claude Code agent, not only the focused one. Also under
+# Settings > Sidebar.
+show_sub_agents_all = true
+# Sub-agent rows open; false shows a summary line that opens them on click.
+# Also under Settings > Sidebar.
+show_sub_agents_expanded = true
 # Draw the status bar's and sidebar rail's icons in accent colors from the
 # theme; false uses the text colors. Also under Settings > Theme.
 colorful_icons = true

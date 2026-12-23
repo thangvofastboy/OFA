@@ -296,8 +296,17 @@ fn is_same_file(file: &File, resolved: &Path) -> bool {
         && file.metadata().is_ok_and(|opened| opened.is_file())
 }
 
-fn open(path: &Path) -> Result<File> {
-    let file = File::open(path).map_err(|source| Error::Read {
+pub(super) fn open(path: &Path) -> Result<File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    // A FIFO swapped in after a caller checked the path must not block
+    // waiting for a writer; the same-file check then refuses it.
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(
+        &mut options,
+        rustix::fs::OFlags::NONBLOCK.bits() as i32,
+    );
+    let file = options.open(path).map_err(|source| Error::Read {
         path: path.to_owned(),
         source,
     })?;

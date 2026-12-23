@@ -1,12 +1,13 @@
-//! The focused Claude Code agent's sub-agents: when the sidebar asks for a
-//! read, which session a read resolves, and which answer it keeps.
+//! Claude Code agents' sub-agents: when the sidebar asks for a read, which
+//! session a read resolves, and which answer it keeps. The focused agent
+//! alone here; `sub_agents_all.rs` has several.
 use super::*;
 use crate::claude_session::{
     Root,
     activity::{Job, State},
     locate::{ConfigDir, ConfigOrigin, Located},
 };
-use crate::sidebar::sub_agents::{Focus, Read, ReadKey, SubAgents, resolve, shown};
+use crate::sidebar::sub_agents::{Focus, Held, Read, ReadKey, SubAgents, resolve, shown};
 use gpui::TestAppContext;
 use serde_json::json;
 use std::{
@@ -15,9 +16,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-const INTERVAL: Duration = Duration::from_secs(5);
+pub(super) const BUSY: Duration = Duration::from_secs(5);
+pub(super) const IDLE: Duration = Duration::from_secs(15);
+pub(super) const EVERY: (Duration, Duration) = (BUSY, IDLE);
 
-fn focus(pane: &str, status: AgentStatus) -> Focus {
+pub(super) fn focus(pane: &str, status: AgentStatus) -> Focus {
     Focus {
         boot_id: "boot-1".into(),
         cwd_shared: false,
@@ -29,7 +32,7 @@ fn focus(pane: &str, status: AgentStatus) -> Focus {
     }
 }
 
-fn job(label: &str, state: State) -> Job {
+pub(super) fn job(label: &str, state: State) -> Job {
     Job {
         ended: None,
         label: label.into(),
@@ -38,7 +41,7 @@ fn job(label: &str, state: State) -> Job {
     }
 }
 
-fn located(path: &str) -> Located {
+pub(super) fn located(path: &str) -> Located {
     Located {
         ambiguous: false,
         config: ConfigDir {
@@ -50,9 +53,9 @@ fn located(path: &str) -> Located {
 }
 
 /// A read's answer for `focus`, as the background read gives it.
-fn answer(focus: &Focus, jobs: Vec<Job>, terminal: Option<&str>) -> Read {
+pub(super) fn answer(focus: &Focus, jobs: Vec<Job>, terminal: Option<&str>) -> Read {
     Read {
-        jobs,
+        jobs: Some(jobs),
         key: ReadKey {
             boot_id: focus.boot_id.clone(),
             endpoint: focus.endpoint.clone(),
@@ -60,28 +63,47 @@ fn answer(focus: &Focus, jobs: Vec<Job>, terminal: Option<&str>) -> Read {
             terminal_id: terminal.map(str::to_owned),
         },
         located: Some(("session-1".into(), located("/t/session-1.jsonl"))),
+        parsed: None,
         status: focus.status,
     }
 }
 
-/// Asks once for `focus` and applies `jobs` as its answer at `now`.
-fn read_once(state: &mut SubAgents, focus: &Focus, jobs: Vec<Job>, now: Instant) {
-    let (ask, _) = state.ask(Some(focus.clone()), false, true, now, INTERVAL);
-    assert!(ask.is_some());
-    state.apply(answer(focus, jobs, Some("term-1")), Some(focus), false, now);
+/// Asks once for `focus` alone and applies `jobs` as its answer at `now`.
+pub(super) fn read_once(state: &mut SubAgents, focus: &Focus, jobs: Vec<Job>, now: Instant) {
+    let targets = [focus.clone()];
+    let (asks, _) = state.ask(&targets, false, true, now, EVERY);
+    assert_eq!(asks.len(), 1);
+    state.apply(
+        vec![answer(focus, jobs, Some("term-1"))],
+        &targets,
+        false,
+        now,
+    );
+}
+
+/// Whether one read is asked for `focus` alone at `now`.
+fn asks(state: &mut SubAgents, focus: &Focus, now: Instant) -> bool {
+    let (asks, _) = state.ask(std::slice::from_ref(focus), false, true, now, EVERY);
+    state.reading = false;
+    !asks.is_empty()
+}
+
+pub(super) fn held<'a>(state: &'a SubAgents, pane: &str) -> &'a Held {
+    &state.agents[pane]
 }
 
 #[test]
-fn the_first_ask_reads_at_once_and_only_one_reads_at_a_time() {
+fn the_first_ask_reads_at_once_and_only_one_pass_runs_at_a_time() {
     let mut state = SubAgents::default();
     let now = Instant::now();
-    let working = focus("p1", AgentStatus::Working);
-    let (ask, cleared) = state.ask(Some(working.clone()), false, true, now, INTERVAL);
-    let ask = ask.unwrap();
+    let working = [focus("p1", AgentStatus::Working)];
+    let (asks, cleared) = state.ask(&working, false, true, now, EVERY);
     assert!(!cleared);
-    assert_eq!(ask.pane_id, "p1");
-    assert!(ask.cached.is_none() && ask.terminal_id.is_none());
-    assert_eq!(state.ask(Some(working), false, true, now, INTERVAL).0, None);
+    assert_eq!(asks.len(), 1);
+    assert_eq!(asks[0].pane_id, "p1");
+    assert!(asks[0].cached.is_none() && asks[0].terminal_id.is_none());
+    assert!(asks[0].parsed.is_none());
+    assert!(state.ask(&working, false, true, now, EVERY).0.is_empty());
 }
 
 #[test]
@@ -90,10 +112,11 @@ fn a_failed_show_gate_clears_the_rows() {
     let now = Instant::now();
     let working = focus("p1", AgentStatus::Working);
     read_once(&mut state, &working, vec![job("a", State::Running)], now);
-    assert_eq!(state.ask(None, false, true, now, INTERVAL), (None, true));
-    assert!(state.jobs.is_empty() && state.key.is_none() && state.located.is_none());
+    let (asks, cleared) = state.ask(&[], false, true, now, EVERY);
+    assert!(asks.is_empty() && cleared);
+    assert!(state.agents.is_empty());
     // Nothing held: nothing to repaint.
-    assert_eq!(state.ask(None, false, true, now, INTERVAL), (None, false));
+    assert_eq!(state.ask(&[], false, true, now, EVERY), (Vec::new(), false));
 }
 
 #[test]
@@ -112,13 +135,14 @@ fn another_pane_endpoint_or_boot_clears_and_asks_at_once() {
     for other in others {
         let mut state = SubAgents::default();
         read_once(&mut state, &working, vec![job("a", State::Running)], now);
-        let (ask, cleared) = state.ask(Some(other.clone()), false, true, now, INTERVAL);
-        let ask = ask.unwrap();
+        let (asks, cleared) = state.ask(std::slice::from_ref(&other), false, true, now, EVERY);
         assert!(cleared);
-        assert!(state.jobs.is_empty());
+        assert!(state.agents.is_empty());
         // Nothing of the old pane's session is handed on.
-        assert!(ask.cached.is_none() && ask.terminal_id.is_none());
-        assert_eq!(ask.pane_id, other.pane_id);
+        assert_eq!(asks.len(), 1);
+        assert!(asks[0].cached.is_none() && asks[0].terminal_id.is_none());
+        assert!(asks[0].parsed.is_none());
+        assert_eq!(asks[0].pane_id, other.pane_id);
     }
 }
 
@@ -128,26 +152,30 @@ fn a_drag_freezes_the_rows() {
     let now = Instant::now();
     let working = focus("p1", AgentStatus::Working);
     read_once(&mut state, &working, vec![job("a", State::Running)], now);
-    let later = now + INTERVAL * 2;
-    assert_eq!(state.ask(None, true, true, later, INTERVAL), (None, false));
-    assert_eq!(state.jobs.len(), 1);
-    // An answer that lands mid-drag is dropped without counting as read.
-    let (ask, _) = state.ask(Some(working.clone()), false, true, later, INTERVAL);
-    assert!(ask.is_some());
+    let later = now + BUSY * 2;
+    assert_eq!(
+        state.ask(&[], true, true, later, EVERY),
+        (Vec::new(), false)
+    );
+    assert_eq!(held(&state, "p1").jobs.len(), 1);
+    // A pass that lands mid-drag is dropped without counting as read.
+    let targets = [working.clone()];
+    let (asks, _) = state.ask(&targets, false, true, later, EVERY);
+    assert_eq!(asks.len(), 1);
     let notify = state.apply(
-        answer(
+        vec![answer(
             &working,
             vec![job("a", State::Done), job("b", State::Running)],
             None,
-        ),
-        Some(&working),
+        )],
+        &targets,
         true,
         later,
     );
     assert!(!notify);
     assert!(!state.reading);
-    assert_eq!(state.jobs, [job("a", State::Running)]);
-    assert_eq!(state.read_at, Some(now));
+    assert_eq!(held(&state, "p1").jobs, [job("a", State::Running)]);
+    assert_eq!(held(&state, "p1").read_at, now);
 }
 
 #[test]
@@ -156,76 +184,48 @@ fn reads_pause_behind_other_apps_and_keep_the_rows() {
     let now = Instant::now();
     let working = focus("p1", AgentStatus::Working);
     read_once(&mut state, &working, vec![job("a", State::Running)], now);
-    let later = now + INTERVAL * 2;
+    let later = now + BUSY * 2;
     assert_eq!(
-        state.ask(Some(working), false, false, later, INTERVAL),
-        (None, false)
+        state.ask(&[working], false, false, later, EVERY),
+        (Vec::new(), false)
     );
-    assert_eq!(state.jobs.len(), 1);
+    assert_eq!(held(&state, "p1").jobs.len(), 1);
 }
 
 #[test]
 fn reads_follow_work_status_and_time() {
     let now = Instant::now();
     let soon = now + Duration::from_secs(2);
-    let later = now + INTERVAL;
     let working = focus("p1", AgentStatus::Working);
     let idle = focus("p1", AgentStatus::Idle);
-    // Working: again after the interval, not before.
+    // Working: again after the busy interval, not before.
     let mut state = SubAgents::default();
     read_once(&mut state, &working, Vec::new(), now);
-    assert!(
-        state
-            .ask(Some(working.clone()), false, true, soon, INTERVAL)
-            .0
-            .is_none()
+    assert!(!asks(&mut state, &working, soon));
+    let (asks_now, _) = state.ask(
+        std::slice::from_ref(&working),
+        false,
+        true,
+        now + BUSY,
+        EVERY,
     );
-    let ask = state
-        .ask(Some(working.clone()), false, true, later, INTERVAL)
-        .0;
-    let ask = ask.unwrap();
     // The same pane hands on what it found.
-    assert_eq!(ask.terminal_id.as_deref(), Some("term-1"));
-    assert_eq!(ask.cached.unwrap().0, "session-1");
-    // Idle with nothing running: not again, however long.
+    assert_eq!(asks_now[0].terminal_id.as_deref(), Some("term-1"));
+    assert_eq!(asks_now[0].cached.as_ref().unwrap().0, "session-1");
+    // Idle with nothing running: again after the idle interval only.
     let mut state = SubAgents::default();
     read_once(&mut state, &idle, vec![job("a", State::Done)], now);
-    assert!(
-        state
-            .ask(
-                Some(idle.clone()),
-                false,
-                true,
-                now + INTERVAL * 4,
-                INTERVAL
-            )
-            .0
-            .is_none()
-    );
-    // Idle while a teammate runs: again after the interval.
+    assert!(!asks(&mut state, &idle, now + BUSY * 2));
+    assert!(asks(&mut state, &idle, now + IDLE));
+    // Idle while a teammate runs: again after the busy interval.
     let mut state = SubAgents::default();
     read_once(&mut state, &idle, vec![job("a", State::Running)], now);
-    assert!(
-        state
-            .ask(Some(idle.clone()), false, true, soon, INTERVAL)
-            .0
-            .is_none()
-    );
-    assert!(
-        state
-            .ask(Some(idle.clone()), false, true, later, INTERVAL)
-            .0
-            .is_some()
-    );
+    assert!(!asks(&mut state, &idle, soon));
+    assert!(asks(&mut state, &idle, now + BUSY));
     // A status change reads at once.
     let mut state = SubAgents::default();
     read_once(&mut state, &idle, Vec::new(), now);
-    assert!(
-        state
-            .ask(Some(working), false, true, soon, INTERVAL)
-            .0
-            .is_some()
-    );
+    assert!(asks(&mut state, &working, soon));
 }
 
 #[test]
@@ -233,19 +233,13 @@ fn an_empty_or_failed_read_still_counts_as_read() {
     let mut state = SubAgents::default();
     let now = Instant::now();
     let idle = focus("p1", AgentStatus::Idle);
-    let (ask, _) = state.ask(Some(idle.clone()), false, true, now, INTERVAL);
-    assert!(ask.is_some());
+    let targets = [idle.clone()];
+    assert_eq!(state.ask(&targets, false, true, now, EVERY).0.len(), 1);
     let mut failed = answer(&idle, Vec::new(), None);
     failed.located = None;
-    assert!(!state.apply(failed, Some(&idle), false, now));
-    assert!(state.key.is_some());
-    let soon = now + Duration::from_secs(1);
-    assert!(
-        state
-            .ask(Some(idle), false, true, soon, INTERVAL)
-            .0
-            .is_none()
-    );
+    assert!(!state.apply(vec![failed], &targets, false, now));
+    assert!(state.agents.contains_key("p1"));
+    assert!(!asks(&mut state, &idle, now + Duration::from_secs(1)));
 }
 
 #[test]
@@ -254,18 +248,16 @@ fn the_status_kept_is_the_one_asked_with() {
     let now = Instant::now();
     let working = focus("p1", AgentStatus::Working);
     let idle = focus("p1", AgentStatus::Idle);
-    let (ask, _) = state.ask(Some(working.clone()), false, true, now, INTERVAL);
-    assert!(ask.is_some());
+    assert!(asks(&mut state, &working, now));
     // The turn ends while the read runs: the end is read next.
-    state.apply(answer(&working, Vec::new(), None), Some(&idle), false, now);
-    assert_eq!(state.status, Some(AgentStatus::Working));
-    let soon = now + Duration::from_secs(1);
-    assert!(
-        state
-            .ask(Some(idle), false, true, soon, INTERVAL)
-            .0
-            .is_some()
+    state.apply(
+        vec![answer(&working, Vec::new(), None)],
+        std::slice::from_ref(&idle),
+        false,
+        now,
     );
+    assert_eq!(held(&state, "p1").status, AgentStatus::Working);
+    assert!(asks(&mut state, &idle, now + Duration::from_secs(1)));
 }
 
 #[test]
@@ -285,27 +277,31 @@ fn an_answer_for_another_pane_endpoint_or_boot_is_dropped() {
     ];
     for other in &others {
         let mut state = SubAgents::default();
-        let (ask, _) = state.ask(Some(working.clone()), false, true, now, INTERVAL);
-        assert!(ask.is_some());
+        assert!(
+            !state
+                .ask(std::slice::from_ref(&working), false, true, now, EVERY)
+                .0
+                .is_empty()
+        );
         let notify = state.apply(
-            answer(&working, vec![job("a", State::Running)], None),
-            Some(other),
+            vec![answer(&working, vec![job("a", State::Running)], None)],
+            std::slice::from_ref(other),
             false,
             now,
         );
         assert!(!notify);
-        assert!(!state.reading && state.jobs.is_empty() && state.key.is_none());
+        assert!(!state.reading && state.agents.is_empty());
     }
-    // And when no focused Claude agent is left.
+    // And when no Claude agent is left.
     let mut state = SubAgents::default();
-    state.ask(Some(working.clone()), false, true, now, INTERVAL);
+    state.ask(std::slice::from_ref(&working), false, true, now, EVERY);
     state.apply(
-        answer(&working, vec![job("a", State::Running)], None),
-        None,
+        vec![answer(&working, vec![job("a", State::Running)], None)],
+        &[],
         false,
         now,
     );
-    assert!(!state.reading && state.jobs.is_empty());
+    assert!(!state.reading && state.agents.is_empty());
 }
 
 #[test]
@@ -313,38 +309,24 @@ fn a_new_terminal_replaces_the_rows_and_repaints_by_rule() {
     let mut state = SubAgents::default();
     let now = Instant::now();
     let idle = focus("p1", AgentStatus::Idle);
-    state.ask(Some(idle.clone()), false, true, now, INTERVAL);
-    assert!(state.apply(
-        answer(&idle, vec![job("a", State::Done)], Some("term-1")),
-        Some(&idle),
-        false,
-        now,
-    ));
+    let targets = [idle.clone()];
+    let apply = |state: &mut SubAgents, jobs: Vec<Job>, terminal: &str| {
+        state.apply(
+            vec![answer(&idle, jobs, Some(terminal))],
+            &targets,
+            false,
+            now,
+        )
+    };
+    assert!(apply(&mut state, vec![job("a", State::Done)], "term-1"));
     // The same rows, none running: no repaint.
-    state.reading = true;
-    assert!(!state.apply(
-        answer(&idle, vec![job("a", State::Done)], Some("term-1")),
-        Some(&idle),
-        false,
-        now,
-    ));
+    assert!(!apply(&mut state, vec![job("a", State::Done)], "term-1"));
     // A running one repaints every read, so its time moves.
-    state.reading = true;
-    assert!(state.apply(
-        answer(&idle, vec![job("b", State::Running)], Some("term-2")),
-        Some(&idle),
-        false,
-        now,
-    ));
-    assert!(state.apply(
-        answer(&idle, vec![job("b", State::Running)], Some("term-2")),
-        Some(&idle),
-        false,
-        now,
-    ));
-    assert_eq!(state.jobs, [job("b", State::Running)]);
+    assert!(apply(&mut state, vec![job("b", State::Running)], "term-2"));
+    assert!(apply(&mut state, vec![job("b", State::Running)], "term-2"));
+    assert_eq!(held(&state, "p1").jobs, [job("b", State::Running)]);
     assert_eq!(
-        state.key.as_ref().unwrap().terminal_id.as_deref(),
+        held(&state, "p1").key.terminal_id.as_deref(),
         Some("term-2")
     );
 }
@@ -411,7 +393,7 @@ fn resolve_guesses_by_folder_only_when_no_other_claude_pane_shares_it() {
     assert!(resolve(&info, None, None, &roots, true).is_none());
 }
 
-fn local_window(
+pub(super) fn local_window(
     cx: &mut TestAppContext,
 ) -> (
     gpui::Entity<crate::HerdrWindow>,
@@ -436,6 +418,7 @@ fn local_window(
         view.live.snapshot = Some(Arc::new(snapshot));
         view.live.local_daemon_peer = true;
         view.live.status = crate::state::ConnectionStatus::Connected;
+        view.config.show_sub_agents_all = false;
         view
     })
 }
@@ -444,7 +427,7 @@ fn local_window(
 fn the_focus_is_the_selected_local_hosts_focused_claude_agent(cx: &mut TestAppContext) {
     let (view, cx) = local_window(cx);
     view.update(cx, |view, _| {
-        let focus = view.sub_agents_focus().unwrap();
+        let focus = &view.sub_agents_targets()[0];
         assert_eq!(
             (focus.pane_id.as_str(), focus.boot_id.as_str()),
             ("p0", "layout-test")
@@ -470,7 +453,7 @@ fn the_focus_is_the_selected_local_hosts_focused_claude_agent(cx: &mut TestAppCo
         view.update(cx, |view, _| {
             let shown = view.config.clone();
             gate(view);
-            assert!(view.sub_agents_focus().is_none());
+            assert!(view.sub_agents_targets().is_empty());
             view.config = shown;
             view.sidebar_visible = true;
             view.live.local_daemon_peer = true;
@@ -478,7 +461,7 @@ fn the_focus_is_the_selected_local_hosts_focused_claude_agent(cx: &mut TestAppCo
             let agent = focused_agent(view);
             agent.agent = Some("claude".into());
             agent.focused = true;
-            assert!(view.sub_agents_focus().is_some());
+            assert_eq!(view.sub_agents_targets().len(), 1);
         });
     }
     // Another Claude pane in the same folder.
@@ -486,11 +469,11 @@ fn the_focus_is_the_selected_local_hosts_focused_claude_agent(cx: &mut TestAppCo
         let snapshot = Arc::make_mut(view.live.snapshot.as_mut().unwrap());
         snapshot.panes[1].cwd = Some("/elsewhere".into());
         snapshot.panes[1].foreground_cwd = Some("/work/p0".into());
-        assert!(view.sub_agents_focus().unwrap().cwd_shared);
+        assert!(view.sub_agents_targets()[0].cwd_shared);
     });
 }
 
-fn focused_agent(view: &mut crate::HerdrWindow) -> &mut ClientShellAgent {
+pub(super) fn focused_agent(view: &mut crate::HerdrWindow) -> &mut ClientShellAgent {
     &mut Arc::make_mut(view.live.snapshot.as_mut().unwrap()).agents[0]
 }
 
@@ -508,28 +491,32 @@ fn shown_lists_what_runs_and_what_ended_lately_four_at_most() {
         ended("old", State::Stopped, Some(601)),
         ended("timeless", State::Done, None),
     ];
-    let (rows, hidden) = shown(&jobs, now);
+    let (rows, hidden) = shown(&jobs, now, 4);
     let labels: Vec<&str> = rows.iter().map(|job| job.label.as_str()).collect();
     assert_eq!((labels, hidden), (vec!["run", "fresh", "edge"], 0));
     let many: Vec<Job> = (0..7)
         .map(|i| job(&format!("j{i}"), State::Running))
         .collect();
-    let (rows, hidden) = shown(&many, now);
+    let (rows, hidden) = shown(&many, now, 4);
     assert_eq!((rows.len(), hidden), (4, 3));
     assert_eq!(rows[0].label, "j0");
-    assert_eq!(shown(&[], now), (Vec::new(), 0));
+    assert_eq!(shown(&[], now, 4), (Vec::new(), 0));
 }
 
 #[test]
 fn an_ended_job_aging_out_repaints_once() {
     let now = 1_000_000;
-    let mut state = SubAgents {
-        jobs: vec![Job {
-            ended: Some(now - 590),
-            ..job("a", State::Done)
-        }],
-        ..Default::default()
+    let mut state = SubAgents::default();
+    let ended = Job {
+        ended: Some(now - 590),
+        ..job("a", State::Done)
     };
+    read_once(
+        &mut state,
+        &focus("p1", AgentStatus::Idle),
+        vec![ended],
+        Instant::now(),
+    );
     assert!(state.expire(now));
     assert!(!state.expire(now + 5));
     // Ten minutes after it ended it leaves the list.

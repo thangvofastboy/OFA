@@ -17,6 +17,7 @@ mod sidebar_search;
 mod sound_volume;
 mod status_icons;
 mod sub_agents;
+mod sub_agents_all;
 mod terminal_padding;
 mod update_channel;
 

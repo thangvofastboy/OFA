@@ -227,7 +227,19 @@ pub(super) const CATALOG: &[Entry] = &[
         Section::Sidebar,
         "sidebar-show-sub-agents",
         trk("Show sub-agents"),
-        trk("Under the focused Claude Code agent, its sub-agents and how long each ran."),
+        trk("Under Claude Code agents, their sub-agents and how long each ran."),
+    ),
+    entry(
+        Section::Sidebar,
+        "sidebar-show-sub-agents-all",
+        trk("Sub-agents of every agent"),
+        trk("Under every Claude Code agent, not only the focused one. Needs Show sub-agents."),
+    ),
+    entry(
+        Section::Sidebar,
+        "sidebar-show-sub-agents-expanded",
+        trk("Expand sub-agents"),
+        trk("Show each agent's sub-agents open. When off, a summary line opens them on click."),
     ),
     entry(
         Section::Sidebar,

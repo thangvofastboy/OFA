@@ -91,8 +91,8 @@ class DeskActions(
     val closeAgent: (Agent) -> Unit = {},
     val duplicateTab: (Tab) -> Unit = {},
     val closeTab: (Tab) -> Unit = {},
-    /** Reads the agent's sub-agents on the computer with the given terminal secret; [subAgentsServer], [subAgentsToken] and [subAgentsSecret] key its stops. */
-    val subAgents: suspend (Agent, String?) -> List<ActivityJob> = { _, _ -> emptyList() },
+    /** Reads the panes' sub-agents on the computer with the given terminal secret; [subAgentsServer], [subAgentsToken] and [subAgentsSecret] key its stops. */
+    val subAgents: suspend (List<String>, String?) -> Map<String, List<ActivityJob>> = { _, _ -> emptyMap() },
     val subAgentsServer: String = "",
     val subAgentsToken: String? = null,
     val subAgentsSecret: String? = null,
@@ -419,6 +419,7 @@ fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = empt
     }
     val listed = remember(agents, look) { listedAgents(agents.agents, look) }
     val showHost = agents.hosts.size > 1
+    val subAgents = rememberSubAgents(agents, listed.flatMap { it.second }, actions)
     val workspaceName = remember(agents) { agents.workspaces.associate { (it.hostId to it.id) to it.label } }
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -470,7 +471,7 @@ fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = empt
                         close = { actions.closeAgent(agent) },
                         unread = isUnreadDone(agent, seenDone),
                     )
-                    SubAgentRows(agent, agents.hosts, actions.subAgentsServer, actions.subAgentsToken, actions.subAgentsSecret, actions.subAgents)
+                    subAgents.Rows(agent, agents.hosts)
                 }
             }
         }

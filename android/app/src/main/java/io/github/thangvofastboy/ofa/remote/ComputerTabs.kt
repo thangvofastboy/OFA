@@ -30,7 +30,7 @@ enum class NoticeOpens(val key: String, val tab: ComputerTab) {
 
 /**
  * Secondary screens and extras the user can hide: a screen's entry points (⋮ menu, Overview pills,
- * sidebar), or an extra such as the focused agent's sub-agent rows in the Agents tab.
+ * sidebar), or an extra such as the sub-agent rows in the Agents tab.
  */
 enum class AppFeature(val key: String, val label: Int) {
     Browser("browser", R.string.browser),
@@ -40,6 +40,8 @@ enum class AppFeature(val key: String, val label: Int) {
     DevTools("dev_tools", R.string.dev_tools_title),
     PcControl("pc_control", R.string.pc_control_title),
     SubAgents("sub_agents", R.string.sub_agents_feature),
+    SubAgentsAll("sub_agents_all", R.string.sub_agents_all_feature),
+    SubAgentsExpanded("sub_agents_expanded", R.string.sub_agents_expanded_feature),
 }
 
 /** The tabs the bar shows, in order; never empty, so a set hiding every tab shows them all. */
