@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BubbleChart
@@ -605,6 +606,14 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.settings_reset_defaults))
                     }
+                    Spacer(Modifier.size(14.dp))
+                    // Last: Exit finishes this screen's activity.
+                    OutlinedButton(onClick = { dismiss(); AppExit.exit(context) }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.AutoMirrored.Rounded.Logout, null, Modifier.size(18.dp))
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.exit_app))
+                    }
+                    Text(stringResource(R.string.exit_app_hint), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
                 }
             }
         }

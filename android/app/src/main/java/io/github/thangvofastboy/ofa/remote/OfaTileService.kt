@@ -30,6 +30,8 @@ class OfaTileService : TileService() {
         }
 
         val currentState = qsTile?.state ?: Tile.STATE_INACTIVE
+        // Turning the bubble on undoes Exit, first, so the service does not stop itself.
+        if (currentState != Tile.STATE_ACTIVE) AppExit.resume(context)
         val newState = if (currentState == Tile.STATE_ACTIVE) {
             Prefs.setBubble(context, false)
             BubbleService.stop(context)
@@ -75,7 +77,7 @@ class OfaTileService : TileService() {
 
     private fun updateTileState() {
         val tile = qsTile ?: return
-        val enabled = Prefs.bubble(applicationContext) && Settings.canDrawOverlays(applicationContext)
+        val enabled = Prefs.bubble(applicationContext) && Settings.canDrawOverlays(applicationContext) && !AppExit.exited(applicationContext)
         tile.state = if (enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.updateTile()
     }

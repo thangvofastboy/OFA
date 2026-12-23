@@ -132,6 +132,7 @@ class BubbleService : Service() {
             .setContentTitle(getString(if (overlayMode) R.string.bubble_running else R.string.alerts_running))
             .setContentIntent(openApp())
             .setOngoing(true)
+            .addAction(exitAction())
             .build()
         // A ROM may refuse the special-use type, so the plain call is tried
         // too. If both fail there is no clean way out: Android ends an app
@@ -150,7 +151,16 @@ class BubbleService : Service() {
     override fun onCreate() {
         super.onCreate()
         windows = getSystemService(WINDOW_SERVICE) as WindowManager
-        if (!enterForeground()) {
+        val foreground = enterForeground()
+        // startForeground was called (or failed for good), so stopService no longer crashes the app.
+        starting = false
+        if (!foreground) {
+            stopSelf()
+            return
+        }
+        // A sticky restart after a kill while exited, or a stop that came while starting: the
+        // foreground contract is met, then it ends without setting anything up.
+        if (AppExit.exited(this) || stopWanted) {
             stopSelf()
             return
         }
@@ -172,7 +182,8 @@ class BubbleService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!enterForeground()) {
+        if (!enterForeground() || AppExit.exited(this) || stopWanted) {
+            stopWanted = false
             stopSelf()
             return START_NOT_STICKY
         }
@@ -182,6 +193,7 @@ class BubbleService : Service() {
 
     override fun onDestroy() {
         running = false
+        stopping = false
         // onCreate returns early when the service never reached the foreground.
         if (screenRegistered) {
             unregisterReceiver(screen)
@@ -342,6 +354,8 @@ class BubbleService : Service() {
      * buttons) is replaced in place, and setOnlyAlertOnce keeps that silent.
      */
     private fun notices(fleet: Fleet, abilities: Map<String, Abilities>, eventBatch: Map<String, List<RemoteNotice>>) {
+        // A wake between Exit and onDestroy must not put notices back after the cancel.
+        if (AppExit.exited(this)) return
         val locked = Prefs.lock(this)
         val lockChanged = shownLocked != null && shownLocked != locked
         val stale = if (lockChanged) kept.mapTo(mutableSetOf()) { it.origin } else changedAbilities(shownAbilities, abilities)
@@ -472,6 +486,7 @@ class BubbleService : Service() {
     }
 
     private fun alert(text: String) {
+        if (AppExit.exited(this)) return
         val title = if (Prefs.lock(this)) getString(R.string.alert_private) else text
         runCatching { getSystemService(NotificationManager::class.java).notify(ALERT_ID, Notifier.alertBuilder(this, title, null).build()) }
     }
@@ -565,6 +580,19 @@ class BubbleService : Service() {
         }
     }
 
+    /** Exit from the status notification; whoever holds a locked phone cannot pause the alerts. */
+    private fun exitAction(): Notification.Action {
+        val intent = PendingIntent.getBroadcast(
+            this,
+            0,
+            Intent(this, NotificationActions::class.java).setAction(AppExit.ACTION),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val builder = Notification.Action.Builder(null, getString(R.string.exit_app_short), intent)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAuthenticationRequired(true)
+        return builder.build()
+    }
+
     private fun openApp(): PendingIntent = PendingIntent.getActivity(
         this,
         0,
@@ -583,6 +611,14 @@ class BubbleService : Service() {
 
     companion object {
         @Volatile private var running = false
+
+        // Between startForegroundService and onCreate's startForeground, stopService makes Android
+        // end the app ("did not then call startForeground"); a stop then waits for onStartCommand.
+        @Volatile private var starting = false
+        @Volatile private var stopWanted = false
+
+        // stopService was called and onDestroy has not run: `running` is still true, but a start must go through.
+        @Volatile private var stopping = false
         private const val CHANNEL_STATUS = "bubble"
         private const val STATUS_ID = 1
         private const val ALERT_ID = 2
@@ -591,23 +627,18 @@ class BubbleService : Service() {
         private val WATCHED_PREFS = listOf(Store.PREFS, Prefs.FILE)
         private const val TAP_SLOP = 12f
 
-        /** Starts or stops this monitor according to [Prefs.alerts], [Prefs.bubble], and paired computers. */
+        /** Starts or stops this monitor according to [Prefs.alerts], [Prefs.bubble], paired computers, and [AppExit]. */
         fun sync(context: Context, hasComputers: Boolean? = null) {
             val wantOverlay = Prefs.bubble(context) && Settings.canDrawOverlays(context)
-            val wantAlerts = Prefs.alerts(context)
-            if (!wantOverlay && !wantAlerts) {
-                stop(context)
-                return
-            }
-            if (hasComputers == true) {
-                start(context)
-            } else if (hasComputers == false) {
-                stop(context)
-            } else {
-                CoroutineScope(Dispatchers.IO).launch {
-                    val servers = Store(context.applicationContext).load()
+            when (backgroundPlan(AppExit.exited(context), wantOverlay, Prefs.alerts(context), hasComputers)) {
+                BackgroundPlan.Stop -> stop(context)
+                BackgroundPlan.Start -> start(context)
+                BackgroundPlan.AskStore -> CoroutineScope(Dispatchers.IO).launch {
+                    val app = context.applicationContext
+                    val servers = Store(app).load()
                     withContext(Dispatchers.Main) {
-                        if (servers.isNotEmpty()) start(context.applicationContext) else stop(context.applicationContext)
+                        // Exit may have come while the pairings were read.
+                        if (servers.isNotEmpty() && !AppExit.exited(app)) start(app) else stop(app)
                     }
                 }
             }
@@ -615,11 +646,18 @@ class BubbleService : Service() {
 
         /** False when the system would not start it, which some phones do under battery rules. */
         fun start(context: Context): Boolean {
-            if (running) return true
-            return runCatching { context.startForegroundService(Intent(context, BubbleService::class.java)) }.isSuccess
+            stopWanted = false
+            if (running && !stopping) return true
+            return runCatching { context.startForegroundService(Intent(context, BubbleService::class.java)) }
+                .onSuccess { starting = true }.isSuccess
         }
 
         fun stop(context: Context) {
+            if (starting) {
+                stopWanted = true
+                return
+            }
+            if (running) stopping = true
             context.stopService(Intent(context, BubbleService::class.java))
         }
     }

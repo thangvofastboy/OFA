@@ -271,6 +271,12 @@ class ShareActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A system restore inside the sender's task (Exit cannot remove it) is not the user opening OFA.
+        if (savedInstanceState != null && AppExit.exited(this)) {
+            finish()
+            return
+        }
+        AppExit.resume(this)
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         Palette.load(applicationContext)
@@ -288,6 +294,18 @@ class ShareActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    // Left in the sender's task across Exit, it closes when the user comes back to it.
+    override fun onResume() {
+        super.onResume()
+        if (AppExit.exited(this)) finish()
+    }
+
+    // Exit while it is shown comes from the notification shade, which takes the focus and gives it back.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && AppExit.exited(this)) finish()
     }
 }
 

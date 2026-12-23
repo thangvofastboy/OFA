@@ -73,6 +73,7 @@ internal object Notifier {
     }
 
     fun post(context: Context, notice: Notice, locked: Boolean) {
+        if (AppExit.exited(context)) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         ensureChannels(context)
         runCatching { manager.notify(notice.id, build(context, notice, locked)) }
@@ -85,7 +86,8 @@ internal object Notifier {
         locked: Boolean,
         nowMs: Long = System.currentTimeMillis(),
     ): Boolean {
-        if (!NoticeLedger.tryRecordPost(context, notice, nowMs)) return false
+        // Before the ledger, so a notice skipped while exited is not counted as shown.
+        if (AppExit.exited(context) || !NoticeLedger.tryRecordPost(context, notice, nowMs)) return false
         post(context, notice, locked)
         return true
     }

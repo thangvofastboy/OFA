@@ -80,6 +80,10 @@
     <string name="bubble">Bong bóng trạng thái</string>
     <string name="bubble_hint">Nổi trên các app khác. Chuyển đỏ khi có agent bị chặn; thông báo đến từ mọi máy đã ghép đôi.</string>
     <string name="bubble_running">OFA đang theo dõi các agent</string>
+    <string name="exit_app_short">Thoát</string>
+    <string name="exit_app">Thoát OFA</string>
+    <string name="exit_app_hint">Dừng thông báo nền, bong bóng và kết nối Tailscale cho tới khi bạn mở lại OFA.</string>
+    <string name="exit_done">Đã thoát OFA. Thông báo agent tạm dừng tới khi bạn mở lại.</string>
     <string name="done">Xong</string>
     <string name="keys_title">Phím đặc biệt</string>
     <string name="lock">Khoá bằng vân tay</string>
