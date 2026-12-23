@@ -21,7 +21,9 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 import io.github.thangvofastboy.ofa.gomobile.tailnet.Listener as GoListener
 import io.github.thangvofastboy.ofa.gomobile.tailnet.Tailnet as GoTailnet
 
@@ -86,6 +88,28 @@ internal fun parseProxyAddr(addr: String): Pair<String, Int>? {
 /** An IP address written out, which needs no lookup. */
 internal fun ipLiteral(host: String): Boolean = ':' in host || Regex("""\d{1,3}(\.\d{1,3}){3}""").matches(host)
 
+/**
+ * The node's answer to "which peer is this name", kept per name: every request to a LAN name asks
+ * it, and each answer reads the node's whole status. A miss is kept for less time, so a peer the
+ * node learns of later is found soon. [clear] drops them all, and a lookup still out then is not kept.
+ */
+internal class PeerLookups(private val hitTtlNs: Long, private val missTtlNs: Long) {
+    private class Entry(val address: InetAddress?, val until: Long)
+
+    @Volatile private var entries = ConcurrentHashMap<String, Entry>()
+
+    /** The kept answer for `host`, or a new one from `lookup`; `fresh` always asks and keeps the answer. */
+    fun get(host: String, now: Long, fresh: Boolean = false, lookup: () -> InetAddress?): InetAddress? {
+        val map = entries
+        if (!fresh) map[host]?.let { if (now < it.until) return it.address }
+        return lookup().also { map[host] = Entry(it, now + if (it == null) missTtlNs else hitTtlNs) }
+    }
+
+    fun clear() {
+        entries = ConcurrentHashMap()
+    }
+}
+
 /** The Go node is ARM64 only; other phones keep the system network and the rest of the app. */
 private fun abiSupported(): Boolean = Process.is64Bit() && "arm64-v8a" in Build.SUPPORTED_64_BIT_ABIS
 
@@ -105,6 +129,8 @@ object Tailnet {
     private const val NOTICED = "relogin_noticed"
     private const val WAIT_MS = 4_000L
     private const val NOTICE_ID = 0x7a11
+    private const val PEER_HIT_TTL_NS = 60_000_000_000L
+    private const val PEER_MISS_TTL_NS = 10_000_000_000L
 
     @Volatile private var app: Context? = null
     @Volatile private var started = false
@@ -113,6 +139,12 @@ object Tailnet {
     @Volatile private var askedLogin = false
     private var network: ConnectivityManager.NetworkCallback? = null
     private val worker = Executors.newSingleThreadExecutor()
+    private val peers = PeerLookups(PEER_HIT_TTL_NS, PEER_MISS_TTL_NS)
+
+    private val epochs = AtomicLong()
+
+    /** Moves on when the node stops, logs out or comes up again, so addresses found through an earlier run are dropped. */
+    val epoch: Long get() = epochs.get()
 
     private val state = MutableStateFlow(TailnetStatus())
     val status: StateFlow<TailnetStatus> = state
@@ -145,7 +177,7 @@ object Tailnet {
         if (!onTailnet(host)) {
             // A LAN or Internet request never waits for the node; it only wakes it for later.
             if (!started) refresh()
-            val peer = !ipLiteral(host) && state.value.phase == TailnetPhase.Running && resolve(host) != null
+            val peer = !ipLiteral(host) && state.value.phase == TailnetPhase.Running && resolve(host, fresh = false) != null
             return if (peer) TailnetRoute.Proxy else TailnetRoute.Direct
         }
         ensureStarted()
@@ -181,11 +213,16 @@ object Tailnet {
     }
 
     /** The tailnet address of `host`: a literal as it is, a name from the node's peer list. */
-    fun resolve(host: String): InetAddress? {
+    fun resolve(host: String): InetAddress? = resolve(host, fresh = true)
+
+    // Fresh for the address a request connects to, so a failed address is looked up again; kept for routing.
+    private fun resolve(host: String, fresh: Boolean): InetAddress? {
         if (ipLiteral(host)) return runCatching { InetAddress.getByName(host) }.getOrNull()
         if (!started) return null
-        val ip = runCatching { GoNode.resolve(host) }.getOrDefault("")
-        return if (ip.isEmpty()) null else runCatching { InetAddress.getByName(ip) }.getOrNull()
+        return peers.get(host, System.nanoTime(), fresh) {
+            val ip = runCatching { GoNode.resolve(host) }.getOrDefault("")
+            if (ip.isEmpty()) null else runCatching { InetAddress.getByName(ip) }.getOrNull()
+        }
     }
 
     /** The proxy of the running node, or null. */
@@ -256,6 +293,7 @@ object Tailnet {
         try {
             GoNode.start(stateDir(context).path, nodeHostname(Build.MODEL), authKey.orEmpty(), events)
             proxy = GoNode.proxy()
+            newEpoch()
             started = true
             watchNetwork(context)
         } catch (failure: Throwable) {
@@ -275,6 +313,7 @@ object Tailnet {
 
     private fun stopped() {
         started = false
+        newEpoch()
         askedLogin = false
         proxy = null
         val context = app ?: return
@@ -293,6 +332,12 @@ object Tailnet {
         if (runCatching { manager.registerDefaultNetworkCallback(callback) }.isSuccess) network = callback
     }
 
+    /** A relogin or another account: peers and their addresses from before are not this tailnet's. */
+    private fun newEpoch() {
+        peers.clear()
+        epochs.incrementAndGet()
+    }
+
     private fun changed() {
         if (started) runCatching { GoNode.networkChanged() }
     }
@@ -301,6 +346,8 @@ object Tailnet {
     private val events = object : NodeEvents {
         override fun state(name: String) {
             val phase = phaseOf(name)
+            // Before the update wakes requests waiting in `route`: they must see the new run.
+            if (phase == TailnetPhase.Running) newEpoch()
             state.update { it.copy(phase = phase, loginUrl = if (phase == TailnetPhase.Running) null else it.loginUrl) }
             if (phase == TailnetPhase.Running) worker.execute(::running)
         }

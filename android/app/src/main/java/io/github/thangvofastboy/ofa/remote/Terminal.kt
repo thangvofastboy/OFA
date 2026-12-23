@@ -455,14 +455,8 @@ fun TerminalTab(
                 var query by rememberSaveable { mutableStateOf("") }
                 val historyState = remember(focusedPane, historyVersion) { scrollCache.stateOf(focusedPane) }
                 if (view.find) {
-                    val count = remember(frame, historyState.historyRows, view.hideInput, query) {
-                        if (query.isEmpty()) return@remember 0
-                        val live = frame?.let { displayed ->
-                            val hidden = if (view.hideInput) inputBox(displayed.lines) else null
-                            keptRows(displayed.rows.size, hidden).sumOf { findAll(displayed.lines[it], query).size }
-                        } ?: 0
-                        live + historyState.historyRows.sumOf { findAll(it.text, query).size }
-                    }
+                    val historyCount = remember(historyState.historyRows, query) { historyMatches(historyState.historyRows, query) }
+                    val count = historyCount + remember(frame, view.hideInput, query) { liveMatches(frame, view.hideInput, query) }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             query, { query = it.take(200) }, Modifier.weight(1f),

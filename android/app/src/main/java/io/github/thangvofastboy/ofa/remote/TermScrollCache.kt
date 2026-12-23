@@ -78,6 +78,8 @@ internal data class PaneHistoryState(
     val lastRevision: String? = null,
     val lastLiveTexts: List<String> = emptyList(),
     val lastLiveRows: List<AnnotatedString> = emptyList(),
+    /** Position of `historyRows[0]` among every row this pane captured: down on a prepend, up on a trim. */
+    val rowBase: Long = 0,
 )
 
 /**
@@ -112,9 +114,11 @@ internal class TermScrollCache(
         } else {
             trimBottom(prev.historyRows + appended, maxRows)
         }
+        val dropped = prev.historyRows.size + appended.size - combined.size
         val updated = prev.copy(
             historyRows = combined,
-            earliestRow = prev.earliestRow?.plus(prev.historyRows.size + appended.size - combined.size),
+            earliestRow = prev.earliestRow?.plus(dropped),
+            rowBase = prev.rowBase + dropped,
             hasMoreRemote = prev.hasMoreRemote && combined.size < maxRows,
             lastRevision = frame.revision,
             lastLiveTexts = nextTexts,
@@ -160,6 +164,7 @@ internal class TermScrollCache(
             historyRows = if (added.isEmpty()) prev.historyRows else added + prev.historyRows,
             earliestRow = if (room > 0) chunk.startRow + start else earliest,
             hasMoreRemote = chunk.hasMore && added.size < room,
+            rowBase = prev.rowBase - added.size,
             supported = true,
             prefetched = true,
         )
