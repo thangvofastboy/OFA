@@ -683,6 +683,11 @@
     <string name="keys_section_commands">Lệnh nhanh</string>
     <!-- Điều khiển ứng dụng PC -->
     <string name="pc_control_title">Điều khiển ứng dụng PC</string>
+    <string name="sub_agents_feature">Sub-agent</string>
+    <string name="sub_agents_no_label">(không có mô tả)</string>
+    <plurals name="sub_agents_more">
+        <item quantity="other">còn %d mục</item>
+    </plurals>
     <string name="pc_control_older_host">Trạng thái trực tiếp cần bản OFA PC mới hơn; các nút điều khiển vẫn hoạt động.</string>
     <string name="pc_section_layout">Cửa sổ &amp; Bố cục</string>
     <string name="pc_section_display">Hiển thị &amp; Giữ máy thức</string>

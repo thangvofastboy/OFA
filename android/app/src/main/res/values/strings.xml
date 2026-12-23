@@ -693,6 +693,12 @@
     <string name="keys_section_commands">Quick commands</string>
     <!-- PC App Remote Control -->
     <string name="pc_control_title">PC Remote Control</string>
+    <string name="sub_agents_feature">Sub-agents</string>
+    <string name="sub_agents_no_label">(no description)</string>
+    <plurals name="sub_agents_more">
+        <item quantity="one">%d more</item>
+        <item quantity="other">%d more</item>
+    </plurals>
     <string name="pc_control_older_host">Live PC status requires a newer desktop build; remote commands still work.</string>
     <string name="pc_section_layout">Window &amp; Layout</string>
     <string name="pc_section_display">Display &amp; Awake</string>

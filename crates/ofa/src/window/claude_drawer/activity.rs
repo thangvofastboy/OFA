@@ -25,6 +25,17 @@ fn state_label(state: State) -> &'static str {
     }
 }
 
+/// A sub-agent's or shell's state as a mark and its colour, for the drawer
+/// and the sidebar's sub-agent rows.
+pub(crate) fn job_mark(state: State, theme: &crate::config::Theme) -> (&'static str, u32) {
+    match state {
+        State::Running => ("\u{25cf}", theme.ink(theme.palette[3])),
+        State::Done => ("\u{2713}", theme.ink(theme.palette[2])),
+        State::Failed => ("\u{2717}", theme.ink(theme.palette[1])),
+        State::Stopped => ("\u{25a0}", theme.muted),
+    }
+}
+
 /// `path` as its folder, with the separator, and its file name, so a row
 /// can cut the folder and keep the name in view.
 pub(super) fn split_path(path: &str) -> (&str, &str) {
@@ -64,12 +75,7 @@ impl HerdrWindow {
 
     fn claude_job_row(&self, job: &Job, now: i64) -> Div {
         let theme = &self.theme;
-        let (mark, color) = match job.state {
-            State::Running => ("\u{25cf}", theme.ink(theme.palette[3])),
-            State::Done => ("\u{2713}", theme.ink(theme.palette[2])),
-            State::Failed => ("\u{2717}", theme.ink(theme.palette[1])),
-            State::Stopped => ("\u{25a0}", theme.muted),
-        };
+        let (mark, color) = job_mark(job.state, theme);
         let label = if job.label.is_empty() {
             tr("(no description)").to_owned()
         } else {

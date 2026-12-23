@@ -115,6 +115,8 @@ Show agents	Hiện agent
 List running agents under their workspace.	Liệt kê agent đang chạy dưới không gian của nó.
 Show search	Hiện ô tìm kiếm
 The search field above the workspaces.	Ô tìm kiếm phía trên danh sách không gian.
+Show sub-agents	Hiện sub-agent
+Under the focused Claude Code agent, its sub-agents and how long each ran.	Dưới agent Claude Code đang chọn: các sub-agent của nó và thời gian mỗi cái đã chạy.
 Show repository icons	Hiện biểu tượng kho mã
 The repository owner's avatar at the start of each workspace row.	Ảnh đại diện của chủ kho mã ở đầu mỗi dòng không gian.
 Show device icons	Hiện biểu tượng thiết bị

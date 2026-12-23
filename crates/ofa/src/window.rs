@@ -114,6 +114,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) _poll: Task<()>,
     pub(crate) _prefix_interceptor: Subscription,
     pub(crate) _sidebar_invalidation: Subscription,
+    /// Reads the focused Claude agent's sub-agents for the sidebar.
+    pub(crate) _sub_agents_poll: Task<()>,
     /// Lists again the tabs carried off to a window that closed.
     pub(crate) _window_closed: Subscription,
     /// Another window may edit a note this one shows.
@@ -369,6 +371,8 @@ pub(crate) struct HerdrWindow {
     /// Whether the leftmost strip gave Back and Forward their full width
     /// when it was last laid out; see `HerdrWindow::strip_leading`.
     pub(crate) strip_navigation_fits: bool,
+    /// The focused Claude agent's sub-agents, as last read.
+    pub(crate) sub_agents: sidebar::SubAgents,
     /// Notified in place of this view by a surface-only update, which redraws
     /// the window while the cached sidebar keeps its layout.
     pub(crate) surface_signal: Entity<SurfaceSignal>,

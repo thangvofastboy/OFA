@@ -677,6 +677,8 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         browser: crate::browser::Browser::new(cx),
         _browser_tabs: cx.observe_global::<crate::browser::Store>(|_, cx| cx.notify()),
         _claude_poll: cx.spawn(async |_, _| {}),
+        _sub_agents_poll: cx.spawn(async |_, _| {}),
+        sub_agents: Default::default(),
         _dependency_check: cx.spawn(async |_, _| {}),
         dependencies: Default::default(),
         dependencies_background: false,

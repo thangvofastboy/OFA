@@ -15,6 +15,12 @@
 //!   `<task-id>` the result gave) and a `<status>` (`completed`, `failed`,
 //!   `killed`, `stopped`), written as a `queue-operation` line's `content`
 //!   and again as a user message.
+//! - A named teammate (`teammate_spawned`) never gets that notification.
+//!   When its turn ends, the lead's conversation gets a user message
+//!   holding `<teammate-message teammate_id="NAME" …>` and a JSON
+//!   `{"type":"idle_notification","from":"NAME","timestamp":…}`; a later
+//!   `SendMessage` to `NAME` starts its next turn. One that shuts down
+//!   sends `{"type":"shutdown_approved",…}` the same way instead.
 //! - A background shell is a `Bash` `tool_use` with `run_in_background`; its
 //!   result carries `toolUseResult.backgroundTaskId` at once, and its end is
 //!   a notification the same way.
@@ -56,6 +62,8 @@ pub(crate) const MAX_ITEMS: usize = 50;
 const MAX_TEXT: usize = 120;
 /// Characters of the whole plan kept.
 const MAX_PLAN_CHARS: usize = 2048;
+/// Characters of a teammate's name in a `<teammate-message>` tag.
+const MAX_NAME: usize = 128;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -186,10 +194,49 @@ fn between<'a>(text: &'a str, tag: &str) -> Option<&'a str> {
     Some(text[start..end].trim())
 }
 
+/// What a `<teammate-message>` carries when the teammate's turn ended or it
+/// shut down; other fields, its free-text result among them, are not kept.
+#[derive(Deserialize)]
+struct Idle {
+    from: String,
+    #[serde(rename = "type")]
+    kind: String,
+    timestamp: Option<String>,
+}
+
+/// The teammate whose idle notification or shutdown starts `rest`, the
+/// text after `<teammate-message `, and the time it gave, in milliseconds.
+/// The name comes from the tag itself and must match the JSON's sender.
+fn idle(rest: &str) -> Option<(&str, Option<i64>)> {
+    let (tag, body) = rest.split_once('>')?;
+    let name = tag
+        .split(' ')
+        .find_map(|attribute| attribute.strip_prefix("teammate_id=\""))?
+        .strip_suffix('"')?;
+    if name.is_empty() || name.contains('"') || name.chars().count() > MAX_NAME {
+        return None;
+    }
+    let idle = serde_json::Deserializer::from_str(body.trim_start())
+        .into_iter::<Idle>()
+        .next()?
+        .ok()?;
+    (matches!(
+        idle.kind.as_str(),
+        "idle_notification" | "shutdown_approved"
+    ) && idle.from == name)
+        .then(|| (name, idle.timestamp.as_deref().and_then(millis)))
+}
+
 fn seconds(timestamp: &str) -> Option<i64> {
     chrono::DateTime::parse_from_rfc3339(timestamp)
         .ok()
         .map(|at| at.timestamp())
+}
+
+fn millis(timestamp: &str) -> Option<i64> {
+    chrono::DateTime::parse_from_rfc3339(timestamp)
+        .ok()
+        .map(|at| at.timestamp_millis())
 }
 
 /// The file an editing tool wrote to.
@@ -211,6 +258,15 @@ struct Parser {
     /// result named.
     jobs: HashMap<String, (Kind, usize)>,
     lines: u64,
+    /// The line being read's time, in milliseconds, to order a teammate's
+    /// wakes and idles that fall in one second.
+    line_ms: Option<i64>,
+    /// Each named teammate's sub-agent, by the name its spawn's result gave;
+    /// kept apart from `jobs`, so a message naming an id never counts.
+    names: HashMap<String, usize>,
+    /// When each teammate was last messaged, in milliseconds, so an older
+    /// copy of its idle notification does not end its new turn.
+    woke: HashMap<usize, i64>,
 }
 
 impl Parser {
@@ -235,6 +291,7 @@ impl Parser {
             kind,
         } = line;
         let at = timestamp.as_deref().and_then(seconds);
+        self.line_ms = timestamp.as_deref().and_then(millis);
         let sidechain = sidechain || sub_agent;
         if kind.as_deref() == Some("queue-operation") {
             if let Some(Value::String(text)) = &content
@@ -297,7 +354,28 @@ impl Parser {
                 self.start(Kind::Shell, label, id, at);
             }
             "TodoWrite" => self.plan(input),
+            "SendMessage" => {
+                if let Some(to) = input["to"].as_str() {
+                    self.wake(to);
+                }
+            }
             _ => {}
+        }
+    }
+
+    /// Runs an idle teammate again; its start stays its first turn's.
+    fn wake(&mut self, name: &str) {
+        let Some(&index) = self.names.get(name) else {
+            return;
+        };
+        if let Some(job) = self.activity.sub_agents.get_mut(index)
+            && job.state == State::Done
+        {
+            job.state = State::Running;
+            job.ended = None;
+        }
+        if let Some(at) = self.line_ms {
+            self.woke.insert(index, at);
         }
     }
 
@@ -368,10 +446,21 @@ impl Parser {
         if let Some(task) = task {
             self.jobs.insert(task.to_owned(), job);
         }
-        let launched = matches!(
-            result["status"].as_str(),
-            Some("async_launched" | "teammate_spawned")
-        ) || result["backgroundTaskId"].is_string();
+        let teammate = result["status"].as_str() == Some("teammate_spawned");
+        if let (true, (Kind::SubAgent, index), Some(name)) =
+            (teammate, job, result["name"].as_str())
+        {
+            // A later spawn with the same name takes it over; the earlier
+            // one gets no more notifications, so it ends here.
+            if let Some(old) = self.names.insert(name.to_owned(), index)
+                && old != index
+            {
+                self.end((Kind::SubAgent, old), State::Done, at);
+            }
+        }
+        let launched = teammate
+            || result["status"].as_str() == Some("async_launched")
+            || result["backgroundTaskId"].is_string();
         if block["is_error"].as_bool() == Some(true) {
             self.end(job, State::Failed, at);
         } else if !launched {
@@ -379,7 +468,8 @@ impl Parser {
         }
     }
 
-    /// Ends the jobs the `<task-notification>`s in `text` name.
+    /// Ends the jobs the `<task-notification>`s in `text` name, and the
+    /// teammates whose idle notifications it holds.
     fn notification(&mut self, text: &str, at: Option<i64>) {
         for part in text.split("<task-notification>").skip(1) {
             let job = ["tool-use-id", "task-id"]
@@ -395,6 +485,22 @@ impl Parser {
             if let Some(job) = job {
                 self.end(job, state, at);
             }
+        }
+        for (start, tag) in text.match_indices("<teammate-message ").take(MAX_ITEMS) {
+            let Some((name, when)) = idle(&text[start + tag.len()..]) else {
+                continue;
+            };
+            let Some(&index) = self.names.get(name) else {
+                continue;
+            };
+            let when = when.or(self.line_ms);
+            if let Some(&woke) = self.woke.get(&index)
+                && when.is_none_or(|when| when <= woke)
+            {
+                continue;
+            }
+            let ended = when.map(|ms| ms.div_euclid(1000)).or(at);
+            self.end((Kind::SubAgent, index), State::Done, ended);
         }
     }
 

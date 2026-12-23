@@ -97,7 +97,7 @@ impl HerdrWindow {
             let gap = self.agent_row_gap(count);
             let favorite = self.agent_favorites.contains(&host, &agent.pane_id);
             let cell = self.agent_cell(index, agent, snapshot, &row_cx, lines, gap, favorite, cx);
-            list = list.child(cell);
+            list = list.child(self.with_sub_agents(cell, index, agent, &row_cx, cx));
             count += 1;
         }
         if count == 0 {

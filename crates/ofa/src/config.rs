@@ -224,6 +224,8 @@ pub struct Config {
     pub show_repository_icons: bool,
     /// The search field at the top of the sidebar's spaces list.
     pub show_sidebar_search: bool,
+    /// The focused Claude Code agent's sub-agents under its sidebar row.
+    pub show_sub_agents: bool,
     /// CPU and memory of the selected host in the status bar.
     pub show_system_load: bool,
     pub sidebar: FontConfig,
@@ -456,6 +458,7 @@ impl Default for Config {
             show_listening_ports: true,
             show_repository_icons: true,
             show_sidebar_search: true,
+            show_sub_agents: true,
             show_system_load: true,
             sidebar: font(monospace, 12.0),
             sidebar_layout: SidebarLayout::default(),
@@ -533,6 +536,7 @@ struct Settings {
     show_listening_ports: Option<bool>,
     show_repository_icons: Option<bool>,
     show_sidebar_search: Option<bool>,
+    show_sub_agents: Option<bool>,
     show_system_load: Option<bool>,
     sidebar: sidebar_style::SidebarSettings,
     smooth_scroll: Option<bool>,
@@ -919,6 +923,7 @@ impl Config {
         config.show_listening_ports = settings.show_listening_ports.unwrap_or(true);
         config.show_repository_icons = settings.show_repository_icons.unwrap_or(true);
         config.show_sidebar_search = settings.show_sidebar_search.unwrap_or(true);
+        config.show_sub_agents = settings.show_sub_agents.unwrap_or(true);
         config.show_system_load = settings.show_system_load.unwrap_or(true);
         config.smooth_scroll = settings.smooth_scroll.unwrap_or(true);
         // keep-sorted end
