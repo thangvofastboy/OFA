@@ -202,7 +202,7 @@
     <string name="tailnet_title">Tailscale tích hợp</string>
     <string name="tailnet_hint">Kết nối tới máy tính qua tailnet mà không cần app Tailscale hay VPN.</string>
     <string name="tailnet_unsupported">Không hỗ trợ trên máy này: Tailscale tích hợp cần điện thoại ARM 64-bit. App Tailscale vẫn dùng được.</string>
-    <string name="tailnet_failed">Tailscale tích hợp đang tắt: %1$s</string>
+    <string name="tailnet_failed">Tailscale tích hợp không khởi động được, đang dùng mạng của điện thoại: %1$s</string>
     <string name="tailnet_error">Tailscale: %1$s</string>
     <string name="tailnet_logged_out">Chưa đăng nhập</string>
     <string name="tailnet_starting">Đang khởi động…</string>
