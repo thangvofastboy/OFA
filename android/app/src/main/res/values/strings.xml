@@ -215,6 +215,16 @@
     <string name="tailnet_auth_key">Auth key (optional)</string>
     <string name="tailnet_login">Log in</string>
     <string name="tailnet_logout">Log out</string>
+    <string name="tailnet_devices">Devices</string>
+    <string name="tailnet_devices_title">Tailnet devices</string>
+    <string name="tailnet_devices_online">%1$d of %2$d online</string>
+    <string name="tailnet_devices_empty">No other devices on this tailnet.</string>
+    <string name="tailnet_devices_error">Couldn\'t read the devices.</string>
+    <string name="tailnet_devices_not_running">Built-in Tailscale is not connected.</string>
+    <string name="tailnet_device_self">This phone</string>
+    <string name="tailnet_device_online">Online</string>
+    <string name="tailnet_device_offline">Offline</string>
+    <string name="tailnet_device_seen">Seen %1$s</string>
     <string name="tailnet_not_ready">Built-in Tailscale is not ready yet.</string>
     <string name="tailnet_not_ready_login">Built-in Tailscale needs you to log in again (Settings › Network).</string>
     <string name="tailnet_relogin_title">Tailscale login expired</string>
