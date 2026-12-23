@@ -71,6 +71,8 @@ data class Agent(
     /** Endpoint ID and label on OFA when multiple hosts are connected. */
     val hostId: String? = null,
     val hostLabel: String? = null,
+    /** The agent program, such as "claude"; null from an older OFA. */
+    val kind: String? = null,
 )
 
 data class Tab(
@@ -228,6 +230,7 @@ fun JSONObject.toAgents() = Agents(
             favorite = it.optBoolean("favorite"),
             hostId = it.text("host_id"),
             hostLabel = it.text("host_label"),
+            kind = it.text("kind"),
         )
     }.filter { it.paneId.isNotEmpty() }.distinctBy { it.hostId to it.paneId },
     tabs = objects("tabs").map {

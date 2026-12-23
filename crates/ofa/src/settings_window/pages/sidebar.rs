@@ -239,12 +239,36 @@ impl SettingsWindow {
             .child(
                 ui::row(theme, "sidebar-show-sub-agents", tr("Show sub-agents"))
                     .description(tr(
-                        "Under the focused Claude Code agent, its sub-agents and how long each ran.",
+                        "Under Claude Code agents, their sub-agents and how long each ran.",
                     ))
                     .control(self.preference_toggle(
                         "sidebar-show-sub-agents-toggle",
                         self.config.show_sub_agents,
                         Preference::ShowSubAgents(!self.config.show_sub_agents),
+                        cx,
+                    )),
+            )
+            .child(
+                ui::row(theme, "sidebar-show-sub-agents-all", tr("Sub-agents of every agent"))
+                    .description(tr(
+                        "Under every Claude Code agent, not only the focused one. Needs Show sub-agents.",
+                    ))
+                    .control(self.preference_toggle(
+                        "sidebar-show-sub-agents-all-toggle",
+                        self.config.show_sub_agents_all,
+                        Preference::ShowSubAgentsAll(!self.config.show_sub_agents_all),
+                        cx,
+                    )),
+            )
+            .child(
+                ui::row(theme, "sidebar-show-sub-agents-expanded", tr("Expand sub-agents"))
+                    .description(tr(
+                        "Show each agent's sub-agents open. When off, a summary line opens them on click.",
+                    ))
+                    .control(self.preference_toggle(
+                        "sidebar-show-sub-agents-expanded-toggle",
+                        self.config.show_sub_agents_expanded,
+                        Preference::ShowSubAgentsExpanded(!self.config.show_sub_agents_expanded),
                         cx,
                     )),
             )

@@ -40,6 +40,7 @@ mod share;
 mod share_owner;
 mod stream;
 mod stream_scroll;
+mod sub_agents;
 mod tab_create;
 mod tab_rename;
 mod task_actions;

@@ -7,6 +7,7 @@ mod activity;
 mod config_dir;
 mod connectors;
 mod context;
+mod folder_jobs;
 mod locate;
 mod memory;
 mod origin;

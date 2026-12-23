@@ -1,6 +1,11 @@
 package io.github.thangvofastboy.ofa.remote
 
 import java.io.IOException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -27,7 +32,7 @@ class SubAgentRowsTest {
             job("no end", "failed"),
             job("stopped", "stopped", ended = now - 5),
         )
-        val (shown, more) = shownSubAgents(jobs, now)
+        val (shown, more) = shownSubAgents(jobs, now, 4)
         assertEquals(listOf("run", "edge", "stopped"), shown.map { it.label })
         assertEquals(0, more)
     }
@@ -35,14 +40,14 @@ class SubAgentRowsTest {
     @Test
     fun capsAtFourIncludingRunningAndCountsTheRest() {
         val jobs = (1..6).map { job("r$it", "running") }
-        val (shown, more) = shownSubAgents(jobs, now)
+        val (shown, more) = shownSubAgents(jobs, now, 4)
         assertEquals(listOf("r1", "r2", "r3", "r4"), shown.map { it.label })
         assertEquals(2, more)
     }
 
     @Test
     fun nothingShownForNoJobs() {
-        assertEquals(emptyList<ActivityJob>() to 0, shownSubAgents(emptyList(), now))
+        assertEquals(emptyList<ActivityJob>() to 0, shownSubAgents(emptyList(), now, 4))
     }
 
     @Test
@@ -59,12 +64,12 @@ class SubAgentRowsTest {
     }
 
     @Test
-    fun stopsOnlyOnRefusals() {
+    fun stopsOnlyOnAuthRefusals() {
         assertTrue(stopsPolling(ApiError(401, null, "")))
         assertTrue(stopsPolling(ApiError(403, "terminal_secret", "")))
         assertTrue(stopsPolling(ApiError(403, "terminal_network", "")))
         assertTrue(stopsPolling(ApiError(403, null, "")))
-        assertTrue(stopsPolling(ApiError(404, null, "")))
+        assertFalse(stopsPolling(ApiError(404, null, "")))
         assertFalse(stopsPolling(ApiError(409, "refused", "")))
         assertFalse(stopsPolling(ApiError(503, null, "")))
         assertFalse(stopsPolling(ApiError(504, "unavailable", "")))
@@ -72,43 +77,89 @@ class SubAgentRowsTest {
     }
 
     @Test
-    fun secretRefusalStopsEveryPaneUntilTheSecretChanges() {
-        SubAgentStops.stop(ApiError(403, "terminal_secret", ""), "http://pc", "tok", "bad", "p1")
-        assertTrue(SubAgentStops.stopped("http://pc", "tok", "bad", "p1"))
-        assertTrue(SubAgentStops.stopped("http://pc", "tok", "bad", "p2"))
-        assertFalse(SubAgentStops.stopped("http://pc", "tok", "good", "p1"))
-        assertFalse(SubAgentStops.stopped("http://other", "tok", "bad", "p1"))
+    fun refusalStopsTheServerUntilTheSecretOrTokenChanges() {
+        SubAgentStops.stop("http://pc", "tok", "bad")
+        assertTrue(SubAgentStops.stopped("http://pc", "tok", "bad"))
+        assertFalse(SubAgentStops.stopped("http://pc", "tok", "good"))
+        assertFalse(SubAgentStops.stopped("http://pc", "new", "bad"))
+        assertFalse(SubAgentStops.stopped("http://pc", null, "bad"))
+        assertFalse(SubAgentStops.stopped("http://other", "tok", "bad"))
+    }
+
+    private fun claude(pane: String, focused: Boolean = false, hostId: String? = null, kind: String? = "claude") =
+        Agent(pane, "w1", "a", null, "idle", focused = focused, hostId = hostId, kind = kind)
+
+    @Test
+    fun asksForClaudeAgentsOnTheReadableHostFocusedFirst() {
+        val hosts = listOf(HostInfo("a", "here", remote = false, selected = true), HostInfo("b", "box", remote = true, selected = false))
+        val agents = listOf(
+            claude("p1", hostId = "a"),
+            claude("codex", hostId = "a", kind = "codex"),
+            claude("old", hostId = "a", kind = null),
+            claude("away", hostId = "b"),
+            claude("p2", focused = true, hostId = "a"),
+            claude("p3", hostId = "a"),
+        )
+        assertEquals(listOf("p2", "p1", "p3"), subAgentPanes(agents, hosts, all = true))
+        assertEquals(listOf("p2"), subAgentPanes(agents, hosts, all = false))
     }
 
     @Test
-    fun rePairingPollsAgain() {
-        SubAgentStops.stop(ApiError(401, null, ""), "http://pc", "old", "s", "p1")
-        assertTrue(SubAgentStops.stopped("http://pc", "old", "s", "p1"))
-        assertFalse(SubAgentStops.stopped("http://pc", "new", "s", "p1"))
-        assertFalse(SubAgentStops.stopped("http://pc", null, "s", "p1"))
+    fun asksForAtMostSixteenPanesKeepingTheFocusedOne() {
+        val agents = (1..30).map { claude("p$it", focused = it == 30) }
+        val panes = subAgentPanes(agents, emptyList(), all = true)
+        assertEquals(16, panes.size)
+        assertEquals("p30", panes.first())
     }
 
     @Test
-    fun paneRefusalStopsOnlyThatPane() {
-        SubAgentStops.stop(ApiError(404, null, ""), "http://pc", "tok", null, "p1")
-        assertTrue(SubAgentStops.stopped("http://pc", "tok", null, "p1"))
-        assertFalse(SubAgentStops.stopped("http://pc", "tok", null, "p2"))
-        assertFalse(SubAgentStops.stopped("http://pc", "tok", "set", "p1"))
+    fun rowsOnlyForAskedPanesAndNeverForASameNamedPaneElsewhere() {
+        val hosts = listOf(HostInfo("a", "here", remote = false, selected = true), HostInfo("b", "box", remote = true, selected = false))
+        val jobs = mapOf("p1" to listOf(job("r", "running")))
+        assertEquals(jobs["p1"], subAgentJobs(claude("p1", hostId = "a"), hosts, listOf("p1"), jobs))
+        assertNull(subAgentJobs(claude("p1", hostId = "b"), hosts, listOf("p1"), jobs))
+        assertNull(subAgentJobs(claude("p1", hostId = "a"), hosts, emptyList(), jobs))
     }
 
     @Test
-    fun staysBounded() {
-        repeat(200) { SubAgentStops.stop(ApiError(404, null, ""), "http://pc", "tok", null, "p$it") }
-        assertTrue(SubAgentStops.paneKeys() <= 64)
-        assertTrue(SubAgentStops.stopped("http://pc", "tok", null, "p199"))
+    fun otherAgentsShowTwo() {
+        val (shown, more) = shownSubAgents((1..5).map { job("r$it", "running") }, now, 2)
+        assertEquals(listOf("r1", "r2"), shown.map { it.label })
+        assertEquals(3, more)
     }
 
     @Test
-    fun evictingPanesKeepsSecretRefusals() {
-        SubAgentStops.stop(ApiError(403, "terminal_secret", ""), "http://pc", "tok", "bad", "p0")
-        repeat(200) { SubAgentStops.stop(ApiError(404, null, ""), "http://pc", "tok", "bad", "p$it") }
-        assertTrue(SubAgentStops.stopped("http://pc", "tok", "bad", "p0"))
-        assertTrue(SubAgentStops.stopped("http://pc", "tok", "bad", "anything"))
+    fun summaryCountsRunningOfListed() {
+        val jobs = listOf(job("run", "running"), job("new", "done", ended = now - 5), job("old", "done", ended = now - 601))
+        assertEquals(1 to 2, subAgentsSummary(jobs, now))
+        assertEquals(0 to 0, subAgentsSummary(emptyList(), now))
+    }
+
+    @Test
+    fun parsesTheSubAgentsAnswerAndAgentKind() {
+        val answer = JSONObject(
+            """{"agents":[{"pane_id":"p1","sub_agents":[{"label":"x","state":"done","started":1,"ended":2}]},{"pane_id":"p2","sub_agents":[]}]}""",
+        )
+        assertEquals(mapOf("p1" to listOf(ActivityJob("x", "done", 1, 2)), "p2" to emptyList()), answer.toSubAgents())
+        val agents = JSONObject("""{"agents":[{"pane_id":"p1","kind":"claude"},{"pane_id":"p2"}]}""").toAgents().agents
+        assertEquals(listOf("claude", null), agents.map { it.kind })
+    }
+
+    @Test
+    fun overlappingPollsSendARefusedSecretOnce() = runBlocking {
+        var sent = 0
+        List(3) {
+            async {
+                runCatching {
+                    SubAgentStops.guarded<Unit>("http://pc", "tok", "bad") {
+                        sent++
+                        yield()
+                        throw ApiError(403, "terminal_secret", "")
+                    }
+                }
+            }
+        }.awaitAll()
+        assertEquals(1, sent)
     }
 
     @Test

@@ -1,15 +1,17 @@
-//! The focused Claude Code agent's sub-agents, for the rows under its
-//! sidebar row: when to read them, the read itself (off the UI thread,
-//! bounded as one Claude drawer refresh), and which answer to keep.
+//! Claude Code agents' sub-agents, for the rows under their sidebar rows:
+//! which agents, when to read each (off the UI thread, one pass at a time,
+//! each read bounded as one Claude drawer refresh), and which answer to
+//! keep.
 //!
-//! Only the selected host's focused agent, and only on this machine, where
-//! its transcripts are. Its status dot stays the daemon's; these rows never
-//! feed it.
+//! Only the selected host's agents, and only on this machine, where their
+//! transcripts are: the focused one, or every one while
+//! `show_sub_agents_all` is on. Their status dots stay the daemon's; these
+//! rows never feed them.
 use crate::{
     HerdrWindow,
     claude_session::{
         Root, activity,
-        activity::{Job, State},
+        activity::{Job, Stamp},
         allowed_roots,
         gather::{self, Pane},
         locate::Located,
@@ -20,17 +22,24 @@ use gpui::{Context, Task};
 use herdr_client::protocol::{AgentStatus, ClientShellAgent, ClientShellSnapshot};
 use serde_json::Value;
 use std::{
+    collections::{HashMap, HashSet},
     path::PathBuf,
     time::{Duration, Instant},
 };
 
 /// How often the poll looks whether to read: a focus or status change shows
-/// within it. Reads themselves come at most every `claude_status::INTERVAL`.
+/// within it.
 const TICK: Duration = Duration::from_secs(1);
-/// How long an ended sub-agent stays listed, in seconds.
-const ENDED_FOR: i64 = 10 * 60;
-/// Rows listed under the agent; the rest are counted.
+/// How often an agent that works, or has a sub-agent running, is read.
+const BUSY: Duration = Duration::from_secs(5);
+/// How often any other agent is read, so a teammate another one woke shows.
+const IDLE: Duration = Duration::from_secs(15);
+/// Rows listed under the focused agent; the rest are counted.
 const ROWS: usize = 4;
+/// Rows listed under each other agent.
+const ROWS_OTHER: usize = 2;
+/// Agents whose sub-agents are read, the focused one first.
+pub(super) const MAX_AGENTS: usize = 12;
 
 /// Which terminal a read belongs to. Herdr reuses pane ids, so the pane id
 /// alone is not enough (as the drawer checks `terminal_id` and the boot).
@@ -50,7 +59,7 @@ impl ReadKey {
     }
 }
 
-/// The agent whose sub-agents are shown, when every show gate holds.
+/// An agent whose sub-agents are shown, when every show gate holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Focus {
     pub(super) boot_id: String,
@@ -70,25 +79,42 @@ impl Focus {
     }
 }
 
-#[derive(Debug, Default)]
-pub(crate) struct SubAgents {
-    /// The last read's, unfiltered; the rows filter them when drawn.
+/// The transcript a read parsed, its stamp then, and when.
+pub(crate) type Parsed = (PathBuf, Stamp, Instant);
+
+/// What was read for one agent.
+#[derive(Debug)]
+pub(super) struct Held {
+    /// The last parse's, unfiltered; the rows filter them when drawn.
     pub(super) jobs: Vec<Job>,
     /// What `jobs` and `located` belong to.
-    pub(super) key: Option<ReadKey>,
+    pub(super) key: ReadKey,
     /// The session the last read resolved, reused while Herdr names it.
     pub(super) located: Option<(String, Located)>,
-    pub(super) read_at: Option<Instant>,
-    pub(super) reading: bool,
+    /// What the last parse read, so an unchanged session is not parsed.
+    pub(super) parsed: Option<Parsed>,
+    pub(super) read_at: Instant,
     /// How many jobs `shown` listed at the last tick, so an ended one
     /// passing its time repaints though nothing was read.
     pub(super) shown: usize,
-    /// The focused agent's status when the last read was asked, so a
-    /// change reads once at once.
-    pub(super) status: Option<AgentStatus>,
+    /// The agent's status when the last read was asked, so a change reads
+    /// once at once.
+    pub(super) status: AgentStatus,
 }
 
-/// What the UI thread hands the background read.
+#[derive(Debug, Default)]
+pub(crate) struct SubAgents {
+    /// By pane id; only the targets', so at most [`MAX_AGENTS`].
+    pub(super) agents: HashMap<String, Held>,
+    /// Panes the user opened while `show_sub_agents_expanded` is off.
+    /// Window-local and never kept; only a held pane gets in, and it leaves
+    /// with it.
+    pub(super) open: HashSet<String>,
+    /// Whether a pass runs; one at a time.
+    pub(super) reading: bool,
+}
+
+/// What the UI thread hands the background read, for one agent.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Ask {
     pub(super) boot_id: String,
@@ -97,6 +123,7 @@ pub(crate) struct Ask {
     pub(super) endpoint: String,
     pub(super) home: PathBuf,
     pub(super) pane_id: String,
+    pub(super) parsed: Option<Parsed>,
     pub(super) socket: PathBuf,
     pub(super) status: AgentStatus,
     pub(super) terminal_id: Option<String>,
@@ -105,115 +132,172 @@ pub(crate) struct Ask {
 /// One read's answer, for the pane and status it was asked with.
 #[derive(Debug)]
 pub(crate) struct Read {
-    pub(super) jobs: Vec<Job>,
+    /// `None` when the session did not change since the held parse.
+    pub(super) jobs: Option<Vec<Job>>,
     pub(super) key: ReadKey,
     pub(super) located: Option<(String, Located)>,
+    pub(super) parsed: Option<Parsed>,
     pub(super) status: AgentStatus,
 }
 
 impl SubAgents {
-    /// Forgets what was read; whether rows were held, to repaint.
-    fn clear(&mut self) -> bool {
-        let held = !self.jobs.is_empty();
-        self.jobs.clear();
-        self.key = None;
-        self.located = None;
-        self.read_at = None;
-        self.shown = 0;
-        self.status = None;
-        held
-    }
-
-    /// The read to run now, if any, and whether held rows were dropped.
-    /// `focus` is `None` when a show gate fails; `frozen` while a drag
-    /// holds the sidebar's row heights; `foreground` while one of the app's
-    /// windows is in front.
+    /// The reads to run now, in one pass, and whether held rows were
+    /// dropped. `targets` is empty when a show gate fails; `frozen` while a
+    /// drag holds the sidebar's row heights; `foreground` while one of the
+    /// app's windows is in front. An agent is read at once when new or its
+    /// status changed, then every `busy` while it works or a sub-agent of
+    /// it runs, else every `idle`.
     pub(crate) fn ask(
         &mut self,
-        focus: Option<Focus>,
+        targets: &[Focus],
         frozen: bool,
         foreground: bool,
         now: Instant,
-        interval: Duration,
-    ) -> (Option<Ask>, bool) {
+        (busy, idle): (Duration, Duration),
+    ) -> (Vec<Ask>, bool) {
         if frozen {
-            return (None, false);
+            return (Vec::new(), false);
         }
-        let Some(focus) = focus else {
-            return (None, self.clear());
-        };
-        let cleared = self.key.as_ref().is_some_and(|key| !focus.owns(key)) && self.clear();
-        let due = match (&self.key, self.read_at) {
-            (Some(_), Some(at)) => {
-                self.status != Some(focus.status)
-                    || (now.saturating_duration_since(at) >= interval
-                        && (focus.status == AgentStatus::Working
-                            || activity::running(&self.jobs) > 0))
-            }
-            _ => true,
-        };
-        if !foreground || self.reading || !due {
-            return (None, cleared);
+        let before = self.agents.len();
+        let mut cleared = false;
+        self.agents.retain(|pane, held| {
+            let kept = targets
+                .iter()
+                .any(|target| target.pane_id == *pane && target.owns(&held.key));
+            cleared |= !kept && !held.jobs.is_empty();
+            kept
+        });
+        if self.agents.len() != before {
+            let agents = &self.agents;
+            self.open.retain(|pane| agents.contains_key(pane));
         }
-        self.reading = true;
-        let ask = Ask {
-            cached: self.located.clone(),
-            terminal_id: self.key.as_ref().and_then(|key| key.terminal_id.clone()),
-            boot_id: focus.boot_id,
-            cwd_shared: focus.cwd_shared,
-            endpoint: focus.endpoint,
-            home: focus.home,
-            pane_id: focus.pane_id,
-            socket: focus.socket,
-            status: focus.status,
-        };
-        (Some(ask), cleared)
+        if !foreground || self.reading {
+            return (Vec::new(), cleared);
+        }
+        let asks: Vec<Ask> = targets
+            .iter()
+            .filter(|target| {
+                self.agents.get(&target.pane_id).is_none_or(|held| {
+                    let every = if target.status == AgentStatus::Working
+                        || activity::running(&held.jobs) > 0
+                    {
+                        busy
+                    } else {
+                        idle
+                    };
+                    held.status != target.status
+                        || now.saturating_duration_since(held.read_at) >= every
+                })
+            })
+            .map(|target| {
+                let held = self.agents.get(&target.pane_id);
+                Ask {
+                    boot_id: target.boot_id.clone(),
+                    cached: held.and_then(|held| held.located.clone()),
+                    cwd_shared: target.cwd_shared,
+                    endpoint: target.endpoint.clone(),
+                    home: target.home.clone(),
+                    pane_id: target.pane_id.clone(),
+                    parsed: held.and_then(|held| held.parsed.clone()),
+                    socket: target.socket.clone(),
+                    status: target.status,
+                    terminal_id: held.and_then(|held| held.key.terminal_id.clone()),
+                }
+            })
+            .collect();
+        self.reading = !asks.is_empty();
+        (asks, cleared)
     }
 
     /// Whether the jobs listed at `now`, in Unix seconds, are fewer or more
-    /// than at the last call: an ended one aged out.
+    /// than at the last call for any agent: an ended one aged out.
     pub(crate) fn expire(&mut self, now: i64) -> bool {
-        let (rows, hidden) = shown(&self.jobs, now);
-        let listed = rows.len() + hidden;
-        std::mem::replace(&mut self.shown, listed) != listed
+        let mut changed = false;
+        for held in self.agents.values_mut() {
+            let (_, listed) = summary(&held.jobs, now);
+            changed |= std::mem::replace(&mut held.shown, listed) != listed;
+        }
+        changed
     }
 
-    /// Takes in `read`; whether to repaint. A read for another agent than
-    /// `focus`, or one landing mid-drag, is dropped.
+    /// Takes in a pass's `reads`; whether to repaint. A read for an agent
+    /// no target owns, or a pass landing mid-drag, is dropped.
     pub(crate) fn apply(
         &mut self,
-        read: Read,
-        focus: Option<&Focus>,
+        reads: Vec<Read>,
+        targets: &[Focus],
         frozen: bool,
         now: Instant,
     ) -> bool {
         self.reading = false;
-        if frozen || !focus.is_some_and(|focus| focus.owns(&read.key)) {
+        if frozen {
             return false;
         }
-        let changed = self.jobs != read.jobs;
-        self.jobs = read.jobs;
-        self.key = Some(read.key);
-        self.located = read.located;
-        self.read_at = Some(now);
-        self.status = Some(read.status);
-        // A running one's time moves on each read.
-        changed || activity::running(&self.jobs) > 0
+        let mut repaint = false;
+        for read in reads {
+            if !targets.iter().any(|target| target.owns(&read.key)) {
+                continue;
+            }
+            let pane = read.key.pane_id.clone();
+            let (jobs, changed, shown) = match (read.jobs, self.agents.remove(&pane)) {
+                (Some(jobs), Some(held)) => {
+                    let changed = held.jobs != jobs;
+                    (jobs, changed, held.shown)
+                }
+                (Some(jobs), None) => {
+                    let changed = !jobs.is_empty();
+                    (jobs, changed, 0)
+                }
+                (None, Some(held)) => (held.jobs, false, held.shown),
+                (None, None) => continue,
+            };
+            // A running one's time moves on each read.
+            repaint |= changed || activity::running(&jobs) > 0;
+            self.agents.insert(
+                pane,
+                Held {
+                    jobs,
+                    key: read.key,
+                    located: read.located,
+                    parsed: read.parsed,
+                    read_at: now,
+                    shown,
+                    status: read.status,
+                },
+            );
+        }
+        repaint
+    }
+
+    /// Opens or closes `pane_id`'s rows while they are collapsed; a pane
+    /// not held is left alone. Whether anything changed.
+    pub(crate) fn toggle(&mut self, pane_id: &str) -> bool {
+        if !self.agents.contains_key(pane_id) {
+            return false;
+        }
+        if !self.open.remove(pane_id) {
+            self.open.insert(pane_id.to_owned());
+        }
+        true
+    }
+
+    pub(super) fn is_open(&self, pane_id: &str) -> bool {
+        self.open.contains(pane_id)
     }
 }
 
-/// The jobs listed at `now`, in Unix seconds: each running one and each
-/// that ended within [`ENDED_FOR`] (one with no end time counts as old),
-/// the first [`ROWS`] of them in `jobs`' order, and how many more there are.
-pub(super) fn shown(jobs: &[Job], now: i64) -> (Vec<&Job>, usize) {
-    let mut listed = jobs.iter().filter(|job| {
-        job.state == State::Running
-            || job
-                .ended
-                .is_some_and(|ended| now.saturating_sub(ended) <= ENDED_FOR)
-    });
-    let rows = listed.by_ref().take(ROWS).collect();
+/// The jobs [`activity::listed`] at `now`, in Unix seconds, the first
+/// `limit` of them in `jobs`' order, and how many more there are.
+pub(super) fn shown(jobs: &[Job], now: i64, limit: usize) -> (Vec<&Job>, usize) {
+    let mut listed = jobs.iter().filter(|job| activity::listed(job, now));
+    let rows = listed.by_ref().take(limit).collect();
     (rows, listed.count())
+}
+
+/// How many of `jobs` run, and how many [`shown`] lists in all at `now`.
+pub(super) fn summary(jobs: &[Job], now: i64) -> (usize, usize) {
+    let (rows, hidden) = shown(jobs, now, usize::MAX);
+    (activity::running(jobs), rows.len() + hidden)
 }
 
 /// The session to read for `info`, Herdr's `pane.get` object: `cached`
@@ -247,7 +331,8 @@ pub(crate) fn resolve(
 }
 
 /// Runs `ask`. Blocks on Herdr's API and the session's files; any failure
-/// reads as no sub-agents.
+/// reads as no sub-agents. A session whose files did not change since the
+/// held parse, within a minute, is not parsed again.
 pub(crate) fn read(ask: Ask) -> Read {
     let Ask {
         boot_id,
@@ -256,6 +341,7 @@ pub(crate) fn read(ask: Ask) -> Read {
         endpoint,
         home,
         pane_id,
+        parsed,
         socket,
         status,
         terminal_id,
@@ -269,11 +355,10 @@ pub(crate) fn read(ask: Ask) -> Read {
         let roots = allowed_roots(crate::cost::claude_roots(), &home);
         resolve(info, cached, terminal_id.as_deref(), &roots, cwd_shared)
     });
-    let jobs = found
-        .as_ref()
-        .and_then(|(located, _)| activity::read(located).ok())
-        .map(|activity| activity.sub_agents)
-        .unwrap_or_default();
+    let (jobs, parsed) = match &found {
+        Some((located, _)) => parse(located, parsed, Instant::now()),
+        None => (Some(Vec::new()), None),
+    };
     Read {
         jobs,
         key: ReadKey {
@@ -283,8 +368,40 @@ pub(crate) fn read(ask: Ask) -> Read {
             terminal_id: terminal,
         },
         located: found.and_then(|(located, key)| Some((key?, located))),
+        parsed,
         status,
     }
+}
+
+/// `located`'s sub-agents, or `None` when `held` still stands for it.
+pub(super) fn parse(
+    located: &Located,
+    held: Option<Parsed>,
+    now: Instant,
+) -> (Option<Vec<Job>>, Option<Parsed>) {
+    let transcript = &located.transcript;
+    let Some(stamp) = activity::stamp(transcript) else {
+        return (
+            Some(activity::read_sub_agents(located).unwrap_or_default()),
+            None,
+        );
+    };
+    let kept = held
+        .as_ref()
+        .map(|(path, stamp, at)| (path.as_path(), *stamp, *at));
+    if activity::unchanged(kept, transcript, stamp, now) {
+        return (None, held);
+    }
+    match activity::read_sub_agents(located) {
+        Ok(jobs) => (Some(jobs), Some((transcript.clone(), stamp, now))),
+        Err(_) => (Some(Vec::new()), None),
+    }
+}
+
+/// Whether `agent` is `snapshot`'s focused one: flagged so, in the focused
+/// pane.
+fn is_focused(snapshot: &ClientShellSnapshot, agent: &ClientShellAgent) -> bool {
+    agent.focused && snapshot.focused_pane_id.as_deref() == Some(agent.pane_id.as_str())
 }
 
 /// Whether another Claude agent of `snapshot` than the one in `pane_id`
@@ -305,11 +422,11 @@ fn cwd_shared(snapshot: &ClientShellSnapshot, pane_id: &str) -> bool {
 }
 
 impl HerdrWindow {
-    /// The agent whose sub-agents the sidebar shows: the selected, local,
-    /// connected host's focused Claude Code agent, while the setting is on
-    /// and agent rows are drawn; with its endpoint's id and snapshot. No
-    /// I/O, so rows can check it as they draw.
-    fn sub_agents_target(&self) -> Option<(&str, &ClientShellSnapshot, &ClientShellAgent)> {
+    /// The selected host's endpoint id and snapshot while the sidebar shows
+    /// sub-agents: the setting is on, agent rows are drawn, and the host is
+    /// this machine and connected. No I/O, so rows can check it as they
+    /// draw.
+    fn sub_agents_shown(&self) -> Option<(&str, &ClientShellSnapshot)> {
         let config = &self.config;
         let rows = config.show_agents || !config.layout.mode.lists_workspaces();
         if !config.show_sub_agents
@@ -321,89 +438,136 @@ impl HerdrWindow {
             return None;
         }
         let snapshot = self.live.snapshot.as_ref()?;
-        let agent = snapshot.agents.iter().find(|agent| {
-            agent.focused
-                && agent.agent.as_deref() == Some("claude")
-                && snapshot.focused_pane_id.as_deref() == Some(agent.pane_id.as_str())
-        })?;
-        Some((&self.endpoints[self.selected_endpoint].id, snapshot, agent))
+        Some((&self.endpoints[self.selected_endpoint].id, snapshot))
     }
 
-    /// [`Self::sub_agents_target`], with what a read needs.
-    pub(crate) fn sub_agents_focus(&self) -> Option<Focus> {
-        let (endpoint, snapshot, agent) = self.sub_agents_target()?;
-        Some(Focus {
-            boot_id: snapshot.boot_id.clone(),
-            cwd_shared: cwd_shared(snapshot, &agent.pane_id),
-            endpoint: endpoint.to_owned(),
-            home: crate::config::home().ok()?,
-            pane_id: agent.pane_id.clone(),
-            socket: self.endpoints[self.selected_endpoint]
-                .connection
-                .target
-                .socket_path()
-                .ok()?,
-            status: agent.agent_status,
+    /// Whether the agent in `pane_id` of `snapshot` is one whose
+    /// sub-agents show: a Claude Code agent, and the focused one unless
+    /// `show_sub_agents_all` is on.
+    fn sub_agents_for(&self, snapshot: &ClientShellSnapshot, pane_id: &str) -> bool {
+        snapshot.agents.iter().any(|agent| {
+            agent.pane_id == pane_id
+                && agent.agent.as_deref() == Some("claude")
+                && (self.config.show_sub_agents_all || is_focused(snapshot, agent))
         })
     }
 
+    /// The agents whose sub-agents the sidebar shows, with what a read
+    /// needs: the focused one first, then the others in the snapshot's
+    /// order, at most [`MAX_AGENTS`]. Empty when a show gate fails.
+    pub(crate) fn sub_agents_targets(&self) -> Vec<Focus> {
+        let Some((endpoint, snapshot)) = self.sub_agents_shown() else {
+            return Vec::new();
+        };
+        let (Ok(home), Ok(socket)) = (
+            crate::config::home(),
+            self.endpoints[self.selected_endpoint]
+                .connection
+                .target
+                .socket_path(),
+        ) else {
+            return Vec::new();
+        };
+        let mut agents: Vec<_> = snapshot
+            .agents
+            .iter()
+            .filter(|agent| self.sub_agents_for(snapshot, &agent.pane_id))
+            .collect();
+        // Stable: the others keep the snapshot's order.
+        agents.sort_by_key(|agent| !is_focused(snapshot, agent));
+        agents
+            .into_iter()
+            .take(MAX_AGENTS)
+            .map(|agent| Focus {
+                boot_id: snapshot.boot_id.clone(),
+                cwd_shared: cwd_shared(snapshot, &agent.pane_id),
+                endpoint: endpoint.to_owned(),
+                home: home.clone(),
+                pane_id: agent.pane_id.clone(),
+                socket: socket.clone(),
+                status: agent.agent_status,
+            })
+            .collect()
+    }
+
     /// The jobs held for the selected host's agent in `pane_id`, when it is
-    /// the one whose sub-agents show and they were read for it.
-    pub(super) fn sub_agents_held(&self, pane_id: &str) -> Option<&[Job]> {
-        let (endpoint, snapshot, agent) = self.sub_agents_target()?;
-        let key = self.sub_agents.key.as_ref()?;
-        (agent.pane_id == pane_id && key.is_for(endpoint, &snapshot.boot_id, pane_id))
-            .then_some(self.sub_agents.jobs.as_slice())
+    /// one whose sub-agents show and they were read for it, and how many
+    /// rows it lists: [`ROWS`] for the focused agent, else [`ROWS_OTHER`].
+    pub(super) fn sub_agents_held(&self, pane_id: &str) -> Option<(&[Job], usize)> {
+        let (endpoint, snapshot) = self.sub_agents_shown()?;
+        let held = self.sub_agents.agents.get(pane_id)?;
+        if !held.key.is_for(endpoint, &snapshot.boot_id, pane_id)
+            || !self.sub_agents_for(snapshot, pane_id)
+        {
+            return None;
+        }
+        let focused = snapshot
+            .agents
+            .iter()
+            .any(|agent| agent.pane_id == pane_id && is_focused(snapshot, agent));
+        Some((
+            held.jobs.as_slice(),
+            if focused { ROWS } else { ROWS_OTHER },
+        ))
     }
 
     fn sub_agents_frozen(&self) -> bool {
         self.device_drag.is_some() || self.workspace_drag.is_some()
     }
 
-    /// The read the poll should run now, if any.
-    fn sub_agents_ask(&mut self, now: Instant, cx: &mut Context<Self>) -> Option<Ask> {
-        let focus = self.sub_agents_focus();
+    /// The reads the poll should run now, if any.
+    fn sub_agents_ask(&mut self, now: Instant, cx: &mut Context<Self>) -> Vec<Ask> {
+        let targets = self.sub_agents_targets();
         let frozen = self.sub_agents_frozen();
-        let interval = crate::power::scale(crate::claude_status::INTERVAL);
-        let (ask, cleared) =
+        let every = (crate::power::scale(BUSY), crate::power::scale(IDLE));
+        let (asks, cleared) =
             self.sub_agents
-                .ask(focus, frozen, crate::power::foreground(), now, interval);
+                .ask(&targets, frozen, crate::power::foreground(), now, every);
         // Rows hold their height while a drag is lifted.
         let expired = !frozen && self.sub_agents.expire(chrono::Utc::now().timestamp());
         if cleared || expired {
             cx.notify();
         }
-        ask
+        asks
     }
 
-    fn apply_sub_agents(&mut self, read: Read, cx: &mut Context<Self>) {
-        let focus = self.sub_agents_focus();
+    fn apply_sub_agents(&mut self, reads: Vec<Read>, cx: &mut Context<Self>) {
+        let targets = self.sub_agents_targets();
         let frozen = self.sub_agents_frozen();
         if self
             .sub_agents
-            .apply(read, focus.as_ref(), frozen, Instant::now())
+            .apply(reads, &targets, frozen, Instant::now())
         {
             cx.notify();
         }
     }
 
-    /// Looks every second whether to read the focused agent's sub-agents,
-    /// and reads them on the background executor.
+    /// Opens or closes the collapsed sub-agent rows under `pane_id`.
+    pub(super) fn toggle_sub_agents(&mut self, pane_id: &str, cx: &mut Context<Self>) {
+        if self.sub_agents.toggle(pane_id) {
+            cx.notify();
+        }
+    }
+
+    /// Looks every second which agents to read, and reads them one after
+    /// another on the background executor.
     pub(crate) fn poll_sub_agents(cx: &mut Context<Self>) -> Task<()> {
         let executor = cx.background_executor().clone();
         cx.spawn(async move |this, cx| {
             loop {
                 executor.timer(crate::power::scale(TICK)).await;
-                let Ok(ask) = this.update(cx, |this, cx| this.sub_agents_ask(Instant::now(), cx))
+                let Ok(asks) = this.update(cx, |this, cx| this.sub_agents_ask(Instant::now(), cx))
                 else {
                     break;
                 };
-                let Some(ask) = ask else {
+                if asks.is_empty() {
                     continue;
-                };
-                let found = executor.spawn(async move { read(ask) }).await;
+                }
+                let reads = executor
+                    .spawn(async move { asks.into_iter().map(read).collect::<Vec<_>>() })
+                    .await;
                 if this
-                    .update(cx, |this, cx| this.apply_sub_agents(found, cx))
+                    .update(cx, |this, cx| this.apply_sub_agents(reads, cx))
                     .is_err()
                 {
                     break;

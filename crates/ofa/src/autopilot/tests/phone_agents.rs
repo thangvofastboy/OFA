@@ -19,6 +19,20 @@ fn an_agent_carries_its_state_sequence_for_the_phone() {
     assert_eq!(first["host_label"], "Local");
 }
 
+/// The phone asks only Claude Code's agents for sub-agents.
+#[test]
+fn an_agent_says_which_agent_runs_in_it() {
+    let mut snapshot = crate::sidebar::layout_tests::snapshot(1);
+    let agent = &mut snapshot.agents[0];
+    agent.agent = Some("claude".into());
+    assert_eq!(
+        agent_json(agent, false, agent.focused, "local", "Local")["kind"],
+        "claude"
+    );
+    agent.agent = None;
+    assert!(agent_json(agent, false, agent.focused, "local", "Local")["kind"].is_null());
+}
+
 /// Every row says whether it is starred, so the phone needs no default.
 #[test]
 fn an_agent_says_whether_it_is_a_favorite() {

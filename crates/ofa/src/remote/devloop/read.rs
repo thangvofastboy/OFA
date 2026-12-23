@@ -28,6 +28,7 @@ pub(super) fn execute(
 ) -> Result<Value, Failure> {
     match call {
         Call::ClaudeActivity { pane } => claude_activity(pane, ui_call),
+        Call::ClaudeSubAgents { panes } => super::sub_agents::read(panes, ui_call),
         Call::Cost { refresh } => Ok(cost_summary(refresh)),
         Call::CheckpointsList => checkpoints_list(ui_call),
         Call::CheckpointsCreate { label } => checkpoints_create(&label, ui_call),

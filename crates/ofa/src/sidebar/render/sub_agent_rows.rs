@@ -1,12 +1,18 @@
-//! The rows under the focused Claude Code agent's sidebar row: its
-//! sub-agents, running and lately ended, each with how long it ran.
-//! Clicking one shows the agent's pane, as clicking the agent does.
+//! The rows under Claude Code agents' sidebar rows: their sub-agents,
+//! running and lately ended, each with how long it ran. Clicking one shows
+//! the agent's pane, as clicking the agent does. With
+//! `show_sub_agents_expanded` off, one summary row stands for them until
+//! clicked open.
 
 use crate::{
     HerdrWindow, NavigationTarget,
-    claude_session::activity::elapsed,
+    claude_session::activity::{State, elapsed},
     i18n::{tr, trf},
-    sidebar::{cell::RowContext, label_text, line_height, sub_agents::shown},
+    sidebar::{
+        cell::RowContext,
+        label_text, line_height,
+        sub_agents::{shown, summary},
+    },
     window::claude_drawer::job_mark,
 };
 use gpui::{prelude::*, *};
@@ -14,7 +20,7 @@ use herdr_client::protocol::ClientShellAgent;
 
 impl HerdrWindow {
     /// `cell`, the row of endpoint `index`'s `agent`, with its sub-agents'
-    /// rows under it when it is the agent they are shown for. Without rows
+    /// rows under it when it is an agent they are shown for. Without rows
     /// the cell comes back as it was, so the list's children stay the same.
     pub(super) fn with_sub_agents(
         &self,
@@ -24,11 +30,7 @@ impl HerdrWindow {
         row_cx: &RowContext,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let rows = agent
-            .focused
-            .then(|| self.sub_agent_rows(index, &agent.pane_id, row_cx, cx))
-            .flatten();
-        match rows {
+        match self.sub_agent_rows(index, agent, row_cx, cx) {
             Some(rows) => div()
                 .flex()
                 .flex_col()
@@ -42,16 +44,17 @@ impl HerdrWindow {
     fn sub_agent_rows(
         &self,
         index: usize,
-        pane_id: &str,
+        agent: &ClientShellAgent,
         row_cx: &RowContext,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
         if index != self.selected_endpoint {
             return None;
         }
-        let jobs = self.sub_agents_held(pane_id)?;
+        let pane_id = agent.pane_id.as_str();
+        let (jobs, limit) = self.sub_agents_held(pane_id)?;
         let now = chrono::Utc::now().timestamp();
-        let (rows, hidden) = shown(jobs, now);
+        let (rows, hidden) = shown(jobs, now, limit);
         if rows.is_empty() {
             return None;
         }
@@ -77,6 +80,37 @@ impl HerdrWindow {
         };
         let endpoint = &self.endpoints.get(index)?.id;
         let mut list = div().flex().flex_col().w_full();
+        if !self.config.show_sub_agents_expanded {
+            let open = self.sub_agents.is_open(pane_id);
+            let (running, listed) = summary(jobs, now);
+            let (mark, color) = job_mark(State::Running, theme);
+            let color = if running > 0 { color } else { theme.muted };
+            let pane = pane_id.to_owned();
+            list = list.child(
+                line(format!("sub-agents-toggle-{pane_id}"))
+                    .text_color(rgb(theme.muted))
+                    .child(
+                        div()
+                            .flex_none()
+                            .child(if open { "\u{25be}" } else { "\u{25b8}" }),
+                    )
+                    .child(div().flex_none().text_color(rgb(color)).child(mark))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(trf("{}/{} sub-agents", &[&running, &listed])),
+                    )
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        cx.stop_propagation();
+                        this.toggle_sub_agents(&pane, cx);
+                    })),
+            );
+            if !open {
+                return Some(list);
+            }
+        }
         for (i, job) in rows.into_iter().enumerate() {
             let (mark, color) = job_mark(job.state, theme);
             let label = if job.label.is_empty() {

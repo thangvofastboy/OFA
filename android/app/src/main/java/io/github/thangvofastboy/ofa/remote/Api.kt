@@ -413,13 +413,15 @@ class Api(val origin: String, private val token: String?) {
     suspend fun setCaffeine(mode: CaffeineMode, secret: String? = null): CaffeineMode =
         post("/api/caffeine", JSONObject().put("mode", mode.wire), secretHeader(secret)).toCaffeineMode()
 
-    suspend fun claudeActivity(pane: String? = null, secret: String? = null): ClaudeActivity {
-        val raw = if (pane == null) {
-            get("/api/claude/activity", secretHeader(secret))
-        } else {
-            post("/api/claude/activity", JSONObject().put("pane", pane), secretHeader(secret))
-        }
+    suspend fun claudeActivity(secret: String? = null): ClaudeActivity {
+        val raw = get("/api/claude/activity", secretHeader(secret))
         return withContext(Dispatchers.Default) { raw.toClaudeActivity() }
+    }
+
+    /** The sub-agents of each of these Claude Code panes, at most 16 of them. */
+    suspend fun claudeSubAgents(panes: List<String>, secret: String? = null): Map<String, List<ActivityJob>> {
+        val raw = post("/api/claude/sub_agents", JSONObject().put("panes", JSONArray(panes)), secretHeader(secret))
+        return withContext(Dispatchers.Default) { raw.toSubAgents() }
     }
 
     suspend fun cost(refresh: Boolean = false): CostSummary {
