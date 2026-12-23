@@ -224,7 +224,7 @@ private fun HudStat(label: String, value: String, tone: androidx.compose.ui.grap
             color = tone,
         )
         Spacer(Modifier.height(1.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = Palette.muted, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

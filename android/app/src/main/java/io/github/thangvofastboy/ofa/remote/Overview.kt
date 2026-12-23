@@ -512,7 +512,7 @@ private fun QuickActionPill(
     ) {
         Icon(icon, null, Modifier.size(15.dp), tint = Palette.accent)
         Spacer(Modifier.width(6.dp))
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Palette.text, maxLines = 1)
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -521,7 +521,7 @@ private fun CompactStat(label: String, value: String, tone: Color, modifier: Mod
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = tone)
         Spacer(Modifier.height(1.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = Palette.muted, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

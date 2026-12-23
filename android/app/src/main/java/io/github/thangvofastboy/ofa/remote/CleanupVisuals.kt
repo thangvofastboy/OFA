@@ -66,6 +66,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 private fun groupColor(group: String): Color = when (group) {
@@ -203,6 +204,7 @@ internal fun CleanupHeroCard(
                     if (aiBusy) stringResource(R.string.cleanup_ai_picking)
                     else stringResource(R.string.cleanup_ai_pick),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             TextButton(onClick = if (picked.isEmpty()) onDefaults else onClear) {
@@ -448,7 +450,7 @@ internal fun RunningProgressCard(done: Int, total: Int, command: String?) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.cleanup_running, done, total), style = MaterialTheme.typography.titleSmall, color = Palette.text)
+            Text(stringResource(R.string.cleanup_running, done, total), style = MaterialTheme.typography.titleSmall, color = Palette.text, modifier = Modifier.weight(1f))
             Text(stringResource(R.string.cleanup_percent_done, pct), style = MaterialTheme.typography.labelMedium, color = Palette.accent, fontFamily = FontFamily.Monospace)
         }
         LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)))
@@ -495,7 +497,7 @@ internal fun CleanupReportCards(report: CleanupReport, onAgain: () -> Unit) {
             val share = ((freed.size?.bytes ?: 0L).toFloat() / maxBytes.toFloat()).coerceIn(0.05f, 1f) * barScale
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(groupLabel(freed.group), style = MaterialTheme.typography.bodyMedium, color = Palette.text)
+                    Text(groupLabel(freed.group), style = MaterialTheme.typography.bodyMedium, color = Palette.text, modifier = Modifier.weight(1f))
                     Text(sizeText(freed.size), style = MaterialTheme.typography.bodySmall, color = Palette.muted, fontFamily = FontFamily.Monospace)
                 }
                 Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(Palette.outlineVariant.copy(alpha = 0.35f))) {
