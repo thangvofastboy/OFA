@@ -114,6 +114,7 @@ val AppFeature.hue: FeatureHue
         AppFeature.Reports -> FeatureHue.DevLoop
         AppFeature.DevTools -> FeatureHue.DevLoop
         AppFeature.PcControl -> FeatureHue.PcControl
+        AppFeature.SubAgents -> FeatureHue.Agents
     }
 
 /** A feature's icon on a rounded badge of its hue. */
