@@ -169,6 +169,24 @@ suspend fun flushQueue(
     return Flushed(read(), sent, absent, expired, rejected, lost = null, failure = null)
 }
 
+/**
+ * What one pass tells the user as the lines of a single message, worst first: said one by one,
+ * each would replace the last on screen, and a lost prompt is the one that must not be missed.
+ */
+internal fun Flushed.summary(
+    lost: (label: String) -> String,
+    rejected: (label: String, reason: String) -> String,
+    absent: (label: String) -> String,
+    expired: (count: Int) -> String,
+    sent: (labels: String) -> String,
+): String? = buildList {
+    this@summary.lost?.let { add(lost(it.label)) }
+    this@summary.rejected.forEach { add(rejected(it.item.label, it.error.message.orEmpty())) }
+    this@summary.absent.forEach { add(absent(it.label)) }
+    if (this@summary.expired > 0) add(expired(this@summary.expired))
+    if (this@summary.sent.isNotEmpty()) add(sent(this@summary.sent.map { it.label }.distinct().joinToString()))
+}.joinToString("\n").ifEmpty { null }
+
 private const val FIELDS = 5
 
 /** One prompt per line, its fields URL-encoded and separated by spaces. */
@@ -321,11 +339,16 @@ class Outbox(private val context: Context, origin: String, private val say: (Str
         shared.busy = true
         try {
             val result = flushQueue({ shared.items }, System.currentTimeMillis(), agents, type, ::keep)
-            if (result.expired > 0) say(context.resources.getQuantityString(R.plurals.outbox_expired, result.expired, result.expired))
-            result.sent.forEach { say(context.getString(R.string.sent_to, it.label)) }
-            result.rejected.forEach { say(context.getString(R.string.outbox_rejected, it.item.label, it.error.message.orEmpty())) }
-            result.absent.forEach { say(context.getString(R.string.outbox_gone, it.label)) }
-            result.lost?.let { say(context.getString(R.string.outbox_lost, it.label)) }
+            say(
+                result.summary(
+                    lost = { context.getString(R.string.outbox_lost, it) },
+                    rejected = { label, reason -> context.getString(R.string.outbox_rejected, label, reason) },
+                    absent = { context.getString(R.string.outbox_gone, it) },
+                    expired = { context.resources.getQuantityString(R.plurals.outbox_expired, it, it) },
+                    sent = { context.getString(R.string.sent_to, it) },
+                ),
+            )
+            // The caller says it in the same turn; the screen's `say` joins the two into one message.
             result.failure?.let { throw it }
         } finally {
             shared.busy = false

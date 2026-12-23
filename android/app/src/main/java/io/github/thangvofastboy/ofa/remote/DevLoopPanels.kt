@@ -445,7 +445,7 @@ internal fun NotesAndLessonsPanel(
                         StatusPill(lesson.kind, Palette.muted)
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = { onPinLesson(lesson.number, !lesson.pinned) }, modifier = Modifier.size(28.dp)) {
-                            Icon(if (lesson.pinned) Icons.Rounded.Star else Icons.Rounded.StarBorder, null, Modifier.size(18.dp), tint = if (lesson.pinned) Palette.warn else Palette.muted)
+                            Icon(if (lesson.pinned) Icons.Rounded.Star else Icons.Rounded.StarBorder, stringResource(if (lesson.pinned) R.string.dev_unpin_lesson else R.string.dev_pin_lesson), Modifier.size(18.dp), tint = if (lesson.pinned) Palette.warn else Palette.muted)
                         }
                     }
                     Text(lesson.text, style = MaterialTheme.typography.bodyMedium, color = Palette.text)
@@ -529,8 +529,8 @@ internal fun PrStackPanel(items: List<PrStackItem>) {
                     StatusPill(pr.state.uppercase(), if (pr.state == "merged") Palette.good else Palette.warn)
                     Spacer(Modifier.weight(1f))
                     if (pr.url.startsWith("https://")) {
-                        IconButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, pr.url.toUri())) }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Rounded.OpenInBrowser, null, Modifier.size(16.dp), tint = Palette.accent)
+                        IconButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, pr.url.toUri())) } }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Rounded.OpenInBrowser, stringResource(R.string.open_outside), Modifier.size(16.dp), tint = Palette.accent)
                         }
                     }
                 }

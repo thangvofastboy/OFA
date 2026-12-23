@@ -302,6 +302,10 @@
         <item quantity="one">Dropped %1$d queued prompt older than 24 hours.</item>
         <item quantity="other">Dropped %1$d queued prompts older than 24 hours.</item>
     </plurals>
+    <plurals name="say_more">
+        <item quantity="one">+%1$d more message</item>
+        <item quantity="other">+%1$d more messages</item>
+    </plurals>
     <string name="outbox_rejected">OFA refused a queued prompt for %1$s (%2$s). It was dropped.</string>
     <string name="outbox_lost">The connection dropped while a prompt for %1$s was being typed. It may be partly typed and is not sent again.</string>
     <string name="cleanup_ask">Clean up…</string>
@@ -558,6 +562,8 @@
     <string name="dev_new_lesson">Record lesson</string>
     <string name="dev_lesson_hint">Gotcha, command, or fact to remember</string>
     <string name="dev_no_lessons">No lessons recorded for this repo.</string>
+    <string name="dev_pin_lesson">Pin lesson</string>
+    <string name="dev_unpin_lesson">Unpin lesson</string>
     <string name="dev_no_prs">No stacked pull requests found.</string>
     <string name="dev_quality_gates">Quality gates</string>
     <string name="dev_no_gates">No recent quality gate runs.</string>

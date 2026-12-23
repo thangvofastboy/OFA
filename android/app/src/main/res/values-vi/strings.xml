@@ -297,6 +297,9 @@
     <plurals name="outbox_expired">
         <item quantity="other">Đã bỏ %1$d prompt trong hàng đợi cũ hơn 24 giờ.</item>
     </plurals>
+    <plurals name="say_more">
+        <item quantity="other">+%1$d thông báo khác</item>
+    </plurals>
     <string name="outbox_rejected">OFA từ chối một prompt đang chờ cho %1$s (%2$s). Prompt đã bị bỏ.</string>
     <string name="outbox_lost">Kết nối đứt khi đang gõ prompt cho %1$s. Có thể đã gõ một phần và sẽ không gửi lại.</string>
     <string name="cleanup_ask">Dọn rác…</string>
@@ -549,6 +552,8 @@
     <string name="dev_new_lesson">Lưu bài học</string>
     <string name="dev_lesson_hint">Lưu ý, lệnh hay sự thật cần nhớ</string>
     <string name="dev_no_lessons">Chưa có bài học nào cho repo này.</string>
+    <string name="dev_pin_lesson">Ghim bài học</string>
+    <string name="dev_unpin_lesson">Bỏ ghim bài học</string>
     <string name="dev_no_prs">Không có pull request xếp tầng nào.</string>
     <string name="dev_quality_gates">Cổng kiểm tra chất lượng</string>
     <string name="dev_no_gates">Chưa có lần chạy kiểm tra chất lượng nào gần đây.</string>
