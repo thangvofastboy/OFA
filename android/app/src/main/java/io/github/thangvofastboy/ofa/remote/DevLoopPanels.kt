@@ -3,6 +3,7 @@ package io.github.thangvofastboy.ofa.remote
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -346,7 +347,7 @@ internal fun CostAndAwakePanel(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.dev_cost_title), style = MaterialTheme.typography.titleSmall, color = Palette.text, modifier = Modifier.weight(1f))
                 IconButton(onClick = onRefreshCost, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh), Modifier.size(18.dp), tint = Palette.accent)
+                    Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh), Modifier.size(18.dp), tint = FeatureHue.DevLoop.color)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -530,7 +531,7 @@ internal fun PrStackPanel(items: List<PrStackItem>) {
                     Spacer(Modifier.weight(1f))
                     if (pr.url.startsWith("https://")) {
                         IconButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, pr.url.toUri())) } }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Rounded.OpenInBrowser, stringResource(R.string.open_outside), Modifier.size(16.dp), tint = Palette.accent)
+                            Icon(Icons.Rounded.OpenInBrowser, stringResource(R.string.open_outside), Modifier.size(16.dp), tint = FeatureHue.DevLoop.color)
                         }
                     }
                 }
@@ -601,10 +602,13 @@ private fun gateColor(key: String): Color = when (key) {
 
 @Composable
 private fun SectionCard(title: String?, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .glass(RoundedCornerShape(14.dp), tint = Palette.surfaceContainer, elevation = 3.dp)
+            .glass(shape, tint = Palette.surfaceContainer, elevation = 3.dp)
+            // Titled sections wear the dev loop's colour; list rows (no title) stay plain so a long list isn't loud.
+            .then(if (title != null) Modifier.border(1.dp, FeatureHue.DevLoop.edge(Palette.theme), shape) else Modifier)
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),

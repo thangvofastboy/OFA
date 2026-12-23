@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.LinearProgressIndicator
@@ -125,6 +126,8 @@ fun DevLoopScreen(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp + LocalReadableGutter.current, vertical = 10.dp),
         ) {
+            FeatureIcon(Icons.Rounded.Build, FeatureHue.DevLoop, null, size = 30.dp)
+            Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.dev_tools_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             GlassIconButton(Icons.Rounded.Refresh, stringResource(R.string.refresh), { reloads += 1 }, size = 36.dp)
             Spacer(Modifier.size(8.dp))

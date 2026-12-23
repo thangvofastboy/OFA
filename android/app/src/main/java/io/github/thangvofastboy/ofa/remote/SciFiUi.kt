@@ -223,6 +223,7 @@ fun StatusPill(
 fun SectionHeader(
     title: String,
     modifier: Modifier = Modifier,
+    hue: Color = Palette.accent,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
@@ -233,7 +234,7 @@ fun SectionHeader(
             Modifier
                 .size(width = 3.dp, height = 12.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(Palette.accent),
+                .background(hue),
         )
         Spacer(Modifier.width(8.dp))
         Text(

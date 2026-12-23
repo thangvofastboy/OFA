@@ -1,6 +1,9 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.LocalDensity
@@ -16,6 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.Dp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -409,6 +413,7 @@ fun GlassTabs(
     haze: HazeState,
     modifier: Modifier = Modifier,
     badges: Map<Int, Int> = emptyMap(),
+    hues: List<FeatureHue?> = emptyList(),
     select: (Int) -> Unit,
 ) {
     val shape = RoundedCornerShape(50)
@@ -441,6 +446,8 @@ fun GlassTabs(
     ) {
         items.forEachIndexed { index, (icon, label) ->
             val on = index == selected
+            val hue = hues.getOrNull(index)
+            val tone = hue?.color ?: Palette.accent
             val itemShape = RoundedCornerShape(50)
             val badgeCount = badges[index] ?: 0
             Box(
@@ -448,8 +455,8 @@ fun GlassTabs(
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(itemShape)
-                    .background(if (on) Palette.accentSoft else Color.Transparent)
-                    .then(if (on) Modifier.border(1.dp, Palette.accent.copy(alpha = 0.45f), itemShape) else Modifier)
+                    .background(if (!on) Color.Transparent else hue?.tint(Palette.theme) ?: Palette.accentSoft)
+                    .then(if (on) Modifier.border(1.dp, tone.copy(alpha = 0.45f), itemShape) else Modifier)
                     // Read as a tab, with whether it is the one shown.
                     .selectable(selected = on, role = Role.Tab) { select(index) },
                 contentAlignment = Alignment.Center,
@@ -459,7 +466,7 @@ fun GlassTabs(
                         icon,
                         contentDescription = stringResource(label),
                         modifier = Modifier.size(22.dp).padding(1.dp),
-                        tint = if (on) Palette.accent else Palette.muted,
+                        tint = if (on) tone else Palette.muted,
                     )
                     if (badgeCount > 0) {
                         Box(
@@ -475,6 +482,22 @@ fun GlassTabs(
     }
 }
 
+/** The theme list split by lightness, dark first; each half keeps its own pick. */
+val THEME_GROUPS: List<Pair<Boolean, List<DarkTheme>>> = listOf(false, true).map { light -> light to THEMES.filter { it.isLight == light } }
+
+/** A theme group's title, marked when its pick is the one shown now. */
+@Composable
+fun ThemeGroupTitle(light: Boolean, modifier: Modifier = Modifier) {
+    val title = stringResource(if (light) R.string.themes_light else R.string.themes_dark)
+    val inUse = stringResource(R.string.theme_in_use_now)
+    Text(
+        if (Palette.theme.isLight == light) "$title · $inUse" else title,
+        style = MaterialTheme.typography.labelMedium,
+        color = Palette.muted,
+        modifier = modifier.padding(start = 10.dp, top = 8.dp, bottom = 2.dp).semantics { heading() },
+    )
+}
+
 @Composable
 fun ThemeDialog(dismiss: () -> Unit) {
     val context = LocalContext.current
@@ -484,24 +507,30 @@ fun ThemeDialog(dismiss: () -> Unit) {
         shape = Popup.shape,
         title = { Text(stringResource(R.string.theme)) },
         text = {
-            Column {
-                THEMES.forEach { theme ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(MaterialTheme.shapes.small)
-                            .selectable(selected = theme.key == Palette.theme.key, role = Role.RadioButton) { Palette.choose(context, theme) }
-                            .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // A swatch: the canvas with its accent inside.
-                        Box(
-                            Modifier.size(28.dp).clip(CircleShape).background(theme.canvas),
-                            contentAlignment = Alignment.Center,
-                        ) { Box(Modifier.size(12.dp).clip(CircleShape).background(theme.accent)) }
-                        Spacer(Modifier.width(12.dp))
-                        Text(theme.name, modifier = Modifier.weight(1f))
-                        if (theme.key == Palette.theme.key) Icon(Icons.Default.Check, null, tint = Palette.accent)
+            // Two group titles join the eleven rows, which no longer fit a short phone.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                THEME_GROUPS.forEach { (light, themes) ->
+                    ThemeGroupTitle(light)
+                    Column(Modifier.selectableGroup()) {
+                        themes.forEach { theme ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(MaterialTheme.shapes.small)
+                                    .selectable(selected = Palette.picked(theme), role = Role.RadioButton) { Palette.choose(context, theme) }
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                // A swatch: the canvas with its accent inside.
+                                Box(
+                                    Modifier.size(28.dp).clip(CircleShape).background(theme.canvas),
+                                    contentAlignment = Alignment.Center,
+                                ) { Box(Modifier.size(12.dp).clip(CircleShape).background(theme.accent)) }
+                                Spacer(Modifier.width(12.dp))
+                                Text(theme.name, modifier = Modifier.weight(1f))
+                                if (Palette.picked(theme)) Icon(Icons.Default.Check, null, tint = Palette.accent)
+                            }
+                        }
                     }
                 }
             }

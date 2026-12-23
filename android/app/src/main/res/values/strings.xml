@@ -108,6 +108,14 @@
     <string name="split_down">Split down</string>
     <string name="split_right">Split right</string>
     <string name="theme">Theme</string>
+    <string name="appearance">Appearance</string>
+    <string name="appearance_hint">Follow the system, or keep the app dark or light</string>
+    <string name="theme_mode_system">System</string>
+    <string name="theme_mode_dark">Dark</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="themes_dark">Dark themes</string>
+    <string name="themes_light">Light themes</string>
+    <string name="theme_in_use_now">In use now</string>
     <string name="bubble_blocked">The phone blocks the bubble. On Xiaomi, also allow pop-ups in the background for OFA Remote.</string>
     <string name="bubble_failed">The bubble could not start. Allow OFA Remote to run in the background.</string>
     <string name="scroll_top">Scroll to the top of history</string>

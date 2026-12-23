@@ -425,7 +425,7 @@ fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = empt
                 GlassChip(
                     stringResource(R.string.new_agent),
                     actions.newAgent,
-                    leading = { Icon(Icons.Rounded.SmartToy, null, Modifier.size(16.dp), tint = Palette.accent) },
+                    leading = { Icon(Icons.Rounded.SmartToy, null, Modifier.size(16.dp), tint = FeatureHue.Agents.color) },
                 )
             }
         }

@@ -160,6 +160,7 @@ fun FleetAgentsTab(
             item(key = "queue_hdr") {
                 SectionHeader(
                     stringResource(R.string.tab_queue),
+                    hue = FeatureHue.Agents.color,
                     trailing = { StatusPill("${proposals.size}", Palette.warn) },
                 )
             }
@@ -247,6 +248,7 @@ fun FleetAgentsTab(
             item(key = "pinned_hdr") {
                 SectionHeader(
                     stringResource(R.string.pinned_agents),
+                    hue = FeatureHue.Agents.color,
                     trailing = { StatusPill("${pinnedEntries.size}", Palette.warn) },
                 )
             }
@@ -346,7 +348,7 @@ private fun FleetCommandRow(
         }
         if (onOpenChat != null) {
             IconButton(onClick = onOpenChat, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Rounded.Forum, stringResource(R.string.tab_chat), Modifier.size(18.dp), tint = Palette.accent)
+                Icon(Icons.Rounded.Forum, stringResource(R.string.tab_chat), Modifier.size(18.dp), tint = FeatureHue.Chat.color)
             }
         }
         IconButton(onClick = onPrompt, modifier = Modifier.size(48.dp)) {

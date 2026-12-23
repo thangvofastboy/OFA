@@ -306,9 +306,9 @@ private fun LinearTasksTab(
                     )
                 }
                 item(key = "quick_task_card") {
-                    HudCard(accentEdge = Palette.good) {
+                    HudCard(accentEdge = FeatureHue.Tasks.color) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.RocketLaunch, null, tint = Palette.good)
+                            Icon(Icons.Rounded.RocketLaunch, null, tint = FeatureHue.Tasks.color)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(stringResource(R.string.dispatch_custom_cta), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -362,7 +362,7 @@ private fun LinearTasksTab(
                             label = "$teamBtnLabel ▾",
                             onClick = { teamsSheetOpen = true },
                             selected = allTeams.isNotEmpty(),
-                            leading = { Icon(Icons.Rounded.Groups, null, Modifier.size(15.dp), tint = Palette.accent) },
+                            leading = { Icon(Icons.Rounded.Groups, null, Modifier.size(15.dp), tint = FeatureHue.Tasks.color) },
                         )
                         SingleChoiceSegmentedButtonRow(Modifier.weight(1f).height(34.dp)) {
                             listOf("issues" to R.string.linear_view_issues, "projects" to R.string.linear_view_projects).forEachIndexed { idx, (mode, labelRes) ->
@@ -387,7 +387,7 @@ private fun LinearTasksTab(
                             SaasMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.dispatch_custom_cta)) },
-                                    leadingIcon = { Icon(Icons.Rounded.RocketLaunch, null, tint = Palette.good) },
+                                    leadingIcon = { Icon(Icons.Rounded.RocketLaunch, null, tint = FeatureHue.Tasks.color) },
                                     onClick = { overflowOpen = false; dispatchPayload = DispatchPayload.Custom() },
                                 )
                                 DropdownMenuItem(
@@ -700,9 +700,9 @@ private fun LinearTasksTab(
 @Composable
 private fun LinearConnectCard(onSave: (String) -> Unit) {
     var key by remember { mutableStateOf("") }
-    HudCard(accentEdge = Palette.accent) {
+    HudCard(accentEdge = FeatureHue.Tasks.color) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.AutoMirrored.Rounded.Assignment, null, tint = Palette.accent)
+            Icon(Icons.AutoMirrored.Rounded.Assignment, null, tint = FeatureHue.Tasks.color)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.linear_connect_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -761,7 +761,7 @@ private fun LinearProgressCard(
         }
     }
 
-    HudCard(accentEdge = Palette.accent) {
+    HudCard(accentEdge = FeatureHue.Tasks.color) {
         Row(
             Modifier.fillMaxWidth().clickable { expanded = !expanded },
             verticalAlignment = Alignment.CenterVertically,
@@ -854,7 +854,7 @@ private fun LinearIssueCard(
             }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = onDispatch, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Rounded.RocketLaunch, stringResource(R.string.dispatch_send), Modifier.size(16.dp), tint = Palette.accent)
+                Icon(Icons.Rounded.RocketLaunch, stringResource(R.string.dispatch_send), Modifier.size(16.dp), tint = FeatureHue.Tasks.color)
             }
         }
         Spacer(Modifier.height(3.dp))

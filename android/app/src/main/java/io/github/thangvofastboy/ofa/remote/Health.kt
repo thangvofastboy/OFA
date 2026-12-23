@@ -354,7 +354,7 @@ fun HealthCard(
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Memory, null, Modifier.padding(end = 10.dp).size(20.dp).alpha(if (stale) 0.5f else 1f), tint = Palette.accent)
+                Icon(Icons.Rounded.Memory, null, Modifier.padding(end = 10.dp).size(20.dp).alpha(if (stale) 0.5f else 1f), tint = FeatureHue.Monitor.color)
                 Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).semantics { contentDescription = spoken.joinToString(", ") })
                 if (stale) Text(stringResource(R.string.health_stale), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
             }

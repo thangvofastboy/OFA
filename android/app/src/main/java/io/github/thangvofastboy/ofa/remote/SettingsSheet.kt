@@ -10,6 +10,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Compress
+import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Fingerprint
@@ -82,8 +84,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -121,6 +125,23 @@ private enum class SettingsSection(val labelRes: Int) {
     Network(R.string.settings_network),
     Security(R.string.settings_security),
 }
+
+/** Each section's feature colour; "All" is only the filter chip. */
+private val SettingsSection.hue: FeatureHue?
+    get() = when (this) {
+        SettingsSection.All -> null
+        SettingsSection.Notifications -> FeatureHue.Agents
+        SettingsSection.General -> FeatureHue.General
+        SettingsSection.Chat -> FeatureHue.Chat
+        SettingsSection.Terminal -> FeatureHue.Terminal
+        SettingsSection.Voice -> FeatureHue.Chat
+        SettingsSection.Background -> FeatureHue.Monitor
+        SettingsSection.Network -> FeatureHue.Tailnet
+        SettingsSection.Security -> FeatureHue.General
+    }
+
+/** The hue of the group a row sits in, so rows need not pass it. */
+private val LocalFeatureHue = compositionLocalOf<FeatureHue?> { null }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -344,7 +365,7 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
             if (show(SettingsSection.General)) {
                 Group(R.string.settings_general) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Translate, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
+                        RowIcon(Icons.Rounded.Translate)
                         Text(stringResource(R.string.language))
                     }
                     Spacer(Modifier.size(10.dp))
@@ -360,6 +381,9 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                             ) { SegmentLabel(names[index]) }
                         }
                     }
+
+                    Spacer(Modifier.size(14.dp))
+                    AppearanceRow()
 
                     Spacer(Modifier.size(14.dp))
                     SubHeader(R.string.default_computer_tab)
@@ -543,7 +567,7 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
             if (show(SettingsSection.Background)) {
                 Group(R.string.settings_background) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Schedule, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
+                        RowIcon(Icons.Rounded.Schedule)
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.background_poll_interval))
                             Text(stringResource(R.string.background_poll_interval_hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
@@ -568,7 +592,7 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                     Spacer(Modifier.size(14.dp))
                     if (ChatBubble.supported) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.ChatBubble, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
+                            RowIcon(Icons.Rounded.ChatBubble)
                             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                                 Text(stringResource(R.string.chat_bubble))
                                 Text(stringResource(R.string.chat_bubble_hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
@@ -634,9 +658,12 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
     }
 }
 
-/** A titled card of related settings. */
+/** A titled card of related settings, edged and badged in its section's colour. */
 @Composable
 private fun Group(title: Int, content: @Composable () -> Unit) {
+    // Found by title so call sites keep their shape (and other branches' new groups still compile).
+    val hue = SettingsSection.entries.firstOrNull { it.labelRes == title }?.hue
+    val shape = RoundedCornerShape(18.dp)
     Spacer(Modifier.size(18.dp))
     Text(
         stringResource(title).uppercase(),
@@ -647,10 +674,53 @@ private fun Group(title: Int, content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(shape)
             .background(Palette.raised)
+            .then(if (hue != null) Modifier.border(1.dp, hue.edge(Palette.theme), shape) else Modifier)
             .padding(16.dp),
-    ) { content() }
+    ) { CompositionLocalProvider(LocalFeatureHue provides hue, content = content) }
+}
+
+/** A row's leading icon: a badge in the group's colour, in the slot the plain icon had. */
+@Composable
+private fun RowIcon(icon: ImageVector) {
+    val hue = LocalFeatureHue.current
+    if (hue == null) {
+        Icon(icon, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
+    } else {
+        FeatureIcon(icon, hue, null, Modifier.padding(end = 10.dp))
+    }
+}
+
+/** Follow the system, or keep the app dark or light. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppearanceRow() {
+    val context = LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        RowIcon(Icons.Rounded.Contrast)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.appearance))
+            Text(stringResource(R.string.appearance_hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+        }
+    }
+    Spacer(Modifier.size(10.dp))
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        ThemeMode.entries.forEachIndexed { index, mode ->
+            val label = when (mode) {
+                ThemeMode.System -> R.string.theme_mode_system
+                ThemeMode.Dark -> R.string.theme_mode_dark
+                ThemeMode.Light -> R.string.theme_mode_light
+            }
+            SegmentedButton(
+                selected = Palette.mode == mode,
+                onClick = { Palette.setMode(context, mode) },
+                shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
+                modifier = Modifier.fillMaxHeight(),
+                contentPadding = SegmentTightPadding,
+            ) { SegmentLabel(stringResource(label)) }
+        }
+    }
 }
 
 @Composable
@@ -701,7 +771,7 @@ internal fun SegmentLabel(text: String, style: TextStyle = LocalTextStyle.curren
 @Composable
 internal fun Toggle(title: Int, hint: Int, icon: ImageVector, on: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
+        RowIcon(icon)
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(stringResource(title))
             Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)

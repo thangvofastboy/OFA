@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -124,6 +125,11 @@ class BubbleService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Palette.followSystem(newConfig)
+    }
+
     private fun enterForeground(): Boolean {
         channel()
         val overlayMode = Prefs.bubble(this) && Settings.canDrawOverlays(this)
@@ -149,6 +155,9 @@ class BubbleService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        // The service can run without any activity, so it reads the look itself.
+        Palette.load(applicationContext)
+        Palette.followSystem(resources.configuration)
         windows = getSystemService(WINDOW_SERVICE) as WindowManager
         if (!enterForeground()) {
             stopSelf()

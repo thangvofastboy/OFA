@@ -137,7 +137,7 @@ fun MachineDetailSheet(
                         )
                     }
                     IconButton(onClick = { reloadNonce++ }) {
-                        Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh), tint = Palette.accent)
+                        Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh), tint = FeatureHue.Monitor.color)
                     }
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Rounded.Close, stringResource(R.string.close), tint = Palette.muted)
@@ -162,7 +162,7 @@ fun MachineDetailSheet(
                             onClick = { onDismiss(); onOpenCleanup() },
                             shape = RoundedCornerShape(12.dp),
                         ) {
-                            Icon(Icons.Rounded.CleaningServices, null, Modifier.size(16.dp), tint = Palette.accent)
+                            Icon(Icons.Rounded.CleaningServices, null, Modifier.size(16.dp), tint = FeatureHue.Cleanup.color)
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.cleanup_ask), color = Palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -176,8 +176,8 @@ fun MachineDetailSheet(
 
             machine.health?.let { health ->
                 item(key = "telemetry") {
-                    HudCard(accentEdge = Palette.accent) {
-                        SectionHeader(stringResource(R.string.hub_telemetry_title))
+                    HudCard(accentEdge = FeatureHue.Monitor.color) {
+                        SectionHeader(stringResource(R.string.hub_telemetry_title), hue = FeatureHue.Monitor.color)
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             HudMetricBar(
@@ -244,6 +244,7 @@ fun MachineDetailSheet(
                 item(key = "procs_header") {
                     SectionHeader(
                         stringResource(R.string.machine_processes),
+                        hue = FeatureHue.Monitor.color,
                         trailing = (processState as? ProcessState.Ready)?.let { ready ->
                             {
                                 Text(
@@ -311,7 +312,7 @@ fun MachineDetailSheet(
                     item(key = "ports_header") {
                         HorizontalDivider(color = Palette.outlineVariant)
                         Spacer(Modifier.height(6.dp))
-                        SectionHeader(stringResource(R.string.machine_ports))
+                        SectionHeader(stringResource(R.string.machine_ports), hue = FeatureHue.Monitor.color)
                     }
                     if (portsPrivateNote) {
                         item(key = "ports_locked") {

@@ -125,9 +125,9 @@ fun DispatchTrackerCard(
 ) {
     if (records.isEmpty()) return
     val byOrigin = remember(machines) { machines.associateBy { it.server.origin } }
-    HudCard(accentEdge = Palette.accent, modifier = modifier) {
+    HudCard(accentEdge = FeatureHue.Tasks.color, modifier = modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.RocketLaunch, null, Modifier.size(16.dp), tint = Palette.accent)
+            Icon(Icons.Rounded.RocketLaunch, null, Modifier.size(16.dp), tint = FeatureHue.Tasks.color)
             Spacer(Modifier.width(8.dp))
             Text(
                 stringResource(R.string.dispatch_tracker_title),
@@ -203,7 +203,7 @@ fun DispatchTrackerCard(
                     StatusPill(label, tone)
                     if (clickable) {
                         Spacer(Modifier.width(6.dp))
-                        Icon(Icons.Rounded.Forum, stringResource(R.string.tab_chat), Modifier.size(15.dp), tint = Palette.accent)
+                        Icon(Icons.Rounded.Forum, stringResource(R.string.tab_chat), Modifier.size(15.dp), tint = FeatureHue.Chat.color)
                     }
                 }
             }

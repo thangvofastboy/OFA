@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
+import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
@@ -27,7 +28,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
@@ -147,11 +147,17 @@ class ChatActivity : FragmentActivity() {
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language.wrap(newBase))
 
+    // The manifest keeps uiMode changes in-process, so Follow system repaints here.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Palette.followSystem(newConfig)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         Palette.load(applicationContext)
+        Palette.followSystem(resources.configuration)
+        enableEdgeToEdge(statusBarStyle = followingBars(), navigationBarStyle = followingBars())
         Prefs.load(applicationContext)
         val store = Store(applicationContext)
         setContent {

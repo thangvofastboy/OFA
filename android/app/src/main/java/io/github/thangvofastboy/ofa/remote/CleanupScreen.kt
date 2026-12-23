@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
@@ -210,6 +211,8 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp + LocalReadableGutter.current, vertical = 10.dp),
         ) {
+            FeatureIcon(Icons.Rounded.CleaningServices, FeatureHue.Cleanup, null, size = 30.dp)
+            Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.cleanup_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             GlassIconButton(Icons.Rounded.Refresh, stringResource(R.string.refresh), { reloads += 1 }, size = 36.dp)
             Spacer(Modifier.size(8.dp))
