@@ -212,6 +212,16 @@
     <string name="tailnet_auth_key">Auth key (không bắt buộc)</string>
     <string name="tailnet_login">Đăng nhập</string>
     <string name="tailnet_logout">Đăng xuất</string>
+    <string name="tailnet_devices">Thiết bị</string>
+    <string name="tailnet_devices_title">Thiết bị trong tailnet</string>
+    <string name="tailnet_devices_online">%1$d/%2$d đang trực tuyến</string>
+    <string name="tailnet_devices_empty">Không có thiết bị nào khác trong tailnet.</string>
+    <string name="tailnet_devices_error">Không đọc được danh sách thiết bị.</string>
+    <string name="tailnet_devices_not_running">Tailscale tích hợp chưa kết nối.</string>
+    <string name="tailnet_device_self">Điện thoại này</string>
+    <string name="tailnet_device_online">Trực tuyến</string>
+    <string name="tailnet_device_offline">Ngoại tuyến</string>
+    <string name="tailnet_device_seen">Thấy lần cuối %1$s</string>
     <string name="tailnet_not_ready">Tailscale tích hợp chưa sẵn sàng.</string>
     <string name="tailnet_not_ready_login">Tailscale tích hợp cần đăng nhập lại (Cài đặt › Mạng).</string>
     <string name="tailnet_relogin_title">Phiên Tailscale đã hết hạn</string>

@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.VpnLock
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -44,6 +46,7 @@ internal fun TailnetSettings() {
     // The login page opens only on the user's tap: a node whose key expired asks for one on its own.
     var openWhenReady by remember { mutableStateOf(false) }
     val loggedIn = remember(status) { Tailnet.loggedIn(context) }
+    var showDevices by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { Tailnet.refresh() }
     LaunchedEffect(status.loginUrl, openWhenReady) {
@@ -64,6 +67,8 @@ internal fun TailnetSettings() {
         return
     }
     if (!enabled) return
+    // Outside the Running branch, so the sheet stays and says so when the node stops while it is open.
+    if (showDevices) TailnetDevicesSheet { showDevices = false }
 
     Spacer(Modifier.size(10.dp))
     val line = when {
@@ -84,6 +89,12 @@ internal fun TailnetSettings() {
     Spacer(Modifier.size(10.dp))
 
     if (status.phase == TailnetPhase.Running) {
+        OutlinedButton(onClick = { showDevices = true }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.Devices, null, Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(R.string.tailnet_devices))
+        }
+        Spacer(Modifier.size(8.dp))
         OutlinedButton(onClick = { Tailnet.logout() }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.tailnet_logout))
         }

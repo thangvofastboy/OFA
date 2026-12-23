@@ -228,6 +228,12 @@ object Tailnet {
     /** The proxy of the running node, or null. */
     fun proxy(): TailnetProxy? = proxy.takeIf { started }
 
+    /** The tailnet's devices, this phone first. Blocks up to a few seconds: never on the UI thread. */
+    fun devices(): List<TailnetDevice> {
+        if (!started) throw notReady()
+        return parseDevices(GoNode.peers())
+    }
+
     /** [ensureStarted] off the caller's thread, for Settings. */
     fun refresh() = worker.execute { ensureStarted() }
 
@@ -436,6 +442,8 @@ private object GoNode {
     fun resolve(name: String): String = GoTailnet.resolve(name)
 
     fun selfName(): String = GoTailnet.selfName()
+
+    fun peers(): String = GoTailnet.peers()
 
     fun selfIp(): String = GoTailnet.selfIP()
 
