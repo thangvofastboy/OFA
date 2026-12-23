@@ -305,6 +305,11 @@ private fun ActionOutcome.message(): Int = when (this) {
  */
 class NotificationActions : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == AppExit.ACTION) {
+            // Android 12+ asks for the unlock first; older ones ignore the tap while locked.
+            if (context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked != true) AppExit.exit(context)
+            return
+        }
         val action = NoticeAction.entries.firstOrNull { it.intent == intent.action } ?: return
         val id = intent.getIntExtra(NotificationContract.EXTRA_NOTIFICATION_ID, 0)
         // A second tap, or Reject after Approve, while the first is running does nothing.
@@ -408,6 +413,11 @@ class NotificationActions : BroadcastReceiver() {
 
     // The line names no agent or computer, so it is safe on a lock screen with the app lock on.
     private fun post(context: Context, id: Int, @StringRes text: Int, timeout: Boolean, opens: Boolean) {
+        // A reply that finishes after Exit takes its notice away instead of putting one back.
+        if (AppExit.exited(context)) {
+            runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(id) }
+            return
+        }
         Notifier.ensureChannels(context)
         val builder = Notification.Builder(context, NotificationContract.CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
@@ -418,7 +428,10 @@ class NotificationActions : BroadcastReceiver() {
         // A failure stays until tapped or until the watcher sees its item leave.
         if (timeout) builder.setTimeoutAfter(SUCCESS_SHOWN_MS)
         if (opens) builder.setContentIntent(openApp(context, id))
-        runCatching { context.getSystemService(NotificationManager::class.java)?.notify(id, builder.build()) }
+        val manager = context.getSystemService(NotificationManager::class.java)
+        runCatching { manager?.notify(id, builder.build()) }
+        // Exit may have set its flag and cancelled everything between the check above and this post.
+        if (AppExit.exited(context)) runCatching { manager?.cancel(id) }
     }
 
     companion object {

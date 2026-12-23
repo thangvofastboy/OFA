@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
  * Re-arms the alert monitor after a reboot or an app update, which both end
  * [BubbleService]; until now it came back only when the user opened the app.
  * [BubbleService.sync] starts it only while alerts or the bubble are on and a
- * computer is paired.
+ * computer is paired, and never after the user exited OFA ([AppExit]).
  *
  * Limits: BOOT_COMPLETED is one of the exemptions that let an app start a
  * foreground service from the background. Android 15 refuses that start from

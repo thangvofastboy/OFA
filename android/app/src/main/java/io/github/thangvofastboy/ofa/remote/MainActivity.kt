@@ -78,6 +78,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        AppExit.resume(this)
         setIntent(intent)
         link = linkOf(intent)
     }
@@ -104,6 +105,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Opening OFA undoes Exit.
+        AppExit.resume(this)
         // Transparent bars: the screens paint the theme's canvas behind them.
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)

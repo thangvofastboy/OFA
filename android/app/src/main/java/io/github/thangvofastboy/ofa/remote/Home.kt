@@ -19,6 +19,7 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bolt
@@ -947,6 +948,11 @@ fun HomeScreen(
                                 text = { Text(stringResource(R.string.forget)) },
                                 leadingIcon = { Icon(Icons.Rounded.LinkOff, null, tint = Palette.muted) },
                                 onClick = { menu = false; confirm = Confirm.Forget },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.exit_app)) },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Logout, null, tint = Palette.muted) },
+                                onClick = { menu = false; AppExit.exit(context) },
                             )
                         }
                     }

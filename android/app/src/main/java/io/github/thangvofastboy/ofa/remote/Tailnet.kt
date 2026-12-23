@@ -61,6 +61,9 @@ internal fun tailnetRoute(active: Boolean, phase: TailnetPhase, tailnetHost: Boo
     else -> TailnetRoute.NotReady
 }
 
+/** The node may start: the mode is on, a login once succeeded, and the user has not exited OFA ([AppExit]). */
+internal fun nodeAllowed(enabled: Boolean, loggedIn: Boolean, exited: Boolean): Boolean = enabled && loggedIn && !exited
+
 /** Whether a request should wait for the node: only while it is coming up; a login only the user can do fails at once. */
 internal fun worthWaiting(status: TailnetStatus): Boolean =
     status.phase == TailnetPhase.Starting && status.failure == null
@@ -164,7 +167,7 @@ object Tailnet {
 
     private fun active(): Boolean {
         val context = app ?: return false
-        return supported && state.value.failure == null && enabled(context) && loggedIn(context)
+        return supported && state.value.failure == null && nodeAllowed(enabled(context), loggedIn(context), AppExit.exited(context))
     }
 
     /**
@@ -234,7 +237,7 @@ object Tailnet {
     /** Starts the node if the mode is on, it was logged in once, and it is not running. */
     fun ensureStarted() {
         val context = app ?: return
-        if (started || !supported || !enabled(context) || !loggedIn(context)) return
+        if (started || !supported || !nodeAllowed(enabled(context), loggedIn(context), AppExit.exited(context))) return
         start(null)
     }
 
@@ -267,6 +270,13 @@ object Tailnet {
         if (!on) worker.execute { stop() }
     }
 
+    /** Stops the node for [AppExit]; [nodeAllowed] keeps it stopped until OFA is opened again. */
+    fun shutdown() = worker.execute {
+        stop()
+        // Exit cancels the re-login notice too, so a login still needed is noticed again after the next open.
+        app?.let { prefs(it).edit { putBoolean(NOTICED, false) } }
+    }
+
     fun logout() = worker.execute {
         val context = app ?: return@execute
         // First, so a request meanwhile goes Direct instead of starting a node in the emptied directory.
@@ -288,7 +298,7 @@ object Tailnet {
         val context = app ?: return
         if (started || !supported) return
         // A request that passed ensureStarted before a logout or a switch-off must not start a node now.
-        if (authKey == null && !(enabled(context) && loggedIn(context))) return
+        if (authKey == null && !nodeAllowed(enabled(context), loggedIn(context), AppExit.exited(context))) return
         state.update { it.copy(phase = TailnetPhase.Starting) }
         try {
             GoNode.start(stateDir(context).path, nodeHostname(Build.MODEL), authKey.orEmpty(), events)
@@ -379,13 +389,15 @@ object Tailnet {
     private fun noticeRelogin() {
         val context = app ?: return
         val prefs = prefs(context)
-        if (!prefs.getBoolean(LOGGED_IN, false) || prefs.getBoolean(NOTICED, false)) return
-        prefs.edit { putBoolean(NOTICED, true) }
+        if (!prefs.getBoolean(LOGGED_IN, false) || prefs.getBoolean(NOTICED, false) || AppExit.exited(context)) return
         Notifier.ensureChannels(context)
         val notice = Notifier.alertBuilder(context, context.getString(R.string.tailnet_relogin_title), null, NotificationContract.CHANNEL_EVENTS)
             .setContentText(context.getString(R.string.tailnet_relogin_text))
             .build()
-        runCatching { context.getSystemService(NotificationManager::class.java)?.notify(NOTICE_ID, notice) }
+        val manager = context.getSystemService(NotificationManager::class.java)
+        runCatching { manager?.notify(NOTICE_ID, notice) }
+        // Off the main thread: Exit may have cancelled everything since the check above; then it is noticed again later.
+        if (AppExit.exited(context)) runCatching { manager?.cancel(NOTICE_ID) } else prefs.edit { putBoolean(NOTICED, true) }
     }
 }
 
