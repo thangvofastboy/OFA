@@ -43,6 +43,7 @@ mod stream_scroll;
 mod sub_agents;
 mod tab_create;
 mod tab_rename;
+mod tailscale_line;
 mod task_actions;
 mod task_limits;
 mod task_profiles;

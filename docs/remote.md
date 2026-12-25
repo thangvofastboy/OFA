@@ -16,6 +16,19 @@ từ xa hoặc đổi quyền thì luồng trực tiếp đang mở dừng ngay 
 lời thêm yêu cầu nào (kết nối rảnh tự đóng sau tối đa 10 giây); điện thoại kết nối lại
 theo thiết lập mới.
 
+Dưới phần chọn mạng là một dòng về Tailscale cài trên máy này, đọc từ
+`tailscale status --json` khi mở cửa sổ và khi bấm **Làm mới**: chưa cài (nút mở trang tải
+Tailscale), dịch vụ chưa chạy, đang tắt, chưa đăng nhập (nút mở trang đăng nhập khi daemon đưa
+ra một trang `https://login.tailscale.com/`), đang chờ admin duyệt máy (nút mở trang quản trị),
+đang kết nối, đang bật, đang bật nhưng máy không có card mạng Tailscale (điện thoại không tới được
+qua nó), hoặc không đọc được trạng thái. Trên Linux dòng này hiện lệnh để sao chép (`sudo systemctl enable
+--now tailscaled`, `sudo tailscale up`); trên macOS nó chỉ tới app Tailscale. OFA
+không tự chạy lệnh nào, không tự đổi `bind` và không nhúng Tailscale riêng. Khi máy đã có địa
+chỉ Tailscale trên card mạng mà không hỏi được CLI (không tìm thấy ở đường dẫn snap/nix, quá giờ),
+dòng này ghi "Tailscale đang bật" thay vì báo chưa cài; trạng thái rõ ràng như đang tắt hay chưa
+đăng nhập thì vẫn hiện. Trên Windows OFA không hỏi CLI (chưa kiểm chứng), nên khi không có địa chỉ
+Tailscale dòng này ghi không đọc được trạng thái.
+
 Trang Cài đặt chỉ còn nút mở cửa sổ và hai ô **Nâng cao**: **Địa chỉ** (cho địa chỉ mà
 phần chọn mạng không có) và **Cổng**; hai ô này cũng áp dụng ngay. Địa chỉ công khai bị
 từ chối ngay khi nhập.

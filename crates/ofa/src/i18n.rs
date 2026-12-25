@@ -220,6 +220,12 @@ fn shown(english: &str, text: &'static str) -> &'static str {
     }
 }
 
+/// The Vietnamese text for `english`, for tests that check an entry exists.
+#[cfg(test)]
+pub(crate) fn vietnamese_of(english: &'static str) -> &'static str {
+    lookup(Language::Vietnamese, english)
+}
+
 fn lookup(language: Language, english: &'static str) -> &'static str {
     let text = match language {
         Language::English => english,

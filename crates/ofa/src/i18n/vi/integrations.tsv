@@ -617,3 +617,19 @@ Progressing	Đang tiến hành
 Degraded	Suy giảm
 Missing	Thiếu
 That id is on more than one device; name the device.	ID này có trên nhiều thiết bị; hãy ghi tên thiết bị.
+# Remote control: the Tailscale line under the network choice.
+Tailscale is on.	Tailscale đang bật.
+Tailscale is not installed on this machine.	Máy này chưa cài Tailscale.
+Download Tailscale	Tải Tailscale
+Tailscale is installed but its service is not running.	Đã cài Tailscale nhưng dịch vụ của nó chưa chạy.
+Open the Tailscale app.	Hãy mở app Tailscale.
+Tailscale's status could not be read.	Không đọc được trạng thái của Tailscale.
+Tailscale is switched off.	Tailscale đang tắt.
+Turn it on in the Tailscale app.	Hãy bật nó trong app Tailscale.
+Tailscale is signed out.	Tailscale chưa đăng nhập.
+Sign in from the Tailscale app.	Hãy đăng nhập từ app Tailscale.
+Open sign-in page	Mở trang đăng nhập
+This machine is waiting for approval in the Tailscale admin console.	Máy này đang chờ được duyệt trong trang quản trị Tailscale.
+Open admin console	Mở trang quản trị
+Tailscale is connecting…	Tailscale đang kết nối…
+Tailscale is on, but this machine has no Tailscale network interface, so a phone cannot reach OFA through it.	Tailscale đang bật nhưng máy này không có card mạng Tailscale, nên điện thoại không tới được OFA qua nó.

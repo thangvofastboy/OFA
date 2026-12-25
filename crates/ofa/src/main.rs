@@ -154,6 +154,7 @@ mod state_file;
 mod storage_warning;
 mod system_load;
 mod tab_menu;
+mod tailscale;
 // `spawn`, `report` and `wait` reach the engine only through the control
 // server, which is Unix-only, so a Windows build leaves them unused; some
 // re-exports (`Started`) have no user outside the engine yet.

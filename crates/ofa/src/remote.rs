@@ -51,6 +51,7 @@ mod screen;
 mod share;
 mod stream;
 mod tab_rename;
+mod tailscale_line;
 mod tasks;
 mod terminal;
 mod wake;
