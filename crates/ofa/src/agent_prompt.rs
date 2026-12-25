@@ -19,6 +19,8 @@ use herdr_client::protocol::{
 };
 use serde::{Deserialize, Serialize};
 
+mod tabs;
+
 /// Lines above the menu kept as its question.
 const MAX_CONTEXT: usize = 8;
 /// Choices a menu may have; more is not a prompt.
@@ -50,6 +52,33 @@ pub(crate) struct Prompt {
     pub(crate) choices: Vec<Choice>,
     /// The highlighted choice's index in `choices`.
     pub(crate) selected: usize,
+    /// Where this menu sits among several questions asked at once; `None`
+    /// for a lone question or a permission prompt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) step: Option<Step>,
+    /// Seconds until Claude Code continues on its own, when its screen
+    /// counts down ("auto-continue in 12s · any key to stay"). Shown only:
+    /// no key is ever sent to stay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) auto_continue_secs: Option<u32>,
+}
+
+/// One of several questions Claude Code asks at once behind a tab bar
+/// (`←  ☐ Color  ☐ Size  ✔ Submit  →`), or the review screen after them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Step {
+    /// The shown question's place, from 1; `None` on the review screen or
+    /// when the screen does not tell which tab is shown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) index: Option<usize>,
+    /// How many questions there are, the Submit tab not counted.
+    pub(crate) total: usize,
+    /// The shown question's tab label.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) header: Option<String>,
+    /// The review screen whose choices submit or cancel every answer.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) review: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,6 +114,20 @@ pub(crate) struct Choose {
 pub(crate) enum Plan {
     Keys(Vec<ClientKeyCode>),
     Words {
+        moves: Vec<ClientKeyCode>,
+        text: String,
+    },
+    /// One question of several: the moves, then Enter in a message of its
+    /// own, the only Enter (Claude Code moves on to the next question by
+    /// itself). Separate messages are a best effort to keep Enter out of the
+    /// input the moves are read in; nothing here proves the agent reads them
+    /// apart.
+    Step {
+        moves: Vec<ClientKeyCode>,
+    },
+    /// The choice that takes words on one question of several: the moves,
+    /// the words and Enter, each in a message of its own.
+    StepWords {
         moves: Vec<ClientKeyCode>,
         text: String,
     },
@@ -148,9 +191,18 @@ pub(crate) fn read(screen: &str) -> Option<Prompt> {
                 detail: (!detail.is_empty()).then(|| clip(&detail)),
             }
         })
-        .collect();
+        .collect::<Vec<_>>();
+    let above = lines.get(..run.first()?.line).unwrap_or_default();
     Some(Prompt {
-        question: question(lines.get(..run.first()?.line).unwrap_or_default()),
+        question: question(above),
+        step: tabs::step(above, &choices),
+        // Only below the menu: a countdown quoted in the agent's output above
+        // it is not Claude Code's own.
+        auto_continue_secs: lines
+            .get(run.last()?.line + 1..)
+            .unwrap_or_default()
+            .iter()
+            .find_map(|line| auto_continue(line)),
         choices,
         selected: *selected,
     })
@@ -192,6 +244,10 @@ pub(crate) fn plan(prompt: &Prompt, request: Choose) -> Result<Plan, Error> {
         .ok_or(Error::Changed)?;
     let mut keys = keys_to(prompt, index);
     if !prompt.choices.get(index).is_some_and(|choice| choice.text) {
+        if prompt.step.is_some() {
+            keys.pop();
+            return Ok(Plan::Step { moves: keys });
+        }
         return Ok(Plan::Keys(keys));
     }
     // One line only: a newline typed into the agent would answer early.
@@ -202,6 +258,9 @@ pub(crate) fn plan(prompt: &Prompt, request: Choose) -> Result<Plan, Error> {
         })
         .ok_or(Error::NeedsWords)?;
     keys.pop();
+    if prompt.step.is_some() {
+        return Ok(Plan::StepWords { moves: keys, text });
+    }
     Ok(Plan::Words { moves: keys, text })
 }
 
@@ -216,6 +275,36 @@ pub(crate) fn messages(plan: Plan) -> Vec<Vec<ClientPaneInputEvent>> {
             typed.push(ClientPaneInputEvent::TextCommit(text));
             vec![typed, vec![press(ClientKeyCode::Enter)]]
         }
+        Plan::StepWords { moves, text } => {
+            let moves: Vec<ClientPaneInputEvent> = moves.into_iter().map(press).collect();
+            let mut sent = Vec::new();
+            if !moves.is_empty() {
+                sent.push(moves);
+            }
+            sent.push(vec![ClientPaneInputEvent::TextCommit(text)]);
+            sent.push(vec![press(ClientKeyCode::Enter)]);
+            sent
+        }
+        Plan::Step { moves } => {
+            let moves: Vec<ClientPaneInputEvent> = moves.into_iter().map(press).collect();
+            let enter = vec![press(ClientKeyCode::Enter)];
+            if moves.is_empty() {
+                vec![enter]
+            } else {
+                vec![moves, enter]
+            }
+        }
+    }
+}
+
+/// The seconds in Claude Code's countdown line, "auto-continue in 12s".
+fn auto_continue(line: &str) -> Option<u32> {
+    let (_, after) = line.split_once("auto-continue in ")?;
+    let digits = after.find(|c: char| !c.is_ascii_digit())?;
+    if after.get(digits..)?.starts_with('s') {
+        after.get(..digits)?.parse().ok().filter(|secs| *secs > 0)
+    } else {
+        None
     }
 }
 
@@ -241,6 +330,11 @@ fn question(above: &[&str]) -> Vec<String> {
         let trimmed = line.trim();
         if rule(line) || kept.len() >= MAX_CONTEXT {
             break;
+        }
+        // A countdown changes every second; in the question it would make
+        // every answer look like one to a changed question.
+        if auto_continue(line).is_some() {
+            continue;
         }
         if trimmed.is_empty() {
             if kept.is_empty() {

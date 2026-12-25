@@ -25,6 +25,7 @@
 //! - `panel`: the window that shows the address and the pairing code.
 //! - `watchdog`: restarts a listener that silently stopped answering.
 
+mod answered;
 mod api;
 mod assets;
 pub(crate) mod chat;
@@ -42,6 +43,7 @@ mod network;
 pub(crate) mod notices;
 mod pane_attach;
 mod panel;
+mod phone_profiles;
 mod pr;
 mod processes;
 mod pump;
@@ -64,7 +66,7 @@ mod tests;
 pub(crate) use api::Failure as ApiFailure;
 pub(crate) use config::{PhoneCleanup, Settings, permitted};
 pub(crate) use network::{Addresses, Reach, reach_of};
-pub(crate) use pane_attach::{pane_get, pane_processes};
+pub(crate) use pane_attach::{pane_get, pane_process_config, pane_processes};
 pub(crate) use panel::open as open_panel;
 pub(crate) use pump::{Remote, apply, install, settings_path};
 pub(crate) use report::Report;

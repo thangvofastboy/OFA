@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -39,8 +40,22 @@ import org.json.JSONObject
 /** One choice of an agent's menu, as the computer read it. `text`: it takes typed words. */
 data class QuestionChoice(val number: Int, val label: String, val detail: String?, val text: Boolean)
 
-/** The numbered menu an agent waits on: what it asks, its choices, and the highlighted one's index. */
-data class AgentQuestion(val question: List<String>, val choices: List<QuestionChoice>, val selected: Int)
+/**
+ * Where a menu sits among several questions asked at once: the shown one's place from 1 (null when
+ * unknown or on the review screen), how many there are, its tab label, and whether this is the review
+ * screen that submits every answer.
+ */
+data class QuestionStep(val index: Int?, val total: Int, val header: String?, val review: Boolean)
+
+/** The numbered menu an agent waits on: what it asks, its choices, the highlighted one's index, and its step. */
+data class AgentQuestion(
+    val question: List<String>,
+    val choices: List<QuestionChoice>,
+    val selected: Int,
+    val step: QuestionStep? = null,
+    /** Seconds until Claude Code continues on its own, when its screen counts down; nothing is sent to stop it. */
+    val autoContinueSecs: Int? = null,
+)
 
 /** The longest typed answer the computer takes, in UTF-8 bytes. */
 internal const val MAX_ANSWER_BYTES = 4 * 1024
@@ -63,8 +78,44 @@ internal fun JSONObject.toQuestion(): AgentQuestion? {
     }
     val selected = prompt.optInt("selected", -1)
     if (choices.isEmpty() || selected !in choices.indices) return null
-    return AgentQuestion((0 until lines.length()).map { lines.optString(it) }, choices, selected)
+    return AgentQuestion((0 until lines.length()).map { lines.optString(it) }, choices, selected, prompt.optJSONObject("step")?.toStep(),
+        prompt.optInt("auto_continue_secs", 0).takeIf { it > 0 },
+    )
 }
+
+/** A prompt's optional `step`; null when it lacks a positive `total`, as an older computer sends none. */
+internal fun JSONObject.toStep(): QuestionStep? {
+    val total = optInt("total", 0).takeIf { it > 0 } ?: return null
+    val index = optInt("index", 0).takeIf { it in 1..total }
+    return QuestionStep(index, total, text("header"), optBoolean("review"))
+}
+
+/** What the card says of its place among several questions, or null for a lone one. */
+@Composable
+private fun stepLabel(step: QuestionStep?): String? = when {
+    step == null -> null
+    step.review -> stringResource(R.string.question_review)
+    step.index != null -> stringResource(R.string.question_step, step.index, step.total)
+    else -> null
+}
+
+/** How long after an answer the card keeps reading for the next question before giving up. */
+private const val NEXT_TRIES = 10
+private const val NEXT_MS = 400L
+
+/** The question's lines as the card shows them: a tab bar is told by the step label instead, though it is still sent back. */
+internal fun shownLines(question: AgentQuestion): List<String> =
+    if (question.step == null) question.question else question.question.filterNot { it.trimStart().startsWith('←') }
+
+/**
+ * Whether two reads show the same question: its lines and choices. The highlight is left out, as the
+ * same question with the highlight moved is still the question already answered or closed.
+ */
+internal fun sameQuestion(a: AgentQuestion?, b: AgentQuestion?): Boolean =
+    a != null && b != null && a.question == b.question && a.choices == b.choices
+
+/** Whether `now` is still the question just answered: the computer may not have redrawn yet. */
+internal fun stillAnswered(answered: AgentQuestion?, now: AgentQuestion?): Boolean = sameQuestion(answered, now)
 
 /** The answer's body: the whole question as shown, so the computer refuses one that changed. */
 internal fun answerBody(question: AgentQuestion, choice: QuestionChoice, text: String?): JSONObject =
@@ -109,42 +160,85 @@ internal fun QuestionArea(
     var shown by remember(api, pane) { mutableStateOf<AgentQuestion?>(null) }
     var again by remember { mutableIntStateOf(0) }
     var answeredOn by remember(api, pane) { mutableStateOf<String?>(null) }
+    // The question last answered, kept until a read shows another one, so it is never offered again.
+    var answered by remember(api, pane) { mutableStateOf<AgentQuestion?>(null) }
+    // The question the person closed: hidden, nothing sent, until another one shows.
+    var dismissed by remember(api, pane) { mutableStateOf<AgentQuestion?>(null) }
+    // The last card was one of several questions: its number chips would type a digit into the menu.
+    var tabbed by remember(api, pane) { mutableStateOf(false) }
     LaunchedEffect(api, pane, asking, revision, missing, again) {
         if (missing || pane == null || !asking) {
             shown = null
+            answered = null
+            dismissed = null
+            tabbed = false
             return@LaunchedEffect
         }
         delay(SETTLE_MS)
-        shown = try {
-            api.question(pane, secret)
-        } catch (failure: CancellationException) {
-            throw failure
-        } catch (failure: Exception) {
-            if (routeMissing(failure)) missing = true
-            null
+        // After an answer the computer may not have redrawn yet, and with several questions the agent
+        // stays blocked throughout, so nothing else asks for a new read: read again, a bounded number of
+        // times, until the screen moves on. An agent may ask the same again; that is shown in the end.
+        var tries = if (answered != null) NEXT_TRIES else 1
+        var read: AgentQuestion?
+        while (true) {
+            read = try {
+                api.question(pane, secret)
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                if (routeMissing(failure)) missing = true
+                null
+            }
+            tries--
+            // A null read mid-redraw is "not yet": nothing else asks again while the agent stays blocked.
+            if (answered == null || tries <= 0 || (read != null && !stillAnswered(answered, read))) break
+            delay(NEXT_MS)
         }
+        answered = null
+        if (read != null && !sameQuestion(read, dismissed)) dismissed = null
+        read?.let { tabbed = it.step != null }
+        shown = read
     }
     val question = shown
-    if (question == null || pane == null) {
-        if (chipsShown(revision, answeredOn)) chips()
+    if (question == null || pane == null || sameQuestion(question, dismissed)) {
+        if (question == null && answered == null && !tabbed && chipsShown(revision, answeredOn)) chips()
         return
     }
-    var sending by remember(question) { mutableStateOf(false) }
-    QuestionCard(question, sending) { choice, text ->
+    // Keyed on what sameQuestion compares: a countdown or highlight redraw keeps a POST's state.
+    var sending by remember(question.question, question.choices) { mutableStateOf(false) }
+    QuestionCard(question, sending, close = { dismissed = question }) { choice, text ->
         sending = true
         val shownOn = revision
         answer({ sending = false; again++ }) {
             api.answer(pane, question, choice, text, secret)
             answeredOn = shownOn
+            answered = question
             shown = null
+            again++
         }
     }
 }
 
 @Composable
-private fun QuestionCard(question: AgentQuestion, sending: Boolean, choose: (QuestionChoice, String?) -> Unit) {
-    var typing by remember(question) { mutableStateOf<QuestionChoice?>(null) }
-    var words by remember(question) { mutableStateOf("") }
+private fun QuestionCard(
+    question: AgentQuestion,
+    sending: Boolean,
+    close: () -> Unit,
+    choose: (QuestionChoice, String?) -> Unit,
+) {
+    var typing by remember(question.question, question.choices) { mutableStateOf<QuestionChoice?>(null) }
+    var words by remember(question.question, question.choices) { mutableStateOf("") }
+    // Counted down here from the read: a chat reads the question once, so the computer's own count
+    // would stand still. Each new read starts it again from the computer's figure.
+    var left by remember(question.question, question.choices, question.autoContinueSecs) {
+        mutableStateOf(question.autoContinueSecs ?: 0)
+    }
+    LaunchedEffect(question.question, question.choices, question.autoContinueSecs) {
+        while (left > 0) {
+            delay(1_000L)
+            left--
+        }
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -155,7 +249,21 @@ private fun QuestionCard(question: AgentQuestion, sending: Boolean, choose: (Que
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        question.question.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.text) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stepLabel(question.step).orEmpty(),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.labelSmall,
+                color = Palette.muted,
+            )
+            // Only hides the card: no key reaches the agent, which still waits on the computer.
+            GlassIconButton(Icons.Rounded.Close, stringResource(R.string.question_close), close, size = 32.dp)
+        }
+        // Claude Code's own countdown: shown so the person knows, never stopped by a key from here.
+        if (left > 0) {
+            Text(stringResource(R.string.question_auto_continue, left), style = MaterialTheme.typography.labelSmall, color = Palette.warn)
+        }
+        shownLines(question).forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.text) }
         question.choices.forEachIndexed { index, choice ->
             Column(
                 Modifier

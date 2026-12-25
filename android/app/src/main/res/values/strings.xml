@@ -191,6 +191,10 @@
     <string name="agents_none_match">No agents match</string>
     <string name="question_words_hint">Your answer</string>
     <string name="question_send">Send answer</string>
+    <string name="question_close">Hide question</string>
+    <string name="question_step">Question %1$d of %2$d</string>
+    <string name="question_review">Review your answers</string>
+    <string name="question_auto_continue">Claude will continue on its own in %1$d s</string>
     <string name="find">Find</string>
     <string name="find_hint">Find in terminal</string>
     <string name="take_photo">Take a photo</string>
@@ -248,6 +252,7 @@
     <string name="notice_approvals_off">Approving from a phone is off on this computer</string>
     <string name="notice_secret_needed">This computer needs its terminal secret. Open the app to reply.</string>
     <string name="notice_moved_on">The agent moved on; nothing was sent</string>
+    <string name="notice_menu_shown">The agent shows a menu; answer it on the phone\'s question card</string>
     <string name="notice_empty">Nothing to send</string>
     <string name="notice_too_long">Longer than 256 characters. Open the app to reply.</string>
     <string name="notice_unpaired">This computer no longer accepts this phone</string>

@@ -189,6 +189,10 @@
     <string name="agents_none_match">Không có agent nào khớp</string>
     <string name="question_words_hint">Câu trả lời của bạn</string>
     <string name="question_send">Gửi câu trả lời</string>
+    <string name="question_close">Ẩn câu hỏi</string>
+    <string name="question_step">Câu %1$d / %2$d</string>
+    <string name="question_review">Xem lại câu trả lời</string>
+    <string name="question_auto_continue">Claude sẽ tự tiếp tục sau %1$d giây</string>
     <string name="find">Tìm</string>
     <string name="find_hint">Tìm trong terminal</string>
     <string name="take_photo">Chụp ảnh</string>
@@ -245,6 +249,7 @@
     <string name="notice_approvals_off">Máy tính này đang tắt duyệt từ điện thoại</string>
     <string name="notice_secret_needed">Máy tính cần mã bí mật terminal. Mở app để trả lời.</string>
     <string name="notice_moved_on">Agent đã đổi trạng thái; chưa gửi gì</string>
+    <string name="notice_menu_shown">Agent đang hiện menu lựa chọn; hãy trả lời trên thẻ câu hỏi của app</string>
     <string name="notice_empty">Không có gì để gửi</string>
     <string name="notice_too_long">Dài hơn 256 ký tự. Mở app để trả lời.</string>
     <string name="notice_unpaired">Máy tính này không còn nhận điện thoại này</string>

@@ -4,6 +4,7 @@
 //! clicks where the phone tapped, and reads the plan usage the window shows.
 //! All run on the UI thread.
 use super::{
+    answered::{self, Answered},
     api::Failure,
     pane_attach::Attachable,
     terminal::{self, Colors, Input, Screen, Spot},
@@ -27,7 +28,7 @@ use serde_json::{Value, json};
 use std::{
     hash::{DefaultHasher, Hash, Hasher},
     sync::{Arc, Mutex},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
 /// The longest pane id the phone may name.
@@ -311,33 +312,26 @@ pub(crate) fn prompt(cx: &App, pane_id: &str) -> Result<Option<Prompt>, Failure>
     .unwrap_or(Err(Failure::Unavailable))
 }
 
-/// The pane screen a phone's answer last went to: boot, pane, and the
-/// pane's content revision. A second answer to the same screen is refused,
-/// as the first one's keys may not have reached the agent yet and would
-/// otherwise be pressed twice, the second time on a question never shown.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Answered(Option<(String, String, u64)>);
-
-impl gpui::Global for Answered {}
-
 /// Answers the menu the focused pane `pane_id` waits on with `choose`. The
 /// screen is read again here, in the same call that sends the keys, so a
 /// question that changed since the phone saw it is refused, not answered.
 pub(crate) fn choose(cx: &mut App, pane_id: &str, choose: Choose) -> Result<Value, Failure> {
     let last = cx.try_global::<Answered>().cloned().unwrap_or_default();
+    let now = Instant::now();
     let (seen, sent) = with_frontmost(cx, |view| {
         let frame = view.live.surface.as_deref().ok_or_else(no_terminal)?;
         let pane = focused_pane(frame, pane_id)?;
-        let seen = Answered(Some((
-            frame.boot_id.clone(),
-            pane.pane_id.clone(),
-            pane.content_revision,
-        )));
+        let screen = answered::Seen {
+            boot: &frame.boot_id,
+            pane: &pane.pane_id,
+            revision: pane.content_revision,
+        };
         let already = || Failure::Refused(tr("The question was already answered.").to_owned());
-        if seen == last {
+        let shown = agent_prompt::on_surface(frame, &pane.pane_id).ok_or_else(already)?;
+        if last.refuses(&screen, &shown.question, now) {
             return Err(already());
         }
-        let shown = agent_prompt::on_surface(frame, &pane.pane_id).ok_or_else(already)?;
+        let seen = Answered::record(&screen, shown.question.clone(), now);
         let plan = agent_prompt::plan(&shown, choose)
             .map_err(|error| Failure::Refused(error.to_string()))?;
         let connection = connection(view)?;

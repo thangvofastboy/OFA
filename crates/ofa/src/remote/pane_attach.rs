@@ -158,6 +158,26 @@ pub(crate) fn pane_processes(client: &Path, pane_id: &str) -> Result<Value, Fail
     }
 }
 
+/// What the pane's `claude` processes say of their config folder: only
+/// Linux shows another process's environment. Blocking, so never on the UI
+/// thread.
+#[cfg(target_os = "linux")]
+pub(crate) fn pane_process_config(
+    client: &Path,
+    pane_id: &str,
+) -> Option<crate::claude_session::environ::ProcessConfig> {
+    let processes = pane_processes(client, pane_id).ok()?;
+    crate::claude_session::gather::process_config(&processes, crate::claude_session::environ::read)
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn pane_process_config(
+    _: &Path,
+    _: &str,
+) -> Option<crate::claude_session::environ::ProcessConfig> {
+    None
+}
+
 /// One request of the daemon's JSON API about `pane_id`, and its `result`.
 fn api(client: &Path, method: &str, pane_id: &str) -> Result<Value, Failure> {
     let asked = api_socket(client).and_then(|api| {
