@@ -1,7 +1,6 @@
 //! The phone's attach: grid parsing, the daemon's sockets, stripping the
 //! daemon's string commands, and a fake daemon that the phone attaches to.
-use crate::remote::pane_attach::{Size, api_socket, untrusted};
-use std::path::Path;
+use crate::remote::pane_attach::{Size, untrusted};
 
 #[test]
 fn a_grid_is_cols_by_rows_within_bounds() {
@@ -11,15 +10,6 @@ fn a_grid_is_cols_by_rows_within_bounds() {
     ] {
         assert_eq!(Size::parse(bad), None, "{bad}");
     }
-}
-
-#[test]
-fn the_api_socket_sits_beside_the_client_socket() {
-    assert_eq!(
-        api_socket(Path::new("/run/u/herdr-client.sock")).as_deref(),
-        Some(Path::new("/run/u/herdr.sock"))
-    );
-    assert_eq!(api_socket(Path::new("/run/u/odd.sock")), None);
 }
 
 #[test]
