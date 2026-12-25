@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -44,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +54,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -114,9 +118,12 @@ fun buildTerminalTabEntries(
                     ),
                 )
             } else {
-                tabAgents.forEach { agent ->
+                // The focused tab whose shell pane, not an agent, has focus still marks a row.
+                val markFirst = tab.focused && tabAgents.none { it.focused }
+                tabAgents.forEachIndexed { index, agent ->
                     add(
                         makeEntry(
+                            forceFocused = markFirst && index == 0,
                             key = "pane:${tab.hostId.orEmpty()}:${tab.id}:${agent.paneId}",
                             tab = tab,
                             agent = agent,
@@ -145,18 +152,15 @@ fun buildTerminalTabEntries(
         }
     }
 
-    val focusedWsKey = workspaces.firstOrNull { it.focused }?.let { it.hostId to it.id }
+    // Focus does not move entries: picking a tab would otherwise reorder the list under the
+    // user's finger. The focused row is marked by its colour instead.
     return raw.sortedWith(
         compareBy<TerminalTabEntry>(
             { if (it.favorite) 0 else 1 },
-            { entry ->
-                when {
-                    focusedWsKey != null && entry.workspaceKey == focusedWsKey -> 0
-                    entry.workspace?.focused == true -> 0
-                    else -> 1
-                }
-            },
             { it.workspace?.label?.lowercase() ?: "" },
+            // Two workspaces with one name (one repo on two hosts) stay in separate blocks.
+            { it.workspaceKey.first.orEmpty() },
+            { it.workspaceKey.second.orEmpty() },
             { it.number ?: Int.MAX_VALUE },
         ),
     )
@@ -168,6 +172,7 @@ private fun makeEntry(
     agent: Agent?,
     workspace: Workspace?,
     localFavorites: Set<String> = emptySet(),
+    forceFocused: Boolean = false,
 ): TerminalTabEntry {
     val tabLabel = tab?.label?.trim().orEmpty()
     val agentLabel = agent?.label?.trim().orEmpty()
@@ -201,7 +206,7 @@ private fun makeEntry(
     }
     val secondaryTitle = secondaryParts.joinToString(" · ").takeIf { it.isNotEmpty() }
     val status = agent?.status ?: tab?.status ?: "idle"
-    val focused = agent?.focused == true || (agent == null && tab?.focused == true)
+    val focused = forceFocused || agent?.focused == true || (agent == null && tab?.focused == true)
     val favKey = favoriteTabStorageKey(tab, agent, key)
     val favorite = if (agent != null) agent.favorite else favKey in localFavorites
     return TerminalTabEntry(
@@ -224,7 +229,9 @@ private fun makeEntry(
 }
 
 fun activeTerminalTabEntry(entries: List<TerminalTabEntry>): TerminalTabEntry? =
-    entries.firstOrNull { it.focused } ?: entries.firstOrNull()
+    entries.firstOrNull { it.focused }
+        ?: entries.firstOrNull { it.workspace?.focused == true }
+        ?: entries.firstOrNull()
 
 fun otherBlockedTabCount(entries: List<TerminalTabEntry>, activeKey: String?): Int =
     entries.count { it.key != activeKey && it.status == "blocked" }
@@ -467,9 +474,31 @@ fun TerminalTabDropdown(
             }
         }
 
+        // The list keeps its order, so the focused row may sit below the fold: scroll to it on open.
+        val menuScroll = rememberScrollState()
+        var focusedRowY by remember { mutableStateOf<Int?>(null) }
+        var scrolledOnOpen by remember { mutableStateOf(false) }
+        LaunchedEffect(expanded, focusedRowY) {
+            val y = focusedRowY
+            when {
+                !expanded -> {
+                    // A stale position from the last open would win over the new focused row.
+                    scrolledOnOpen = false
+                    focusedRowY = null
+                }
+                y != null && !scrolledOnOpen -> {
+                    scrolledOnOpen = true
+                    // Only when the row is low or off screen, and leave it a third down so the
+                    // filter bar and its workspace header stay in view.
+                    val viewport = menuScroll.viewportSize
+                    if (y > viewport * 2 / 3) menuScroll.scrollTo((y - viewport / 3).coerceAtLeast(0))
+                }
+            }
+        }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            scrollState = menuScroll,
             shape = Popup.shape,
             containerColor = Popup.color,
             border = Hairline,
@@ -525,6 +554,11 @@ fun TerminalTabDropdown(
                     }
                     val unread = isUnreadDoneTerminalTab(entry, seenDone)
                     TabDropdownRow(
+                        modifier = if (entry.focused) {
+                            Modifier.onPlaced { focusedRowY = it.positionInParent().y.toInt() }
+                        } else {
+                            Modifier
+                        },
                         entry = entry,
                         unread = unread,
                         showWorkspace = entry.favorite || !multiWorkspace,
@@ -741,6 +775,7 @@ private fun WorkspaceSectionHeader(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TabDropdownRow(
+    modifier: Modifier = Modifier,
     entry: TerminalTabEntry,
     unread: Boolean,
     showWorkspace: Boolean,
@@ -754,7 +789,7 @@ private fun TabDropdownRow(
 ) {
     val rowBg = if (entry.focused) Palette.accent.copy(alpha = 0.12f) else Color.Transparent
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .background(rowBg)
             .clickable(onClick = onSelect)

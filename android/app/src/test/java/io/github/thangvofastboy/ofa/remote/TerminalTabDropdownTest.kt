@@ -78,7 +78,7 @@ class TerminalTabDropdownTest {
         )
 
         val entries = buildTerminalTabEntries(tabs, agents, workspaces)
-        // Focused workspace ("w_main", "local") entries appear first: p_2b (fav), p_2a, p_orphan.
+        // The favourite p_2b first, then by workspace label: Backend, OFA, RemoteWS.
         assertEquals("p_2b", entries[0].agent?.paneId)
         assertEquals("AgentTab", entries[0].primaryTitle)
         assertEquals("claude · Fix bug", entries[0].secondaryTitle)
@@ -88,10 +88,12 @@ class TerminalTabDropdownTest {
         assertTrue(entries[0].zoomed)
         assertEquals(2, entries[0].paneCount)
 
-        assertEquals("p_2a", entries[1].agent?.paneId)
-        assertEquals("codex · Review diff", entries[1].secondaryTitle)
-        assertEquals("p_orphan", entries[2].agent?.paneId)
-        assertNull(entries[2].tab)
+        assertEquals("Logs", entries[1].primaryTitle)
+        assertEquals("p_2a", entries[2].agent?.paneId)
+        assertEquals("codex · Review diff", entries[2].secondaryTitle)
+        assertEquals("p_orphan", entries[3].agent?.paneId)
+        assertNull(entries[3].tab)
+        assertEquals("p_r1", entries[4].agent?.paneId)
 
         // Multi-host: (local, t_1) stays separate from (ssh:box, t_1).
         val localShell = entries.first { it.tab?.id == "t_1" && it.tab.hostId == "local" }
