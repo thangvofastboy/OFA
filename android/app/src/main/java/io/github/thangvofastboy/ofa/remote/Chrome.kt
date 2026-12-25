@@ -339,10 +339,23 @@ fun DenseTouch(content: @Composable () -> Unit) {
 /** The header's usage: the current profile's name and `(tag, percent)` bars. */
 data class HeaderMeters(val name: String?, val bars: List<Pair<String, Float>>)
 
-/** The current profile's 5h/7d quota first, else the status bar's usage, then the context. */
-fun headerMeters(overview: Overview?): HeaderMeters? {
+/**
+ * The profile whose usage the header shows: the computer's focused Claude
+ * agent's (the phone follows its focus), else the focused agent's as the
+ * agents list last held it, else the one claude-swap starts from.
+ */
+fun shownProfile(overview: Overview?, agents: Agents? = null): String? {
+    val shown = agents?.agents?.firstOrNull { it.focused && (agents.selectedHostId == null || it.hostId == agents.selectedHostId) }
+    return overview?.paneProfile ?: shown?.profile ?: overview?.profiles?.current
+}
+
+/** The shown profile's 5h/7d quota first, else the status bar's usage, then the context. */
+fun headerMeters(overview: Overview?, agents: Agents? = null): HeaderMeters? {
     val profiles = overview?.profiles
-    val current = profiles?.list?.firstOrNull { it.name == profiles.current }
+    val name = shownProfile(overview, agents)
+    // A name not in the list (removed meanwhile) falls back to the default pointer's.
+    val current = profiles?.list?.firstOrNull { it.name == name }
+        ?: profiles?.list?.firstOrNull { it.name == profiles.current }
     val usage = if (current != null && (current.fiveHour != null || current.sevenDay != null)) {
         HeaderMeters(
             current.name,

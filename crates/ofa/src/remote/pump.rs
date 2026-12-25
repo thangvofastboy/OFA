@@ -16,6 +16,7 @@ use super::{
     http::{self, Handler},
     last_reply::{self, LastReply},
     pane_attach::{Attachable, pane_get},
+    phone_profiles::{self, Target},
     pr::{self, LogSource, MergePlan},
     screen, tasks,
     terminal::{Input, Screen},
@@ -52,8 +53,6 @@ const TICK: Duration = Duration::from_millis(100);
 /// thread waking a hundred times a second.
 const BUSY_TICK: Duration = Duration::from_millis(10);
 const BUSY_FOR: Duration = Duration::from_millis(300);
-/// How long claude-swap's profiles are reused before they are read again.
-const PROFILES_FOR: Duration = Duration::from_secs(10);
 const ANSWER_WITHIN: Duration = Duration::from_secs(5);
 /// How much longer the HTTP thread waits than a job's deadline, so a job the
 /// UI thread started in time still has its answer heard.
@@ -157,6 +156,9 @@ pub(super) enum Answer {
     Checkout(Option<crate::pull_request::Input>),
     DevLoop(devloop::Answer),
     Json(Value),
+    /// The agents list or the overview, with the Claude agents whose
+    /// profile the HTTP thread resolves.
+    Panes(Value, Vec<Target>),
     /// The job a phone's log read names, for the HTTP thread to read.
     PrLog(Result<Box<LogSource>, pr::Error>),
     /// The merge a phone asked for, checked, for the HTTP thread to send.
@@ -215,16 +217,16 @@ impl Global for Remote {}
 /// Asks the UI thread through the channel.
 pub(super) struct AppBackend {
     jobs: SyncSender<Job>,
-    /// claude-swap's profiles as last read, and when: the live feed asks for
-    /// the overview every second, and these are files.
-    profiles: std::sync::Mutex<Option<(Instant, Value)>>,
+    /// claude-swap's profiles and the agents', as last read: the live feed
+    /// asks every second, and these are files and Herdr API calls.
+    profiles: Arc<std::sync::Mutex<phone_profiles::Cache>>,
 }
 
 impl AppBackend {
     pub(super) fn new(jobs: SyncSender<Job>) -> Self {
         Self {
             jobs,
-            profiles: std::sync::Mutex::new(None),
+            profiles: Arc::default(),
         }
     }
 
@@ -242,6 +244,14 @@ impl AppBackend {
             .map_err(|_| Failure::Unavailable)?
     }
 
+    /// `op`'s JSON and the Claude agents whose profiles it may carry.
+    fn panes(&self, op: Op) -> Result<(Value, Vec<Target>), Failure> {
+        match self.call(op)? {
+            Answer::Panes(value, targets) => Ok((value, targets)),
+            _ => Err(Failure::Unavailable),
+        }
+    }
+
     fn json(&self, op: Op) -> Result<Value, Failure> {
         match self.call(op)? {
             Answer::Json(value) => Ok(value),
@@ -251,8 +261,14 @@ impl AppBackend {
 }
 
 impl Backend for AppBackend {
+    /// Each local Claude agent with its claude-swap profile, when one is
+    /// already held (the overview resolves the focused agent's).
     fn agents(&self) -> Result<Value, Failure> {
-        self.json(Op::Agents)
+        let (mut agents, targets) = self.panes(Op::Agents)?;
+        // Only those held: resolving here would hold up the live feed.
+        let found = phone_profiles::lock(&self.profiles).known(&targets);
+        phone_profiles::mark_agents(&mut agents, &targets, &found);
+        Ok(agents)
     }
 
     fn decide(&self, ids: &[i64], approve: bool) -> Result<Value, Failure> {
@@ -262,23 +278,23 @@ impl Backend for AppBackend {
         })
     }
 
-    /// The overview, with claude-swap's profiles read here on the HTTP
-    /// thread: they are files, which the UI thread must not wait on.
+    /// The overview, with claude-swap's profiles and the focused agent's
+    /// read here on the HTTP thread: they are files, which the UI thread
+    /// must not wait on.
     fn overview(&self) -> Result<Value, Failure> {
-        let mut overview = self.json(Op::Overview)?;
-        let mut cached = self
-            .profiles
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let fresh = cached
-            .as_ref()
-            .filter(|(at, _)| at.elapsed() < PROFILES_FOR)
-            .map(|(_, value)| value.clone());
-        overview["profiles"] = fresh.unwrap_or_else(|| {
-            let value = profiles();
-            *cached = Some((Instant::now(), value.clone()));
-            value
-        });
+        let (mut overview, targets) = self.panes(Op::Overview)?;
+        let focused = |target: &Target| target.focused;
+        let resolve = phone_profiles::resolve;
+        phone_profiles::refresh(
+            &self.profiles,
+            &targets,
+            focused,
+            resolve,
+            phone_profiles::BUDGET,
+        );
+        let mut cache = phone_profiles::lock(&self.profiles);
+        overview["profiles"] = cache.list(Instant::now());
+        overview["pane_profile"] = cache.focused(&targets);
         Ok(overview)
     }
 
@@ -569,63 +585,25 @@ impl Backend for AppBackend {
         crate::claude_swap::switch(&home, name, swap_js.as_deref())
             .map_err(|error| Failure::Refused(error.to_string()))?;
         // The next overview shows the switch, not the cached profile list.
-        *self
-            .profiles
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        phone_profiles::lock(&self.profiles).clear();
         Ok(serde_json::json!({ "current": name }))
     }
-}
-
-/// claude-swap's profiles and the one in use, or null without claude-swap.
-/// Names, quota and remarks only; a profile's credentials are never read.
-fn profiles() -> Value {
-    let Ok(home) = crate::config::home() else {
-        return Value::Null;
-    };
-    let profiles = crate::claude_swap::profiles(&home);
-    if profiles.is_empty() {
-        return Value::Null;
-    }
-    let list: Vec<Value> = profiles
-        .iter()
-        .map(|profile| {
-            let limits: Vec<Value> = profile
-                .limits
-                .iter()
-                .map(|(label, used)| serde_json::json!({ "label": label, "used": used }))
-                .collect();
-            let updated_epoch = profile
-                .updated
-                .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
-                .map(|d| d.as_secs());
-            serde_json::json!({
-                "name": profile.name,
-                "email": profile.email,
-                "disabled": profile.disabled,
-                "five_hour": profile.five_hour,
-                "seven_day": profile.seven_day,
-                "limits": limits,
-                "updated_epoch": updated_epoch,
-                "note": profile.note,
-            })
-        })
-        .collect();
-    let best = crate::claude_swap::least_used(&profiles, &[]).map(|p| p.name.as_str());
-    serde_json::json!({ "current": crate::claude_swap::current(&home), "best": best, "list": list })
 }
 
 /// Answers one call on the UI thread.
 fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
     let refused = |text: String| Failure::Refused(text);
     match op {
-        Op::Agents => Ok(Answer::Json(crate::autopilot::agents(cx))),
+        Op::Agents => Ok(Answer::Panes(
+            crate::autopilot::agents(cx),
+            phone_profiles::targets(cx),
+        )),
         Op::Overview => {
             let mut overview = crate::autopilot::overview(cx);
             overview["usage"] = screen::usage(cx);
             overview["claude"] = screen::claude(cx);
             overview["context_percent"] = screen::context_percent(cx);
-            Ok(Answer::Json(overview))
+            Ok(Answer::Panes(overview, phone_profiles::targets(cx)))
         }
         Op::Queue => Ok(Answer::Json(crate::autopilot::queue(cx))),
         Op::Decide { ids, approve } => crate::autopilot::decide_waiting(&ids, approve, cx)

@@ -5,7 +5,6 @@ use crate::claude_session::{
     self, Error,
     activity::{self, Activity},
     context::{self, Tail},
-    environ,
     gather::{self, Gathered, Pane},
     launches,
     locate::Located,
@@ -95,19 +94,6 @@ pub(super) struct Ask {
     pub(super) target: Target,
 }
 
-/// What the pane's `claude` processes say of their config folder: only
-/// Linux shows another process's environment.
-#[cfg(target_os = "linux")]
-fn process_config(socket: &std::path::Path, pane_id: &str) -> Option<environ::ProcessConfig> {
-    let processes = crate::remote::pane_processes(socket, pane_id).ok()?;
-    gather::process_config(&processes, environ::read)
-}
-
-#[cfg(not(target_os = "linux"))]
-fn process_config(_: &std::path::Path, _: &str) -> Option<environ::ProcessConfig> {
-    None
-}
-
 /// Runs `ask`. Blocks on Herdr's API and the session's files.
 pub(super) fn run(ask: Ask) -> Read {
     let Ask {
@@ -160,7 +146,7 @@ pub(super) fn run(ask: Ask) -> Read {
         launch: launch.as_deref(),
     };
     let session = gather::gather(&home, &roots, pane, || {
-        process_config(&socket, &target.pane_id)
+        crate::remote::pane_process_config(&socket, &target.pane_id)
     });
     let repo = match &session {
         Ok(gathered) => gathered.repo.clone(),

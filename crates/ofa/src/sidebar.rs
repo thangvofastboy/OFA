@@ -46,7 +46,7 @@ pub(crate) use {
     reorder::WorkspaceDrag,
     row::{compact, github_mark, label_text, styled as styled_token},
     search::SidebarSearch,
-    sub_agents::{SubAgents, resolve},
+    sub_agents::{SubAgents, cwd_shared, is_focused, resolve},
     view::SidebarView,
     workspaces::workspace_label,
 };
