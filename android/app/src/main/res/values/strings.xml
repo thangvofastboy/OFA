@@ -127,6 +127,13 @@
     <string name="share_image">Share image</string>
     <string name="copied">Copied</string>
     <string name="capture_failed">The picture could not be saved</string>
+    <string name="save_text">Save text…</string>
+    <string name="save_image">Save image…</string>
+    <string name="file_saved">File saved</string>
+    <string name="save_failed">The file could not be saved</string>
+    <string name="copy_failed">Could not copy</string>
+    <string name="nothing_to_copy">Nothing on the screen to copy or save</string>
+    <string name="copied_tail">Copied the newest part only. Use Save text for everything</string>
     <string name="keep_awake">Keep the screen on</string>
     <string name="keep_awake_hint">While the terminal is open.</string>
     <string name="haptics">Vibrate on keys</string>

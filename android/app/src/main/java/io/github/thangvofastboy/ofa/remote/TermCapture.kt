@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -36,6 +37,9 @@ internal const val CAPTURE_DIR = "captures"
 /** How long a shared picture stays: long enough for the receiving app to read it. */
 internal const val CAPTURE_KEEP_MS = 60L * 60 * 1000
 
+/** A larger clip does not fit the system's transfer buffer and throws. */
+internal const val CLIPBOARD_MAX_CHARS = 200_000
+
 private const val CAPTURE_LINE = 1.2f
 private const val CAPTURE_PAD = 12
 private const val CAPTURE_MAX_PX = 28f
@@ -48,12 +52,36 @@ private val CAPTURE_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS")
  */
 class TermCapture {
     internal var frame: Frame? = null
+
+    /** The scrollback loaded above the screen. */
+    internal var history: List<AnnotatedString> = emptyList()
+
+    /** The bottom screen's rows, also while the pane is scrolled up, so they follow [history]. */
+    internal var bottom: List<String> = emptyList()
+
+    /** Drops the selection that holds the screen. */
+    internal var release: () -> Unit = {}
+
+    /** Everything loaded, as text; null before the first frame. */
+    internal fun text(hideInput: Boolean): String? = frame?.let { shownText(bottom, hideInput, history.map { row -> row.text }) }
 }
 
-/** The rows as shown, without ANSI (the frame is already plain text) and without the input box the screen hides. */
-internal fun shownText(lines: List<String>, hideInput: Boolean): String =
-    keptRows(lines.size, if (hideInput) inputBox(lines) else null)
-        .map { lines[it].trimEnd() }
+/**
+ * The rows that end the text: a scrolled-up screen repeats history, so the last bottom one stands in.
+ * While scrolled up this is not the live end: output since the pane left the bottom is missing, and so
+ * may be rows between that screen and history prefetched above the view. With no bottom screen
+ * recorded, the view itself stands in and every row below it is missing.
+ */
+internal fun bottomRows(lines: List<String>, scrollOffset: Int, lastBottom: List<String>): List<String> =
+    if (scrollOffset != 0 && lastBottom.isNotEmpty()) lastBottom else lines
+
+/**
+ * `history` then the screen's rows, without ANSI (the frame is already plain text) and without
+ * the input box the screen hides.
+ */
+internal fun shownText(lines: List<String>, hideInput: Boolean, history: List<String> = emptyList()): String =
+    (history + keptRows(lines.size, if (hideInput) inputBox(lines) else null).map { lines[it] })
+        .map { it.trimEnd() }
         .dropLastWhile { it.isEmpty() }
         .joinToString("\n")
 
@@ -77,8 +105,17 @@ internal fun captureFontPx(cols: Int, rows: Int, side: Int = IMAGE_SIDE): Float 
     return minOf(CAPTURE_MAX_PX, wide, tall)
 }
 
-/** `text` on the clipboard. */
-internal fun copyText(context: Context, text: String) {
+/** The newest whole lines of `text` within `max` chars; a single longer line is cut. */
+internal fun clipTail(text: String, max: Int = CLIPBOARD_MAX_CHARS): String {
+    if (text.length <= max) return text
+    val tail = text.substring(text.length - max)
+    val lines = if (text[text.length - max - 1] == '\n') tail else tail.substringAfter('\n')
+    // A cut inside one long line may split a surrogate pair.
+    return if (lines.firstOrNull()?.isLowSurrogate() == true) lines.drop(1) else lines
+}
+
+/** `text` on the clipboard; false when the system refuses it. */
+internal fun copyText(context: Context, text: String): Boolean = try {
     val board = context.getSystemService(ClipboardManager::class.java)
     val clip = ClipData.newPlainText("terminal", text)
     // Terminal text may hold secrets: keep it out of the clipboard preview.
@@ -86,6 +123,9 @@ internal fun copyText(context: Context, text: String) {
         clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
     }
     board.setPrimaryClip(clip)
+    true
+} catch (_: RuntimeException) {
+    false
 }
 
 /**

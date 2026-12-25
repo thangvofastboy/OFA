@@ -8,9 +8,11 @@ import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.PauseCircle
+import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Share
@@ -61,11 +63,23 @@ fun TerminalActions(
     val copied = stringResource(R.string.copied)
     val noApp = stringResource(R.string.no_app)
     val failed = stringResource(R.string.capture_failed)
-    // The screen as held in the tab, with the input box hidden as it is on screen.
+    val copiedTail = stringResource(R.string.copied_tail)
+    val copyFailed = stringResource(R.string.copy_failed)
+    val nothing = stringResource(R.string.nothing_to_copy)
+    // Outside the menu: a picker's answer arrives after the menu has left.
+    val saver = rememberTermSaver(capture, view.hideInput, say)
+    // What the tab holds: the loaded scrollback and the screen, input box hidden as it is on screen.
     fun copyAll() {
-        val frame = capture.frame ?: return say(waiting)
-        copyText(context, shownText(frame.lines, view.hideInput))
-        say(copied)
+        val text = capture.text(view.hideInput) ?: return say(waiting)
+        if (text.isBlank()) return say(nothing)
+        val clip = clipTail(text)
+        say(
+            when {
+                !copyText(context, clip) -> copyFailed
+                clip.length < text.length -> copiedTail
+                else -> copied
+            },
+        )
     }
     fun shareImage() {
         val frame = capture.frame ?: return say(waiting)
@@ -121,9 +135,12 @@ fun TerminalActions(
         item(R.string.focus, Icons.Rounded.Fullscreen, view.focus) { change(view.copy(focus = !view.focus)) }
         HorizontalDivider()
         item(R.string.copy_all, Icons.Rounded.ContentCopy, act = ::copyAll)
+        item(R.string.save_text, Icons.Rounded.SaveAlt, act = saver.text)
+        item(R.string.save_image, Icons.Rounded.Image, act = saver.image)
         item(R.string.share_image, Icons.Rounded.Share, act = ::shareImage)
         HorizontalDivider()
-        item(R.string.scroll_top, Icons.Rounded.VerticalAlignTop, act = toTop)
-        item(R.string.scroll_bottom, Icons.Rounded.VerticalAlignBottom, act = toBottom)
+        // A held screen would not show the computer scrolling.
+        item(R.string.scroll_top, Icons.Rounded.VerticalAlignTop) { capture.release(); toTop() }
+        item(R.string.scroll_bottom, Icons.Rounded.VerticalAlignBottom) { capture.release(); toBottom() }
     }
 }
