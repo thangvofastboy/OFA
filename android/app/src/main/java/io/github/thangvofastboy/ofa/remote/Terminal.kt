@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
@@ -66,6 +67,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -214,10 +216,25 @@ fun TerminalTab(
         store.save(pane, line)
     }
 
-    SideEffect { capture.frame = frame }
+    // A selection holds the screen and history: new output would move or replace the selected rows.
+    // A new state once the canvas has left, so a selection that went with it cannot hold the next one.
+    val selection = remember(refused == null) { SelectionState() }
+    val selecting by remember(selection) { derivedStateOf { selection.holds } }
+    val currentSelection by rememberUpdatedState(selection)
+    LaunchedEffect(focusedPane) { selection.clear() }
 
     val scrollCache = remember(api) { TermScrollCache() }
     var historyVersion by remember { mutableIntStateOf(0) }
+    val historyState = remember(focusedPane, historyVersion) { scrollCache.stateOf(focusedPane) }
+    var shownPane by remember { mutableStateOf<String?>(null) }
+    var shownBottom by remember { mutableStateOf(emptyList<String>()) }
+    SideEffect {
+        capture.frame = frame
+        capture.bottom = shownBottom
+        // A frozen frame stays the old pane's across a switch: this pane's history is not its own.
+        capture.history = if (!view.freeze || shownPane == focusedPane) historyState.historyRows else emptyList()
+        capture.release = selection::clear
+    }
     var loadingHistoryPane by remember { mutableStateOf<String?>(null) }
     val currentScreen by rememberUpdatedState(screen)
     val currentFreeze by rememberUpdatedState(view.freeze)
@@ -225,20 +242,27 @@ fun TerminalTab(
 
     // Render screens off the UI thread with .conflate() so fast scrolling never cancels mid-frame renders.
     LaunchedEffect(api) {
-        snapshotFlow { currentScreen to currentFreeze }
+        snapshotFlow { Triple(currentScreen, currentFreeze, currentSelection.holds) }
             .conflate()
             .collect { (nextScreen, frozen) ->
                 if (!frozen && nextScreen != null) {
                     val pane = currentPane
                     val rendered = withContext(Dispatchers.Default) { render(nextScreen) }
                     if (pane != currentPane) return@collect
-                    frame = rendered
                     val previous = scrollCache.stateOf(pane)
                     val history = scrollCache.recordLiveFrame(pane, rendered)
+                    // Rows that scroll off while held are still recorded, and shown on release.
+                    if (currentSelection.holds) return@collect
+                    frame = rendered
+                    shownPane = pane
+                    shownBottom = bottomRows(rendered.lines, rendered.scrollOffset, history.lastLiveTexts)
                     if (history.historyRows !== previous.historyRows) historyVersion++
                 }
             }
     }
+
+    // What the hold kept from the screen: recorded rows and a prefetch that answered meanwhile.
+    LaunchedEffect(selecting) { if (!selecting) historyVersion++ }
 
     suspend fun prefetchHistory(pane: String, initial: Boolean) {
         val state = scrollCache.stateOf(pane)
@@ -254,7 +278,7 @@ fun TerminalTab(
             )
             val fg = frame?.foreground ?: Palette.text
             scrollCache.mergePrefetched(pane, chunk, fg)
-            historyVersion++
+            if (!currentSelection.holds) historyVersion++
         } catch (c: CancellationException) {
             throw c
         } catch (e: ApiError) {
@@ -291,7 +315,11 @@ fun TerminalTab(
             }
         }
 
-    fun send(list: List<Input>, failed: () -> Unit = {}) = call(failed) { api.type(list, secret.value) }
+    fun send(list: List<Input>, failed: () -> Unit = {}) {
+        // The user typed: show the answer rather than the held screen.
+        selection.clear()
+        call(failed) { api.type(list, secret.value) }
+    }
 
     val context = LocalContext.current
     val sending = stringResource(R.string.image_sending)
@@ -388,7 +416,7 @@ fun TerminalTab(
     val toldNoMouse = remember { booleanArrayOf(false) }
     fun click(row: Int, offset: Int, text: String) {
         // A held screen may be far behind the computer's.
-        if (view.freeze) return
+        if (view.freeze || selection.holds) return
         val revision = frame?.revision ?: return
         call {
             when (api.click(row, offset, text, revision, view.paneOnly, secret.value)) {
@@ -455,7 +483,6 @@ fun TerminalTab(
                     }
                 }
                 var query by rememberSaveable { mutableStateOf("") }
-                val historyState = remember(focusedPane, historyVersion) { scrollCache.stateOf(focusedPane) }
                 if (view.find) {
                     val historyCount = remember(historyState.historyRows, query) { historyMatches(historyState.historyRows, query) }
                     val count = historyCount + remember(frame, view.hideInput, query) { liveMatches(frame, view.hideInput, query) }
@@ -481,6 +508,7 @@ fun TerminalTab(
                     Modifier.weight(1f).fillMaxWidth(),
                     scrollHistory = { swipes.trySend(it) },
                     historyState = historyState,
+                    selection = selection,
                     onNeedMoreHistory = {
                         focusedPane?.let { pane -> work.launch { prefetchHistory(pane, initial = false) } }
                     },
@@ -493,7 +521,7 @@ fun TerminalTab(
                 if (view.zen) {
                     GlassIconButton(Icons.Default.Close, stringResource(R.string.zen_leave), leaveZen, Modifier.align(Alignment.TopEnd).padding(8.dp))
                 }
-                if (view.freeze) {
+                if (view.freeze || selecting) {
                     Text(
                         stringResource(R.string.frozen),
                         style = MaterialTheme.typography.labelSmall,
@@ -590,6 +618,7 @@ fun TerminalTab(
                     val typed = line
                     val holder = draftOf
                     line = ""
+                    selection.clear()
                     val target = agents.firstOrNull { it.focused }
                     call({ if (line.isEmpty() && draftOf == holder) line = typed }) {
                         (holder?.first ?: drafts).send(holder?.second, typed) {
