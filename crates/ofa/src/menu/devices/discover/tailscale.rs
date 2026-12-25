@@ -2,30 +2,18 @@
 //! Only the local Tailscale client is asked; peers are never contacted.
 
 use super::{Candidate, Source, valid_host};
-use crate::{Error, Result, menu::devices::setup};
-use serde::Deserialize;
+use crate::{
+    Error, Result,
+    menu::devices::setup,
+    tailscale::{OUTPUT_LIMIT, Peer, TIMEOUT},
+};
 use std::{
-    collections::BTreeMap,
     ffi::OsStr,
     net::IpAddr,
     path::{Path, PathBuf},
-    time::Duration,
 };
 
-/// The status call is local IPC to `tailscaled`.
-const TIMEOUT: Duration = Duration::from_secs(5);
-/// A large tailnet's status stays well under this.
-const OUTPUT_LIMIT: u64 = 4 * 1024 * 1024;
 const MAX_PEERS: usize = 64;
-
-/// Where the CLI lives when a GUI app's `PATH` does not reach it: Homebrew on
-/// Apple silicon and Intel, the Mac app bundle, and Linux packages.
-const LOCATIONS: [&str; 4] = [
-    "/opt/homebrew/bin/tailscale",
-    "/usr/local/bin/tailscale",
-    "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
-    "/usr/bin/tailscale",
-];
 
 /// Operating systems that can run an SSH server Herdr reaches. Phones, TVs,
 /// and Windows peers are left out.
@@ -39,32 +27,6 @@ const SSH_SYSTEMS: [&str; 8] = [
     "illumos",
     "solaris",
 ];
-
-#[derive(Deserialize)]
-#[serde(rename_all = "PascalCase")]
-struct Status {
-    /// `Running` once connected; `Stopped`, `NeedsLogin`, and others leave
-    /// peers listed from before, which cannot be reached.
-    #[serde(default)]
-    backend_state: Option<String>,
-    #[serde(default)]
-    peer: Option<BTreeMap<String, Peer>>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "PascalCase")]
-struct Peer {
-    #[serde(default, rename = "DNSName")]
-    dns_name: String,
-    #[serde(default)]
-    host_name: String,
-    #[serde(default, rename = "OS")]
-    os: String,
-    #[serde(default)]
-    online: bool,
-    #[serde(default, rename = "TailscaleIPs")]
-    addresses: Vec<IpAddr>,
-}
 
 /// The tailnet's online peers, or none when Tailscale is not installed, not
 /// running, or switched off.
@@ -100,16 +62,13 @@ pub(super) fn peers() -> Result<Vec<Candidate>> {
 
 /// The first `tailscale` on `PATH`, then the usual install locations.
 pub(super) fn executable(path: &OsStr, exists: impl Fn(&Path) -> bool) -> Option<PathBuf> {
-    std::env::split_paths(path)
-        .map(|directory| directory.join("tailscale"))
-        .chain(LOCATIONS.into_iter().map(PathBuf::from))
-        .find(|candidate| candidate.is_absolute() && exists(candidate))
+    crate::tailscale::executable(path, exists)
 }
 
 /// Suggestions from a status document: each online peer on a system that can
 /// serve SSH, by its MagicDNS name. This machine is not a peer.
 pub(super) fn parse(json: &[u8]) -> Result<Vec<Candidate>> {
-    let status: Status = serde_json::from_slice(json).map_err(Error::TailscaleJson)?;
+    let status = crate::tailscale::parse(json)?;
     if status
         .backend_state
         .as_deref()

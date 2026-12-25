@@ -7,6 +7,7 @@ use super::{
     devices::{CONNECTED_WITHIN, Presence},
     pump::{Remote, pairing_url, url},
     qr, reach_of,
+    tailscale_line::{self, Action, Platform},
 };
 use crate::{
     config::{FontConfig, Theme, corners},
@@ -63,8 +64,12 @@ struct Panel {
     /// This machine's network addresses, found when the window opens and on
     /// Refresh, never while drawing.
     addresses: Addresses,
+    /// Counts Refresh clicks, so a slow answer from an older one is dropped.
+    detection: u64,
     font: FontConfig,
     scroll: ScrollHandle,
+    /// Where the local Tailscale stands, asked with the addresses.
+    tailscale: Option<crate::tailscale::State>,
     theme: Theme,
 }
 
@@ -100,8 +105,10 @@ impl Panel {
         .detach();
         let mut panel = Self {
             addresses: Addresses::default(),
+            detection: 0,
             font,
             scroll: ScrollHandle::new(),
+            tailscale: None,
             theme,
         };
         panel.detect_addresses(cx);
@@ -111,17 +118,91 @@ impl Panel {
     /// Reads this machine's addresses on a worker: listing interfaces is a
     /// system call, kept off the UI thread like every other one.
     fn detect_addresses(&mut self, cx: &mut Context<Self>) {
+        self.detection += 1;
+        let detection = self.detection;
         let found = cx
             .background_executor()
             .spawn(async { Addresses::detect() });
         cx.spawn(async move |this, cx| {
             let addresses = found.await;
             let _ = this.update(cx, |panel, cx| {
-                panel.addresses = addresses;
-                cx.notify();
+                if panel.detection == detection {
+                    panel.addresses = addresses;
+                    cx.notify();
+                }
             });
         })
         .detach();
+        // Apart from the addresses: the CLI may take seconds to answer.
+        let tailscale = cx
+            .background_executor()
+            .spawn(async { crate::tailscale::state() });
+        cx.spawn(async move |this, cx| {
+            let state = tailscale.await;
+            let _ = this.update(cx, |panel, cx| {
+                if panel.detection == detection {
+                    panel.tailscale = Some(state);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Where Tailscale stands and what to do, once it has been asked.
+    fn tailscale_line(&self) -> Option<Div> {
+        let state = self.tailscale.as_ref()?;
+        let line = tailscale_line::line(
+            state,
+            self.addresses.tailscale.is_some(),
+            Platform::current(),
+        );
+        let text = match line.hint {
+            Some(hint) => format!("{} {}", tr(line.text), tr(hint)),
+            None => tr(line.text).to_owned(),
+        };
+        let mut actions = div().flex().flex_wrap().items_center().gap(px(6.));
+        for (index, action) in line.actions.into_iter().enumerate() {
+            actions = match action {
+                Action::Open { label, url } => actions.child(
+                    self.button(
+                        SharedString::from(format!("remote-tailscale-open-{index}")),
+                        tr(label),
+                        true,
+                    )
+                    .on_click(move |_, _, cx| cx.open_url(&url)),
+                ),
+                Action::Copy { command } => actions
+                    .child(
+                        div()
+                            .px(px(8.))
+                            .py(px(3.))
+                            .rounded(px(corners::control()))
+                            .bg(rgb(self.theme.active))
+                            .text_size(px(self.font.size - 1.))
+                            .child(command),
+                    )
+                    .child(
+                        self.button(
+                            SharedString::from(format!("remote-tailscale-copy-{index}")),
+                            tr("Copy"),
+                            true,
+                        )
+                        .on_click(move |_, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(command.to_owned()));
+                        }),
+                    ),
+            };
+        }
+        Some(
+            div()
+                .debug_selector(|| "remote-tailscale".into())
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .child(self.muted(text))
+                .child(actions),
+        )
     }
 
     fn button(&self, id: impl Into<ElementId>, label: &str, enabled: bool) -> Stateful<Div> {
@@ -389,18 +470,21 @@ impl Render for Panel {
         let mut network = self.card().child(self.muted(tr(
             "The phone and this machine must share a network: the same Wi-Fi, or both signed in to Tailscale. Tailscale also works away from home.",
         )));
-        network = network.child(self.network_choice(&settings, cx)).child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .child(self.muted(trf("Port {}", &[&settings.port])))
-                .child(div().flex_1())
-                .child(
-                    self.button("remote-refresh", tr("Refresh"), true)
-                        .on_click(cx.listener(|this, _, _, cx| this.detect_addresses(cx))),
-                ),
-        );
+        network = network
+            .child(self.network_choice(&settings, cx))
+            .children(self.tailscale_line())
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(self.muted(trf("Port {}", &[&settings.port])))
+                    .child(div().flex_1())
+                    .child(
+                        self.button("remote-refresh", tr("Refresh"), true)
+                            .on_click(cx.listener(|this, _, _, cx| this.detect_addresses(cx))),
+                    ),
+            );
         if let Some(address) = listening {
             let link = url(address);
             network = network.child(
