@@ -35,6 +35,8 @@ enum class ActionOutcome(val success: Boolean = false, val refusesReplies: Boole
     /** The computer's terminal is off, or a local address lacks a terminal secret. */
     TerminalOff(refusesReplies = true),
     MovedOn,
+    /** Free words were refused: the computer shows a menu, answered on the phone's question card. */
+    MenuShown,
     Empty,
     TooLong,
     Unpaired,
@@ -228,6 +230,7 @@ internal suspend fun replyOrChooseOn(
     progress: ReplyProgress,
     answer: suspend (AgentQuestion, QuestionChoice, String?) -> Unit,
     type: suspend (Input) -> Unit,
+    showsMenu: suspend () -> Boolean = { false },
 ): ActionOutcome {
     val match = question?.let { resolveQuestionReply(it, text) }
     if (question != null && match != null) {
@@ -246,6 +249,9 @@ internal suspend fun replyOrChooseOn(
             }
         }
     }
+    // Words typed into a menu the notification did not match (a later question of several, under the
+    // same stateSeq) could pick a choice with their digits and Enter: typed only where no menu shows.
+    if (paneId != null && showsMenu()) return ActionOutcome.MenuShown
     return replyTo(paneId, fingerprint, text, agents, timeLeft, budgetMs, progress, type)
 }
 
@@ -289,6 +295,7 @@ private fun ActionOutcome.message(): Int = when (this) {
     ActionOutcome.TypedNotSent -> R.string.notice_typed_not_sent
     ActionOutcome.StillWaiting -> R.string.agent_task_still_waiting
     ActionOutcome.MovedOn -> R.string.notice_moved_on
+    ActionOutcome.MenuShown -> R.string.notice_menu_shown
     ActionOutcome.Empty -> R.string.notice_empty
     ActionOutcome.TooLong -> R.string.notice_too_long
     ActionOutcome.Unpaired -> R.string.notice_unpaired
@@ -396,6 +403,16 @@ class NotificationActions : BroadcastReceiver() {
                         progress = progress,
                         answer = { q, c, words -> api.answer(paneId.orEmpty(), q, c, words, null) },
                         type = { input -> api.typeInto(paneId.orEmpty(), input, null) },
+                        showsMenu = {
+                            // Unknown counts as a menu, except on a computer whose OFA predates the route.
+                            try {
+                                api.question(paneId.orEmpty(), null) != null
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (failure: Exception) {
+                                !routeMissing(failure)
+                            }
+                        },
                     )
                 }
             }

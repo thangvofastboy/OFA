@@ -295,3 +295,5 @@ fn the_prompt_serializes_as_the_phone_reads_it() {
     assert!(json["choices"][0].get("detail").is_none());
     assert!(json["choices"][0].get("text").is_none());
 }
+
+mod multi_question;

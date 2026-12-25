@@ -92,6 +92,8 @@ class BubbleService : Service() {
     private var shownLocked: Boolean? = null
     private var shownMore = emptyMap<String, Int>()
     private var questionCache = ConcurrentHashMap<Pair<String, String>, Pair<Long?, AgentQuestion>>()
+    // Panes whose cached question changed since the last round of notices, to redraw theirs.
+    private val questionMoved: MutableSet<Pair<String, String>> = ConcurrentHashMap.newKeySet()
     @Volatile private var prefsDirty = false
     // Re-checks the gate and the schedule; a wake never polls a server before it is due.
     private val wake = Channel<Unit>(Channel.CONFLATED)
@@ -314,16 +316,26 @@ class BubbleService : Service() {
         questionCache.keys.retainAll { it.first != origin || it.second in activeBlockedPanes }
         blockedFocused.forEach { blocked ->
             val cacheKey = origin to blocked.paneId
-            val cached = questionCache[cacheKey]
-            if (cached == null || cached.first != blocked.stateSeq) {
-                val question = runCatching { api.question(blocked.paneId, null) }.getOrNull()
-                if (question != null) {
-                    if (questionCache.size >= 64 && !questionCache.containsKey(cacheKey)) {
-                        questionCache.keys.firstOrNull()?.let { questionCache.remove(it) }
-                    }
-                    questionCache[cacheKey] = blocked.stateSeq to question
-                }
+            // Read every poll, not only when stateSeq moves: an agent asking several questions stays
+            // blocked on one stateSeq while each answer brings the next question.
+            val question = try {
+                api.question(blocked.paneId, null)
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                // Unread this poll: the cached question stays as it was.
+                return@forEach
             }
+            val before = if (question == null) {
+                questionCache.remove(cacheKey)?.second
+            } else {
+                if (questionCache.size >= 64 && !questionCache.containsKey(cacheKey)) {
+                    questionCache.keys.firstOrNull()?.let { questionCache.remove(it) }
+                }
+                questionCache.put(cacheKey, blocked.stateSeq to question)?.second
+            }
+            // Its notice is redrawn, also when the question went away or first came.
+            if (questionChanged(before, question)) questionMoved += cacheKey
         }
         PollBundle(Poll.Done(agents, queue), events)
     } catch (failure: CancellationException) {
@@ -369,11 +381,19 @@ class BubbleService : Service() {
         val lockChanged = shownLocked != null && shownLocked != locked
         val stale = if (lockChanged) kept.mapTo(mutableSetOf()) { it.origin } else changedAbilities(shownAbilities, abilities)
         val manager = getSystemService(NotificationManager::class.java)
-        // Redrawn only while still showing in its computer's group: a swiped-away notice stays
-        // away, and the receiver's result line (same id, no group) keeps its place.
+        val moved = questionMoved.toSet().also { questionMoved.removeAll(it) }
+        // Only a question that is there now is posted again; one that went away leaves its notice as it is.
+        val movedKeys = movedQuestions(kept, moved).filterTo(mutableSetOf()) { questionCache.containsKey(it.origin to it.item) }
         val showing = if (stale.isEmpty() && !lockChanged) emptyMap() else
             runCatching { manager.activeNotifications }.getOrDefault(emptyArray()).associate { it.id to it.notification.group }
-        val refresh = kept.filterTo(mutableSetOf()) { it.origin in stale && showing[noticeId(it)] == groupOf(it.origin) }
+        // A stale notice is redrawn only while still showing in its computer's group: a swiped-away
+        // notice stays away, and the receiver's result line (same id, no group) keeps its place.
+        // A notice whose question changed is posted again even when answered from the notification
+        // (its result line has no group) or swiped away: the agent now asks something new. Posted over
+        // its own id, so the stateSeq-keyed ledger does not hold the next question back.
+        val refresh = kept.filterTo(mutableSetOf()) {
+            it.origin in stale && showing[noticeId(it)] == groupOf(it.origin)
+        } + movedKeys
         val moreShowing = shownMore.keys.filterTo(mutableSetOf()) { showing[moreId(it)] == groupOf(it) }
         if (prefsDirty) {
             prefsDirty = false
