@@ -25,6 +25,7 @@
 //! - `panel`: the window that shows the address and the pairing code.
 //! - `watchdog`: restarts a listener that silently stopped answering.
 
+mod answered;
 mod api;
 mod assets;
 pub(crate) mod chat;

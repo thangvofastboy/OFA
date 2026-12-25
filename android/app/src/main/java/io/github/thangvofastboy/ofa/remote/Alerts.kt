@@ -418,6 +418,17 @@ internal fun remoteInputChoices(question: AgentQuestion, shownButtons: List<Ques
         .take(MAX_REMOTE_INPUT_CHOICES)
         .map(::remoteInputChoiceLabel)
 
+/** Whether a pane's question changed between two reads, highlight aside; a question coming or going counts. */
+internal fun questionChanged(before: AgentQuestion?, now: AgentQuestion?): Boolean =
+    (before != null || now != null) && !sameQuestion(before, now)
+
+/**
+ * The shown blocked notices whose question changed under the same stateSeq (`moved`, as origin and
+ * pane), so they are redrawn in place: an agent asking several questions stays blocked throughout.
+ */
+internal fun movedQuestions(kept: Collection<NoticeKey>, moved: Set<Pair<String, String>>): Set<NoticeKey> =
+    kept.filterTo(mutableSetOf()) { it.kind == NoticeKind.BLOCKED && (it.origin to it.item) in moved }
+
 internal fun encodeQuestion(question: AgentQuestion): String {
     val lines = JSONArray().apply { question.question.forEach(::put) }
     val choices = JSONArray().apply {
@@ -434,6 +445,18 @@ internal fun encodeQuestion(question: AgentQuestion): String {
         .put("q", lines)
         .put("c", choices)
         .put("s", question.selected)
+        .apply {
+            question.step?.let { step ->
+                put(
+                    "p",
+                    JSONObject()
+                        .put("total", step.total)
+                        .put("index", step.index ?: 0)
+                        .apply { step.header?.let { put("header", it) } }
+                        .put("review", step.review),
+                )
+            }
+        }
         .toString()
 }
 
@@ -450,7 +473,7 @@ internal fun decodeQuestion(raw: String?): AgentQuestion? {
     val selected = root.optInt("s", -1)
     if (choices.isEmpty() || selected !in choices.indices) return null
     val lines = (0 until linesArray.length()).map { linesArray.optString(it) }
-    return AgentQuestion(lines, choices, selected)
+    return AgentQuestion(lines, choices, selected, root.optJSONObject("p")?.toStep())
 }
 
 /** Formats an [AgentQuestion] into a concise single-string notification preview. */
