@@ -400,13 +400,13 @@ pub(super) fn parse(
 
 /// Whether `agent` is `snapshot`'s focused one: flagged so, in the focused
 /// pane.
-fn is_focused(snapshot: &ClientShellSnapshot, agent: &ClientShellAgent) -> bool {
+pub(crate) fn is_focused(snapshot: &ClientShellSnapshot, agent: &ClientShellAgent) -> bool {
     agent.focused && snapshot.focused_pane_id.as_deref() == Some(agent.pane_id.as_str())
 }
 
 /// Whether another Claude agent of `snapshot` than the one in `pane_id`
 /// runs in the same folder.
-fn cwd_shared(snapshot: &ClientShellSnapshot, pane_id: &str) -> bool {
+pub(crate) fn cwd_shared(snapshot: &ClientShellSnapshot, pane_id: &str) -> bool {
     let cwd = |id: &str| {
         let pane = snapshot.panes.iter().find(|pane| pane.pane_id == id)?;
         pane.foreground_cwd.as_ref().or(pane.cwd.as_ref())
