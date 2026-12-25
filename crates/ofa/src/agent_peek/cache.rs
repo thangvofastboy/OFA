@@ -11,7 +11,6 @@ pub(super) const TTL: Duration = Duration::from_secs(2);
 pub(super) const MAX_ENTRIES: usize = 64;
 
 /// A pane on one boot of one endpoint; pane ids repeat across both.
-#[cfg_attr(not(test), allow(dead_code))] // T2/T3 key their reads.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Key {
     pub(crate) boot_id: String,
@@ -25,13 +24,11 @@ struct Entry {
     peek: Peek,
 }
 
-#[cfg_attr(not(test), allow(dead_code))] // T2/T3 hold one.
 #[derive(Debug, Default)]
 pub(crate) struct Cache {
     entries: Mutex<HashMap<Key, Entry>>,
 }
 
-#[cfg_attr(not(test), allow(dead_code))] // T2/T3 read through it.
 impl Cache {
     /// The preview of `key`, read with `read` unless a fresh one is held. The
     /// lock is not held while reading; failures are not kept.

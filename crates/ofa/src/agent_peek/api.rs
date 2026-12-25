@@ -57,7 +57,6 @@ impl From<io::Error> for Error {
 }
 
 /// Why a tile has no preview.
-#[cfg_attr(not(test), allow(dead_code))] // T2/T3 map failures to tiles.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Reason {
     /// The daemon no longer has the pane.
@@ -69,7 +68,6 @@ pub(crate) enum Reason {
 }
 
 impl Error {
-    #[cfg_attr(not(test), allow(dead_code))] // T2/T3 map failures to tiles.
     pub(crate) fn reason(&self) -> Reason {
         match self {
             Self::Daemon { code, .. } if code == "pane_not_found" => Reason::Gone,

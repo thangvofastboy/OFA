@@ -9,7 +9,6 @@ const MAX_BOX_ROWS: usize = 8;
 const MAX_FOOTER_ROWS: usize = 3;
 
 /// A pane's last rows.
-#[cfg_attr(not(test), allow(dead_code))] // T2/T3 show these.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Peek {
     /// A hash of `rows`, so it changes only when they do. The daemon's own

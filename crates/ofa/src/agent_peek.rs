@@ -11,16 +11,12 @@ mod due;
 mod read;
 
 pub use api::{Error, Malformed, Result};
-pub(crate) use api::{api_socket, call};
-// T2 (phone route) and T3 (desktop grid) name these.
+pub(crate) use api::{Reason, api_socket, call};
+pub(crate) use cache::{Cache, Key};
+pub(crate) use clip::Peek;
+// T3 (desktop grid) names it.
 #[cfg_attr(not(test), allow(unused_imports))]
-pub(crate) use self::{
-    api::Reason,
-    cache::{Cache, Key},
-    clip::Peek,
-    due::Due,
-};
-#[cfg_attr(not(all(test, unix)), allow(unused_imports))]
+pub(crate) use due::Due;
 pub(crate) use read::read;
 
 #[cfg(test)]
