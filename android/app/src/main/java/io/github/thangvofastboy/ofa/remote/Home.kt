@@ -817,6 +817,7 @@ fun HomeScreen(
             openAgent = desk.openAgent,
             focusTab = desk.focusTab,
             showHost = agents.hosts.size > 1,
+            hostIds = agents.hosts.map { it.id },
             claude = overview?.claude,
             leaveZen = { view = view.copy(zen = false, focus = false) },
             closeFind = { view = view.copy(find = false) },
@@ -888,6 +889,9 @@ fun HomeScreen(
                                 say = ::say,
                             )
                         }
+                    }
+                    IconButton(onClick = { AppExit.exit(context) }, modifier = Modifier.size(headerBtnSize)) {
+                        Icon(Icons.AutoMirrored.Rounded.Logout, stringResource(R.string.exit_app), Modifier.size(20.dp), tint = Palette.muted)
                     }
                     // Browser and Changes live in the ⋮ menu; the header keeps its room for the connection line.
                     Box {
@@ -1043,6 +1047,7 @@ fun HomeScreen(
                     onSignedOut = { onSignedOut(SignOut.Expired) },
                     workspaces = agents.workspaces,
                     showHost = agents.hosts.size > 1,
+                    hostIds = agents.hosts.map { it.id },
                     onFocusTab = desk.focusTab,
                     onRenameTab = desk.rename,
                     onNewTab = openNewTab,

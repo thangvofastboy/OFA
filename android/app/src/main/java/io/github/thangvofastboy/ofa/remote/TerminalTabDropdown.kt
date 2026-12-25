@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
@@ -152,11 +153,19 @@ fun buildTerminalTabEntries(
         }
     }
 
+    // The computer lists its own machine first. Tabs and agents count too: each list is capped
+    // on its own, so a host can have tabs but no workspace row.
+    val deviceRank = (workspaces.map { it.hostId } + raw.map { it.workspaceKey.first })
+        .distinct()
+        .withIndex()
+        .associate { (index, hostId) -> hostId to index }
+
     // Focus does not move entries: picking a tab would otherwise reorder the list under the
     // user's finger. The focused row is marked by its colour instead.
     return raw.sortedWith(
         compareBy<TerminalTabEntry>(
             { if (it.favorite) 0 else 1 },
+            { if (it.favorite) 0 else deviceRank.getValue(it.workspaceKey.first) },
             { it.workspace?.label?.lowercase() ?: "" },
             // Two workspaces with one name (one repo on two hosts) stay in separate blocks.
             { it.workspaceKey.first.orEmpty() },
@@ -321,6 +330,7 @@ fun TerminalTabDropdown(
     onCloseTab: ((Tab) -> Unit)? = null,
     onDuplicateAgent: ((Agent) -> Unit)? = null,
     onCloseAgent: ((Agent) -> Unit)? = null,
+    hostIds: List<String> = emptyList(),
 ) {
     val context = LocalContext.current.applicationContext
     val favStore = remember { FavoriteTabStore(context) }
@@ -343,6 +353,8 @@ fun TerminalTabDropdown(
     val multiWorkspace = remember(entries) {
         entries.map { it.workspaceKey }.distinct().size > 1
     }
+    // Empty with one device, which draws no device headers or stripes.
+    val hues = remember(entries, hostIds) { deviceStripes(hostIds, entries) }
     val askRename = rememberTabRenamer(renameTab)
     var expanded by remember { mutableStateOf(false) }
 
@@ -531,26 +543,22 @@ fun TerminalTabDropdown(
                 }
             } else {
                 val favoriteCount = displayedEntries.count { it.favorite }
-                var showedFavoritesHeader = false
-                var inNonFavoritesSection = false
-                var lastWorkspaceKey: Pair<String?, String?>? = null
+                val headers = rowHeaders(displayedEntries, multiDevice = hues.isNotEmpty(), multiWorkspace = multiWorkspace)
                 displayedEntries.forEachIndexed { index, entry ->
-                    if (entry.favorite && !showedFavoritesHeader) {
-                        showedFavoritesHeader = true
-                        FavoritesSectionHeader(count = favoriteCount)
-                    } else if (!entry.favorite) {
-                        if (!inNonFavoritesSection) {
-                            inNonFavoritesSection = true
-                            lastWorkspaceKey = null
-                        }
-                        if (multiWorkspace && entry.workspaceKey != lastWorkspaceKey) {
-                            lastWorkspaceKey = entry.workspaceKey
-                            WorkspaceSectionHeader(
-                                workspace = entry.workspace,
-                                hostLabel = entry.hostLabel.takeIf { showHost },
-                                hasTopDivider = index > 0,
-                            )
-                        }
+                    val header = headers[index]
+                    if (header.favorites) FavoritesSectionHeader(count = favoriteCount)
+                    val device = entry.workspaceKey.first
+                    val hue = hues[device]
+                    if (header.device && hue != null) {
+                        val label = entry.hostLabel?.takeIf { it.isNotBlank() } ?: device.orEmpty()
+                        DeviceSectionHeader(label, hue, hasTopDivider = index > 0)
+                    }
+                    if (header.workspace) {
+                        WorkspaceSectionHeader(
+                            workspace = entry.workspace,
+                            hostLabel = entry.hostLabel.takeIf { showHost && hue == null },
+                            hasTopDivider = index > 0 && !header.device,
+                        )
                     }
                     val unread = isUnreadDoneTerminalTab(entry, seenDone)
                     TabDropdownRow(
@@ -560,6 +568,7 @@ fun TerminalTabDropdown(
                             Modifier
                         },
                         entry = entry,
+                        stripe = hues[entry.workspaceKey.first]?.color,
                         unread = unread,
                         showWorkspace = entry.favorite || !multiWorkspace,
                         showHost = showHost && (entry.favorite || !multiWorkspace),
@@ -786,12 +795,14 @@ private fun TabDropdownRow(
     onDuplicate: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     isAgentAction: Boolean = false,
+    stripe: Color? = null,
 ) {
     val rowBg = if (entry.focused) Palette.accent.copy(alpha = 0.12f) else Color.Transparent
     Row(
         modifier
             .fillMaxWidth()
             .background(rowBg)
+            .drawBehind { if (stripe != null) drawStartStripe(stripe) }
             .clickable(onClick = onSelect)
             .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.Top,
