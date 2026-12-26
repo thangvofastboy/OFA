@@ -50,6 +50,7 @@ pub(crate) mod watch;
 mod zen;
 
 pub use backdrop::Backdrop;
+pub(crate) use cleanup::AutoScopes;
 pub use cleanup::Cleanup;
 pub use code::Code;
 pub(crate) use code::Switch as CodeSwitch;
@@ -57,7 +58,7 @@ pub(crate) use code::TerminalSide;
 pub use colors::Colors;
 use devices::MAX_DEVICES;
 pub(crate) use devices::{DeviceSettings, KeybindingSource};
-pub(crate) use edit::{Layer, parse_value};
+pub(crate) use edit::{Editor, Layer, parse_value};
 pub use features::{Feature, Features};
 use files::write_config;
 pub use font_weight::bold as bold_font_weight;

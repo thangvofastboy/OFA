@@ -24,6 +24,12 @@ pub enum Error {
     // keep-sorted start
     #[error("an automatic clean up never runs a command as the administrator")]
     NeedsRoot,
+    #[error("Turn automatic clean up on in Settings > Clean up")]
+    SettingsOnly,
+    #[error(
+        "The config does not load now, so this edit may turn automatic clean up on: fix the file by hand, then turn it on in Settings > Clean up"
+    )]
+    SettingsOnlyUnloadable,
     // keep-sorted end
 }
 

@@ -4,7 +4,7 @@
 use super::{Context, Output, not_running, refused, settings};
 use crate::{
     cli::control::ConfigCommand,
-    config::{Config, Layer, daemon_config_path, parse_value},
+    config::{Config, Editor, Layer, daemon_config_path, parse_value},
     control::{
         ErrorCode,
         protocol::{
@@ -26,13 +26,13 @@ pub(in crate::control::client) fn config(
         ConfigCommand::Get(key) => get(&key),
         ConfigCommand::Set { key, value } => {
             let value = parse_value(&value);
-            Config::set_key(&key, value.clone())?;
+            Config::set_key_by(Editor::CommandLine, &key, value.clone())?;
             Ok(Output::message(format!(
                 "{key} = {} in {LOCAL}; OFA applies it at once",
                 value.to_string().trim()
             )))
         }
-        ConfigCommand::Unset(key) => Ok(if Config::unset_key(&key)? {
+        ConfigCommand::Unset(key) => Ok(if Config::unset_key_by(Editor::CommandLine, &key)? {
             Output::message(format!("Removed {key} from {LOCAL}; the default applies"))
         } else {
             Output::message(format!("{key} is not set in {LOCAL}")).nothing()

@@ -3,6 +3,9 @@
 //! is shaped for the other: the run in progress across every window
 //! ([`run`]), what started it, and what each run leaves in the history.
 pub(crate) mod run;
+pub(crate) mod state;
+
+pub(crate) use state::Error;
 
 use serde::{Deserialize, Serialize};
 
