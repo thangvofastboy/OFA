@@ -9,7 +9,10 @@ use crate::{
     },
 };
 use removal::{Removal, Wire};
-use std::sync::{Arc, atomic::AtomicBool};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 /// Workspace `w4`, offered by a scan as merged and 1 MiB, as a job.
 pub(super) fn job(view: &mut HerdrWindow) -> WorkspaceJob {
@@ -265,4 +268,37 @@ fn a_workspace_that_only_disappeared_is_not_counted_as_freed(cx: &mut TestAppCon
     assert_eq!(freed, "0 B");
     assert!(skipped.is_empty());
     assert_eq!(asked.len(), 1);
+}
+
+#[gpui::test]
+fn a_stop_after_the_last_item_still_stops_the_worktrees(cx: &mut TestAppContext) {
+    static SLOT: Slot = Slot::new();
+    static REMOVAL: Slot = Slot::new();
+    fn never(_: &mut HerdrWindow, _: Probed) -> Result<Requested, Box<Refused>> {
+        panic!("a stopped removal sent a worktree")
+    }
+    let (view, cx) = drawer_window(cx);
+    open_offered(&view, &SLOT, cx);
+    let job = cx.update(|_, cx| view.update(cx, |view, _| job(view)));
+    let label = rows::label(job.item().target());
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            // Stop lands after the removal's last check, before its result is read.
+            let run = move |_, task: &Job<'_, _>| {
+                task.cancel_flag().store(true, Ordering::Release);
+                Outcome {
+                    workspaces: vec![job],
+                    ..Outcome::default()
+                }
+            };
+            let wire = Wire {
+                probe: probed,
+                send: never,
+            };
+            view.start_cleanup_removal(&REMOVAL, Selection::default(), run, wire, window, cx);
+        })
+    });
+    tick_until(cx, |cx| summarised(&view, cx));
+    let (_, skipped, _) = summary(&view, cx);
+    assert!(skipped.contains(&(label, reasons::text(&Reason::Cancelled))));
 }

@@ -1,0 +1,272 @@
+//! The one clean up running in the app, whichever window holds it. A run
+//! claims [`claim`] before it scans and holds the [`RunClaim`] until it
+//! settles, so a manual run, an automatic one and another window never
+//! overlap. The phone, `ofa cleanup auto` and the scheduler read
+//! [`active`], so which window runs a job does not matter to them.
+//!
+//! Dropping a claim does no I/O: it asks the run to stop and, for an
+//! automatic run that has not settled, queues a `Cancelled` record that the
+//! scheduler's loop writes off the UI thread.
+use super::{JobKind, JobResult, MAX_RECORD_ITEMS, Outcome, Record, Trigger};
+use crate::background_run::{Claim, Slot};
+use gpui::WindowId;
+use serde::{Deserialize, Serialize};
+use std::sync::{
+    Arc, Mutex, PoisonError,
+    atomic::{AtomicBool, AtomicU64, Ordering},
+};
+
+/// The most records waiting to be written; the oldest goes first.
+pub(crate) const MAX_PENDING: usize = 20;
+
+/// A run's id, unique for the life of the app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub(crate) struct RunId(u64);
+
+impl RunId {
+    fn next() -> Self {
+        static LAST: AtomicU64 = AtomicU64::new(0);
+        Self(LAST.fetch_add(1, Ordering::Relaxed) + 1)
+    }
+}
+
+/// Where a run is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Phase {
+    /// A confirmed removal waits out its countdown.
+    Countdown,
+    Removing,
+    Scanning,
+    /// Workspace worktrees go through Herdr.
+    Worktrees,
+}
+
+/// What a run tells about itself when it claims.
+pub(crate) struct Start {
+    /// The SSH device it runs on; None for this machine.
+    pub(crate) host: Option<String>,
+    pub(crate) kind: JobKind,
+    pub(crate) phase: Phase,
+    /// None for a run a person started.
+    pub(crate) trigger: Option<Trigger>,
+    pub(crate) window: WindowId,
+    pub(crate) window_title: String,
+}
+
+/// The run in progress, as others read it.
+#[derive(Clone, Debug)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the phone and `ofa cleanup auto` read the rest (P5.T12, P5.T13)"
+    )
+)]
+pub(crate) struct ActiveRun {
+    cancel: Arc<AtomicBool>,
+    pub(crate) id: RunId,
+    pub(crate) kind: JobKind,
+    pub(crate) phase: Phase,
+    pub(crate) trigger: Option<Trigger>,
+    pub(crate) window: WindowId,
+    pub(crate) window_title: String,
+}
+
+#[cfg(not(test))]
+static CLEANUP_RUN: Slot = Slot::new();
+#[cfg(not(test))]
+static ACTIVE: Mutex<Option<ActiveRun>> = Mutex::new(None);
+#[cfg(not(test))]
+static PENDING: Mutex<Vec<Record>> = Mutex::new(Vec::new());
+
+// Under test each test thread has its own, as `phone::SCAN_IDS` does, so
+// tests running side by side never refuse each other's runs.
+#[cfg(test)]
+thread_local! {
+    static CLEANUP_RUN: &'static Slot = Box::leak(Box::new(Slot::new()));
+    static ACTIVE: Mutex<Option<ActiveRun>> = const { Mutex::new(None) };
+    static PENDING: Mutex<Vec<Record>> = const { Mutex::new(Vec::new()) };
+}
+
+fn slot() -> &'static Slot {
+    #[cfg(not(test))]
+    {
+        &CLEANUP_RUN
+    }
+    #[cfg(test)]
+    {
+        CLEANUP_RUN.with(|slot| *slot)
+    }
+}
+
+/// `f` over the shared run; under test, nothing once the thread is ending.
+fn with_active<T: Default>(f: impl FnOnce(&mut Option<ActiveRun>) -> T) -> T {
+    let run = |active: &Mutex<Option<ActiveRun>>| {
+        f(&mut active.lock().unwrap_or_else(PoisonError::into_inner))
+    };
+    #[cfg(not(test))]
+    {
+        run(&ACTIVE)
+    }
+    #[cfg(test)]
+    {
+        ACTIVE.try_with(run).unwrap_or_default()
+    }
+}
+
+fn with_pending<T: Default>(f: impl FnOnce(&mut Vec<Record>) -> T) -> T {
+    let run = |pending: &Mutex<Vec<Record>>| {
+        f(&mut pending.lock().unwrap_or_else(PoisonError::into_inner))
+    };
+    #[cfg(not(test))]
+    {
+        run(&PENDING)
+    }
+    #[cfg(test)]
+    {
+        PENDING.try_with(run).unwrap_or_default()
+    }
+}
+
+/// Claims the app's one clean up run; None while another holds it, which
+/// [`active`] names.
+pub(crate) fn claim(start: Start) -> Option<RunClaim> {
+    let held = slot().claim()?;
+    let cancel = Arc::new(AtomicBool::new(false));
+    let id = RunId::next();
+    with_active(|active| {
+        *active = Some(ActiveRun {
+            cancel: cancel.clone(),
+            id,
+            kind: start.kind,
+            phase: start.phase,
+            trigger: start.trigger.clone(),
+            window: start.window,
+            window_title: start.window_title,
+        });
+    });
+    Some(RunClaim {
+        cancel,
+        host: start.host,
+        id,
+        kind: start.kind,
+        settled: false,
+        trigger: start.trigger,
+        _held: held,
+    })
+}
+
+/// The run in progress, if any.
+pub(crate) fn active() -> Option<ActiveRun> {
+    with_active(|active| active.clone())
+}
+
+/// The records waiting to be written, oldest first, taken.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the scheduler's loop writes them (P5.T10)")
+)]
+pub(crate) fn take_pending() -> Vec<Record> {
+    with_pending(std::mem::take)
+}
+
+fn queue(record: Record) {
+    with_pending(|pending| {
+        if pending.len() >= MAX_PENDING {
+            let dropped = pending.remove(0);
+            tracing::warn!(run = ?dropped.id, "Housekeeping record dropped: too many waiting");
+        }
+        pending.push(record);
+    });
+}
+
+/// The claim of the run in progress; see the module's notes.
+pub(crate) struct RunClaim {
+    cancel: Arc<AtomicBool>,
+    host: Option<String>,
+    id: RunId,
+    kind: JobKind,
+    /// Its record is queued already.
+    settled: bool,
+    trigger: Option<Trigger>,
+    _held: Claim,
+}
+
+impl RunClaim {
+    pub(crate) fn set_phase(&self, phase: Phase) {
+        with_active(|active| {
+            if let Some(run) = active.as_mut().filter(|run| run.id == self.id) {
+                run.phase = phase;
+            }
+        });
+    }
+
+    /// Queues the record of an automatic run, which then pushes nothing when
+    /// dropped. A run a person started is never recorded.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "automatic runs settle in P4.T9 and P5.T11")
+    )]
+    pub(crate) fn settle(&mut self, outcome: Outcome, result: JobResult, items: Vec<String>) {
+        if self.settled {
+            return;
+        }
+        self.settled = true;
+        if let Some(record) = self.record(outcome, result, items) {
+            tracing::info!(run = ?record.id, outcome = ?record.outcome, result = ?record.result, "Automatic clean up settled");
+            queue(record);
+        }
+    }
+
+    fn record(
+        &self,
+        outcome: Outcome,
+        result: JobResult,
+        mut items: Vec<String>,
+    ) -> Option<Record> {
+        let trigger = self.trigger.clone()?;
+        let more = items.len().saturating_sub(MAX_RECORD_ITEMS);
+        items.truncate(MAX_RECORD_ITEMS);
+        Some(Record {
+            at: chrono::Utc::now(),
+            host: self.host.clone(),
+            id: self.id,
+            items,
+            kind: self.kind,
+            more,
+            outcome,
+            result,
+            trigger,
+        })
+    }
+}
+
+impl Drop for RunClaim {
+    fn drop(&mut self) {
+        self.cancel.store(true, Ordering::Release);
+        if !self.settled
+            && let Some(record) = self.record(
+                Outcome::Cancelled,
+                JobResult::nothing(self.kind),
+                Vec::new(),
+            )
+        {
+            queue(record);
+        }
+        with_active(|active| {
+            if active.as_ref().is_some_and(|run| run.id == self.id) {
+                *active = None;
+            }
+        });
+        // `_held` frees the slot after this, so `active` is clear by then.
+    }
+}
+
+#[cfg(test)]
+impl ActiveRun {
+    /// The run was asked to stop.
+    pub(crate) fn cancelled(&self) -> bool {
+        self.cancel.load(Ordering::Acquire)
+    }
+}

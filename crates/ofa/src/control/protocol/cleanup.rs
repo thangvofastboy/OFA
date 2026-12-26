@@ -36,6 +36,10 @@ pub(crate) enum Reply {
         already_open: bool,
     },
     Status {
+        /// The drawer is hidden while what it runs goes on; an app before
+        /// this field sends none.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        hidden: bool,
         state: State,
     },
 }

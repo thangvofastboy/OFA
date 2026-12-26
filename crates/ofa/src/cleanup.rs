@@ -14,6 +14,7 @@ mod docker;
 mod home;
 mod overview;
 mod phone;
+mod pin;
 pub(crate) mod polkit;
 mod projects;
 mod remove;
@@ -39,6 +40,7 @@ pub(crate) use phone::{
     MAX_PHONE_IDS, PHONE_DELAY_SECS, PhoneLine, PhoneRefusal, PhoneRefused, PhoneRequest,
     PhoneView, ScanRef,
 };
+pub(crate) use pin::{Drift, RunPin};
 #[cfg(target_os = "linux")]
 pub(crate) use remove::StopError;
 pub(crate) use remove::{

@@ -284,6 +284,11 @@ impl Listing {
         !self.ticked.is_empty()
     }
 
+    /// How many removable items the scan offered.
+    pub(super) fn item_count(&self) -> usize {
+        self.items.len()
+    }
+
     pub(super) fn chosen_count(&self) -> usize {
         self.ticked.len()
     }

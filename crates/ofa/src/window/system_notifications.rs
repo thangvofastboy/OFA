@@ -80,6 +80,9 @@ pub(crate) fn install(cx: &mut App) {
             crate::company::show_work(branch.as_deref(), cx);
             return;
         }
+        if let Some(id) = cleanup_window(&response.tag) {
+            return open_cleanup_notice(id, cx);
+        }
         // No actions are offered: any activation opens the target.
         let Some((window, endpoint, generation, inbox, id)) =
             cx.try_global::<Registry>().and_then(|registry| {
@@ -152,7 +155,63 @@ pub(crate) fn post_company_alert(
     });
 }
 
+/// Where the tag of a clean up notice starts.
+const CLEANUP_TAG: &str = "cleanup:";
+
+/// The tag of window `id`'s clean up notice: a newer one replaces it.
+pub(super) fn cleanup_tag(id: u64) -> String {
+    format!("{CLEANUP_TAG}{id}")
+}
+
+/// The window a clean up notice's tag names.
+pub(super) fn cleanup_window(tag: &str) -> Option<u64> {
+    tag.strip_prefix(CLEANUP_TAG)?.parse().ok()
+}
+
+/// A click on a clean up notice brings its window forward with the drawer.
+fn open_cleanup_notice(id: u64, cx: &mut App) {
+    let Some(handle) = crate::autopilot::windows(cx)
+        .into_iter()
+        .find(|handle| handle.window_id().as_u64() == id)
+    else {
+        return;
+    };
+    cx.activate(true);
+    let _ = handle.update(cx, |view, window, cx| {
+        window.activate_window();
+        view.show_hidden_cleanup(window, cx);
+    });
+}
+
 impl HerdrWindow {
+    /// Says on the desktop that a clean up whose drawer is hidden ended,
+    /// unless notifications are off; a click shows the drawer again. A
+    /// no-op without the registry, which only normal launches install.
+    pub(crate) fn post_cleanup_done(
+        &self,
+        title: &str,
+        body: String,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.config.notifications.delivery() == crate::config::NotificationDelivery::Off {
+            return;
+        }
+        let Some(registry) = cx.try_global::<Registry>() else {
+            return;
+        };
+        if !registry.identity {
+            cx.set_app_identity(crate::constants::APP_ID, crate::constants::WINDOW_TITLE);
+            cx.global_mut::<Registry>().identity = true;
+        }
+        cx.show_system_notification(SystemNotification {
+            tag: cleanup_tag(window.window_handle().window_id().as_u64()).into(),
+            title: SharedString::from(title.to_owned()),
+            body: body.into(),
+            actions: Vec::new(),
+        });
+    }
+
     /// Posts what the last tick made ready. Runs from the poll loop only.
     pub(crate) fn post_system_notifications(&mut self, window: &Window, cx: &mut Context<Self>) {
         let posts =
@@ -322,6 +381,8 @@ impl HerdrWindow {
 mod tests {
     use super::{PREVIEW_DELAY, body};
     use gpui::TestAppContext;
+
+    mod cleanup_done;
 
     #[gpui::test]
     #[allow(clippy::unwrap_used)]

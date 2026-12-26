@@ -99,6 +99,19 @@ fn grip(divider: usize, side: &'static str, width: f32) -> Stateful<Div> {
 }
 
 impl HerdrWindow {
+    /// The index of the group drawn rightmost: the last one, or the first when
+    /// IDE mode puts the terminal on the left and reverses the row.
+    pub(super) fn rightmost_group(&self) -> usize {
+        if self
+            .ide_side()
+            .is_some_and(|side| side.first() && !side.stacked())
+        {
+            0
+        } else {
+            self.group_count().saturating_sub(1)
+        }
+    }
+
     /// The groups in a row, with a divider between each pair that drags
     /// the two apart.
     pub(in crate::window) fn render_groups(

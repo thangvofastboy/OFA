@@ -2,7 +2,7 @@
 //! per workspace, hosting an orchestrator view in its tasks-only mode.
 //! Asked for again, the open one comes forward rather than a second.
 
-use super::super::view::TaskReview;
+use super::super::view::{OrchestratorView, TaskReview};
 use crate::{
     HerdrWindow,
     browser::{Location, Scope, Store, TabId},
@@ -23,6 +23,12 @@ pub(super) fn existing_tasks_tab(scope: &Scope, workspace: &str, cx: &App) -> Op
 }
 
 impl HerdrWindow {
+    /// Brings forward the focused workspace's orchestrator with an empty
+    /// task start dialog, or with the dialog it already has open.
+    pub(crate) fn assign_task(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_orchestrator_with(window, cx, OrchestratorView::open_blank_task_start);
+    }
+
     /// Opens the focused workspace's Tasks tab, or brings back the one
     /// already open.
     #[cfg_attr(not(test), allow(dead_code, reason = "`ofa task open` calls it next"))]

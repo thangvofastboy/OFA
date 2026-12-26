@@ -202,7 +202,7 @@ fn ring_bell(window: &Window, ring: crate::bell::Ring) {
     }
 }
 
-fn window_title(live: &LiveState) -> String {
+pub(super) fn window_title(live: &LiveState) -> String {
     if let Some(title) = &live.window_title {
         return title.clone();
     }

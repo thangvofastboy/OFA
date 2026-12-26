@@ -80,6 +80,7 @@ mod group_terminals;
 mod guard;
 mod herdr_settings;
 mod host_keys;
+mod housekeeping;
 mod i18n;
 mod icon_font_notice;
 mod icons;

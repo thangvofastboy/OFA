@@ -56,7 +56,7 @@ impl HerdrWindow {
     /// Every notification of this view reaches the open drawer's view.
     pub(crate) fn invalidate_cleanup_drawer(cx: &mut Context<Self>) -> Subscription {
         cx.observe_self(|this, cx| {
-            if this.cleanup_drawer.is_some() {
+            if this.shown_cleanup_drawer().is_some() {
                 this.cleanup_view.update(cx, |_, cx| cx.notify());
             }
         })
@@ -66,7 +66,7 @@ impl HerdrWindow {
     /// is what GPUI lays out while the cache holds, so it places the drawer;
     /// its own root fills it.
     pub(in crate::window) fn cached_cleanup_drawer(&self) -> Option<ViewElement<AnyView>> {
-        self.cleanup_drawer.as_ref()?;
+        self.shown_cleanup_drawer()?;
         Some(
             AnyView::from(self.cleanup_view.clone()).cached(
                 StyleRefinement::default()
