@@ -79,6 +79,47 @@ impl Cleanup {
     }
 }
 
+/// An edit of a key that can turn an automatic clean up on or off, as
+/// Settings and a phone make it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AutoChange {
+    // keep-sorted start
+    AfterScan(bool),
+    /// Hours between scheduled clean ups; 0 is off.
+    EveryHours(u64),
+    Ssh(bool),
+    // keep-sorted end
+}
+
+impl AutoChange {
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::AfterScan(_) => "cleanup.auto_after_scan",
+            Self::EveryHours(_) => "cleanup.auto_every_hours",
+            Self::Ssh(_) => "cleanup.auto_ssh",
+        }
+    }
+
+    /// The value written; `None` removes the key, so turning one off leaves
+    /// a file an OFA without these keys still loads.
+    pub(crate) fn value(self) -> Option<toml_edit::Value> {
+        match self {
+            Self::AfterScan(on) | Self::Ssh(on) => on.then(|| true.into()),
+            Self::EveryHours(0) => None,
+            // Out of range is refused when the edited file is checked.
+            Self::EveryHours(hours) => Some(i64::try_from(hours).unwrap_or(i64::MAX).into()),
+        }
+    }
+
+    pub(crate) fn apply(self, cleanup: &mut Cleanup) {
+        match self {
+            Self::AfterScan(on) => cleanup.auto_after_scan = on,
+            Self::EveryHours(hours) => cleanup.auto_every_hours = hours,
+            Self::Ssh(on) => cleanup.auto_ssh = on,
+        }
+    }
+}
+
 /// The automatic clean ups a `[cleanup]` asks for, each confirmed apart.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct AutoScopes {

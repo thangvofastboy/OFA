@@ -8,8 +8,9 @@
 //! disarms it. The state is read and written off the UI thread; drawing uses
 //! the copy kept here.
 use super::super::SettingsWindow;
+pub(in crate::settings_window) use crate::config::AutoChange as Change;
 use crate::{
-    config::{AUTO_EVERY_HOURS, AutoScopes, Cleanup},
+    config::{AUTO_EVERY_HOURS, AutoScopes},
     housekeeping::state::{self, Found, State},
     i18n::trk,
 };
@@ -57,46 +58,6 @@ pub(in crate::settings_window) fn whole(
         .ok()
         .filter(|value| bounds.contains(value))?;
     i64::try_from(value).ok().map(toml_edit::Value::from)
-}
-
-/// An edit of a key that can turn an automatic clean up on or off.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::settings_window) enum Change {
-    // keep-sorted start
-    AfterScan(bool),
-    /// Hours between scheduled clean ups; 0 is off.
-    EveryHours(u64),
-    Ssh(bool),
-    // keep-sorted end
-}
-
-impl Change {
-    pub(in crate::settings_window) fn key(self) -> &'static str {
-        match self {
-            Self::AfterScan(_) => "cleanup.auto_after_scan",
-            Self::EveryHours(_) => "cleanup.auto_every_hours",
-            Self::Ssh(_) => "cleanup.auto_ssh",
-        }
-    }
-
-    /// The value written; `None` removes the key, so turning one off leaves
-    /// a file an OFA without these keys still loads.
-    pub(in crate::settings_window) fn value(self) -> Option<toml_edit::Value> {
-        match self {
-            Self::AfterScan(on) | Self::Ssh(on) => on.then(|| true.into()),
-            Self::EveryHours(0) => None,
-            // Out of range is refused when the edited file is checked.
-            Self::EveryHours(hours) => Some(i64::try_from(hours).unwrap_or(i64::MAX).into()),
-        }
-    }
-
-    pub(in crate::settings_window) fn apply(self, cleanup: &mut Cleanup) {
-        match self {
-            Self::AfterScan(on) => cleanup.auto_after_scan = on,
-            Self::EveryHours(hours) => cleanup.auto_every_hours = hours,
-            Self::Ssh(on) => cleanup.auto_ssh = on,
-        }
-    }
 }
 
 /// A change the confirm panel asks about, or one saved at once.
@@ -147,7 +108,7 @@ pub(in crate::settings_window) struct CleanupPage {
 #[cfg(test)]
 #[derive(Clone)]
 pub(in crate::settings_window) struct CleanupIo {
-    pub(in crate::settings_window) cleanup: Arc<Mutex<Cleanup>>,
+    pub(in crate::settings_window) cleanup: Arc<Mutex<crate::config::Cleanup>>,
     pub(in crate::settings_window) state: std::path::PathBuf,
 }
 

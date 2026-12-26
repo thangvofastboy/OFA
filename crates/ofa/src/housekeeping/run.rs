@@ -11,9 +11,12 @@ use super::{JobKind, JobResult, MAX_RECORD_ITEMS, Outcome, Record, Trigger};
 use crate::background_run::{Claim, Slot};
 use gpui::WindowId;
 use serde::{Deserialize, Serialize};
-use std::sync::{
-    Arc, Mutex, PoisonError,
-    atomic::{AtomicBool, AtomicU64, Ordering},
+use std::{
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
+    time::Instant,
 };
 
 /// The most records waiting to be written; the oldest goes first.
@@ -57,15 +60,12 @@ pub(crate) struct Start {
 
 /// The run in progress, as others read it.
 #[derive(Clone, Debug)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the phone and `ofa cleanup auto` read the rest (P5.T12, P5.T13)"
-    )
-)]
 pub(crate) struct ActiveRun {
     cancel: Arc<AtomicBool>,
+    /// When its countdown ends, while one runs.
+    pub(crate) countdown_until: Option<Instant>,
+    /// The SSH device it runs on; None for this machine.
+    pub(crate) host: Option<String>,
     pub(crate) id: RunId,
     pub(crate) kind: JobKind,
     pub(crate) phase: Phase,
@@ -139,6 +139,8 @@ pub(crate) fn claim(start: Start) -> Option<RunClaim> {
     with_active(|active| {
         *active = Some(ActiveRun {
             cancel: cancel.clone(),
+            countdown_until: None,
+            host: start.host.clone(),
             id,
             kind: start.kind,
             phase: start.phase,
@@ -186,21 +188,17 @@ pub(crate) fn requeue(records: Vec<Record>) {
     });
 }
 
-/// Queues a `Cancelled` record for an automatic run of `kind` that
-/// `trigger` started and that ended holding no claim: its countdown was
-/// refused after the scan passed its claim on.
-pub(crate) fn queue_cancelled(kind: JobKind, trigger: Trigger) {
-    queue(Record {
-        at: chrono::Utc::now(),
-        host: None,
-        id: RunId::next(),
-        items: Vec::new(),
-        kind,
-        more: 0,
-        outcome: Outcome::Cancelled,
-        result: JobResult::nothing(kind),
-        trigger,
-    });
+/// Asks the automatic run `id` to stop, whatever window holds it: the
+/// window then stops it in the phase it is in. False when `id` is not the
+/// run in progress, or that run is a person's.
+pub(crate) fn cancel(id: RunId) -> bool {
+    with_active(|active| match active.as_ref() {
+        Some(run) if run.id == id && run.trigger.is_some() => {
+            run.cancel.store(true, Ordering::Release);
+            true
+        }
+        _ => false,
+    })
 }
 
 fn queue(record: Record) {
@@ -226,10 +224,39 @@ pub(crate) struct RunClaim {
 }
 
 impl RunClaim {
+    pub(crate) fn id(&self) -> RunId {
+        self.id
+    }
+
+    /// What started it; None for a person.
+    pub(crate) fn trigger(&self) -> Option<&Trigger> {
+        self.trigger.as_ref()
+    }
+
+    /// Whether [`cancel`] asked it to stop.
+    pub(crate) fn cancel_requested(&self) -> bool {
+        self.cancel.load(Ordering::Acquire)
+    }
+
     pub(crate) fn set_phase(&self, phase: Phase) {
+        self.update(|run| {
+            run.phase = phase;
+            run.countdown_until = None;
+        });
+    }
+
+    /// Enters its countdown, which ends at `until`.
+    pub(crate) fn count_down(&self, until: Instant) {
+        self.update(|run| {
+            run.phase = Phase::Countdown;
+            run.countdown_until = Some(until);
+        });
+    }
+
+    fn update(&self, change: impl FnOnce(&mut ActiveRun)) {
         with_active(|active| {
             if let Some(run) = active.as_mut().filter(|run| run.id == self.id) {
-                run.phase = phase;
+                change(run);
             }
         });
     }

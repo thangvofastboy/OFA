@@ -14,6 +14,7 @@ use crate::{
     agent_prompt::{Choose, Prompt},
     cleanup::{AiCandidate, PhoneRefusal, PhoneRequest, ScanRef},
     controls::Command,
+    housekeeping::{Trigger, run::RunId, state::SkipReason},
     navigation::OwnedNavigationTarget,
     pull_request::{Input as PrInput, MergeMethod},
 };
@@ -25,6 +26,10 @@ pub(in crate::remote) enum Op {
     Agents,
     AskCleanup,
     Attachable,
+    /// Stops the automatic run of that id, in whichever window holds it.
+    AutoCleanupCancel(RunId),
+    /// Starts the schedule's clean up now, for the phone of that device id.
+    AutoCleanupRun(String),
     Checkout,
     /// One step of typing a catalog command into a Claude pane.
     Claude(ClaudeCall),
@@ -114,6 +119,10 @@ pub(in crate::remote) enum Op {
 pub(in crate::remote) enum Answer {
     AiCandidates(Result<(Vec<AiCandidate>, Option<String>), PhoneRefusal>),
     Attachable(Option<Attachable>),
+    /// Whether an automatic run of that id was running and asked to stop.
+    AutoCancelled(bool),
+    /// The automatic run a phone's run now started, or why none did.
+    AutoStarted(Result<RunId, SkipReason>),
     Claude(Result<ClaudeAnswer, ClaudeFailure>),
     /// Whether a phone's cancel stopped a clean up's countdown.
     Cancelled(Result<(), PhoneRefusal>),
@@ -182,6 +191,12 @@ pub(super) fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::CleanupRemove(request) => cleanup::remove_in_window(cx, request).map(Answer::Started),
         Op::CleanupAiCandidates => cleanup::ai_candidates_in_window(cx).map(Answer::AiCandidates),
         Op::CleanupCancel(scan) => cleanup::cancel_in_window(cx, scan).map(Answer::Cancelled),
+        Op::AutoCleanupCancel(run) => Ok(Answer::AutoCancelled(
+            crate::window::cancel_automatic_cleanup(run, cx),
+        )),
+        Op::AutoCleanupRun(device_id) => Ok(Answer::AutoStarted(
+            crate::window::start_automatic_cleanup(Trigger::PhoneRunNow { device_id }, cx),
+        )),
         Op::RenameTab { host, name, tab_id } => {
             desk::rename_tab_on(cx, &tab_id, &name, host.as_deref()).map(Answer::Json)
         }

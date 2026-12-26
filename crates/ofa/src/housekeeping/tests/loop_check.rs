@@ -6,7 +6,7 @@ use super::*;
 use crate::{
     config::{AutoScopes, Cleanup},
     housekeeping::{
-        run::{claim, queue_cancelled, requeue, take_pending},
+        run::{claim, requeue, take_pending},
         schedule::{Checked, check_with, drain_with, ended, follow_with},
         state::{read_at, update_if_at},
     },
@@ -204,13 +204,4 @@ fn the_run_has_not_ended_while_its_claim_or_its_thread_is_held() {
     assert!(ended(false));
     // A removal still deleting after its window closed holds no claim.
     assert!(!ended(true));
-}
-
-#[test]
-fn a_run_refused_without_a_claim_still_leaves_one_cancelled_record() {
-    queue_cancelled(JobKind::Files, Trigger::Schedule);
-    let records = take_pending();
-    assert_eq!(records.len(), 1);
-    assert_eq!(records[0].outcome, Outcome::Cancelled);
-    assert_eq!(records[0].trigger, Trigger::Schedule);
 }

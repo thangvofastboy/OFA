@@ -20,7 +20,7 @@ use crate::{
         Item, Outcome, PHONE_DELAY_SECS, PhoneRefusal, PhoneRefused, PhoneRequest, PhoneView,
         RemoveProgress, ScanRef, Selection, auto::Allowance, clip,
     },
-    housekeeping::run::Phase,
+    housekeeping::run::{Phase, RunClaim},
     i18n::trf,
     notifications::Notice,
 };
@@ -323,7 +323,10 @@ impl HerdrWindow {
         let claimed = self
             .revalidate(scan, &ids, &requester, &also_open, window)
             .and_then(|_| {
-                self.claim_cleanup_run_by(Phase::Countdown, requester.trigger(), window)
+                self.carry_auto_claim(&requester)
+                    .or_else(|| {
+                        self.claim_cleanup_run_by(Phase::Countdown, requester.trigger(), window)
+                    })
                     .ok_or(PhoneRefusal::Busy.into())
             });
         let claim = match claimed {
@@ -334,6 +337,7 @@ impl HerdrWindow {
             }
         };
         let delay = requester.delay(self.config.cleanup.auto_delay_secs);
+        claim.count_down(Instant::now() + Duration::from_secs(delay));
         let countdown = self.count_down(delay, slot, run, wire, window, cx);
         let Some(drawer) = &mut self.cleanup_drawer else {
             return Err(PhoneRefusal::Changed.into());
@@ -547,6 +551,22 @@ impl HerdrWindow {
             }
         }
         cx.notify();
+    }
+
+    /// The claim an automatic run's scan holds in the drawer, carried into
+    /// its countdown so the run keeps one id from scan to removal. Any other
+    /// claim there, such as a person's scan before an after-scan run, goes,
+    /// in the same update, so nothing can start in between.
+    fn carry_auto_claim(&mut self, requester: &Requester) -> Option<RunClaim> {
+        let Requester::Auto(trigger) = requester else {
+            return None;
+        };
+        let claim = self.cleanup_drawer.as_mut()?.claim.take()?;
+        if claim.trigger() == Some(trigger) {
+            return Some(claim);
+        }
+        claim.pass_on();
+        None
     }
 
     /// The panes of other local windows an automatic run keeps out of; a

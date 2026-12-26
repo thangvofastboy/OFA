@@ -4,6 +4,7 @@ use crate::housekeeping::run::{Phase, Start};
 mod consent;
 mod due;
 mod lock;
+mod lock_holder;
 mod loop_check;
 mod run;
 mod state;

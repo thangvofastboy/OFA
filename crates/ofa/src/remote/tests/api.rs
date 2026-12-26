@@ -1,7 +1,7 @@
 use crate::cleanup::{PhoneRefusal, PhoneRequest, ScanRef};
 use crate::remote::{
     api::{Api, Backend, Failure, Image, host_allowed},
-    cleanup,
+    cleanup, cleanup_auto,
     config::Settings,
     devices::Store,
     http::{Method, Request},
@@ -21,6 +21,8 @@ pub(super) const HOST: &str = "127.0.0.1:7878";
 pub(super) struct Stub {
     /// The Clean up drawer was open before the phone asked for it.
     pub(super) already_open: Mutex<bool>,
+    /// Automatic clean up's config and state, kept in memory.
+    pub(super) auto: super::cleanup_auto::Fake,
     pub(super) calls: Mutex<Vec<String>>,
     pub(super) failure: Mutex<Option<Failure>>,
     /// What the window says to the next clean up removal or cancel.
@@ -169,6 +171,39 @@ impl Backend for Stub {
             Some(refusal) => Err(refusal.into()),
             None => Ok(()),
         }
+    }
+
+    fn cleanup_auto_config(&self) -> Result<crate::config::Cleanup, Failure> {
+        self.auto.config()
+    }
+
+    fn cleanup_auto_read(&self) -> Result<crate::housekeeping::state::Read, Failure> {
+        self.auto.read()
+    }
+
+    fn cleanup_auto_update(
+        &self,
+        change: &mut dyn FnMut(&mut crate::housekeeping::state::State),
+    ) -> cleanup_auto::Saved {
+        self.auto.update(change)
+    }
+
+    fn cleanup_auto_write(&self, change: crate::config::AutoChange) -> cleanup_auto::Saved {
+        self.auto.write(change)
+    }
+
+    fn cleanup_auto_run(
+        &self,
+        device: &str,
+    ) -> Result<
+        Result<crate::housekeeping::run::RunId, crate::housekeeping::state::SkipReason>,
+        Failure,
+    > {
+        self.auto.run(device)
+    }
+
+    fn cleanup_auto_cancel(&self, run: crate::housekeeping::run::RunId) -> Result<bool, Failure> {
+        self.auto.cancel(run)
     }
 
     fn cleanup_ai_pick(&self) -> Result<Value, cleanup::Error> {
