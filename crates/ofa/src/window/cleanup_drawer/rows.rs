@@ -2,9 +2,9 @@
 //! each group says is tested without a window, and render only walks it.
 use crate::{
     cleanup::{
-        CacheSize, Docker, DockerItems, FreedGroup, Item, Kept, Mark, Phase, Report, RunningUnit,
-        Step, SystemNote, Target, Unavailable, Why, WorktreeState, bound, cache_open, clip, inside,
-        running_open, worktree_open,
+        CacheSize, Docker, DockerItems, FreedGroup, Item, Kept, Mark, Phase, RemoteItem, Report,
+        RunningUnit, Step, SystemNote, Target, Unavailable, Why, WorktreeState, bound, cache_open,
+        clip, inside, running_open, worktree_open,
     },
     i18n::{tr, trf},
     merged_cleanup::Skip,
@@ -315,6 +315,11 @@ pub(super) fn label(target: &Target) -> String {
         Target::Home(entry) => super::home_rows::home_label(entry),
         Target::Image { image, .. } => image_label(&image.id),
         Target::Prune(prune) => prune.repo.clone(),
+        Target::Remote(item) => match item {
+            RemoteItem::BuildCache { .. } => tr("Build cache").to_owned(),
+            RemoteItem::DevCache { path, .. } => path.clone(),
+            RemoteItem::Image { id, .. } => image_label(id),
+        },
         Target::Running { unit, .. } => running_label(unit),
         Target::System(entry) => super::home_rows::system_label(entry),
         Target::Volume { volume, .. } => volume_label(&volume.name),

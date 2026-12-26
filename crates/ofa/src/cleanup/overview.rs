@@ -38,11 +38,14 @@ pub(crate) fn open_for(target: &Target, open: &[PathBuf]) -> bool {
         Target::Cache(cache) => cache_open(cache, open),
         Target::Running { unit, .. } => running_open(unit, open),
         Target::Workspace(tree) => worktree_open(tree, open),
+        // An SSH device's script never offers a folder a pane is in, and
+        // checks again before it deletes.
         Target::BuildCache { .. }
         | Target::Container { .. }
         | Target::Home(_)
         | Target::Image { .. }
         | Target::Prune(_)
+        | Target::Remote(_)
         | Target::System(_)
         | Target::Volume { .. } => false,
     }
@@ -684,6 +687,11 @@ impl ItemKind {
             Target::Home(entry) => entry.kind,
             Target::Image { .. } => Self::Image,
             Target::Prune(_) => Self::Prune,
+            Target::Remote(item) => match item {
+                super::RemoteItem::BuildCache { .. } => Self::BuildCache,
+                super::RemoteItem::DevCache { .. } => Self::DevCache,
+                super::RemoteItem::Image { .. } => Self::Image,
+            },
             Target::Running { .. } => Self::RunningContainer,
             Target::System(entry) => entry.kind(),
             Target::Volume { .. } => Self::Volume,
@@ -746,6 +754,11 @@ impl From<&Target> for ItemRef {
             Target::Home(entry) => entry.name.clone(),
             Target::Image { image, .. } => image.id.clone(),
             Target::Prune(prune) => prune.repo.clone(),
+            Target::Remote(item) => match item {
+                super::RemoteItem::BuildCache { .. } => String::new(),
+                super::RemoteItem::DevCache { row, .. } => (*row).to_owned(),
+                super::RemoteItem::Image { id, .. } => id.clone(),
+            },
             Target::Running { unit, .. } => unit.name().to_owned(),
             Target::System(entry) => entry.name(),
             Target::Volume { volume, .. } => volume.name.clone(),

@@ -70,6 +70,7 @@ fn auto_only(target: &Target, open: bool) -> bool {
         | Target::Container { .. }
         | Target::Image { .. }
         | Target::Prune(_)
+        | Target::Remote(_)
         | Target::Running { .. }
         | Target::System(_)
         | Target::Volume { .. }
@@ -91,9 +92,11 @@ fn excluded(target: &Target) -> bool {
         | Target::Prune(_)
         | Target::Running { .. }
         | Target::Volume { .. } => true,
+        // An SSH device offers only its dev tool caches and Docker leftovers.
         Target::BuildCache { .. }
         | Target::Cache(_)
         | Target::Image { .. }
+        | Target::Remote(_)
         | Target::Workspace(_) => false,
     }
 }

@@ -576,7 +576,7 @@ fn prune_runs_only_while_the_preview_still_holds() {
     assert!(other.is_dir());
 }
 
-fn snapshot() -> ClientShellSnapshot {
+pub(super) fn snapshot() -> ClientShellSnapshot {
     let mut snapshot = crate::sidebar::layout_tests::snapshot(7);
     for workspace in &mut snapshot.workspaces {
         workspace.agent_status = AgentStatus::Idle;
@@ -584,7 +584,7 @@ fn snapshot() -> ClientShellSnapshot {
     snapshot
 }
 
-fn merged() -> PullRequest {
+pub(super) fn merged() -> PullRequest {
     let mut pr = crate::pull_request::fixture().unwrap();
     pr.state = State::Merged;
     pr
@@ -607,7 +607,11 @@ fn clean() -> crate::merged_cleanup::Report {
 }
 
 /// A report offering workspace `index` of [`snapshot`] as removable.
-fn workspace_report(snapshot: &ClientShellSnapshot, index: usize, number: u64) -> Report {
+pub(super) fn workspace_report(
+    snapshot: &ClientShellSnapshot,
+    index: usize,
+    number: u64,
+) -> Report {
     let workspace = &snapshot.workspaces[index];
     let worktrees = Worktrees {
         workspaces: vec![Worktree {

@@ -18,14 +18,17 @@ use super::{
 };
 use crate::{
     cleanup::{
-        Changed, Freed, Item, PhoneRefusal, Reason, ScanRef, Skipped, Target,
+        Changed, Freed, Item, PhoneRefusal, Reason, RemoteItem, ScanRef, Skipped, Target,
         auto::{self, MAX_AUTO_ITEMS},
         inside, open_for,
     },
     housekeeping::{JobResult, Outcome},
 };
 use gpui::Window;
-use std::{collections::BTreeSet, path::PathBuf};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
 
 /// Why a waiting clean up may not go ahead.
 #[derive(Debug, thiserror::Error)]
@@ -214,6 +217,8 @@ fn open_now(target: &Target, open: &[PathBuf]) -> bool {
     match target {
         Target::Home(entry) => inside(open, &entry.path),
         Target::Workspace(tree) => tree.path.as_deref().is_some_and(|path| inside(open, path)),
+        // Pane folders of the run's device, as for a home entry.
+        Target::Remote(RemoteItem::DevCache { path, .. }) => inside(open, Path::new(path)),
         // A build artifact counts while a pane is anywhere in its project,
         // not in a folder above it: a pane at home blocks no artifact.
         Target::BuildCache { .. }
@@ -221,6 +226,7 @@ fn open_now(target: &Target, open: &[PathBuf]) -> bool {
         | Target::Container { .. }
         | Target::Image { .. }
         | Target::Prune(_)
+        | Target::Remote(_)
         | Target::Running { .. }
         | Target::System(_)
         | Target::Volume { .. } => open_for(target, open),

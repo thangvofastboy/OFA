@@ -1,8 +1,7 @@
 //! Draws the drawer: its panel and header, the body under it, and each
 //! group of the scan's report with its lines.
 use super::{
-    CleanupDrawer, Failure, HerdrWindow, SLIDE, Scan, ScanOrigin, ai::AiPickState, pick::Listing,
-    rows,
+    CleanupDrawer, HerdrWindow, SLIDE, Scan, ScanOrigin, ai::AiPickState, pick::Listing, rows,
 };
 use crate::{
     config::{RightBarItem, corners},
@@ -265,7 +264,7 @@ impl HerdrWindow {
                     .text_color(crate::menu::danger(theme))
                     .child(failure.text())
                     // Scanning again off this machine's own session fails the same way.
-                    .when(!matches!(failure, Failure::NotLocal), |col| {
+                    .when(failure.rescans(), |col| {
                         col.child(
                             div()
                                 .id("cleanup-scan-again")

@@ -81,6 +81,7 @@ pub(super) fn text(reason: &Reason) -> String {
             tr("Another package manager was running; nothing was changed").to_owned()
         }
         Reason::Unsupported => tr("Removing this is not supported here").to_owned(),
+        Reason::WrongDevice => tr("Found on another device; not removed here").to_owned(),
     }
 }
 

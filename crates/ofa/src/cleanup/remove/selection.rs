@@ -3,7 +3,7 @@
 use super::{Changed, Error, Item, Reason, Requested, Skipped, Target};
 use crate::{
     merged_cleanup::{self, Action, Candidate},
-    pull_request::{Input, PullRequest},
+    pull_request::{Input, Origin, PullRequest},
 };
 use herdr_client::protocol::ClientShellSnapshot;
 use std::{
@@ -49,18 +49,58 @@ impl WorkspaceJob {
 
 /// The items to remove. Built on the UI thread, where the snapshot and the
 /// pull request cache are, then handed to [`remove`].
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct Selection {
     pub(super) items: Vec<Item>,
+    /// The device its scan ran on, which decides the remover.
+    origin: Origin,
     pub(super) remember_polkit: bool,
     pub(super) skipped: Vec<Skipped>,
     pub(super) workspaces: Vec<WorkspaceJob>,
+}
+
+/// This machine's, until [`Selection::with_origin`] says otherwise. Either
+/// way wrong refuses every item: each remover takes only its own device's.
+impl Default for Selection {
+    fn default() -> Self {
+        Self {
+            items: Vec::new(),
+            origin: Origin::Local,
+            remember_polkit: false,
+            skipped: Vec::new(),
+            workspaces: Vec::new(),
+        }
+    }
 }
 
 impl Selection {
     pub(crate) fn with_remember_polkit(mut self, remember: bool) -> Self {
         self.remember_polkit = remember;
         self
+    }
+
+    /// It removes on `origin`, the device its scan ran on.
+    pub(crate) fn with_origin(mut self, origin: Origin) -> Self {
+        self.origin = origin;
+        self
+    }
+
+    pub(crate) fn origin(&self) -> &Origin {
+        &self.origin
+    }
+
+    /// Its items and what it skipped already, with each workspace worktree
+    /// skipped for `reason`: for a removal that never sends one.
+    pub(in crate::cleanup) fn without_workspaces(
+        self,
+        reason: impl Fn() -> Reason,
+    ) -> (Vec<Item>, Vec<Skipped>) {
+        let mut skipped = self.skipped;
+        skipped.extend(self.workspaces.into_iter().map(|job| Skipped {
+            item: job.item,
+            reason: reason(),
+        }));
+        (self.items, skipped)
     }
     /// `snapshot` must be the local daemon's; `pull_request` reads the
     /// cache, as for `merged_cleanup::candidates`. A workspace whose merged

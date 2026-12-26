@@ -191,16 +191,26 @@ and a last `F <df avail kib>` for the before/after line.
 
 | Task | Files | Work | Done when | Done command | Severity | Worker | Reviewer |
 |---|---|---|---|---|---|---|---|
-| R1.T1 | `teleport/host.rs`, `cleanup.rs`, `cleanup/remove.rs`, new `cleanup/pin.rs`, new `cleanup/remote.rs` (+ `Error`), `cleanup/ai_pick.rs`, `cleanup/report.rs`, `cleanup/overview.rs`, `window/cleanup_drawer.rs`, `window/cleanup_drawer/rows.rs`, `window/cleanup_drawer/pick.rs`, `menu/pr.rs` users | `Host::stream` pub(crate); `RunPin`; `Target::Remote` and its match arms; remover dispatch on `Origin`; `NotLocal` only for WSL/socket | dispatch tests: local remover refuses `Remote`, remote refuses others; target selection tests | `cargo test -p ofa --locked -- cleanup::tests::remote_target cleanup::tests::remove` | critical | opus high | opus high + advisor |
+| R1.T1 (Base: c7a0b4b9) | `teleport/host.rs`, `cleanup.rs`, `cleanup/remove.rs`, `cleanup/remove/{local,selection}.rs`, new `cleanup/remote.rs` (+ `Error`), `cleanup/ai_pick.rs`, `cleanup/auto.rs`, `cleanup/overview.rs`, `window/cleanup_drawer.rs`, new `window/cleanup_drawer/remote.rs`, `window/cleanup_drawer/{rows,pick,reasons,removal,revalidate,group_view}.rs`, `window/cleanup_drawer/phone/lines.rs`, `i18n/vi/window.tsv` (`RunPin` already in `cleanup/pin.rs`) | `Host::stream` pub(crate); `RunPin`; `Target::Remote` and its match arms; remover dispatch on `Origin`; `NotLocal` only for WSL/socket | dispatch tests: local remover refuses `Remote`, remote refuses others; target selection tests | `cargo test -p ofa --locked -- cleanup::tests::remote_target cleanup::tests::remove` | critical | opus high | opus high + advisor |
 | R1.T2 | new `cleanup/remote/table.rs`, `script.rs`, `parse.rs`, `scan.rs`, `cleanup/remote/tests/{table,parse,scan}.rs` | table from `HOME_GROUPS`; scan script; NUL parser; heartbeats; `uname` gate | parse and scan tests below green with a fake runner | `cargo test -p ofa --locked cleanup::remote::tests` | critical | opus high | opus high + advisor |
 | R2.T3 | new `cleanup/remote/remove.rs`, `cleanup/remote/tests/{remove,cancel}.rs` | removal script with the 8 checks, per-item results, `set -eu` guards, PIPE trap, idle limit, cancel report | remove and cancel tests green | `cargo test -p ofa --locked -- cleanup::remote::tests::remove cleanup::remote::tests::cancel` | critical | opus high | opus high + advisor |
 | R2.T4 | new `cleanup/remote/docker.rs`, `cleanup/remote/tests/docker.rs` | dangling images, build cache, pin, `image rm` without `-f` | docker tests green | `cargo test -p ofa --locked cleanup::remote::tests::docker` | high | opus medium | opus high |
 | R3.T5 | new `window/cleanup_drawer/remote.rs`, `window/cleanup_drawer/view.rs`, `rows.rs`, `i18n/vi/window.tsv`, `window/cleanup_drawer/tests/remote.rs` | remote scan/removal wiring, groups, unavailable line, host in title and dialog, `df` line | gpui tests green; screenshots | `cargo test -p ofa --locked window::cleanup_drawer::tests::remote` | high | sonnet high | opus medium |
 | R3.T6 | `remote/cleanup.rs`, `window/cleanup_drawer/phone.rs`, `control/*/cleanup*`, docs above, `remote/tests/*`, `control/tests/*` | `host` field; phone refuses remote remove; docs | protocol/remote tests; `git diff --check` | `cargo test -p ofa --locked -- remote::tests control::tests` and `git diff --check` | normal | sonnet medium | opus medium |
 
-Order: R1.T1, then R1.T2 ∥ R2.T4, then R2.T3, then R3. `window/cleanup_drawer.rs` is 944 lines:
-the auto-cleanup plan's P0.T0 (move group rendering out) lands first, or R1.T1 puts its code in
-`window/cleanup_drawer/remote.rs` only. `just ci` per task.
+Order: R1.T1, then R1.T2 ∥ R2.T4, then R2.T3, then R3. `window/cleanup_drawer.rs` is about 600
+lines since the auto-cleanup plan's P0.T0 moved group rendering out; new drawer code still goes in
+`window/cleanup_drawer/remote.rs`. `just ci` per task.
+
+Notes from R1.T1's review, for R3 and the auto-cleanup plan's P6:
+- `revalidate::open_now` checks a remote `DevCache` path against the pane folders it is given; the
+  caller must give only the pinned SSH device's pane folders, never this machine's or another
+  device's.
+- `cleanup::auto::allowed` accepts remote items like local ones and never checks the SSH scope, so
+  every P6/R3 entry point that runs an automatic clean up on an SSH device gates on `scopes.ssh`
+  and its consent itself.
+- `cleanup/auto.rs` builds its `Selection` without an origin (this machine); P6 sets it with
+  `with_origin`.
 
 Phases check: every task row above has an id (R1.T1-R3.T6), its files, a done criterion, a done
 command (the focused `cargo test` filter it adds, run before `just format` and `just ci`), and a

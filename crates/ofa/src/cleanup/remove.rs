@@ -26,15 +26,14 @@ use super::{
     home::Entry as HomeEntry,
     worktrees::{Prune, Worktree, WorktreeState},
 };
-use crate::merged_cleanup::Skip;
-use std::path::PathBuf;
+use crate::{merged_cleanup::Skip, pull_request::Origin};
+use std::{path::PathBuf, sync::atomic::AtomicBool};
 
 #[cfg(all(test, target_os = "linux"))]
 pub(super) use home::{
     Checks as HomeChecks, Error as HomeRemoveError, Rules as HomeRules, refuse_mounts,
     remove_with as remove_home_with,
 };
-pub(crate) use local::remove;
 #[cfg(all(test, target_os = "linux"))]
 pub(super) use local::remove_cache_with;
 #[cfg(test)]
@@ -122,6 +121,8 @@ pub(crate) enum Target {
         image: Image,
     },
     Prune(Prune),
+    /// Found on an SSH device; only that device's remover takes it.
+    Remote(super::remote::Item),
     /// Running containers to stop, never to remove.
     Running {
         host: String,
@@ -143,6 +144,27 @@ pub(crate) struct Item(Target);
 impl Item {
     pub(crate) fn target(&self) -> &Target {
         &self.0
+    }
+
+    /// What an SSH device's scan offered.
+    #[cfg_attr(not(test), allow(dead_code))] // that scan comes with its script
+    pub(in crate::cleanup) fn remote(item: super::remote::Item) -> Self {
+        Self(Target::Remote(item))
+    }
+}
+
+/// Removes `selection` on the device its scan ran on
+/// ([`Selection::with_origin`]): this machine's remover never takes an SSH
+/// device's item, and that device's remover nothing found here. Blocking
+/// and minutes long: run it on a thread of its own.
+pub(crate) fn remove(
+    selection: Selection,
+    cancelled: &AtomicBool,
+    progress: impl FnMut(Message),
+) -> Outcome {
+    match selection.origin() {
+        Origin::Local => local::remove(selection, cancelled, progress),
+        Origin::Ssh(_) => super::remote::remove(selection, cancelled, progress),
     }
 }
 
@@ -329,6 +351,8 @@ pub(crate) enum Reason {
     PackageManagerBusy,
     /// Removing it is not supported on this platform, or not yet.
     Unsupported,
+    /// It was found on another device than the one this removal runs on.
+    WrongDevice,
     // keep-sorted end
 }
 

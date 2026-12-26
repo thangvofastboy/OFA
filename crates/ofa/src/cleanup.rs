@@ -18,6 +18,7 @@ mod phone;
 mod pin;
 pub(crate) mod polkit;
 mod projects;
+mod remote;
 mod remove;
 mod report;
 mod scan;
@@ -42,6 +43,7 @@ pub(crate) use phone::{
     PhoneView, ScanRef,
 };
 pub(crate) use pin::{Drift, RunPin};
+pub(crate) use remote::{Error as RemoteError, Item as RemoteItem};
 #[cfg(target_os = "linux")]
 pub(crate) use remove::StopError;
 pub(crate) use remove::{
@@ -71,6 +73,11 @@ pub(crate) mod fixtures {
         system::{Package, Snap},
         worktrees::{Prune, Unmanaged, Worktree},
     };
+
+    /// An item an SSH device's scan could offer.
+    pub(crate) fn remote_item(item: super::RemoteItem) -> super::Item {
+        super::Item::remote(item)
+    }
 }
 
 use serde::{Deserialize, Serialize};
@@ -240,6 +247,8 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    #[error(transparent)]
+    Remote(#[from] remote::Error),
     #[error(transparent)]
     Remove(#[from] remove::Error),
     #[error("{program} could not {operation}")]

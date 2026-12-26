@@ -2,7 +2,8 @@
 //! Pure, so the defaults and the totals are tested without a window.
 use super::rows::{self, Kind};
 use crate::cleanup::{
-    AiCandidate, CacheSize, FreedGroup, Item, Overview, Report, Target, Why, auto::Allowance, clip,
+    AiCandidate, CacheSize, FreedGroup, Item, Overview, RemoteItem, Report, Target, Why,
+    auto::Allowance, clip,
 };
 use std::{collections::HashSet, path::PathBuf};
 
@@ -46,9 +47,12 @@ impl Size {
 /// unless it is in an open checkout; what may hold data (containers,
 /// volumes, a venv), lies outside a Herdr checkout or a repository, or only
 /// tidies Git is not.
-fn ticked_by_default(target: &Target, open: bool) -> bool {
+pub(super) fn ticked_by_default(target: &Target, open: bool) -> bool {
     match target {
         Target::BuildCache { .. } | Target::Image { .. } => true,
+        // The device's scan never offers what a pane is in; a cache a
+        // program uses starts unticked, as here.
+        Target::Remote(item) => !matches!(item, RemoteItem::DevCache { busy: true, .. }),
         Target::Cache(cache) => !open && cache.safe(),
         Target::Workspace(_) => !open,
         Target::Container { .. } | Target::Prune(_) | Target::Volume { .. } => false,
@@ -86,6 +90,8 @@ fn size_of(target: &Target) -> Size {
         Target::Image { image, .. } => sized(image.size),
         // A stop frees nothing it can measure.
         Target::Prune(_) | Target::Running { .. } => Size::default(),
+        // Up to for a cache, at least for Docker's: either way not exact.
+        Target::Remote(item) => sized(Some(item.size().bytes)),
         Target::System(entry) => entry.size().map_or_else(
             || sized(None),
             |size| Size {
