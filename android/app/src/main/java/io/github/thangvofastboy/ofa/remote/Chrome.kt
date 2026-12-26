@@ -79,6 +79,9 @@ import androidx.compose.ui.unit.sp
 /** Below this width the header drops its usage pill. */
 private const val WIDE_HEADER_DP = 400
 
+/** A narrow phone's terminal and chat headers leave Exit to the ⋮ menu, so the title keeps some room. */
+fun exitInHeader(widthDp: Int, termOrChat: Boolean) = widthDp >= WIDE_HEADER_DP || !termOrChat
+
 /** One computer in the header's switcher list. */
 data class ComputerRow(val server: Server, val label: String, val origin: String, val current: Boolean)
 

@@ -21,6 +21,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Build
@@ -89,6 +90,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -898,6 +901,7 @@ fun HomeScreen(
                     !browserOpen && !changesOpen && !cleanupOpen && !pcControlOpen && devLoopSection == null
                 val compactHeader = Prefs.compactHeaders && termOrChat
                 val headerBtnSize = if (compactHeader) 36.dp else 48.dp
+                val headerWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
                 CompactHeader(
                     title = headerTitle,
                     subtitle = if (tailscale) "Tailscale · ${server.origin.removePrefix("http://")}" else server.origin,
@@ -936,8 +940,13 @@ fun HomeScreen(
                             )
                         }
                     }
-                    IconButton(onClick = { AppExit.exit(context) }, modifier = Modifier.size(headerBtnSize)) {
-                        Icon(Icons.AutoMirrored.Rounded.Logout, stringResource(R.string.exit_app), Modifier.size(20.dp), tint = Palette.muted)
+                    IconButton(onClick = { dispatchOpen = true }, modifier = Modifier.size(headerBtnSize)) {
+                        Icon(Icons.Rounded.RocketLaunch, stringResource(R.string.dispatch_quick_action), Modifier.size(20.dp), tint = FeatureHue.Tasks.color)
+                    }
+                    if (exitInHeader(headerWidth.value.toInt(), termOrChat)) {
+                        IconButton(onClick = { AppExit.exit(context) }, modifier = Modifier.size(headerBtnSize)) {
+                            Icon(Icons.AutoMirrored.Rounded.Logout, stringResource(R.string.exit_app), Modifier.size(20.dp), tint = Palette.muted)
+                        }
                     }
                     // Browser and Changes live in the ⋮ menu; the header keeps its room for the connection line.
                     Box {

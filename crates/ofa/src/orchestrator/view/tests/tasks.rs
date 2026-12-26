@@ -342,6 +342,24 @@ fn the_prefill_goes_over_the_configured_limits(cx: &mut TestAppContext) {
     });
 }
 
+#[gpui::test]
+fn assigning_a_task_never_replaces_an_open_dialog(cx: &mut TestAppContext) {
+    let (view, cx) = view(cx);
+    view.update(cx, |view, cx| {
+        view.open_blank_task_start(cx);
+        assert_eq!(view.tab, Tab::Tasks);
+        let goal = view.tasks.start.as_ref().expect("dialog").goal.clone();
+        view.open_blank_task_start(cx);
+        assert_eq!(view.tasks.start.as_ref().expect("dialog").goal, goal);
+
+        view.tasks.start = None;
+        view.tasks.confirm_cancel = Some(1);
+        view.open_blank_task_start(cx);
+        assert!(view.tasks.start.is_none());
+        assert_eq!(view.tasks.confirm_cancel, Some(1));
+    });
+}
+
 /// Start stays off, and says why, until the repository is known; the
 /// fields of the dialog take keys rather than the list.
 #[gpui::test]

@@ -89,6 +89,8 @@ pub enum Command {
     NewBrowserTab,
     /// The focused workspace's repository's issues, pull requests, and runs.
     OpenOrchestrator,
+    /// The orchestrator's start dialog, empty, to hand an agent a new task.
+    AssignTask,
     InstallBrowserSkill,
     SplitEditor,
     ToggleFullScreen,
@@ -688,6 +690,11 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Open Orchestrator"),
     },
     CommandInfo {
+        command: Command::AssignTask,
+        name: "assign_task",
+        label: trk("Assign Task"),
+    },
+    CommandInfo {
         command: Command::InstallBrowserSkill,
         name: "install_browser_skill",
         label: trk("Install Browser Skill for Agents"),
@@ -890,6 +897,7 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::OpenNotificationTarget
         | Command::NewBrowserTab
         | Command::OpenOrchestrator
+        | Command::AssignTask
         | Command::InstallBrowserSkill
         | Command::SplitEditor
         | Command::ToggleFullScreen
