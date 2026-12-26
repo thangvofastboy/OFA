@@ -29,15 +29,19 @@ import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Difference
 import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Handyman
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Loop
+import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.SwitchAccount
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material.icons.rounded.Workspaces
@@ -60,14 +64,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/** One feature the side panel opens; each leads to a screen or sheet the app already has. */
-enum class DrawerEntry(val label: Int, val icon: ImageVector) {
+/**
+ * One feature the side panel opens; each leads to a screen or sheet the app already has. A command
+ * entry opens the sheet of `commands`, a plugin group of `GET /api/claude/commands`.
+ */
+enum class DrawerEntry(val label: Int, val icon: ImageVector, val commands: String? = null) {
     AssignTask(R.string.dispatch_quick_action, Icons.Rounded.AssignmentInd),
     Tasks(R.string.hub_tab_tasks, Icons.AutoMirrored.Rounded.Assignment),
     Workspaces(R.string.drawer_workspaces, Icons.Rounded.Workspaces),
     FleetAgents(R.string.drawer_fleet_agents, Icons.Rounded.SmartToy),
     AgentsGrid(R.string.drawer_agents_grid, Icons.Rounded.GridView),
     Profiles(R.string.profiles, Icons.Rounded.SwitchAccount),
+    ProfileCommands(R.string.drawer_claude_profile_commands, Icons.Rounded.Terminal, "profile"),
+    ModsCommands(R.string.drawer_claude_mods_commands, Icons.Rounded.Terminal, "mods"),
+    TutienCommands(R.string.drawer_claude_tutien_commands, Icons.Rounded.Terminal, "tutien"),
     Browser(R.string.browser, Icons.Rounded.Public),
     Changes(R.string.changes, Icons.Rounded.Difference),
     Cleanup(R.string.cleanup_title, Icons.Rounded.CleaningServices),
@@ -86,6 +96,9 @@ enum class DrawerEntry(val label: Int, val icon: ImageVector) {
 enum class DrawerGroupKind(val title: Int, val icon: ImageVector, val entries: List<DrawerEntry>) {
     Work(R.string.drawer_group_work, Icons.Rounded.Work, listOf(DrawerEntry.AssignTask, DrawerEntry.Tasks, DrawerEntry.Workspaces, DrawerEntry.AgentsGrid, DrawerEntry.FleetAgents)),
     Claude(R.string.drawer_group_claude, Icons.Rounded.AutoAwesome, listOf(DrawerEntry.Profiles)),
+    ClaudeProfile(R.string.drawer_group_claude_profile, Icons.Rounded.ManageAccounts, listOf(DrawerEntry.ProfileCommands)),
+    ClaudeMods(R.string.drawer_group_claude_mods, Icons.Rounded.Extension, listOf(DrawerEntry.ModsCommands)),
+    ClaudeTutien(R.string.drawer_group_claude_tutien, Icons.Rounded.SelfImprovement, listOf(DrawerEntry.TutienCommands)),
     Tools(R.string.drawer_group_tools, Icons.Rounded.Handyman, listOf(DrawerEntry.Browser, DrawerEntry.Changes, DrawerEntry.Cleanup, DrawerEntry.PcControl, DrawerEntry.Devices)),
     DevLoop(R.string.drawer_group_dev, Icons.Rounded.Loop, listOf(DrawerEntry.Reports, DrawerEntry.DevTools)),
     System(R.string.drawer_group_system, Icons.Rounded.Dns, listOf(DrawerEntry.Computers, DrawerEntry.Studio)),
@@ -125,11 +138,16 @@ private fun DrawerEntry.offered(available: DrawerAvailability): Boolean = when (
     DrawerEntry.AgentsGrid -> available.agentsGrid
     DrawerEntry.Tasks, DrawerEntry.FleetAgents, DrawerEntry.Studio, DrawerEntry.Computers -> available.hub
     DrawerEntry.AssignTask, DrawerEntry.Workspaces, DrawerEntry.Theme, DrawerEntry.Settings -> true
+    // The computer answers for the pane; the sheet says when nothing can take a command.
+    DrawerEntry.ProfileCommands, DrawerEntry.ModsCommands, DrawerEntry.TutienCommands -> true
 }
 
-/** Group titles take their tints from one set and entries from another, so the entries alone may use every slot. */
+/**
+ * Group titles take their tints from one set and entries from another, so the entries alone may use every slot.
+ * A command entry wears its own group's tint, so each plugin keeps one colour and the set stays within its slots.
+ */
 internal val DrawerTitleLabels = DrawerGroupKind.entries.map { it.title }
-internal val DrawerEntryLabels = DrawerEntry.entries.map { it.label }
+internal val DrawerEntryLabels = DrawerEntry.entries.filter { it.commands == null }.map { it.label }
 
 /**
  * The hidden side panel: the app's features in groups. "Workspaces & agents"
@@ -184,7 +202,7 @@ fun FeatureDrawer(
                             pick(entry)
                         }
                     }, trailing = entry == DrawerEntry.Workspaces) {
-                        TintIcon(entry.icon, tints.getValue(entry.label))
+                        TintIcon(entry.icon, tints[entry.label] ?: titleTints.getValue(group.kind.title))
                     }
                 }
             }

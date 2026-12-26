@@ -92,6 +92,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -197,6 +198,8 @@ fun HomeScreen(
     var settingsOpen by remember { mutableStateOf(false) }
     var dispatchOpen by remember { mutableStateOf(false) }
     var profilesOpen by remember { mutableStateOf(false) }
+    // The plugin group whose commands sheet is open: `profile`, `mods` or `tutien`.
+    var commandsGroup by remember { mutableStateOf<String?>(null) }
     var devicesOpen by remember { mutableStateOf(false) }
     val dispatchHistory = rememberDispatchHistory(context, emptyList())
     val dispatchedToast = stringResource(R.string.dispatch_sent_toast)
@@ -261,6 +264,7 @@ fun HomeScreen(
     val needsUpdate = stringResource(R.string.needs_update)
     val refreshed = stringResource(R.string.usage_refreshing)
     val sentTo = stringResource(R.string.sent_to)
+    val commandTyped = stringResource(R.string.claude_cmd_typed)
     val alertBlockedFmt = stringResource(R.string.alert_blocked)
 
     // Said in the same turn (an outbox pass and the failure that stopped it) shows as one message,
@@ -830,6 +834,7 @@ fun HomeScreen(
                             DrawerEntry.FleetAgents -> hub?.invoke(HubTab.Agents)
                             DrawerEntry.AgentsGrid -> { grid.show(context, AgentView.Grid); showTerminal(); tab = AGENTS_TAB }
                             DrawerEntry.Profiles -> profilesOpen = true
+                            DrawerEntry.ProfileCommands, DrawerEntry.ModsCommands, DrawerEntry.TutienCommands -> commandsGroup = entry.commands
                             DrawerEntry.Browser -> actions.openBrowser()
                             DrawerEntry.Changes -> actions.openChanges()
                             DrawerEntry.Cleanup -> actions.openCleanup()
@@ -1175,6 +1180,43 @@ fun HomeScreen(
     LaunchedEffect(sheetProfiles == null) { if (sheetProfiles == null) profilesOpen = false }
     if (profilesOpen && sheetProfiles != null) ProfilesSheet(sheetProfiles, actions.switchProfile) { profilesOpen = false }
     if (devicesOpen) TailnetDevicesSheet { devicesOpen = false }
+    val vietnamese = LocalConfiguration.current.locales[0].language == "vi"
+    // Kept while this screen lives, in the language it was asked in; each open asks again for a newer one.
+    var claudeCatalog by remember(api, vietnamese) { mutableStateOf<CommandCatalog?>(null) }
+    commandsGroup?.let { groupId ->
+        val target = commandTarget(agents)
+        ClaudeCommandsSheet(
+            groupId = groupId,
+            catalog = claudeCatalog,
+            target = target,
+            profileNames = sheetProfiles?.list?.filterNot { it.disabled }?.map { it.name }.orEmpty(),
+            load = {
+                val fresh = api.claudeCommands(vietnamese, secret.value)
+                if (fresh.version != claudeCatalog?.version || claudeCatalog == null) claudeCatalog = fresh
+            },
+            preview = { row, values ->
+                val agent = checkNotNull(target)
+                api.previewClaudeCommand(row.id, values, agent.paneId, agent.hostId, secret.value)
+            },
+            // Under the input lock, so nothing else types between the words and Enter; never queued or retried.
+            send = { preview, confirmed ->
+                inputs.withLock { api.sendClaudeCommand(preview.token, confirmed, secret.value) }
+            },
+            failed = { failure ->
+                when {
+                    signsOut(failure) -> { onSignedOut(SignOut.Expired); null }
+                    failure is ApiError && failure.status == 404 -> needsUpdate
+                    else -> messages.describe(failure)
+                }
+            },
+            sent = { row, preview ->
+                commandsGroup = null
+                say(commandTyped.format(preview.text))
+                if (row.opensInPane) showTerminal()
+            },
+            dismiss = { commandsGroup = null },
+        )
+    }
     // The chat opener lives here, not in the sheet: closing the sheet would
     // drop a permission answer still on its way.
     if (settingsOpen) SettingsDialog(openChat) { settingsOpen = false }

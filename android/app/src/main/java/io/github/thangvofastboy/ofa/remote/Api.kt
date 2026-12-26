@@ -250,6 +250,9 @@ private const val MAX_FILE_NAME = 120
 private const val STREAM_READ_MS = 30_000
 /** A profile switch stops one agent and starts another, about 30 s on the computer. */
 private const val SWITCH_READ_MS = 60_000
+
+/** A command send: up to the window's wait, `SUBMIT_DELAY` and Enter's own wait on the computer. */
+private const val SEND_COMMAND_READ_MS = 30_000
 private const val PERMIT_TTL_NS = 60_000_000_000L
 /** Set by the app's Tailscale proxy (`android/tailnet/proxy.go`) when it could not reach the computer. */
 private const val TAILNET_NOT_SENT = "X-Ofa-Not-Sent"
@@ -791,6 +794,24 @@ class Api(val origin: String, private val token: String?) {
 
     suspend fun switchProfile(name: String) {
         post("/api/profile", JSONObject().put("name", name))
+    }
+
+    /** The claude-swap, /mods and /tutien commands; labels in Vietnamese when `vietnamese`. */
+    suspend fun claudeCommands(vietnamese: Boolean, secret: String?): CommandCatalog {
+        val headers = secretHeader(secret) + if (vietnamese) mapOf("X-OFA-Lang" to "vi") else emptyMap()
+        return get("/api/claude/commands", headers).let { withContext(Dispatchers.Default) { it.toCommandCatalog() } }
+    }
+
+    /** Renders `rowId` for one pane; nothing is typed until [sendClaudeCommand] sends the token. */
+    suspend fun previewClaudeCommand(rowId: String, slots: List<String>, paneId: String, hostId: String?, secret: String?): CommandPreview =
+        post("/api/claude/commands/preview", previewBody(rowId, slots, paneId, hostId), secretHeader(secret)).toCommandPreview()
+
+    /**
+     * Types the previewed command. Never retried: a token is used once, whatever followed. The computer
+     * waits for the window and for Claude's prompt before Enter, so it reads longer than other posts.
+     */
+    suspend fun sendClaudeCommand(token: String, confirmed: Boolean, secret: String?) {
+        post("/api/claude/commands/send", sendBody(token, confirmed), secretHeader(secret), readMs = SEND_COMMAND_READ_MS)
     }
 
     private fun secretHeader(secret: String?) = secret?.let { mapOf("X-OFA-Terminal-Secret" to it) } ?: emptyMap()
