@@ -105,6 +105,11 @@ impl HerdrWindow {
         }
     }
 
+    /// How many groups [`Self::group_slots`] lists, without building the list.
+    pub(crate) fn group_count(&self) -> usize {
+        self.layout().map_or(1, Layout::len)
+    }
+
     pub(crate) fn is_split(&self) -> bool {
         self.layout().is_some_and(|layout| layout.len() > 1)
     }

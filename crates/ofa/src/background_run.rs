@@ -38,6 +38,22 @@ impl Slot {
     pub(crate) fn is_taken(&self) -> bool {
         self.0.load(Ordering::Acquire)
     }
+
+    /// Takes the slot for work that spans more than one thread, such as a
+    /// clean up's scan, removal and worktrees; None while it is taken. Never
+    /// pass a claimed slot to [`start`]: it would refuse.
+    pub(crate) fn claim(&'static self) -> Option<Claim> {
+        (!self.0.swap(true, Ordering::AcqRel)).then(|| Claim(self))
+    }
+}
+
+/// A claimed [`Slot`]; dropping it frees the slot.
+pub(crate) struct Claim(&'static Slot);
+
+impl Drop for Claim {
+    fn drop(&mut self) {
+        self.0.0.store(false, Ordering::Release);
+    }
 }
 
 /// Owned by the job's thread from before it starts. Dropping it, however

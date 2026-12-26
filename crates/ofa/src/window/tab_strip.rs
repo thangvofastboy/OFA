@@ -2,6 +2,7 @@
 //! group lists the same tabs, as an editor's groups do; which one a group
 //! shows is its own choice.
 
+mod buttons;
 mod dividers;
 
 use super::{HerdrWindow, tab_drag::StripDrag};
@@ -523,22 +524,7 @@ impl HerdrWindow {
                     })),
             )
             .child(self.strip_room(ends, window))
-            .child(self.strip_button(
-                slot,
-                "split-editor",
-                "icons/split.svg",
-                cx,
-                move |this, _, window, cx| this.split_group(slot.id, window, cx),
-            ))
-            .child(self.strip_button(
-                slot,
-                "tab-actions",
-                "icons/more.svg",
-                cx,
-                move |this, event, window, cx| {
-                    this.open_group_menu(slot.id, event.position(), window, cx);
-                },
-            ))
+            .map(|strip| self.strip_end_buttons(strip, slot, cx))
             .when(ends.is_some_and(|ends| ends.trailing), |strip| {
                 strip.child(self.strip_trailing(window, cx))
             })
@@ -672,38 +658,6 @@ impl HerdrWindow {
         )
         .absolute()
         .size_full()
-    }
-
-    fn strip_button(
-        &self,
-        slot: Slot,
-        id: &'static str,
-        icon: &'static str,
-        cx: &mut Context<Self>,
-        action: impl Fn(&mut Self, &ClickEvent, &mut Window, &mut Context<Self>) + 'static,
-    ) -> Stateful<Div> {
-        div()
-            .id(SharedString::from(slot.selector(id)))
-            .debug_selector(move || slot.selector(id))
-            .w(px(30.))
-            .min_h(px(TAB_HEIGHT))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .cursor_pointer()
-            .hover(|s| s.bg(rgb(self.theme.active)))
-            .child(
-                svg()
-                    .path(icon)
-                    .size(px(14.))
-                    .text_color(rgb(crate::icons::tint_for(icon, self.theme.muted))),
-            )
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(move |this, event, window, cx| {
-                cx.stop_propagation();
-                action(this, event, window, cx);
-            }))
     }
 
     /// Stands in for a tab the group's connection has not reached yet, or

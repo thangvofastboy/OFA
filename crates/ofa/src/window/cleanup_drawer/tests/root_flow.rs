@@ -55,18 +55,20 @@ fn running(
     });
 }
 
-fn close(view: &Entity<HerdrWindow>, cx: &mut VisualTestContext) -> bool {
-    let closed = cx.update(|_, cx| view.update(cx, |view, cx| view.close_cleanup_drawer(cx)));
+/// Presses Stop, as the drawer's button does.
+fn stop(view: &Entity<HerdrWindow>, cx: &mut VisualTestContext) {
+    cx.update(|_, cx| view.update(cx, |view, cx| view.stop_cleanup(cx)));
     draw(cx);
-    assert_eq!(
-        closed,
-        view.read_with(cx, |view, _| view.cleanup_drawer.is_none())
-    );
-    closed
+}
+
+fn hidden(view: &Entity<HerdrWindow>, cx: &mut VisualTestContext) -> bool {
+    view.read_with(cx, |view, _| {
+        view.cleanup_drawer.is_some() && view.shown_cleanup_drawer().is_none()
+    })
 }
 
 #[gpui::test]
-fn the_drawer_cannot_close_while_a_command_runs_as_the_administrator(cx: &mut TestAppContext) {
+fn stop_waits_for_a_command_run_as_the_administrator(cx: &mut TestAppContext) {
     let (view, cx) = drawer_window(cx);
     let report = root_report();
     let items = report.items();
@@ -78,48 +80,60 @@ fn the_drawer_cannot_close_while_a_command_runs_as_the_administrator(cx: &mut Te
     running(&view, cx, system, Some("pkexec /usr/bin/apt-get clean"));
     draw(cx);
     assert!(cx.debug_bounds("cleanup-root-lock").is_some());
-    assert!(!close(&view, cx));
-    cx.update(|window, cx| view.update(cx, |view, cx| view.toggle_cleanup_drawer(window, cx)));
-    assert!(view.read_with(cx, |view, _| view.cleanup_drawer.is_some()));
+    stop(&view, cx);
     assert!(!cancelled.load(Ordering::Acquire));
+    assert!(view.read_with(cx, |view, _| view.flash.is_some()));
 
-    // Between two commands it may close: the next one sees the flag.
+    // Between two commands it may stop: the next one sees the flag.
     running(&view, cx, system, None);
     draw(cx);
     assert!(cx.debug_bounds("cleanup-root-lock").is_none());
-    assert!(close(&view, cx));
+    stop(&view, cx);
     assert!(cancelled.load(Ordering::Acquire));
 }
 
 #[gpui::test]
-fn in_process_closing_cancels_as_before(cx: &mut TestAppContext) {
+fn closing_during_a_command_run_as_the_administrator_hides(cx: &mut TestAppContext) {
+    let (view, cx) = drawer_window(cx);
+    let report = root_report();
+    let system = report.items()[1].clone();
+    let cancelled =
+        cx.update(|_, cx| view.update(cx, |view, _| view.seed_cleanup_removing(&report)));
+    running(&view, cx, &system, Some("pkexec /usr/bin/apt-get clean"));
+    cx.update(|_, cx| view.update(cx, |view, cx| view.close_cleanup_drawer(cx)));
+    draw(cx);
+    assert!(hidden(&view, cx));
+    assert!(cx.debug_bounds("cleanup-drawer").is_none());
+    assert!(!cancelled.load(Ordering::Acquire));
+}
+
+#[gpui::test]
+fn in_process_stop_cancels_as_before(cx: &mut TestAppContext) {
     let (view, cx) = drawer_window(cx);
     let report = root_report();
     let items = report.items();
     let cancelled =
         cx.update(|_, cx| view.update(cx, |view, _| view.seed_cleanup_removing(&report)));
     running(&view, cx, &items[0], Some("docker image rm x"));
-    assert!(close(&view, cx));
+    stop(&view, cx);
     assert!(cancelled.load(Ordering::Acquire));
 }
 
 #[gpui::test]
-fn the_orchestrator_waits_for_a_command_run_as_the_administrator(cx: &mut TestAppContext) {
+fn the_orchestrator_hides_a_command_run_as_the_administrator(cx: &mut TestAppContext) {
     let (view, cx) = drawer_window(cx);
     let report = root_report();
     let system = report.items()[1].clone();
-    cx.update(|_, cx| view.update(cx, |view, _| view.seed_cleanup_removing(&report)));
+    let cancelled =
+        cx.update(|_, cx| view.update(cx, |view, _| view.seed_cleanup_removing(&report)));
     running(&view, cx, &system, Some("pkexec /usr/bin/apt-get clean"));
     cx.update(|window, cx| {
         view.update(cx, |view, cx| {
             view.open_orchestrator_popup(0.5, window, cx, |_, _| {});
         })
     });
-    view.read_with(cx, |view, _| {
-        assert!(view.cleanup_drawer.is_some());
-        assert!(view.orchestrator_popup.is_none());
-        assert!(view.flash.is_some());
-    });
+    assert!(hidden(&view, cx));
+    assert!(!cancelled.load(Ordering::Acquire));
 }
 
 #[cfg(target_os = "linux")] // only Linux has system groups

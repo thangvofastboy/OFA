@@ -56,6 +56,25 @@ impl HerdrWindow {
             .filter(|_| live.status.is_connected())
     }
 
+    /// Where endpoint `index`'s checkouts live, as [`Self::pr_origin`] says
+    /// for the selected one: the verified local daemon, or a saved SSH
+    /// device; None for any other socket or an index out of range.
+    pub(crate) fn endpoint_origin(&self, index: usize) -> Option<crate::pull_request::Origin> {
+        let endpoint = self.endpoints.get(index)?;
+        let live = if index == self.selected_endpoint {
+            &self.live
+        } else {
+            &endpoint.live
+        };
+        match &endpoint.connection.target {
+            herdr_client::ConnectTarget::Ssh { target, .. } => {
+                Some(crate::pull_request::Origin::Ssh(target.clone()))
+            }
+            _ if index == 0 && live.local_daemon_peer => Some(crate::pull_request::Origin::Local),
+            _ => None,
+        }
+    }
+
     /// Every host a new checkout of `repo` could go to: the one shown, and
     /// every other enabled host this client can script. Empty when the
     /// shown host cannot be scripted, since its commit could not be shipped.

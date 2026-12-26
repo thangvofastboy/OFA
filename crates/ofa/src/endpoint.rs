@@ -667,7 +667,8 @@ impl HerdrWindow {
         }
         self.release_selected();
         self.close_claude_drawer(cx);
-        let _ = self.close_cleanup_drawer(cx);
+        // A clean up that runs goes on hidden; P1.T3 pins it to its device.
+        self.leave_cleanup_drawer(crate::window::Leave::MakeRoom, cx);
         self.dismiss_orchestrator_popup(cx);
         if index == 0 {
             // Local is the escape hatch and never waits on a remote release. An

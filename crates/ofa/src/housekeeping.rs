@@ -1,0 +1,93 @@
+//! Work OFA runs for the user's machine beyond what they click: clean up of
+//! files and of junk processes. What both kinds share lives here, so neither
+//! is shaped for the other: the run in progress across every window
+//! ([`run`]), what started it, and what each run leaves in the history.
+pub(crate) mod run;
+
+use serde::{Deserialize, Serialize};
+
+/// The most item names a history record keeps.
+pub(crate) const MAX_RECORD_ITEMS: usize = 50;
+
+/// A kind of housekeeping job.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum JobKind {
+    Files,
+    Processes,
+}
+
+/// What started an automatic run. A run a person starts in the drawer has
+/// none, and is never recorded.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "by", rename_all = "snake_case")]
+pub(crate) enum Trigger {
+    /// The drawer's "delete automatically after a scan".
+    AfterScan,
+    /// A paired phone's run now, by its `Device.id`.
+    PhoneRunNow {
+        device_id: String,
+    },
+    Schedule,
+}
+
+/// How a recorded run ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Outcome {
+    Cancelled,
+    Done,
+}
+
+/// What a run did, by kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub(crate) enum JobResult {
+    Files {
+        freed: u64,
+        left: usize,
+        removed: usize,
+    },
+    Processes {
+        left: usize,
+        stopped: usize,
+    },
+}
+
+impl JobResult {
+    /// A run of `kind` that did nothing.
+    pub(crate) fn nothing(kind: JobKind) -> Self {
+        match kind {
+            JobKind::Files => Self::Files {
+                freed: 0,
+                left: 0,
+                removed: 0,
+            },
+            JobKind::Processes => Self::Processes {
+                left: 0,
+                stopped: 0,
+            },
+        }
+    }
+}
+
+/// One automatic run in the history.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Record {
+    pub(crate) at: chrono::DateTime<chrono::Utc>,
+    /// The SSH device it ran on; None for this machine.
+    pub(crate) host: Option<String>,
+    pub(crate) id: run::RunId,
+    /// What it named, at most [`MAX_RECORD_ITEMS`].
+    pub(crate) items: Vec<String>,
+    pub(crate) kind: JobKind,
+    /// How many names `items` left out.
+    pub(crate) more: usize,
+    pub(crate) outcome: Outcome,
+    pub(crate) result: JobResult,
+    pub(crate) trigger: Trigger,
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests;

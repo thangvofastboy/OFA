@@ -3,7 +3,8 @@
 //! the request is checked against every guard, waits
 //! [`PHONE_DELAY_SECS`] with a banner and Cancel here, and is then checked
 //! again in full before [`HerdrWindow::start_cleanup_from`] runs it. The
-//! countdown lives in the drawer, so closing the drawer drops it.
+//! countdown lives in the drawer, so closing the drawer drops it; another
+//! drawer only hides it.
 pub(super) mod lines;
 mod view;
 
@@ -18,9 +19,9 @@ use crate::{
         Item, Outcome, PHONE_DELAY_SECS, PhoneRefusal, PhoneRefused, PhoneRequest, PhoneView,
         RemoveProgress, ScanRef, Selection, Target, clip,
     },
+    housekeeping::run::Phase,
     i18n::trf,
     notifications::Notice,
-    pull_request::Origin,
 };
 use gpui::{AsyncWindowContext, Context, Task, WeakEntity, Window};
 use herdr_client::protocol::{ClientShellSnapshot, SemanticNotification, SemanticNotificationKind};
@@ -280,14 +281,24 @@ impl HerdrWindow {
         cx: &mut Context<Self>,
     ) -> Result<u64, PhoneRefusal> {
         let device = device_name(&request.device);
-        if let Err(refusal) = self.phone_items(request.scan, &request.ids, window) {
-            self.refuse_phone(&device, &refusal, cx);
-            return Err(refusal);
-        }
+        let claimed = self
+            .phone_items(request.scan, &request.ids, window)
+            .and_then(|_| {
+                self.claim_cleanup_run(Phase::Countdown, window)
+                    .ok_or(PhoneRefusal::Busy)
+            });
+        let claim = match claimed {
+            Ok(claim) => claim,
+            Err(refusal) => {
+                self.refuse_phone(&device, &refusal, cx);
+                return Err(refusal);
+            }
+        };
         let countdown = self.count_down(slot, run, wire, window, cx);
         let Some(drawer) = &mut self.cleanup_drawer else {
             return Err(PhoneRefusal::Changed);
         };
+        drawer.claim = Some(claim);
         drawer.removal = Some(Removal::Pending(Pending {
             countdown,
             device: device.clone(),
@@ -347,6 +358,7 @@ impl HerdrWindow {
             && drawer.starting()
         {
             drawer.removal = None;
+            drawer.claim = None;
             tracing::info!("Clean up from a phone cancelled");
             cx.notify();
         }
@@ -366,6 +378,7 @@ impl HerdrWindow {
         let drawer = self.cleanup_drawer.as_ref().ok_or(PhoneRefusal::Changed)?;
         let listing = drawer.listing().ok_or(PhoneRefusal::Changed)?;
         if scan.window != window_id(window)
+            || drawer.stale
             || drawer.scan_id != Some(scan.id)
             || scan.id != latest_scan_id()
         {
@@ -375,22 +388,22 @@ impl HerdrWindow {
             return Err(PhoneRefusal::Busy);
         }
         let items = lines::picked(listing, ids)?;
-        let local = self.pr_origin() == Some(Origin::Local);
-        let snapshot = self
-            .live
-            .snapshot
-            .as_deref()
-            .filter(|_| local)
-            .ok_or(PhoneRefusal::NotLocal)?;
+        // The device the scan ran on, whatever the window shows now.
+        let snapshot = self.run_snapshot()?;
+        let shown = self.worktree_block().is_none();
         let cache = &self.menu.pr_cache;
         // shortcut: cwds as given, not resolved, since resolving touches the
         // disk on the UI thread; a pane under a symlink to the worktree is
         // caught by the scan's mark and the daemon's own refusal instead.
         let open = pane_cwds(snapshot);
         for item in &items {
+            // Worktrees are held back while another device is shown.
             let Target::Workspace(tree) = item.target() else {
                 continue;
             };
+            if !shown {
+                continue;
+            }
             // The scan's mark may be old: a pane opened in it since counts.
             if tree
                 .path
@@ -485,6 +498,9 @@ impl HerdrWindow {
             Err(refusal) => Err(refusal),
         };
         if let Err(refusal) = started {
+            if let Some(drawer) = &mut self.cleanup_drawer {
+                drawer.claim = None;
+            }
             self.refuse_phone(&device, &refusal, cx);
         }
         cx.notify();
@@ -528,6 +544,22 @@ impl HerdrWindow {
 
 #[cfg(test)]
 impl HerdrWindow {
+    /// A phone's countdown over the drawer's report, which never ends on
+    /// its own, holding the run's claim as a real one does.
+    pub(super) fn seed_cleanup_countdown(&mut self, window: &mut Window, _: &mut Context<Self>) {
+        let claim = self.claim_cleanup_run(Phase::Countdown, window);
+        if let Some(drawer) = &mut self.cleanup_drawer {
+            drawer.claim = claim;
+            drawer.removal = Some(Removal::Pending(Pending {
+                countdown: Task::ready(()),
+                device: "Pixel".into(),
+                ids: Vec::new(),
+                scan: ScanRef { id: 0, window: 0 },
+                starts_in: PHONE_DELAY_SECS,
+            }));
+        }
+    }
+
     /// The countdown's seconds left, while one runs.
     pub(super) fn phone_starts_in(&self) -> Option<u64> {
         match self.cleanup_drawer.as_ref()?.removal.as_ref()? {

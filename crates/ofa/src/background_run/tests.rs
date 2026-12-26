@@ -1,6 +1,7 @@
 use super::*;
 use std::time::Instant;
 
+mod claim;
 mod runs;
 mod watch;
 

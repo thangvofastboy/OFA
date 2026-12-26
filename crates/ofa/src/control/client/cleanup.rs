@@ -27,7 +27,8 @@ pub(super) fn cleanup(command: CleanupCommand, context: &Context) -> crate::Resu
             reply: Reply::Opened { already_open },
         } => opened(already_open),
         Response::Cleanup {
-            reply: Reply::Status { state },
+            // Whether the drawer is hidden is told from P5.T12 on.
+            reply: Reply::Status { state, .. },
         } => status(&state),
         response => Err(unexpected(response)),
     }

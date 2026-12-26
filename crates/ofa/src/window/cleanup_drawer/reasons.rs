@@ -72,7 +72,9 @@ pub(super) fn text(reason: &Reason) -> String {
         Reason::NotAuthorized => {
             tr("Not authorized: the administrator password was not given").to_owned()
         }
+        Reason::Disconnected => tr("The device the scan ran on is not connected").to_owned(),
         Reason::NotLocal => tr("Switch to this machine's local session").to_owned(),
+        Reason::OtherDevice => tr("Worktrees skipped: the window shows another device").to_owned(),
         Reason::PackageManagerBusy => {
             tr("Another package manager was running; nothing was changed").to_owned()
         }

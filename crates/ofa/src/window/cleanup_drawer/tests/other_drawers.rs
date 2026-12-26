@@ -1,15 +1,17 @@
-//! The Claude session drawer waits for a command run as the administrator,
-//! as the orchestrator does, and the orchestrator closes it.
+//! The Claude session drawer hides a clean up that runs, as the
+//! orchestrator does, and the orchestrator closes the Claude drawer.
 use super::*;
 use crate::cleanup::{RemoveProgress, SystemEntry};
+use std::sync::atomic::Ordering;
 
 #[gpui::test]
-fn the_claude_drawer_waits_for_a_command_run_as_the_administrator(cx: &mut TestAppContext) {
+fn the_claude_drawer_hides_a_command_run_as_the_administrator(cx: &mut TestAppContext) {
     let (view, cx) = drawer_window(cx);
     let mut report = report(Docker::Unavailable(Unavailable::NotInstalled));
     report.system.found = vec![SystemEntry::Journal(7 << 20)];
     let system = report.items()[0].clone();
-    cx.update(|_, cx| view.update(cx, |view, _| view.seed_cleanup_removing(&report)));
+    let cancelled =
+        cx.update(|_, cx| view.update(cx, |view, _| view.seed_cleanup_removing(&report)));
     view.read_with(cx, |view, _| {
         let Some(Removal::Running { progress, .. }) =
             &view.cleanup_drawer.as_ref().unwrap().removal
@@ -23,14 +25,13 @@ fn the_claude_drawer_waits_for_a_command_run_as_the_administrator(cx: &mut TestA
             total: 1,
         });
     });
-    let opened =
-        cx.update(|window, cx| view.update(cx, |view, cx| view.open_claude_drawer(window, cx)));
-    assert_eq!(opened, crate::window::claude_drawer::Opened::CleanupBusy);
+    cx.update(|window, cx| view.update(cx, |view, cx| view.open_claude_drawer(window, cx)));
     view.read_with(cx, |view, _| {
         assert!(view.cleanup_drawer.is_some());
-        assert!(view.claude_drawer.is_none());
-        assert!(view.flash.is_some());
+        assert!(view.shown_cleanup_drawer().is_none());
+        assert!(view.claude_drawer.is_some());
     });
+    assert!(!cancelled.load(Ordering::Acquire));
 }
 
 #[gpui::test]

@@ -45,13 +45,9 @@ pub(super) fn serve(
 fn refused(refusal: &Refusal) -> Response {
     let code = match refusal {
         Refusal::OtherSession => ErrorCode::WorkspaceNotFound,
-        Refusal::CleanupBusy => ErrorCode::Busy,
         Refusal::NotLocal | Refusal::NoSocket => ErrorCode::Failed,
     };
     let text = match refusal {
-        Refusal::CleanupBusy => {
-            tr("Clean up is running a command as the administrator. Wait for it to finish.")
-        }
         Refusal::NoSocket => tr("The window's Herdr connection has no socket to ask"),
         Refusal::NotLocal => tr(
             "Claude session details read this computer's files; this window shows another computer",
