@@ -34,7 +34,7 @@ impl HerdrWindow {
         let Scan::Done(listing) = &drawer.scan else {
             return;
         };
-        let candidates = listing.ai_candidates(None);
+        let candidates = listing.ai_candidates(None, cleanup::auto::Allowance::Drawer);
         let scan_id = drawer.scan_id;
         let company = crate::company::active(cx);
         let enabled_model = company

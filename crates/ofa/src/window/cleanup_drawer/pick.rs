@@ -2,7 +2,7 @@
 //! Pure, so the defaults and the totals are tested without a window.
 use super::rows::{self, Kind};
 use crate::cleanup::{
-    AiCandidate, CacheSize, FreedGroup, Item, Overview, Report, Target, Why, ai_pick, clip,
+    AiCandidate, CacheSize, FreedGroup, Item, Overview, Report, Target, Why, auto::Allowance, clip,
 };
 use std::{collections::HashSet, path::PathBuf};
 
@@ -360,9 +360,12 @@ impl Listing {
             .any(|target| matches!(target, Target::System(_)))
     }
 
+    /// The lines an AI pick chooses from; `allowance` decides which it may
+    /// choose, the drawer's rule or an automatic run's.
     pub(super) fn ai_candidates(
         &self,
         phone_eligible_ids: Option<&HashSet<usize>>,
+        allowance: Allowance,
     ) -> Vec<AiCandidate> {
         let mut candidates = Vec::new();
         for group in &self.groups {
@@ -391,7 +394,7 @@ impl Listing {
                     group: group_name,
                     label: line.label.clone(),
                     bytes: size_of(target).bytes,
-                    safe_auto: ai_pick::is_safe_auto(target, line.open),
+                    safe_auto: allowance.permits(target, line.open),
                     default_ticked: ticked_by_default(target, line.open),
                     phone_eligible,
                     system: matches!(target, Target::System(_)),

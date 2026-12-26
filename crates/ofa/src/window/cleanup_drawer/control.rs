@@ -3,11 +3,11 @@
 //! drawer that is already open.
 use super::{
     CleanupDrawer, Failure, HerdrWindow, Scan,
-    removal::{Removal, Summary},
+    removal::{Removal, Requester, Summary},
 };
 use crate::cleanup::{
     FailureKind, GroupFreed, ItemRef, MAX_STAYED, MountChange, RemovalStage, Removed, RunSummary,
-    SpaceChange, State, Stayed, clip,
+    SpaceChange, StartedBy, State, Stayed, THIS_COMPUTER, clip,
 };
 use gpui::{Context, Window};
 use std::sync::PoisonError;
@@ -121,13 +121,21 @@ impl Summary {
 
 impl CleanupDrawer {
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
-    fn state(&self) -> State {
+    pub(super) fn state(&self) -> State {
         if let Some(removal) = &self.removal {
             return match removal {
-                Removal::Pending(pending) => State::Starting {
-                    device: pending.device.clone(),
-                    starts_in: pending.starts_in,
-                },
+                Removal::Pending(pending) => {
+                    let (device, requested_by) = match &pending.requester {
+                        Requester::Auto(_) => (THIS_COMPUTER.to_owned(), StartedBy::Auto),
+                        Requester::Desktop => (THIS_COMPUTER.to_owned(), StartedBy::Desktop),
+                        Requester::Phone(device) => (device.clone(), StartedBy::Phone),
+                    };
+                    State::Starting {
+                        device,
+                        requested_by,
+                        starts_in: pending.starts_in,
+                    }
+                }
                 Removal::Running { progress, .. } => {
                     let step = progress
                         .lock()

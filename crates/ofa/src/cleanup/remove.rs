@@ -269,6 +269,8 @@ pub enum Changed {
     /// Something in a temp entry changed within the last week.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux removes home entries
     NotOld,
+    /// A terminal pane is open in it now.
+    Opened,
     /// A temp entry, or something in it, now belongs to another user.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux removes home entries
     Owner,
@@ -315,6 +317,8 @@ pub(crate) enum Reason {
     /// The administrator password was not given for its command.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux has system groups
     NotAuthorized,
+    /// An automatic clean up never removes it, whatever it was asked.
+    NotAuto,
     /// The window is not on this machine's daemon.
     NotLocal,
     /// The window shows another device than the run's, whose worktrees

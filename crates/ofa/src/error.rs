@@ -72,6 +72,8 @@ pub enum Error {
         path: PathBuf,
         cleanup: io::Error,
     },
+    #[error(transparent)]
+    CleanupAuto(#[from] crate::cleanup::auto::Error),
     #[error("{0}")]
     Client(#[from] herdr_client::Error),
     #[error("OFA_GITHUB_OAUTH_CLIENT_ID must be UTF-8")]

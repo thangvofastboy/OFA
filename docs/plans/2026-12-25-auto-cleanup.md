@@ -187,6 +187,17 @@ never into `removal.rs`, `cleanup/overview.rs` or `rows.rs` beyond small hooks.
   `Workspace` items still a `merged_cleanup::candidates` entry and not inside an open cwd; `Cache`
   items (build artifacts) refused when `inside(open, cache.root)` or the cache path holds or is
   inside an open cwd; `Home` items through `open_for`.
+  As built (P2.T5): a cache counts as open only when a pane is inside its root (a pane at ~ blocks
+  nothing); a `Home` item when a pane is inside its path. For `Requester::Auto` it also keeps only
+  what `auto::allowed` lets go (the rest skipped with `Reason::NotAuto`) and refuses the whole run
+  with `auto::Error::NeedsRoot` if any `Target::System` is named, whatever ids it was given; the
+  computer-side check is `Target::System`, not `cleanup::prompts`, which reads this machine's Polkit
+  state. Pane checks run when the countdown is asked for and at its end, not during a long
+  removal (as the phone today). A phone whose item was opened gets the generic `not_allowed`
+  refusal text (`PhoneRefusal::Open`). `State::Starting` gains `requested_by` (`phone`, the default
+  for an older app; `auto`; `desktop`), with `device` `this computer` for `auto` and `desktop`, so the control protocol keeps a
+  device name there. A countdown whose items were all skipped at its end starts no removal,
+  lets its claim go, and reports what stayed and why as a run that freed nothing.
 - Move the per-target `open` rule from `rows.rs` to `cleanup::overview::open_for` so drawer, phone
   and auto agree.
 - `Requester::Auto(Trigger)`, `Trigger { AfterScan, Schedule, PhoneRunNow { device_id } }`, logged

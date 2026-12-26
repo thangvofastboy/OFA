@@ -95,6 +95,11 @@ impl Selection {
     }
 
     #[cfg(test)]
+    pub(crate) fn remember_polkit(&self) -> bool {
+        self.remember_polkit
+    }
+
+    #[cfg(test)]
     pub(crate) fn items(&self) -> &[Item] {
         &self.items
     }

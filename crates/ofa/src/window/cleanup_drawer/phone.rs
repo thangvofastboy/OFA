@@ -11,13 +11,14 @@ mod view;
 use super::{
     CleanupDrawer, HerdrWindow,
     removal::{Removal, Requester, Wire, run_removal},
+    revalidate::Refusal,
     rows,
 };
 use crate::{
     background_run::{Job, Slot},
     cleanup::{
         Item, Outcome, PHONE_DELAY_SECS, PhoneRefusal, PhoneRefused, PhoneRequest, PhoneView,
-        RemoveProgress, ScanRef, Selection, Target, clip,
+        RemoveProgress, ScanRef, Selection, auto::Allowance, clip,
     },
     housekeeping::run::Phase,
     i18n::trf,
@@ -71,12 +72,12 @@ pub(super) fn next_scan_id() -> u64 {
 }
 
 /// The id of the scan that finished last in any window.
-fn latest_scan_id() -> u64 {
+pub(super) fn latest_scan_id() -> u64 {
     scan_ids(|ids| ids.load(Ordering::Relaxed))
 }
 
 /// The absolute directories `snapshot`'s panes are in, as the scan reads them.
-fn pane_cwds(snapshot: &ClientShellSnapshot) -> Vec<PathBuf> {
+pub(super) fn pane_cwds(snapshot: &ClientShellSnapshot) -> Vec<PathBuf> {
     snapshot
         .panes
         .iter()
@@ -88,7 +89,7 @@ fn pane_cwds(snapshot: &ClientShellSnapshot) -> Vec<PathBuf> {
 }
 
 /// The window's id as a phone names it.
-fn window_id(window: &Window) -> u64 {
+pub(super) fn window_id(window: &Window) -> u64 {
     window.window_handle().window_id().as_u64()
 }
 
@@ -124,12 +125,13 @@ fn now_text() -> String {
     chrono::Local::now().format("%H:%M").to_string()
 }
 
-/// A clean up a phone confirmed, counting down to its start.
+/// A clean up a phone confirmed, or an automatic run, counting down to
+/// its start.
 pub(super) struct Pending {
     /// Ticks once a second, then starts the removal; dropped, it stops.
     countdown: Task<()>,
-    pub(super) device: String,
     ids: Vec<usize>,
+    pub(super) requester: Requester,
     scan: ScanRef,
     pub(super) starts_in: u64,
 }
@@ -280,36 +282,72 @@ impl HerdrWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<u64, PhoneRefusal> {
-        let device = device_name(&request.device);
+        let requester = Requester::Phone(device_name(&request.device));
+        self.start_cleanup_countdown(
+            requester,
+            request.scan,
+            request.ids,
+            slot,
+            run,
+            wire,
+            window,
+            cx,
+        )
+        .map_err(Refusal::into_phone)
+    }
+
+    /// Checks every guard for the items `ids` of `scan`, then counts down
+    /// [`PHONE_DELAY_SECS`] before their removal starts, for a phone or an
+    /// automatic run. Returns the delay. A phone's refusal is kept for it.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn start_cleanup_countdown(
+        &mut self,
+        requester: Requester,
+        scan: ScanRef,
+        ids: Vec<usize>,
+        slot: &'static Slot,
+        run: impl FnOnce(Selection, &Job<'_, Option<RemoveProgress>>) -> Outcome + Send + 'static,
+        wire: Wire,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<u64, Refusal> {
         let claimed = self
-            .phone_items(request.scan, &request.ids, window)
+            .revalidate(scan, &ids, &requester, window)
             .and_then(|_| {
                 self.claim_cleanup_run(Phase::Countdown, window)
-                    .ok_or(PhoneRefusal::Busy)
+                    .ok_or(PhoneRefusal::Busy.into())
             });
         let claim = match claimed {
             Ok(claim) => claim,
             Err(refusal) => {
-                self.refuse_phone(&device, &refusal, cx);
+                self.refuse_requester(&requester, &refusal, cx);
                 return Err(refusal);
             }
         };
         let countdown = self.count_down(slot, run, wire, window, cx);
         let Some(drawer) = &mut self.cleanup_drawer else {
-            return Err(PhoneRefusal::Changed);
+            return Err(PhoneRefusal::Changed.into());
         };
         drawer.claim = Some(claim);
+        drawer.notice = None;
         drawer.removal = Some(Removal::Pending(Pending {
             countdown,
-            device: device.clone(),
-            ids: request.ids,
-            scan: request.scan,
+            ids,
+            requester: requester.clone(),
+            scan,
             starts_in: PHONE_DELAY_SECS,
         }));
-        drawer.notice = None;
-        drawer.phone.show_refused = false;
-        tracing::info!(device = %device, "Clean up from a phone waits to start");
-        self.announce_phone_cleanup(&device, cx);
+        match &requester {
+            Requester::Phone(device) => {
+                drawer.phone.show_refused = false;
+                tracing::info!(device = %device, "Clean up from a phone waits to start");
+                self.announce_phone_cleanup(device, cx);
+            }
+            Requester::Auto(trigger) => {
+                tracing::info!(?trigger, "Auto clean up waits to start");
+            }
+            Requester::Desktop => {}
+        }
         cx.notify();
         Ok(PHONE_DELAY_SECS)
     }
@@ -354,76 +392,30 @@ impl HerdrWindow {
     /// Cancel at the computer or from the phone: dropping the waiting
     /// clean up drops its countdown with it.
     pub(super) fn cancel_phone_cleanup(&mut self, cx: &mut Context<Self>) {
-        if let Some(drawer) = &mut self.cleanup_drawer
-            && drawer.starting()
-        {
-            drawer.removal = None;
-            drawer.claim = None;
-            tracing::info!("Clean up from a phone cancelled");
-            cx.notify();
+        let Some(drawer) = &mut self.cleanup_drawer else {
+            return;
+        };
+        // A Cancel that lands just after the countdown became a removal
+        // leaves that removal and its claim alone.
+        if !drawer.starting() {
+            return;
         }
+        let Some(Removal::Pending(pending)) = drawer.removal.take() else {
+            return;
+        };
+        drawer.claim = None;
+        // The log names whose clean up it was, not who cancelled it.
+        match &pending.requester {
+            Requester::Phone(device) => {
+                tracing::info!(device = %device, "Clean up from a phone cancelled");
+            }
+            Requester::Auto(trigger) => tracing::info!(?trigger, "Auto clean up cancelled"),
+            Requester::Desktop => tracing::info!("Clean up cancelled"),
+        }
+        cx.notify();
     }
 
-    /// The items a phone's `ids` name, behind the guards of a request: the
-    /// same window and the latest scan of any window, nothing waiting,
-    /// running, or being confirmed here, ids among the lines a phone may
-    /// remove, this machine's own daemon, and each worktree still one its
-    /// merged pull request offers.
-    fn phone_items(
-        &self,
-        scan: ScanRef,
-        ids: &[usize],
-        window: &Window,
-    ) -> Result<Vec<Item>, PhoneRefusal> {
-        let drawer = self.cleanup_drawer.as_ref().ok_or(PhoneRefusal::Changed)?;
-        let listing = drawer.listing().ok_or(PhoneRefusal::Changed)?;
-        if scan.window != window_id(window)
-            || drawer.stale
-            || drawer.scan_id != Some(scan.id)
-            || scan.id != latest_scan_id()
-        {
-            return Err(PhoneRefusal::Changed);
-        }
-        if drawer.removal.is_some() || drawer.confirming {
-            return Err(PhoneRefusal::Busy);
-        }
-        let items = lines::picked(listing, ids)?;
-        // The device the scan ran on, whatever the window shows now.
-        let snapshot = self.run_snapshot()?;
-        let shown = self.worktree_block().is_none();
-        let cache = &self.menu.pr_cache;
-        // shortcut: cwds as given, not resolved, since resolving touches the
-        // disk on the UI thread; a pane under a symlink to the worktree is
-        // caught by the scan's mark and the daemon's own refusal instead.
-        let open = pane_cwds(snapshot);
-        for item in &items {
-            // Worktrees are held back while another device is shown.
-            let Target::Workspace(tree) = item.target() else {
-                continue;
-            };
-            if !shown {
-                continue;
-            }
-            // The scan's mark may be old: a pane opened in it since counts.
-            if tree
-                .path
-                .as_deref()
-                .is_some_and(|path| crate::cleanup::inside(&open, path))
-            {
-                return Err(PhoneRefusal::Workspace(rows::label(item.target())));
-            }
-            let offered = crate::merged_cleanup::candidates(snapshot, |input| cache.get(input))
-                .any(|candidate| {
-                    candidate.workspace == tree.workspace && Some(candidate.number) == tree.number
-                });
-            if !offered {
-                return Err(PhoneRefusal::Workspace(rows::label(item.target())));
-            }
-        }
-        Ok(items)
-    }
-
-    /// Ticks the banner once a second, then starts what the phone asked.
+    /// Ticks the banner once a second, then starts what was asked.
     fn count_down(
         &self,
         slot: &'static Slot,
@@ -451,14 +443,15 @@ impl HerdrWindow {
                     }
                 }
                 let _ = this.update_in(cx, |this, window, cx| {
-                    this.start_phone_cleanup(slot, run, wire, window, cx);
+                    this.start_counted_cleanup(slot, run, wire, window, cx);
                 });
             },
         )
     }
 
-    /// The countdown ran out: every guard again, then the removal.
-    fn start_phone_cleanup(
+    /// The countdown ran out: every guard again, then the removal. What an
+    /// automatic run's checks skipped is told with its result.
+    fn start_counted_cleanup(
         &mut self,
         slot: &'static Slot,
         run: impl FnOnce(Selection, &Job<'_, Option<RemoveProgress>>) -> Outcome + Send + 'static,
@@ -478,32 +471,69 @@ impl HerdrWindow {
         };
         let Pending {
             countdown,
-            device,
             ids,
+            requester,
             scan,
             ..
         } = pending;
         // The countdown is the caller: let it finish, never drop it mid-poll.
         countdown.detach();
-        let started = match self.phone_items(scan, &ids, window) {
-            Ok(items) => self.start_cleanup_from(
-                items,
-                Requester::Phone(device.clone()),
-                slot,
-                run,
-                wire,
-                window,
-                cx,
-            ),
-            Err(refusal) => Err(refusal),
-        };
-        if let Err(refusal) = started {
-            if let Some(drawer) = &mut self.cleanup_drawer {
-                drawer.claim = None;
+        let started = self
+            .revalidate(scan, &ids, &requester, window)
+            .and_then(|checked| {
+                if checked.items.is_empty() {
+                    return Ok(Err(checked.skipped));
+                }
+                self.start_cleanup_from(
+                    checked.items,
+                    requester.clone(),
+                    slot,
+                    run,
+                    wire,
+                    window,
+                    cx,
+                )
+                .map(|()| Ok(checked.skipped))
+                .map_err(Refusal::from)
+            });
+        match started {
+            // Every item was skipped: no removal of nothing.
+            Ok(Err(skipped)) => self.nothing_left_to_remove(&requester, skipped),
+            Ok(Ok(skipped)) => {
+                // Read when the removal settles, never before.
+                if let Some(drawer) = &mut self.cleanup_drawer {
+                    drawer.held_back.extend(skipped);
+                }
             }
-            self.refuse_phone(&device, &refusal, cx);
+            Err(refusal) => {
+                if let Some(drawer) = &mut self.cleanup_drawer {
+                    drawer.claim = None;
+                }
+                self.refuse_requester(&requester, &refusal, cx);
+            }
         }
         cx.notify();
+    }
+
+    /// Keeps a phone's refusal for it; an automatic run's goes to the log.
+    fn refuse_requester(
+        &mut self,
+        requester: &Requester,
+        refusal: &Refusal,
+        cx: &mut Context<Self>,
+    ) {
+        match (requester, refusal) {
+            (Requester::Phone(device), Refusal::Phone(refusal)) => {
+                self.refuse_phone(device, refusal, cx);
+            }
+            (Requester::Phone(device), Refusal::Auto(_)) => {
+                self.refuse_phone(device, &PhoneRefusal::NotStarted, cx);
+            }
+            (Requester::Auto(trigger), _) => {
+                tracing::warn!(?trigger, %refusal, "Auto clean up did not start");
+            }
+            (Requester::Desktop, _) => {}
+        }
     }
 
     /// Keeps `refusal` for the drawer and the phone, and logs it.
@@ -532,7 +562,7 @@ impl HerdrWindow {
             .filter(|line| line.phone)
             .map(|line| line.id)
             .collect();
-        let candidates = listing.ai_candidates(Some(&phone_ids));
+        let candidates = listing.ai_candidates(Some(&phone_ids), Allowance::Drawer);
         let company = crate::company::active(cx);
         let model = company
             .assistant
@@ -552,8 +582,8 @@ impl HerdrWindow {
             drawer.claim = claim;
             drawer.removal = Some(Removal::Pending(Pending {
                 countdown: Task::ready(()),
-                device: "Pixel".into(),
                 ids: Vec::new(),
+                requester: Requester::Phone("Pixel".into()),
                 scan: ScanRef { id: 0, window: 0 },
                 starts_in: PHONE_DELAY_SECS,
             }));

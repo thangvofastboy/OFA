@@ -129,6 +129,7 @@ fn a_phone_pick_waits_then_runs_exactly_what_it_named(cx: &mut TestAppContext) {
         starting,
         State::Starting {
             device: "Pixel".into(),
+            requested_by: cleanup::StartedBy::Phone,
             starts_in: PHONE_DELAY_SECS,
         }
     );

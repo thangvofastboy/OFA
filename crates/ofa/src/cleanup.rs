@@ -9,6 +9,7 @@
 //! accepts only what a scan offered and checks each item again first.
 
 pub(crate) mod ai_pick;
+pub(crate) mod auto;
 mod caches;
 mod docker;
 mod home;
@@ -34,7 +35,7 @@ pub(crate) use home::{Entry as HomeEntry, PLAYWRIGHT_BROWSERS, PNPM_STORE, Scope
 pub(crate) use overview::{
     Availability, Bound, CacheLine, DockerLine, EntryLine, Group, ItemKind, ItemRef, KeptBecause,
     MAX_ENTRY_LINES, MAX_LINES, Mark, Overview, RunningWhy, Size, SystemNote, Total, Verdict,
-    WorktreeLine, bound, clip, inside,
+    WorktreeLine, bound, cache_open, clip, inside, open_for, running_open, worktree_open,
 };
 pub(crate) use phone::{
     MAX_PHONE_IDS, PHONE_DELAY_SECS, PhoneLine, PhoneRefusal, PhoneRefused, PhoneRequest,
@@ -51,8 +52,8 @@ pub(crate) use remove::{
 pub(crate) use report::{FreedByGroup, Group as FreedGroup, MountChange, RunSpace, Snapshot};
 pub(crate) use scan::{Input, Phase, Report, Step, scan};
 pub(crate) use state::{
-    FailureKind, GroupFreed, MAX_STAYED, RemovalStage, Removed, RunSummary, SpaceChange, State,
-    Stayed,
+    FailureKind, GroupFreed, MAX_STAYED, RemovalStage, Removed, RunSummary, SpaceChange, StartedBy,
+    State, Stayed, THIS_COMPUTER,
 };
 pub(crate) use system::{Entry as SystemEntry, Part as SystemPart};
 pub(crate) use worktrees::{Kept, WorktreeState};

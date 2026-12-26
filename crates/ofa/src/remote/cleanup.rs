@@ -296,9 +296,10 @@ fn refused(rejected: Error) -> Response {
     };
     let status = match refusal {
         PhoneRefusal::Empty | PhoneRefusal::TooMany(_) => 400,
-        PhoneRefusal::ComputerOnly(_) | PhoneRefusal::Unknown(_) | PhoneRefusal::Workspace(_) => {
-            403
-        }
+        PhoneRefusal::ComputerOnly(_)
+        | PhoneRefusal::Open(_)
+        | PhoneRefusal::Unknown(_)
+        | PhoneRefusal::Workspace(_) => 403,
         PhoneRefusal::Busy
         | PhoneRefusal::Changed
         | PhoneRefusal::NotLocal
