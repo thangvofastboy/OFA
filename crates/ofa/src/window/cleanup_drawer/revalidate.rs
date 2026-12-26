@@ -59,12 +59,14 @@ pub(super) struct Revalidated {
 
 impl HerdrWindow {
     /// The items `ids` of `scan` name, behind every guard of a waiting
-    /// clean up, for `requester`.
+    /// clean up, for `requester`. `also_open` are panes of other windows,
+    /// which an automatic run also keeps out of.
     pub(super) fn revalidate(
         &self,
         scan: ScanRef,
         ids: &[usize],
         requester: &Requester,
+        also_open: &[PathBuf],
         window: &Window,
     ) -> Result<Revalidated, Refusal> {
         let drawer = self.cleanup_drawer.as_ref().ok_or(PhoneRefusal::Changed)?;
@@ -103,7 +105,10 @@ impl HerdrWindow {
         // shortcut: cwds as given, not resolved, since resolving touches the
         // disk on the UI thread; a pane under a symlink to the worktree is
         // caught by the scan's mark and the daemon's own refusal instead.
-        let open = pane_cwds(snapshot);
+        let mut open = pane_cwds(snapshot);
+        if let Requester::Auto(_) = requester {
+            open.extend_from_slice(also_open);
+        }
         let mut checked = Revalidated::default();
         for item in picked {
             let reason = if open_now(item.target(), &open) {

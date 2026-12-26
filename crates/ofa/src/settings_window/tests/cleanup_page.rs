@@ -464,3 +464,27 @@ fn a_failed_disarm_leaves_the_key_and_says_so(cx: &mut TestAppContext) {
     });
     view.read_with(cx, |view, _| assert!(view.cleanup.pending.is_none()));
 }
+
+#[gpui::test]
+fn the_schedule_confirm_says_it_warns_even_with_notifications_off(cx: &mut TestAppContext) {
+    let (view, cx) = cx.add_window_view(skill_fixture);
+    let by_hand = Cleanup {
+        auto_every_hours: 24,
+        ..Cleanup::default()
+    };
+    let (io, _dir) = files(&by_hand);
+    open(&view, &io, by_hand, cx);
+    click("cleanup-not-confirmed-confirm", cx);
+    assert!(cx.debug_bounds("cleanup-confirm-warning").is_some());
+}
+
+#[gpui::test]
+fn the_after_scan_confirm_has_no_desktop_warning(cx: &mut TestAppContext) {
+    let (view, cx) = cx.add_window_view(skill_fixture);
+    let (io, _dir) = files(&Cleanup::default());
+    open(&view, &io, Cleanup::default(), cx);
+    // The person looks at the drawer: nobody needs warning.
+    click("cleanup-after-scan-toggle", cx);
+    assert!(cx.debug_bounds("cleanup-confirm").is_some());
+    assert!(cx.debug_bounds("cleanup-confirm-warning").is_none());
+}

@@ -902,6 +902,7 @@ On connected SSH devices too	Cả trên các thiết bị SSH đang kết nối
 Turn on automatic clean up?	Bật dọn dẹp tự động?
 It may delete what the AI picks as safe: build caches and artifacts, dev tool caches, logs, merged worktrees, and unused Docker images and build cache. Up to {} GiB per run, after a countdown you can stop.	Nó có thể xoá những mục AI chọn là an toàn: cache và sản phẩm build, cache công cụ phát triển, log, worktree đã merge, cùng image và build cache Docker không dùng. Tối đa {} GiB mỗi lần, sau một lần đếm ngược bạn có thể dừng.
 It never deletes anything in a project or folder a terminal pane is in, system files that need root, the Trash, temp folders, snap data, or Docker containers and volumes, and it never stops a container.	Nó không bao giờ xoá bất cứ thứ gì trong dự án hay thư mục có ô terminal đang mở, tệp hệ thống cần quyền root, Thùng rác, thư mục tạm, dữ liệu snap, hay container và volume Docker, và không bao giờ dừng container.
+Before a scheduled clean up deletes anything, OFA warns on the desktop, even with notifications off.	Trước khi dọn dẹp theo lịch xoá bất cứ thứ gì, OFA sẽ cảnh báo trên màn hình, kể cả khi đã tắt thông báo.
 Turn on	Bật
 No automatic clean up has run yet	Chưa có lần dọn dẹp tự động nào
 Show fewer	Hiện ít hơn

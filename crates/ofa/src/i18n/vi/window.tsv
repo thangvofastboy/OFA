@@ -537,6 +537,7 @@ Pane closed	Ô đã đóng
 Preview did not answer	Xem trước không phản hồi
 A terminal pane is open in it now	Đang có một khung terminal mở trong đó
 Auto clean up	Tự dọn dẹp
+Auto clean up will delete {} items (about {}) in {} s. Open OFA to review or cancel.	Tự dọn dẹp sẽ xoá {} mục (khoảng {}) sau {} giây. Mở OFA để xem lại hoặc huỷ.
 {} starts in {} s	{} bắt đầu sau {} giây
 An automatic clean up never removes this	Tự dọn dẹp không bao giờ xoá mục này
 Deleting {} AI-picked items (about {}) in {} s	Sẽ xoá {} mục AI đã chọn (khoảng {}) sau {} giây

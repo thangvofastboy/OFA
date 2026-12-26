@@ -183,6 +183,14 @@ fn open_cleanup_notice(id: u64, cx: &mut App) {
     });
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The bodies of clean up notices posted on this thread, which tests
+    /// read: they have no registry, so nothing reaches the OS.
+    pub(crate) static CLEANUP_POSTS: std::cell::RefCell<Vec<String>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
 impl HerdrWindow {
     /// Says on the desktop that a clean up whose drawer is hidden ended,
     /// unless notifications are off; a click shows the drawer again. A
@@ -197,6 +205,26 @@ impl HerdrWindow {
         if self.config.notifications.delivery() == crate::config::NotificationDelivery::Off {
             return;
         }
+        Self::post_cleanup(title, body, window, cx);
+    }
+
+    /// Warns on the desktop before an automatic clean up nobody is looking
+    /// at deletes, even with notifications off: the Settings confirm says
+    /// so. A no-op without the registry, which only normal launches install.
+    pub(crate) fn post_cleanup_warning(
+        &self,
+        title: &str,
+        body: String,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        Self::post_cleanup(title, body, window, cx);
+    }
+
+    /// Posts a clean up's notice; a click shows the drawer again.
+    fn post_cleanup(title: &str, body: String, window: &Window, cx: &mut Context<Self>) {
+        #[cfg(test)]
+        CLEANUP_POSTS.with(|posts| posts.borrow_mut().push(body.clone()));
         let Some(registry) = cx.try_global::<Registry>() else {
             return;
         };

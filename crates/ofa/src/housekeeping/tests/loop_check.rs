@@ -6,8 +6,8 @@ use super::*;
 use crate::{
     config::{AutoScopes, Cleanup},
     housekeeping::{
-        run::{requeue, take_pending},
-        schedule::{Checked, check_with, follow_with},
+        run::{claim, queue_cancelled, requeue, take_pending},
+        schedule::{Checked, check_with, drain_with, ended, follow_with},
         state::{read_at, update_if_at},
     },
 };
@@ -60,7 +60,11 @@ fn the_check_follows_the_config_it_reads_when_it_runs() {
         at(0),
         || None,
     );
-    assert_eq!(checked.unwrap(), Some(Checked::Due));
+    // Due: it begins, holding the run lock; a window taking it stamps it.
+    let polled = checked.unwrap();
+    assert_eq!(polled.checked, Some(Checked::Due));
+    assert!(polled.ready.is_some());
+    drop(polled);
     // Turned off in the file: disarmed, nothing due.
     let checked = check_with(
         || Ok(path.clone()),
@@ -70,7 +74,9 @@ fn the_check_follows_the_config_it_reads_when_it_runs() {
         at(0),
         || None,
     );
-    assert_eq!(checked.unwrap(), Some(Checked::Off));
+    let polled = checked.unwrap();
+    assert_eq!(polled.checked, Some(Checked::Off));
+    assert!(polled.ready.is_none());
     assert!(!read_at(&path).state.active(schedule_on()).schedule);
 }
 
@@ -106,7 +112,9 @@ fn with_no_window_the_check_only_writes_the_records() {
         at(0),
         || None,
     );
-    assert_eq!(checked.unwrap(), None);
+    let polled = checked.unwrap();
+    assert_eq!(polled.checked, None);
+    assert!(polled.ready.is_none());
     assert_eq!(read_at(&path).state.history.len(), 1);
 }
 
@@ -144,4 +152,65 @@ fn an_update_with_nothing_to_change_writes_nothing() {
     })
     .unwrap();
     assert_eq!(read_at(&path).state.history.len(), 1);
+}
+
+#[test]
+fn a_due_run_with_the_lock_held_elsewhere_does_not_begin() {
+    let (_dir, path) = state_file();
+    armed(&path);
+    let other = crate::housekeeping::lock::try_run_lock(&path)
+        .unwrap()
+        .unwrap();
+    let facts = Some(check(at(0)).facts);
+    let polled = check_with(
+        || Ok(path.clone()),
+        || Ok(daily()),
+        facts,
+        hour(),
+        at(0),
+        || None,
+    )
+    .unwrap();
+    assert_eq!(
+        polled.checked,
+        Some(Checked::Skipped(
+            crate::housekeeping::state::SkipReason::OtherProcess
+        ))
+    );
+    assert!(polled.ready.is_none());
+    assert_eq!(read_at(&path).state.jobs.files.last_attempt, None);
+    drop(other);
+}
+
+#[test]
+fn a_tick_with_no_records_reads_nothing() {
+    drain_with(|| panic!("no records: the path is never resolved")).unwrap();
+}
+
+#[test]
+fn a_tick_with_records_writes_them() {
+    let (_dir, path) = state_file();
+    requeue(vec![record(JobKind::Files, 11, Vec::new())]);
+    drain_with(|| Ok(path.clone())).unwrap();
+    assert_eq!(read_at(&path).state.history.len(), 1);
+    assert!(take_pending().is_empty());
+}
+
+#[test]
+fn the_run_has_not_ended_while_its_claim_or_its_thread_is_held() {
+    let held = claim(start(Some(Trigger::Schedule))).unwrap();
+    assert!(!ended(false));
+    held.pass_on();
+    assert!(ended(false));
+    // A removal still deleting after its window closed holds no claim.
+    assert!(!ended(true));
+}
+
+#[test]
+fn a_run_refused_without_a_claim_still_leaves_one_cancelled_record() {
+    queue_cancelled(JobKind::Files, Trigger::Schedule);
+    let records = take_pending();
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].outcome, Outcome::Cancelled);
+    assert_eq!(records[0].trigger, Trigger::Schedule);
 }
