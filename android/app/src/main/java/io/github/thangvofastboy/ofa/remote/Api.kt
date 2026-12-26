@@ -26,7 +26,8 @@ import java.net.URI
 import java.text.Normalizer
 
 /** OFA's answer when it is not 2xx: the HTTP status and its `{error, message}`. */
-class ApiError(val status: Int, val code: String?, message: String) : Exception(message)
+/** `body` is the computer's whole error reply, for the replies that carry more than a code (a confirm's nonce, a refusal's reason). */
+class ApiError(val status: Int, val code: String?, message: String, val body: JSONObject? = null) : Exception(message)
 
 /** The address resolves outside the ranges OFA serves, so no request is sent. */
 class NotPermitted(val host: String) : Exception("$host is not on Tailscale, a private network, or this device")
@@ -323,6 +324,19 @@ class Api(val origin: String, private val token: String?) {
     /** Cancels a removal still counting down; a 409 `nothing_pending` means it already went ahead. */
     suspend fun cleanupCancel(scan: CleanupScan, secret: String? = null) {
         post("/api/cleanup/cancel", cleanupScanBody(scan), secretHeader(secret))
+    }
+
+    /** Changes automatic clean up; a first turn-on fails `409 confirm_needed` until it is sent again with the nonce. */
+    suspend fun cleanupAuto(change: AutoChange, confirm: String? = null, secret: String? = null): CleanupAuto? =
+        post("/api/cleanup/auto", autoChangeBody(change, confirm), secretHeader(secret)).optJSONObject("auto")?.toCleanupAuto()
+
+    /** Runs the schedule's clean up now on the computer itself, never on its SSH devices. */
+    suspend fun cleanupAutoRun(secret: String? = null): AutoStarted =
+        post("/api/cleanup/auto/run", JSONObject(), secretHeader(secret)).toAutoStarted()
+
+    /** Cancels the automatic run `run`, in whatever step it is. */
+    suspend fun cleanupAutoCancel(run: Long, secret: String? = null) {
+        post("/api/cleanup/auto/cancel", autoCancelBody(run), secretHeader(secret))
     }
 
     /** Asks AI (or safe desktop rules) to pick phone-eligible cleanup items; 404 means older desktop OFA. */
@@ -1090,7 +1104,7 @@ class Api(val origin: String, private val token: String?) {
     private fun failure(connection: HttpURLConnection, status: Int): ApiError {
         val json = connection.errorStream?.use(::readBounded)?.let { runCatching { JSONObject(it) }.getOrNull() }
             ?: JSONObject()
-        return ApiError(status, json.text("error"), json.text("message") ?: "HTTP $status")
+        return ApiError(status, json.text("error"), json.text("message") ?: "HTTP $status", json)
     }
 }
 

@@ -74,6 +74,8 @@ data class CleanupView(
     val more: Map<String, Int>,
     val report: CleanupReport?,
     val refused: CleanupRefused?,
+    /** Automatic clean up, when the computer's OFA sends it. */
+    val auto: CleanupAuto? = null,
 )
 
 /** `202` of a removal: the computer waits `startsIn` seconds, which the person there may cancel in. */
@@ -141,6 +143,7 @@ internal fun JSONObject.toCleanupView(): CleanupView {
             val code = it.text("code") ?: return@let null
             CleanupRefused(it.text("at") ?: "", code, it.text("device") ?: "", it.text("message") ?: "")
         },
+        auto = optJSONObject("auto")?.toCleanupAuto(),
     )
 }
 
