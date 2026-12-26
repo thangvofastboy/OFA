@@ -40,11 +40,14 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.Instant
 
-private const val CLEANUP_POLL_MS = 1_000L
 private const val CLEANUP_ASK_RESET_MS = 6_000L
 
 /**
@@ -70,6 +73,11 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
     var collapsed by remember(view?.scan) { mutableStateOf<Set<String>>(emptySet()) }
     var confirming by remember { mutableStateOf(false) }
     var askState by remember(api) { mutableStateOf(CleanupState.Idle) }
+    val autoCalls = remember { AutoCallGate() }
+    var autoFollowing by remember { mutableStateOf<AutoFollow?>(null) }
+    var autoConfirm by remember { mutableStateOf<Pair<AutoChange, AutoConfirm>?>(null) }
+    var pickingInterval by remember { mutableStateOf(false) }
+    var confirmingRun by remember { mutableStateOf(false) }
     LaunchedEffect(askState) {
         if (askState == CleanupState.Idle || askState == CleanupState.Sending) return@LaunchedEffect
         delay(CLEANUP_ASK_RESET_MS)
@@ -77,6 +85,7 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
     }
     val changed = stringResource(R.string.cleanup_changed)
     val lockTitle = stringResource(R.string.cleanup_lock_title)
+    val confirmExpired = stringResource(R.string.auto_confirm_expired)
 
     fun fail(error: Exception) {
         val why = cleanupRefusal(error)
@@ -91,27 +100,33 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
         detail = messages.describe(error)
     }
 
-    LaunchedEffect(api, secret.value, reloads) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(api, secret.value, reloads, lifecycle) {
         refusal = null
         loading = true
         try {
-            while (true) {
-                var next = api.cleanup(secret.value)
-                if (!opened && cleanupStage(next, sent) == CleanupStage.Closed) {
-                    try {
-                        api.cleanupOpen(secret.value)
-                    } catch (error: ApiError) {
-                        // Asked a moment ago: the drawer is already on its way.
-                        if (error.status != 429) throw error
+            // Reads only while the screen is in front; coming back reads once more.
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    var next = api.cleanup(secret.value)
+                    if (!opened && cleanupStage(next, sent) == CleanupStage.Closed) {
+                        try {
+                            api.cleanupOpen(secret.value)
+                        } catch (error: ApiError) {
+                            // Asked a moment ago: the drawer is already on its way.
+                            if (error.status != 429) throw error
+                        }
+                        opened = true
+                        next = api.cleanup(secret.value)
                     }
-                    opened = true
-                    next = api.cleanup(secret.value)
+                    view = next
+                    loading = false
+                    autoFollowing = autoFollowing?.let { autoFollow(it, next.auto) }
+                    // After a run the drawer rescans while the report's free space is still being read;
+                    // an automatic run is followed, more slowly, until it ends.
+                    val drawerPolls = cleanupStage(next, sent).polls || next.phase == CleanupPhase.Scanning
+                    delay(cleanupPollMs(drawerPolls, next.auto?.running != null) ?: break)
                 }
-                view = next
-                loading = false
-                // After a run the drawer rescans while the report's free space is still being read.
-                if (!cleanupStage(next, sent).polls && next.phase != CleanupPhase.Scanning) break
-                delay(CLEANUP_POLL_MS)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -154,6 +169,39 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
                 reloads += 1
             }
         }
+    }
+
+    /**
+     * One automatic clean up call; [change] is the setting it sends, for a first turn-on's confirm.
+     * Nothing is sent again: a 504 may have reached the computer, so the screen reloads instead.
+     */
+    fun <T> autoCall(change: AutoChange?, call: suspend () -> T, onDone: (T) -> Unit = {}) {
+        if (autoCalls.busy) return
+        scope.launch {
+            when (val outcome = autoCalls.run(call)) {
+                null -> Unit
+                is AutoOutcome.Done -> {
+                    onDone(outcome.value)
+                    reloads += 1
+                }
+                is AutoOutcome.Failed -> when (val after = outcome.after) {
+                    AutoAfterError.AskSecret -> secret.value = null
+                    is AutoAfterError.Confirm -> if (change != null) autoConfirm = change to after.ask else reloads += 1
+                    is AutoAfterError.Reload -> {
+                        say(autoRefusalRes(after.why)?.let { activity.getString(it) } ?: messages.describe(after.error))
+                        reloads += 1
+                    }
+                }
+            }
+        }
+    }
+
+    fun autoSend(change: AutoChange, confirm: String? = null) =
+        autoCall(change, { api.cleanupAuto(change, confirm, secret.value) })
+
+    fun autoRunNow() {
+        val since = Instant.now()
+        autoCall(null, { api.cleanupAutoRun(secret.value) }) { autoFollowing = AutoFollow(it, since) }
     }
 
     fun again() {
@@ -232,6 +280,22 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 val why = refusal
+                val auto = current?.auto
+                if (why == null && current?.setting == CleanupSetting.ConfirmOnPhone && auto != null && auto.whole) {
+                    item(key = "auto") {
+                        AutoCleanupCard(
+                            auto = auto,
+                            busy = autoCalls.busy,
+                            started = autoFollowing?.started,
+                            onAfterScan = { autoSend(AutoChange.AfterScan(it)) },
+                            onInterval = { pickingInterval = true },
+                            onRunNow = { confirmingRun = true },
+                            onCancel = { run ->
+                                autoCall(null, { api.cleanupAutoCancel(run, secret.value) }) { autoFollowing = null }
+                            },
+                        )
+                    }
+                }
                 when {
                     why == CleanupRefusal.NeedsSecret -> item(key = "secret") { SecretForm { secret.value = it } }
                     why != null -> item(key = "refused") {
@@ -298,6 +362,43 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
                 }
             }
         }
+    }
+
+    val everyHours = current?.auto?.everyHours
+    if (pickingInterval && everyHours != null) {
+        AutoIntervalDialog(
+            current = everyHours,
+            onPick = { hours ->
+                pickingInterval = false
+                autoSend(AutoChange.EveryHours(hours))
+            },
+            onDismiss = { pickingInterval = false },
+        )
+    }
+    autoConfirm?.let { (change, ask) ->
+        AutoConfirmDialog(
+            confirm = ask,
+            onConfirm = {
+                autoConfirm = null
+                confirmWithLock(activity, lockTitle) { autoSend(change, ask.nonce) }
+            },
+            onDismiss = { autoConfirm = null },
+            onExpired = {
+                autoConfirm = null
+                say(confirmExpired)
+            },
+        )
+    }
+    val maxGib = current?.auto?.maxGib
+    if (confirmingRun && maxGib != null) {
+        AutoRunNowDialog(
+            maxGib = maxGib,
+            onConfirm = {
+                confirmingRun = false
+                confirmWithLock(activity, lockTitle) { autoRunNow() }
+            },
+            onDismiss = { confirmingRun = false },
+        )
     }
 
     val scan = current?.scan
