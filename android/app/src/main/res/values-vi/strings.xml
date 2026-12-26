@@ -194,6 +194,14 @@
     <string name="sort_recent">Gần đây</string>
     <string name="agents_done_count">%1$d xong</string>
     <string name="agents_none_match">Không có agent nào khớp</string>
+    <string name="agents_view_list">Danh sách</string>
+    <string name="agents_view_grid">Lưới</string>
+    <string name="drawer_agents_grid">Lưới agent</string>
+    <string name="peek_needs_secret">Cần mã terminal để xem trước</string>
+    <string name="peek_remote_host">Agent ở máy khác, chỉ xem trạng thái</string>
+    <string name="peek_old_ofa">Cập nhật OFA trên máy tính để xem trước</string>
+    <string name="peek_unavailable">Không xem trước được</string>
+    <string name="peek_waiting">Đang chờ output</string>
     <string name="question_words_hint">Câu trả lời của bạn</string>
     <string name="question_send">Gửi câu trả lời</string>
     <string name="question_close">Ẩn câu hỏi</string>

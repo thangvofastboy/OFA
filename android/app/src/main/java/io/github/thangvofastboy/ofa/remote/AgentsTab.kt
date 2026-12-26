@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -95,6 +96,8 @@ class DeskActions(
     val subAgentsServer: String = "",
     val subAgentsToken: String? = null,
     val subAgentsSecret: String? = null,
+    /** Reads the bottom of these agents' screens for the grid, in the order asked; null where the computer is not asked. */
+    val peek: (suspend (List<PeekAsk>, String?) -> List<PeekPane>)? = null,
 )
 
 /**
@@ -390,7 +393,7 @@ private fun Badge(status: String) {
 
 /** Every agent in one list, whatever its workspace: open one, or send it a prompt. */
 @Composable
-fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = emptySet()) {
+fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = emptySet(), grid: GridReturn? = null) {
     var prompting by remember { mutableStateOf<Agent?>(null) }
     val context = LocalContext.current
     var look by remember { mutableStateOf(TermLook.loadAgentList(context)) }
@@ -399,6 +402,22 @@ fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = empt
         TermLook.saveAgentList(context, next)
     }
     val listed = remember(agents, look) { listedAgents(agents.agents, look) }
+    val top: @Composable () -> Unit = { AgentsTop(actions, grid?.let { g -> { view: AgentView -> g.show(context, view) } }, grid?.view) }
+    val controls: @Composable () -> Unit = { AgentListControls(look, doneCount(agents.agents), ::change) }
+    val empty = when {
+        agents.agents.isEmpty() -> R.string.agents_none
+        listed.isEmpty() -> R.string.agents_none_match
+        else -> null
+    }
+    if (grid != null && grid.view == AgentView.Grid) {
+        val flat = remember(listed) { listed.flatMap { it.second } }
+        AgentGrid(agents, flat, look, grid, actions) {
+            item(key = GridHeader.Top, span = { GridItemSpan(maxLineSpan) }) { top() }
+            if (agents.agents.isNotEmpty()) item(key = GridHeader.Controls, span = { GridItemSpan(maxLineSpan) }) { controls() }
+            empty?.let { item(key = GridHeader.Empty, span = { GridItemSpan(maxLineSpan) }) { Empty(stringResource(it)) } }
+        }
+        return
+    }
     val showHost = agents.hosts.size > 1
     val subAgents = rememberSubAgents(agents, listed.flatMap { it.second }, actions)
     val workspaceName = remember(agents) { agents.workspaces.associate { (it.hostId to it.id) to it.label } }
@@ -407,20 +426,11 @@ fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = empt
         contentPadding = readablePadding(horizontal = 12.dp, top = 12.dp, bottom = 12.dp + bottomClearance()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item {
-            Row(Modifier.padding(vertical = 6.dp)) {
-                GlassChip(
-                    stringResource(R.string.new_agent),
-                    actions.newAgent,
-                    leading = { Icon(Icons.Rounded.SmartToy, null, Modifier.size(16.dp), tint = FeatureHue.Agents.color) },
-                )
-            }
-        }
+        item { top() }
         if (agents.agents.isNotEmpty()) {
-            item(key = "controls") { AgentListControls(look, doneCount(agents.agents), ::change) }
+            item(key = "controls") { controls() }
         }
-        if (agents.agents.isEmpty()) item { Empty(stringResource(R.string.agents_none)) }
-        else if (listed.isEmpty()) item { Empty(stringResource(R.string.agents_none_match)) }
+        empty?.let { item { Empty(stringResource(it)) } }
         // By default those waiting on the user first, then the busy ones, then the rest.
         listed.forEach { (group, members) ->
             if (group != null) item(key = "g:${group.name}") {
@@ -607,6 +617,26 @@ fun chipLabel(agent: Agent, tabs: List<Tab>): String {
     return when {
         tab.isEmpty() || tab.equals(agent.label, ignoreCase = true) -> agent.label
         else -> "$tab · ${agent.label}"
+    }
+}
+
+/** New agent, and the List/Grid switch where the tab has a grid. */
+@Composable
+private fun AgentsTop(actions: DeskActions, switch: ((AgentView) -> Unit)?, view: AgentView?) {
+    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlassChip(
+            stringResource(R.string.new_agent),
+            actions.newAgent,
+            leading = { Icon(Icons.Rounded.SmartToy, null, Modifier.size(16.dp), tint = FeatureHue.Agents.color) },
+        )
+        Spacer(Modifier.weight(1f))
+        if (switch != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AgentView.entries.forEach { option ->
+                    GlassChip(stringResource(option.label), { switch(option) }, selected = view == option)
+                }
+            }
+        }
     }
 }
 

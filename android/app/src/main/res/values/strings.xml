@@ -196,6 +196,14 @@
     <string name="sort_recent">Recent</string>
     <string name="agents_done_count">%1$d done</string>
     <string name="agents_none_match">No agents match</string>
+    <string name="agents_view_list">List</string>
+    <string name="agents_view_grid">Grid</string>
+    <string name="drawer_agents_grid">Agents grid</string>
+    <string name="peek_needs_secret">Previews need the terminal secret</string>
+    <string name="peek_remote_host">Agent on another machine: status only</string>
+    <string name="peek_old_ofa">Update OFA on the computer to see previews</string>
+    <string name="peek_unavailable">No preview</string>
+    <string name="peek_waiting">Waiting for output</string>
     <string name="question_words_hint">Your answer</string>
     <string name="question_send">Send answer</string>
     <string name="question_close">Hide question</string>

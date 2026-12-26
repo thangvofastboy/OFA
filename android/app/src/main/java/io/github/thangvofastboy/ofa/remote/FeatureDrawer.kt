@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Difference
 import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Handyman
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Loop
@@ -65,6 +66,7 @@ enum class DrawerEntry(val label: Int, val icon: ImageVector) {
     Tasks(R.string.hub_tab_tasks, Icons.AutoMirrored.Rounded.Assignment),
     Workspaces(R.string.drawer_workspaces, Icons.Rounded.Workspaces),
     FleetAgents(R.string.drawer_fleet_agents, Icons.Rounded.SmartToy),
+    AgentsGrid(R.string.drawer_agents_grid, Icons.Rounded.GridView),
     Profiles(R.string.profiles, Icons.Rounded.SwitchAccount),
     Browser(R.string.browser, Icons.Rounded.Public),
     Changes(R.string.changes, Icons.Rounded.Difference),
@@ -82,7 +84,7 @@ enum class DrawerEntry(val label: Int, val icon: ImageVector) {
 
 /** A titled group of the side panel, in the order shown. */
 enum class DrawerGroupKind(val title: Int, val icon: ImageVector, val entries: List<DrawerEntry>) {
-    Work(R.string.drawer_group_work, Icons.Rounded.Work, listOf(DrawerEntry.AssignTask, DrawerEntry.Tasks, DrawerEntry.Workspaces, DrawerEntry.FleetAgents)),
+    Work(R.string.drawer_group_work, Icons.Rounded.Work, listOf(DrawerEntry.AssignTask, DrawerEntry.Tasks, DrawerEntry.Workspaces, DrawerEntry.AgentsGrid, DrawerEntry.FleetAgents)),
     Claude(R.string.drawer_group_claude, Icons.Rounded.AutoAwesome, listOf(DrawerEntry.Profiles)),
     Tools(R.string.drawer_group_tools, Icons.Rounded.Handyman, listOf(DrawerEntry.Browser, DrawerEntry.Changes, DrawerEntry.Cleanup, DrawerEntry.PcControl, DrawerEntry.Devices)),
     DevLoop(R.string.drawer_group_dev, Icons.Rounded.Loop, listOf(DrawerEntry.Reports, DrawerEntry.DevTools)),
@@ -98,6 +100,8 @@ data class DrawerAvailability(
     val devices: Boolean,
     /** The all-computers screen can be opened; the chat bubble's window has none. */
     val hub: Boolean,
+    /** The Agents tab is in the tab bar, so its grid can be shown. */
+    val agentsGrid: Boolean = true,
 )
 
 data class DrawerGroup(val kind: DrawerGroupKind, val entries: List<DrawerEntry>)
@@ -118,12 +122,14 @@ private fun DrawerEntry.offered(available: DrawerAvailability): Boolean = when (
     DrawerEntry.Profiles -> available.profiles
     DrawerEntry.ChatBubble -> available.chatBubble
     DrawerEntry.Devices -> available.devices
+    DrawerEntry.AgentsGrid -> available.agentsGrid
     DrawerEntry.Tasks, DrawerEntry.FleetAgents, DrawerEntry.Studio, DrawerEntry.Computers -> available.hub
     DrawerEntry.AssignTask, DrawerEntry.Workspaces, DrawerEntry.Theme, DrawerEntry.Settings -> true
 }
 
-/** Group titles and entries share one set of tints, so no title matches an entry beside it. */
-internal val DrawerTintLabels = DrawerGroupKind.entries.map { it.title } + DrawerEntry.entries.map { it.label }
+/** Group titles take their tints from one set and entries from another, so the entries alone may use every slot. */
+internal val DrawerTitleLabels = DrawerGroupKind.entries.map { it.title }
+internal val DrawerEntryLabels = DrawerEntry.entries.map { it.label }
 
 /**
  * The hidden side panel: the app's features in groups. "Workspaces & agents"
@@ -151,7 +157,8 @@ fun FeatureDrawer(
         }
         return
     }
-    val tints = rememberTints(DrawerTintLabels)
+    val titleTints = rememberTints(DrawerTitleLabels)
+    val tints = rememberTints(DrawerEntryLabels)
     LazyColumn(
         Modifier.statusBarsPadding().navigationBarsPadding(),
         contentPadding = PaddingValues(12.dp),
@@ -160,7 +167,7 @@ fun FeatureDrawer(
         items(groups, key = { it.kind.name }) { group ->
             Column(Modifier.padding(top = 10.dp)) {
                 Row(Modifier.padding(start = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TintIcon(group.kind.icon, tints.getValue(group.kind.title), size = 20.dp)
+                    TintIcon(group.kind.icon, titleTints.getValue(group.kind.title), size = 20.dp)
                     Spacer(Modifier.size(8.dp))
                     Text(
                         stringResource(group.kind.title).uppercase(),

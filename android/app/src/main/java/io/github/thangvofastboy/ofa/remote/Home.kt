@@ -73,6 +73,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
@@ -174,6 +175,8 @@ fun HomeScreen(
     var menu by remember { mutableStateOf(false) }
     var actionsOpen by remember { mutableStateOf(false) }
     var keysOpen by remember { mutableStateOf(false) }
+    val grid = rememberGridReturn()
+    SideEffect { grid.paused = keysOpen || offline != null }
     // The terminal's inputs, one request at a time; here, not in its tab, so a
     // send still going when the tab is left keeps its place in line.
     val inputs = remember { Mutex() }
@@ -552,6 +555,8 @@ fun HomeScreen(
     val zen = shown.zen && wantTerminal
     // Back leaves Zen first, rather than the computer.
     BackHandler(enabled = zen) { view = view.copy(zen = false, focus = false) }
+    LaunchedEffect(tab) { grid.opened = gridKeepsReturn(grid.opened, tab) }
+    BackHandler(enabled = gridBackEnabled(grid.opened, zen, wide, tab)) { grid.opened = false; tab = AGENTS_TAB }
 
     // The terminal in front, with no Browser or Changes left over it.
     fun showTerminal() {
@@ -638,9 +643,11 @@ fun HomeScreen(
     val desk = DeskActions(
         openAgent = { agent ->
             if (agent.status == "done") seenDone = seenDone + agent.paneId
+            val fromGrid = grid.take()
             scope.launch {
                 guarded {
                     api.focus(agent.paneId, secret.value, agent.hostId)
+                    grid.opened = gridOpened(fromGrid, wide)
                     showTerminal()
                 }
             }
@@ -704,6 +711,7 @@ fun HomeScreen(
         subAgentsServer = api.origin,
         subAgentsToken = server.token,
         subAgentsSecret = secret.value,
+        peek = { asks, sent -> api.peekAgents(asks, sent) },
     )
 
     val clipPulled = stringResource(R.string.clipboard_pulled)
@@ -807,6 +815,7 @@ fun HomeScreen(
                             chatBubble = ChatBubble.supported,
                             devices = Tailnet.supported,
                             hub = hub != null,
+                            agentsGrid = AGENTS_TAB in shownTabs,
                         ),
                     ),
                     close = closeDrawer,
@@ -816,6 +825,7 @@ fun HomeScreen(
                             DrawerEntry.Tasks -> hub?.invoke(HubTab.Tasks)
                             DrawerEntry.Workspaces -> Unit
                             DrawerEntry.FleetAgents -> hub?.invoke(HubTab.Agents)
+                            DrawerEntry.AgentsGrid -> { grid.show(context, AgentView.Grid); showTerminal(); tab = AGENTS_TAB }
                             DrawerEntry.Profiles -> profilesOpen = true
                             DrawerEntry.Browser -> actions.openBrowser()
                             DrawerEntry.Changes -> actions.openChanges()
@@ -1003,7 +1013,7 @@ fun HomeScreen(
                     serverOrigin = server.origin,
                 ) }
             } else if (wide && !zen && (tab == AGENTS_TAB || tab == TERMINAL_TAB)) {
-                SplitPanes(list = { AgentsTab(agents, desk, seenDone = seenDone) }, terminal = { terminalTab() })
+                SplitPanes(list = { AgentsTab(agents, desk, seenDone = seenDone, grid = grid) }, terminal = { terminalTab() })
             } else when (tab) {
                 0 -> Readable { OverviewTab(
                     overview, agents, queue, offline, refreshing, actions, api,
@@ -1014,7 +1024,7 @@ fun HomeScreen(
                     hiddenTabs = hiddenTabs,
                 ) }
                 1 -> Readable { WorkspacesTab(agents, desk) }
-                2 -> if (zen) terminalTab() else Readable { AgentsTab(agents, desk, seenDone = seenDone) }
+                2 -> if (zen) terminalTab() else Readable { AgentsTab(agents, desk, seenDone = seenDone, grid = grid) }
                 CHAT_TAB -> ChatTab(
                     api = api,
                     secret = secret,
