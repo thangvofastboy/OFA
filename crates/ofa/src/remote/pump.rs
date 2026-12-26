@@ -5,29 +5,32 @@
 //! they queue a [`Job`] on a bounded channel and wait up to five seconds.
 //! [`apply`] changes the running configuration from the window without a
 //! restart: it saves the settings, stops the listener, and starts it again.
+mod ops;
+pub(super) mod peek;
+
+pub(super) use ops::{Answer, Op};
+
 use super::{
     api::{Api, Backend, Failure, Image},
     chat::{self, ChatFeed},
     cleanup,
     config::{self, Settings},
-    desk,
     devices::Store,
     devloop,
     http::{self, Handler},
     last_reply::{self, LastReply},
     pane_attach::{Attachable, pane_get},
     phone_profiles::{self, Target},
-    pr::{self, LogSource, MergePlan},
-    screen, tasks,
+    pr, tasks,
     terminal::{Input, Screen},
 };
 use crate::{
     agent_prompt::{Choose, Prompt},
-    cleanup::{AiCandidate, PhoneRefusal, PhoneRequest, ScanRef},
+    cleanup::{PhoneRequest, ScanRef},
     controls::Command,
     i18n::tr,
     navigation::OwnedNavigationTarget,
-    pull_request::{Input as PrInput, MergeMethod},
+    pull_request::MergeMethod,
 };
 use gpui::{App, BackgroundExecutor, Global};
 use serde_json::Value;
@@ -60,118 +63,6 @@ const ANSWER_GRACE: Duration = Duration::from_millis(500);
 /// How long a change waits for the old listener's thread to release its port.
 const SETTLE_STEP: Duration = Duration::from_millis(20);
 const SETTLE_WITHIN: Duration = Duration::from_secs(3);
-
-pub(super) enum Op {
-    Agents,
-    AskCleanup,
-    Attachable,
-    Checkout,
-    /// Answers the menu the pane waits on, after reading it again.
-    Choose {
-        choose: Choose,
-        pane: String,
-    },
-    CleanupAiCandidates,
-    CleanupCancel(ScanRef),
-    CleanupRemove(PhoneRequest),
-    CleanupView,
-    Click {
-        row: u16,
-        offset: u32,
-        text: String,
-        revision: String,
-        pane_only: bool,
-    },
-    CreateTab {
-        name: Option<String>,
-    },
-    Decide {
-        ids: Vec<i64>,
-        approve: bool,
-    },
-    DevLoop(devloop::Op),
-    Favorite {
-        favorite: bool,
-        host: Option<String>,
-        pane: String,
-    },
-    Focus {
-        host: Option<String>,
-        target: OwnedNavigationTarget,
-    },
-    Overview,
-    Queue,
-    PasteFile {
-        path: PathBuf,
-        pane: Option<String>,
-    },
-    Picture(Image),
-    Ports,
-    /// Which job check `index` of the phone's list is.
-    PrLog(usize),
-    /// Checks a phone's merge of the focused pull request.
-    PrMerge {
-        head: String,
-        method: MergeMethod,
-    },
-    /// Says on the computer that a phone merged, and looks the PR up again.
-    PrMerged {
-        device: String,
-        input: PrInput,
-        merged: bool,
-        number: u64,
-    },
-    /// Reads the menu the pane waits on.
-    Prompt(String),
-    PullRequest,
-    RefreshUsage,
-    RenameTab {
-        host: Option<String>,
-        name: String,
-        tab_id: String,
-    },
-    Run(Command),
-    Screen {
-        known: Option<String>,
-        pane_only: bool,
-    },
-    Scroll(i16),
-    Stop,
-    /// What a phone's task call needs of the window.
-    Tasks(tasks::AppCall),
-    TypeIn {
-        host: Option<String>,
-        inputs: Vec<Input>,
-        pane: Option<String>,
-    },
-}
-
-/// What the UI thread answers: JSON for most calls, the terminal for screens.
-pub(super) enum Answer {
-    AiCandidates(Result<(Vec<AiCandidate>, Option<String>), PhoneRefusal>),
-    Attachable(Option<Attachable>),
-    /// Whether a phone's cancel stopped a clean up's countdown.
-    Cancelled(Result<(), PhoneRefusal>),
-    /// The focused workspace's checkout, when this client may run Git in it.
-    Checkout(Option<crate::pull_request::Input>),
-    DevLoop(devloop::Answer),
-    Json(Value),
-    /// The agents list or the overview, with the Claude agents whose
-    /// profile the HTTP thread resolves.
-    Panes(Value, Vec<Target>),
-    /// The job a phone's log read names, for the HTTP thread to read.
-    PrLog(Result<Box<LogSource>, pr::Error>),
-    /// The merge a phone asked for, checked, for the HTTP thread to send.
-    PrMerge(Result<Box<MergePlan>, pr::Error>),
-    /// The menu a pane waits on, if it shows one.
-    Prompt(Option<Prompt>),
-    Screen(Option<Screen>),
-    /// Whether a phone's star found its agent.
-    Starred(bool),
-    /// The countdown's seconds of a phone's clean up, or why it was refused.
-    Started(Result<u64, PhoneRefusal>),
-    Tasks(tasks::AppAnswer),
-}
 
 pub(super) struct Job {
     pub(super) op: Op,
@@ -386,6 +277,16 @@ impl Backend for AppBackend {
         Ok(cleanup::run_ai_pick(candidates, model))
     }
 
+    fn peek_targets(
+        &self,
+        entries: &[super::peek::Entry],
+    ) -> Result<Vec<super::peek::Resolved>, Failure> {
+        match self.call(Op::Peek(entries.to_vec()))? {
+            Answer::Peek(resolved) => Ok(resolved),
+            _ => Err(Failure::Unavailable),
+        }
+    }
+
     fn tasks(&self, call: tasks::Call) -> Result<Value, tasks::Error> {
         tasks::execute(call, &|op| match self.call(Op::Tasks(op))? {
             Answer::Tasks(answer) => Ok(answer),
@@ -587,98 +488,6 @@ impl Backend for AppBackend {
         // The next overview shows the switch, not the cached profile list.
         phone_profiles::lock(&self.profiles).clear();
         Ok(serde_json::json!({ "current": name }))
-    }
-}
-
-/// Answers one call on the UI thread.
-fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
-    let refused = |text: String| Failure::Refused(text);
-    match op {
-        Op::Agents => Ok(Answer::Panes(
-            crate::autopilot::agents(cx),
-            phone_profiles::targets(cx),
-        )),
-        Op::Overview => {
-            let mut overview = crate::autopilot::overview(cx);
-            overview["usage"] = screen::usage(cx);
-            overview["claude"] = screen::claude(cx);
-            overview["context_percent"] = screen::context_percent(cx);
-            Ok(Answer::Panes(overview, phone_profiles::targets(cx)))
-        }
-        Op::Queue => Ok(Answer::Json(crate::autopilot::queue(cx))),
-        Op::Decide { ids, approve } => crate::autopilot::decide_waiting(&ids, approve, cx)
-            .map(Answer::Json)
-            .map_err(refused),
-        Op::DevLoop(op) => devloop::run_ui(op, cx).map(Answer::DevLoop),
-        Op::Stop => crate::autopilot::stop(cx)
-            .map(Answer::Json)
-            .map_err(refused),
-        Op::Screen { known, pane_only } => {
-            screen::screen(cx, known.as_deref(), pane_only).map(Answer::Screen)
-        }
-        Op::TypeIn {
-            inputs, pane: None, ..
-        } => screen::type_in(cx, inputs).map(Answer::Json),
-        Op::TypeIn {
-            host,
-            inputs,
-            pane: Some(pane),
-        } => desk::type_into_on(cx, &pane, inputs, host.as_deref()).map(Answer::Json),
-        Op::Focus { host, target } => {
-            desk::navigate_on(cx, target, host.as_deref()).map(Answer::Json)
-        }
-        Op::AskCleanup => desk::ask_cleanup(cx).map(Answer::Json),
-        Op::CleanupView => cleanup::read_window(cx).map(Answer::Json),
-        Op::CleanupRemove(request) => cleanup::remove_in_window(cx, request).map(Answer::Started),
-        Op::CleanupAiCandidates => cleanup::ai_candidates_in_window(cx).map(Answer::AiCandidates),
-        Op::CleanupCancel(scan) => cleanup::cancel_in_window(cx, scan).map(Answer::Cancelled),
-        Op::RenameTab { host, name, tab_id } => {
-            desk::rename_tab_on(cx, &tab_id, &name, host.as_deref()).map(Answer::Json)
-        }
-        Op::Favorite {
-            favorite,
-            host,
-            pane,
-        } => Ok(Answer::Starred(crate::autopilot::favorite_on(
-            cx,
-            &pane,
-            host.as_deref(),
-            favorite,
-        ))),
-        Op::Run(command) => desk::run(cx, command).map(Answer::Json),
-        Op::CreateTab { name } => desk::create_tab(cx, name.as_deref()).map(Answer::Json),
-        Op::Picture(image) => desk::send_image(cx, image).map(Answer::Json),
-        Op::Ports => Ok(Answer::Json(screen::ports(cx))),
-        Op::Prompt(pane) => screen::prompt(cx, &pane).map(Answer::Prompt),
-        Op::Choose { choose, pane } => screen::choose(cx, &pane, choose).map(Answer::Json),
-        Op::PullRequest => Ok(Answer::Json(pr::read(cx))),
-        Op::PrLog(index) => Ok(Answer::PrLog(pr::log_source(cx, index).map(Box::new))),
-        Op::PrMerge { head, method } => Ok(Answer::PrMerge(
-            pr::merge_plan(cx, &head, method).map(Box::new),
-        )),
-        Op::PrMerged {
-            device,
-            input,
-            merged,
-            number,
-        } => {
-            pr::announce(cx, &device, input, merged, number);
-            Ok(Answer::Json(Value::Null))
-        }
-        Op::Checkout => Ok(Answer::Checkout(screen::checkout(cx))),
-        Op::Attachable => Ok(Answer::Attachable(screen::attachable(cx))),
-        Op::PasteFile { path, pane } => desk::paste_file(cx, path, pane).map(Answer::Json),
-        Op::Scroll(lines) => screen::scroll(cx, lines).map(Answer::Json),
-        Op::Click {
-            row,
-            offset,
-            text,
-            revision,
-            pane_only,
-        } => screen::click(cx, row, offset, &text, &revision, pane_only)
-            .map(|clicked| Answer::Json(screen::click_answer(clicked))),
-        Op::RefreshUsage => screen::refresh_usage(cx).map(Answer::Json),
-        Op::Tasks(op) => tasks::on_app(cx, op).map(Answer::Tasks),
     }
 }
 
@@ -932,7 +741,7 @@ fn drain(calls: &Receiver<Job>, cx: &mut App) -> Option<usize> {
     for answered in 0..PER_TICK {
         match next_job(calls, Instant::now()) {
             Ok(job) => {
-                let result = run(job.op, cx);
+                let result = ops::run(job.op, cx);
                 // The HTTP thread may have given up already.
                 let _ = job.reply.send(result);
             }

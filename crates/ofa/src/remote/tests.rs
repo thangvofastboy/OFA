@@ -25,6 +25,8 @@ mod network;
 mod notices;
 mod pane_attach;
 mod pc_control;
+mod peek;
+mod peek_resolve;
 mod peer_cap;
 mod phone;
 mod phone_cleanup;

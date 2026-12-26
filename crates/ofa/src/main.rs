@@ -6,9 +6,11 @@ mod actions;
 mod agent_favorites;
 mod agent_message;
 mod agent_notes;
+mod agent_peek;
 mod agent_pick;
 mod agent_prompt;
 mod agent_skill;
+mod agents_grid;
 mod app;
 #[cfg(any(target_os = "macos", test))]
 mod app_badge;

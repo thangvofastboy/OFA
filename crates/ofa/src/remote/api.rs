@@ -15,6 +15,7 @@ mod pr_merge;
 mod prompt;
 mod transfer;
 
+pub(super) use pane::{herdr_pane_id, optional_host_id};
 pub(crate) use transfer::{Image, ImageKind};
 
 use super::{
@@ -237,6 +238,13 @@ pub(crate) trait Backend: Send + Sync {
     fn cleanup_ai_pick(&self) -> Result<Value, cleanup::Error> {
         Err(Failure::Unavailable.into())
     }
+    /// Where each listed agent of `entries` is read, settled on the UI thread.
+    fn peek_targets(
+        &self,
+        _entries: &[super::peek::Entry],
+    ) -> Result<Vec<super::peek::Resolved>, Failure> {
+        Err(Failure::Unavailable)
+    }
     /// The agent task hub's calls, past `tasks::route`'s gate and checks.
     fn tasks(&self, _call: super::tasks::Call) -> Result<Value, super::tasks::Error> {
         Err(Failure::Unavailable.into())
@@ -273,6 +281,8 @@ pub(crate) struct Api {
     log_reading: pr_log::Once,
     /// One phone merge at a time.
     merging: pr_log::Once,
+    /// Agents' screens lately read for the phones' grids.
+    peeks: crate::agent_peek::Cache,
     processes: processes::Processes,
     /// When the phone last scrolled, typed or tapped the terminal; the live
     /// feed samples faster after it, so the echo shows without the idle tick.
@@ -396,6 +406,7 @@ impl Api {
             lockout: Mutex::new(Lockout::default()),
             log_reading: pr_log::Once::default(),
             merging: pr_log::Once::default(),
+            peeks: crate::agent_peek::Cache::default(),
             processes: processes::Processes::local(),
             recent_input: Mutex::new(None),
             settings,
@@ -486,6 +497,10 @@ impl Api {
 
     pub(super) fn backend(&self) -> &dyn Backend {
         self.backend.as_ref()
+    }
+
+    pub(super) fn peeks(&self) -> &crate::agent_peek::Cache {
+        &self.peeks
     }
 
     pub(super) fn last_input(&self) -> Option<Instant> {
@@ -749,6 +764,9 @@ impl Api {
                     return response;
                 }
                 if let Some(response) = super::devloop::route(self, request, now) {
+                    return response;
+                }
+                if let Some(response) = super::peek::route(self, request, now) {
                     return response;
                 }
                 return error(404, "not_found", "Not found");

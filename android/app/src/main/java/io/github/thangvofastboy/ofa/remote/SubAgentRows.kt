@@ -102,7 +102,7 @@ internal fun subAgentElapsedSec(job: ActivityJob, nowSec: Long): Long? {
  * refused request. Keys are never evicted: dropping one would resend a refused secret. Re-pairing or a new secret
  * gives a new key.
  */
-internal object SubAgentStops {
+internal open class SecretStops(private val refused: (Throwable) -> Boolean = ::stopsPolling) {
     private val servers = HashSet<String>()
     private val gate = Mutex()
 
@@ -118,14 +118,14 @@ internal object SubAgentStops {
                 try {
                     load()
                 } catch (e: Exception) {
-                    if (e !is CancellationException && stopsPolling(e)) stop(server, token, secret)
+                    if (e !is CancellationException && refused(e)) stop(server, token, secret)
                     throw e
                 }
             }
         }
 
     // Hashes only: the token and secret are never held in clear here.
-    private fun key(server: String, token: String?, secret: String?): String =
+    protected fun key(server: String, token: String?, secret: String?): String =
         listOf(server, token.hashCode().toString(), secret.hashCode().toString()).joinToString("\u0000")
 
     @Synchronized
@@ -139,6 +139,9 @@ internal object SubAgentStops {
     @Synchronized
     internal fun clear() = servers.clear()
 }
+
+/** The sub-agents' refusals: their route stands behind the secret alone. */
+internal object SubAgentStops : SecretStops()
 
 /** Holds the read time too, so an unchanged list still moves a running row's elapsed time on. */
 internal class SubAgentsRead(val jobs: Map<String, List<ActivityJob>>, val atSec: Long)

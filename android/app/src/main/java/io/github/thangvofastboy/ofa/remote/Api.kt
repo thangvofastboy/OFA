@@ -424,6 +424,12 @@ class Api(val origin: String, private val token: String?) {
         return withContext(Dispatchers.Default) { raw.toSubAgents() }
     }
 
+    /** The bottom rows of these listed agents' screens, at most 12, one per ask in its order; 404 from an older OFA. */
+    suspend fun peekAgents(asks: List<PeekAsk>, secret: String? = null): List<PeekPane> {
+        val raw = post("/api/agents/peek", peekBody(asks), secretHeader(secret))
+        return withContext(Dispatchers.Default) { raw.toPeekPanes(asks) }
+    }
+
     suspend fun cost(refresh: Boolean = false): CostSummary {
         val raw = if (refresh) {
             post("/api/cost/refresh", JSONObject())

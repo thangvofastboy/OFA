@@ -26,7 +26,7 @@ pub(super) struct Reveal {
 impl HerdrWindow {
     /// Brings the agent in `pane_id` of `origin`'s session into view on a
     /// later tick, where the window is at hand. The latest request wins.
-    pub(super) fn request_reveal(&mut self, origin: Origin, pane_id: &str) {
+    pub(crate) fn request_reveal(&mut self, origin: Origin, pane_id: &str) {
         self.deliveries.reveal = Some(Reveal {
             pane_id: pane_id.to_owned(),
             origin,

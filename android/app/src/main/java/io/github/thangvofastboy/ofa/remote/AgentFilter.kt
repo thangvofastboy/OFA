@@ -63,3 +63,17 @@ internal fun AgentListLook.changes(): List<Pair<String, String?>> {
         SORT_KEY to sort.name.takeIf { sort != defaults.sort },
     )
 }
+
+/** How the Agents tab shows its agents: rows, or tiles with the bottom of each screen. */
+enum class AgentView(@StringRes val label: Int) {
+    List(R.string.agents_view_list),
+    Grid(R.string.agents_view_grid),
+}
+
+internal const val VIEW_KEY = "agents_view"
+
+/** The stored view; a missing or unknown value is [AgentView.List]. */
+internal fun agentViewOf(stored: String?): AgentView = AgentView.entries.firstOrNull { it.name == stored } ?: AgentView.List
+
+/** The value to store, or null to remove the key because it is the default. */
+internal fun AgentView.stored(): String? = name.takeIf { this != AgentView.List }

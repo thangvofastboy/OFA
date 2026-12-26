@@ -266,6 +266,10 @@ impl Store {
                 .in_workspace(&tab.scope, &tab.workspace_id)
                 .find(|open| matches!(open.location, Some(Location::Devices)))
                 .map(|open| open.id),
+            Some(Location::Agents) => self
+                .in_workspace(&tab.scope, &tab.workspace_id)
+                .find(|open| matches!(open.location, Some(Location::Agents)))
+                .map(|open| open.id),
             Some(Location::Tasks { .. }) => self
                 .in_workspace(&tab.scope, &tab.workspace_id)
                 .find(|open| matches!(open.location, Some(Location::Tasks { .. })))
@@ -393,6 +397,7 @@ impl HerdrWindow {
                 self.poll_code_views(cx);
                 self.poll_orchestrators(window, cx);
                 self.poll_devices_overview(cx);
+                self.poll_agents_grid(window, cx);
                 match self.ensure_layout().map(|layout| layout.active()) {
                     Some(group) => self.move_tab_to_group(Pick::Page(id), group, window, cx),
                     None => self.show_browser_tab(id, window, cx),
@@ -402,6 +407,8 @@ impl HerdrWindow {
                 } else if let Some(view) = self.code_views.get(&id) {
                     window.focus(&view.focus, cx);
                 } else if let Some(page) = self.devices_overview.pages.get(&id) {
+                    window.focus(&page.focus, cx);
+                } else if let Some(page) = self.agents_grid.pages.get(&id) {
                     window.focus(&page.focus, cx);
                 }
             }

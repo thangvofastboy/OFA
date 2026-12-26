@@ -189,6 +189,7 @@ impl HerdrWindow {
             agent_favorites: Default::default(),
             agent_sort: preferences::AgentSort::default(),
             agent_sort_modified: false,
+            agents_grid: Default::default(),
             app_update_notes: Default::default(),
             app_update_notes_scroll: ScrollHandle::new(),
             arrival: None,

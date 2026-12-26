@@ -56,4 +56,11 @@ object TermLook {
     fun saveAgentList(context: Context, look: AgentListLook) = of(context).edit {
         look.changes().forEach { (key, value) -> if (value == null) remove(key) else putString(key, value) }
     }
+
+    /** The Agents tab's List or Grid view, in the same file. */
+    fun loadAgentView(context: Context): AgentView = agentViewOf(of(context).getString(VIEW_KEY, null))
+
+    fun saveAgentView(context: Context, view: AgentView) = of(context).edit {
+        view.stored()?.let { putString(VIEW_KEY, it) } ?: remove(VIEW_KEY)
+    }
 }

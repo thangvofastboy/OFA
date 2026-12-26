@@ -43,6 +43,7 @@ mod network;
 pub(crate) mod notices;
 mod pane_attach;
 mod panel;
+mod peek;
 mod phone_profiles;
 mod pr;
 mod processes;

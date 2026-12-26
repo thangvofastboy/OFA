@@ -62,12 +62,14 @@ class FeatureDrawerTest {
     }
 
     @Test
-    fun titlesAndEntriesFitOneSetOfDistinctTints() {
-        // Keys stand in for the label names; distinctness is what the shared set buys.
-        val keys = DrawerTintLabels.map { "label_$it" }
-        assertEquals(keys.size, keys.toSet().size)
-        assertTrue(keys.size <= IconTint.SLOTS)
-        assertEquals(keys.size, IconTint.distinct(keys).values.toSet().size)
+    fun titlesAndEntriesEachFitTheirOwnSetOfDistinctTints() {
+        // Keys stand in for the label names; distinctness is what each set buys.
+        listOf(DrawerTitleLabels, DrawerEntryLabels).forEach { labels ->
+            val keys = labels.map { "label_$it" }
+            assertEquals(keys.size, keys.toSet().size)
+            assertTrue(keys.size <= IconTint.SLOTS)
+            assertEquals(keys.size, IconTint.distinct(keys).values.toSet().size)
+        }
     }
 
     @Test

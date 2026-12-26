@@ -1,4 +1,4 @@
-//! `tab`, `code`, `devices`, `orchestrator`, and `review`.
+//! `tab`, `code`, `devices`, `grid`, `orchestrator`, and `review`.
 mod items;
 
 pub(super) use items::git_common_dir;
@@ -146,6 +146,11 @@ pub(super) fn code(command: CodeCommand, context: &Context) -> crate::Result<Out
 pub(super) fn devices(context: &Context) -> crate::Result<Output> {
     let response = context.call(Request::Tab, TabOp::Devices)?;
     opened("the Devices overview", response)
+}
+
+pub(super) fn grid(context: &Context) -> crate::Result<Output> {
+    let response = context.call(Request::Tab, TabOp::Grid)?;
+    opened("the agents grid", response)
 }
 
 pub(super) fn orchestrator(

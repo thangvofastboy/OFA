@@ -8,6 +8,7 @@ impl Command {
     /// The bundled SVG beside the command's name, if one fits it.
     pub(crate) fn icon(self) -> Option<&'static str> {
         Some(match self {
+            Self::AgentsGrid => "icons/agent-generic.svg",
             Self::AnnotateSelection
             | Self::EditScrollback
             | Self::RenamePane

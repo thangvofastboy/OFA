@@ -100,6 +100,7 @@ fn catalog_has_all_native_commands_and_gpui_shortcuts() {
         (ToggleExplorer, &[]),
         (ToggleInterface, &["cmd-alt-i"]),
         (DevicesOverview, &[]),
+        (AgentsGrid, &["cmd-alt-g"]),
         (AppProcesses, &[]),
         (IncreaseFontSize, &["cmd-=", "cmd-+"]),
         (DecreaseFontSize, &["cmd--"]),

@@ -2,6 +2,7 @@
 use super::*;
 use crate::control::protocol::tabs::TabKind;
 
+mod grid;
 mod items;
 
 #[test]

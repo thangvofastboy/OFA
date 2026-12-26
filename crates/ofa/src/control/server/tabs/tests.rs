@@ -8,6 +8,7 @@ use crate::{
 use gpui::{Entity, VisualTestContext};
 use std::{path::Path, sync::Arc};
 
+mod grid;
 mod windows;
 
 fn web(url: &str) -> Location {
@@ -40,6 +41,7 @@ fn tabs_are_listed_by_kind_with_what_they_show() {
             repo: OrchestratorRepo::new("/src/app".into()).unwrap(),
         }),
         Some(Location::Devices),
+        Some(Location::Agents),
     ];
     for location in locations {
         store.open(scope.clone(), "w_1", location, Some("w_1:p1".into()));
@@ -55,6 +57,7 @@ fn tabs_are_listed_by_kind_with_what_they_show() {
             TabKind::Code,
             TabKind::Orchestrator,
             TabKind::Devices,
+            TabKind::Agents,
         ]
     );
     let locations: Vec<Option<&str>> = listed.iter().map(|tab| tab.location.as_deref()).collect();
@@ -64,6 +67,7 @@ fn tabs_are_listed_by_kind_with_what_they_show() {
     assert_eq!(locations[3], Some("/src/main.rs"));
     assert_eq!(locations[4], Some("/src/app"));
     assert_eq!(locations[5], None);
+    assert_eq!(locations[6], None);
     let first = &listed[1];
     assert_eq!(first.workspace, "w_1");
     assert_eq!(first.host, "local:/tmp/herdr.sock");

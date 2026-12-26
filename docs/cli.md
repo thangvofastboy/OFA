@@ -4,8 +4,8 @@
 `herdr` CLI drives the daemon: workspaces, terminal tabs, panes, agents,
 worktrees, and notifications. `ofa COMMAND` covers what only this
 client knows or draws: its windows, its own tabs (pages, code, reviews, the
-orchestrator, Devices), worktree notes, checkpoints, forwarded ports, and its
-settings.
+orchestrator, Devices, the agents grid), worktree notes, checkpoints, forwarded
+ports, and its settings.
 
 Commands reach the app over a socket of its own,
 `$XDG_STATE_HOME/herdr/gpui/control.sock` (default `~/.local/state/`), which
@@ -80,7 +80,7 @@ where the user confirms.
 
 | Command | What it does |
 | --- | --- |
-| `tab [list]` | Pages, code, reviews, the orchestrator, Tasks, and Devices tabs with IDs |
+| `tab [list]` | Pages, code, reviews, the orchestrator, Tasks, Devices, and agents grid tabs with IDs (kind `agents`) |
 | `tab focus\|close ID` | |
 | `browser open\|reload\|feedback` | See [browser tabs](../crates/ofa/README.md#browser-tabs) |
 | `browser list` | Page tabs only |
@@ -91,6 +91,7 @@ where the user confirms.
 | `code open FILE[:LINE]` | A code tab at a line, where the file can be edited and saved |
 | `code edit FILE[:LINE]` | Your terminal editor, in a new pane beside yours |
 | `devices` | The Devices overview |
+| `grid [open]` | The agents grid of your workspace: a live preview of each running agent's screen. A second call brings the same tab forward; close it with `tab close ID` |
 | `orchestrator [--repo PATH]` | The orchestrator of your checkout, or of PATH |
 | `orchestrator items\|issues\|prs` | What it last synced, from its local database (no app needed) |
 | `retry RUN [--repo PATH]` | Open the dispatch dialog again for the issue of an ended run, in the orchestrator of the window that lists it. The extra instructions start with what the run's failed gates found (OFA's ledger keeps the first three findings of each failed round), and the branch name is one no other branch has. The app dispatches nothing until the user confirms the dialog |

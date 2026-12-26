@@ -10,19 +10,18 @@
 //! remains is cursor movement and color. A string a read cuts off is not
 //! sent: the cursor stops before it, so the next read removes it whole.
 use super::{api::Failure, terminal::Colors};
-use herdr_client::{Attach, Stream};
+use crate::agent_peek::{self, api_socket, call};
+use herdr_client::Attach;
 use serde_json::{Value, json};
 use std::{
-    io::{Read, Write},
     path::{Path, PathBuf},
     sync::{Mutex, PoisonError},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 /// A phone that stops polling for this long gives the pane back.
 const IDLE: Duration = Duration::from_secs(10);
 const API_WITHIN: Duration = Duration::from_secs(2);
-const MAX_API_REPLY: usize = 64 * 1024;
 const COLS: std::ops::RangeInclusive<u16> = 20..=300;
 /// The longest unfinished string held back for the next read; a longer one is
 /// dropped through the end of the read instead, so a string that never ends
@@ -127,13 +126,6 @@ impl Attaches {
     }
 }
 
-/// The JSON API socket beside a client socket: `herdr.sock` for
-/// `herdr-client.sock`, as herdr-client's discovery names them.
-pub(super) fn api_socket(client: &Path) -> Option<PathBuf> {
-    let name = client.file_name()?.to_str()?;
-    Some(client.with_file_name(format!("{}.sock", name.strip_suffix("-client.sock")?)))
-}
-
 /// Asks the daemon which terminal runs in `pane_id`.
 fn terminal_id(client: &Path, pane_id: &str) -> Result<String, Failure> {
     pane_get(client, pane_id)?["terminal_id"]
@@ -145,8 +137,9 @@ fn terminal_id(client: &Path, pane_id: &str) -> Result<String, Failure> {
 /// The daemon's `pane.get` answer for `pane_id`: the `pane` object, with its
 /// terminal and agent session. Blocking, so never on the UI thread.
 pub(crate) fn pane_get(client: &Path, pane_id: &str) -> Result<Value, Failure> {
-    match api(client, "pane.get", pane_id)?["pane"].take() {
-        pane @ Value::Object(_) => Ok(pane),
+    let mut result = api(client, "pane.get", pane_id)?;
+    match result.get_mut("pane").map(Value::take) {
+        Some(pane @ Value::Object(_)) => Ok(pane),
         _ => Err(Failure::Refused("Herdr did not find the pane".to_owned())),
     }
 }
@@ -156,8 +149,9 @@ pub(crate) fn pane_get(client: &Path, pane_id: &str) -> Result<Value, Failure> {
 /// the UI thread.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub(crate) fn pane_processes(client: &Path, pane_id: &str) -> Result<Value, Failure> {
-    match api(client, "pane.process_info", pane_id)?["process_info"].take() {
-        info @ Value::Object(_) => Ok(info),
+    let mut result = api(client, "pane.process_info", pane_id)?;
+    match result.get_mut("process_info").map(Value::take) {
+        Some(info @ Value::Object(_)) => Ok(info),
         _ => Err(Failure::Refused(
             "Herdr did not describe the pane's processes".to_owned(),
         )),
@@ -186,31 +180,15 @@ pub(crate) fn pane_process_config(
 
 /// One request of the daemon's JSON API about `pane_id`, and its `result`.
 fn api(client: &Path, method: &str, pane_id: &str) -> Result<Value, Failure> {
-    let refused = |text: &str| Failure::Refused(text.to_owned());
-    let api = api_socket(client).ok_or_else(|| refused("Herdr's API socket is unknown"))?;
-    let ask = || -> std::io::Result<Vec<u8>> {
-        let mut stream = Stream::connect(&api)?;
-        stream.set_read_timeout(Some(API_WITHIN))?;
-        stream.set_write_timeout(Some(API_WITHIN))?;
-        let request =
-            json!({ "id": "ofa:remote", "method": method, "params": { "pane_id": pane_id } });
-        stream.write_all(format!("{request}\n").as_bytes())?;
-        let mut reply = Vec::new();
-        let mut buf = [0; 8192];
-        while !reply.contains(&b'\n') && reply.len() < MAX_API_REPLY {
-            let n = stream.read(&mut buf)?;
-            if n == 0 {
-                break;
-            }
-            reply.extend_from_slice(&buf[..n]);
-        }
-        Ok(reply)
-    };
-    let reply = ask().map_err(|_| refused("Herdr's API did not answer"))?;
-    let mut reply: Value =
-        serde_json::from_slice(reply.split(|b| *b == b'\n').next().unwrap_or_default())
-            .map_err(|_| refused("Herdr's API answered something else"))?;
-    Ok(reply["result"].take())
+    let asked = api_socket(client).and_then(|api| {
+        let params = json!({ "pane_id": pane_id });
+        call(&api, method, params, Instant::now() + API_WITHIN)
+    });
+    match asked {
+        // The callers word what the daemon would not describe.
+        Err(agent_peek::Error::Daemon { .. }) => Ok(Value::Null),
+        asked => asked.map_err(|error| Failure::Refused(error.to_string())),
+    }
 }
 
 /// The daemon's output without its string commands (see the module notes),
