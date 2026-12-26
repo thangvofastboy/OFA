@@ -4,9 +4,10 @@
 //! gate sandbox and risky-command patterns. Lists are typed comma separated. A field saves on Enter
 //! or blur; an empty one removes its key; Escape puts the saved text back.
 use super::super::{SettingsWindow, ui};
+use super::cleanup::{self, Change};
 use crate::{
     config::{
-        Config,
+        AUTO_DELAY_SECS, AUTO_MAX_GIB, Config,
         colors::{self, ColorKey, Scope},
         linear,
         preferences::Preference,
@@ -51,6 +52,18 @@ pub(in crate::settings_window) enum TextKey {
     SandboxCpus,
     /// `[undo] patterns`: text that marks a check as risky, comma separated.
     UndoPatterns,
+    /// `[cleanup] auto_every_hours`; empty turns the schedule off.
+    CleanupEveryHours,
+    /// `[cleanup] auto_delay_secs`.
+    CleanupDelay,
+    /// `[cleanup] auto_max_gib`.
+    CleanupMaxGib,
+    /// `[cleanup] docker_idle_hours`.
+    DockerIdleHours,
+    /// `[cleanup] docker_max_uptime_days`.
+    DockerUptimeDays,
+    /// `[cleanup] docker_keep`: names, comma separated.
+    DockerKeep,
 }
 
 /// Where a field's text is saved: this GUI's file, or Herdr's shared one.
@@ -62,6 +75,8 @@ enum Save {
     /// One key of this GUI's file, or its removal. Loading the edited file
     /// checks the value, so a wrong one is refused.
     Key(&'static str, Option<toml_edit::Value>),
+    /// An automatic clean up key, which may ask to confirm first.
+    Cleanup(Change),
 }
 
 impl TextKey {
@@ -84,6 +99,12 @@ impl TextKey {
         Self::SandboxMemory,
         Self::SandboxCpus,
         Self::UndoPatterns,
+        Self::CleanupEveryHours,
+        Self::CleanupDelay,
+        Self::CleanupMaxGib,
+        Self::DockerIdleHours,
+        Self::DockerUptimeDays,
+        Self::DockerKeep,
     ];
 
     /// Every field, in the order they are made.
@@ -136,6 +157,15 @@ impl TextKey {
                 .cpus
                 .map_or_else(String::new, |cpus| cpus.to_string()),
             Self::UndoPatterns => list(&config.undo.patterns),
+            Self::CleanupEveryHours => match config.cleanup.auto_every_hours {
+                0 => String::new(),
+                hours => hours.to_string(),
+            },
+            Self::CleanupDelay => config.cleanup.auto_delay_secs.to_string(),
+            Self::CleanupMaxGib => config.cleanup.auto_max_gib.to_string(),
+            Self::DockerIdleHours => config.cleanup.docker_idle_hours.to_string(),
+            Self::DockerUptimeDays => config.cleanup.docker_max_uptime_days.to_string(),
+            Self::DockerKeep => list(&config.cleanup.docker_keep),
         }
     }
 
@@ -156,6 +186,10 @@ impl TextKey {
             let fine = crate::config::my_theme::valid_name(text);
             return fine.then(|| Save::Theme(text.trim().to_owned()));
         }
+        if self == Self::CleanupEveryHours {
+            return cleanup::every_hours(text)
+                .map(|hours| Save::Cleanup(Change::EveryHours(hours)));
+        }
         if let Some(save) = self.key_edit(text) {
             return save;
         }
@@ -174,6 +208,11 @@ impl TextKey {
             Self::SandboxMemory => "sandbox.memory_mb",
             Self::SandboxCpus => "sandbox.cpus",
             Self::UndoPatterns => "undo.patterns",
+            Self::CleanupDelay => "cleanup.auto_delay_secs",
+            Self::CleanupMaxGib => "cleanup.auto_max_gib",
+            Self::DockerIdleHours => "cleanup.docker_idle_hours",
+            Self::DockerUptimeDays => "cleanup.docker_max_uptime_days",
+            Self::DockerKeep => "cleanup.docker_keep",
             _ => return None,
         };
         if text.is_empty() {
@@ -194,13 +233,23 @@ impl TextKey {
                 .ok()
                 .filter(|cpus| cpus.is_finite() && *cpus > 0.)
                 .map(toml_edit::Value::from),
+            Self::CleanupDelay => cleanup::whole(text, AUTO_DELAY_SECS),
+            Self::CleanupMaxGib => cleanup::whole(text, AUTO_MAX_GIB),
+            Self::DockerIdleHours | Self::DockerUptimeDays => {
+                cleanup::whole(text, 1..=i64::MAX.unsigned_abs())
+            }
             _ => {
-                let items: toml_edit::Array = text
+                let items: Vec<&str> = text
                     .split(',')
                     .map(str::trim)
                     .filter(|item| !item.is_empty())
                     .collect();
-                (items.len() <= 64).then(|| toml_edit::Value::Array(items))
+                let names = self != Self::DockerKeep
+                    || items
+                        .iter()
+                        .all(|name| crate::cleanup::valid_docker_name(name));
+                (names && items.len() <= 64)
+                    .then(|| toml_edit::Value::Array(items.into_iter().collect()))
             }
         };
         Some(value.map(|value| Save::Key(key, Some(value))))
@@ -277,7 +326,13 @@ impl TextKey {
             | Self::SandboxImage
             | Self::SandboxMemory
             | Self::SandboxCpus
-            | Self::UndoPatterns => None,
+            | Self::UndoPatterns
+            | Self::CleanupEveryHours
+            | Self::CleanupDelay
+            | Self::CleanupMaxGib
+            | Self::DockerIdleHours
+            | Self::DockerUptimeDays
+            | Self::DockerKeep => None,
         }
     }
 
@@ -302,6 +357,12 @@ impl TextKey {
             Self::SandboxMemory => "4096",
             Self::SandboxCpus => "2",
             Self::UndoPatterns => "migrate, db:reset",
+            Self::CleanupEveryHours => "24",
+            Self::CleanupDelay => "60",
+            Self::CleanupMaxGib => "50",
+            Self::DockerIdleHours => "24",
+            Self::DockerUptimeDays => "14",
+            Self::DockerKeep => "postgres, my-compose-project",
         }
     }
 
@@ -326,6 +387,12 @@ impl TextKey {
             Self::SandboxMemory => "settings-sandbox-memory",
             Self::SandboxCpus => "settings-sandbox-cpus",
             Self::UndoPatterns => "settings-undo-patterns",
+            Self::CleanupEveryHours => "cleanup-every-hours-control",
+            Self::CleanupDelay => "cleanup-delay-control",
+            Self::CleanupMaxGib => "cleanup-max-gib-control",
+            Self::DockerIdleHours => "cleanup-docker-idle-control",
+            Self::DockerUptimeDays => "cleanup-docker-uptime-control",
+            Self::DockerKeep => "cleanup-docker-keep-control",
         }
     }
 }
@@ -464,6 +531,7 @@ impl SettingsWindow {
             Save::Local(edit) => self.save_preference(edit, cx),
             Save::Shared(edit) => self.save_shared(edit, cx),
             Save::Theme(name) => self.save_my_theme(name, cx),
+            Save::Cleanup(change) => self.change_cleanup(change, cx),
             Save::Key(key, value) => self.save_native(
                 move || match value {
                     Some(value) => Config::set_key(key, value),
@@ -558,6 +626,13 @@ impl SettingsWindow {
     /// Whether `key`'s field holds text it does not take.
     pub(in crate::settings_window) fn text_refused(&self, key: TextKey) -> bool {
         self.text_fields.invalid == Some(key)
+    }
+
+    /// The text `key`'s field shows now.
+    #[cfg(test)]
+    pub(in crate::settings_window) fn text_shown(&self, key: TextKey, cx: &App) -> Option<String> {
+        let field = self.text_fields.fields.as_ref()?.get(key.index())?;
+        Some(field.input.read(cx).text().to_string())
     }
 
     pub(in crate::settings_window) fn editor_command_row(&self, cx: &mut Context<Self>) -> ui::Row {

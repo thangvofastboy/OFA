@@ -12,6 +12,7 @@ pub(super) enum Section {
     General,
     Tabs,
     Notifications,
+    Cleanup,
     Integrations,
     Plugins,
     Extensions,
@@ -61,6 +62,7 @@ impl Section {
         Self::General,
         Self::Tabs,
         Self::Notifications,
+        Self::Cleanup,
         Self::Integrations,
         Self::Plugins,
         Self::Remote,
@@ -88,6 +90,7 @@ impl Section {
             Self::General => trk("General"),
             Self::Tabs => trk("Tabs & panes"),
             Self::Notifications => trk("Notifications"),
+            Self::Cleanup => trk("Clean up"),
             Self::Integrations => trk("Integrations"),
             Self::Plugins => trk("Plugins"),
             Self::Extensions => trk("Extensions"),
@@ -121,6 +124,9 @@ impl Section {
             Self::Configuration => Some(tr(
                 "Files behind these settings. Saved edits reload automatically.",
             )),
+            Self::Cleanup => Some(tr(
+                "Clean ups that run on their own. Each one asks before it turns on.",
+            )),
             Self::General | Self::Tabs | Self::Notifications => None,
         }
     }
@@ -128,7 +134,7 @@ impl Section {
     pub(super) fn group(self) -> Group {
         match self {
             Self::Theme | Self::Sidebar | Self::Fonts | Self::StatusBar => Group::Appearance,
-            Self::General | Self::Tabs | Self::Notifications => Group::Behaviour,
+            Self::General | Self::Tabs | Self::Notifications | Self::Cleanup => Group::Behaviour,
             Self::Integrations
             | Self::Plugins
             | Self::Extensions
@@ -149,6 +155,7 @@ impl Section {
             Self::General => "icons/settings.svg",
             Self::Tabs => "icons/sessions.svg",
             Self::Notifications => "icons/bell.svg",
+            Self::Cleanup => "icons/trash.svg",
             Self::Integrations => "icons/agent-generic.svg",
             Self::Plugins => "icons/plug.svg",
             Self::Extensions => "icons/plug.svg",

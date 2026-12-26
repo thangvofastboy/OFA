@@ -18,6 +18,8 @@ use std::{collections::HashSet, ops::Deref};
 
 /// The most items one automatic run removes.
 pub(crate) const MAX_AUTO_ITEMS: usize = 300;
+/// Seconds the countdown after a scan waits before it deletes.
+pub(crate) const AUTO_AFTER_SCAN_SECS: u64 = 10;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

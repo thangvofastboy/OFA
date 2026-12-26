@@ -50,6 +50,7 @@ fn every_catalog_id_is_unique_and_belongs_to_its_section() {
             Section::General => "general-",
             Section::Tabs => "tabs-",
             Section::Notifications => "notif-",
+            Section::Cleanup => "cleanup-",
             Section::StatusBar => "status-",
             Section::Integrations => "integrations-",
             Section::Plugins => "plugins-",

@@ -589,7 +589,11 @@ impl SettingsWindow {
             operation,
             load,
             false,
-            move |cx| AgentSkill::choose(choice, cx),
+            move |_, saved, cx| {
+                if saved {
+                    AgentSkill::choose(choice, cx);
+                }
+            },
             cx,
         );
     }

@@ -50,8 +50,8 @@ pub(crate) mod watch;
 mod zen;
 
 pub use backdrop::Backdrop;
-pub(crate) use cleanup::AutoScopes;
 pub use cleanup::Cleanup;
+pub(crate) use cleanup::{AUTO_DELAY_SECS, AUTO_EVERY_HOURS, AUTO_MAX_GIB, AutoScopes};
 pub use code::Code;
 pub(crate) use code::Switch as CodeSwitch;
 pub(crate) use code::TerminalSide;

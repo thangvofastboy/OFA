@@ -26,7 +26,7 @@ use self::{
     pick::Listing,
     removal::{Removal, Summary},
 };
-pub(crate) use self::{background::Leave, cached::DrawerView};
+pub(crate) use self::{background::Leave, cached::DrawerView, rows::bytes_text};
 use super::{HerdrWindow, drawer_kit::bars};
 use crate::{
     background_run::{self, Job, Slot},

@@ -322,6 +322,18 @@ writes nothing.
   all"; existing `docker_idle_hours`, `docker_keep`, `docker_max_uptime_days`. Turning on a scope
   opens a confirm dialog (what may be deleted, what never is); saved, and stamped, only on confirm.
   Only keys the user changed are written, so default values do not lock out older versions.
+  As built (P3.T8):
+  - The confirm is a panel on the page, not a modal window, like the other Settings confirms.
+  - It asks when a change alters the scopes and `to_confirm(before, after)` is not empty.
+    Another interval while armed saves at once.
+  - Its confirm writes the key first (Editor::App), then `follow_config(after)` and
+    `grant_settings(listed)` in one `state::update`, off the UI thread.
+  - Turning a flag off disarms first, then removes its key, so a failed disarm changes nothing;
+    either failure shows on the page. Another version's state file arms nothing here, so a
+    turn-off under it only removes the key.
+  - The "not confirmed" line has its own Confirm, which arms without writing the config.
+  - Another version's or an unreadable state file blocks turning on, but not off.
+  - The numbers and `docker_keep` are typed fields, saved on Enter or blur.
 - `ofa config set`/`unset` compare the **effective** `[cleanup]` before and after the edit (covers
   `ofa config set cleanup '{...}'` whole-table values) and refuse when any of `auto_after_scan`,
   `auto_every_hours > 0`, `auto_ssh` (while auto is on) goes from off to on: "Turn automatic clean
@@ -543,7 +555,7 @@ Decided and applied: logs (decision 1, through `auto_only`); phone control (deci
 | P2.T5 | `cleanup_drawer/phone.rs`, new `cleanup_drawer/revalidate.rs`, `removal.rs` hooks | shared pinned `revalidate` incl. caches, `Requester::Auto`, requester-aware cancel log | phone tests green; open-during-countdown tests | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::phone window::cleanup_drawer::tests::auto_after_scan` | critical | opus medium | opus high |
 | P3.T6 (Base: 7118f0c9) | `config/cleanup.rs`, `config/edit.rs`, `control/client/settings/config.rs`, tests | five fields, bounds, effective-table refusal | config + CLI tests incl. whole-table value | `cargo test -p ofa --locked -- config::tests::cleanup control::tests` | high | sonnet high | opus medium |
 | P3.T7 (Base: 7118f0c9, with P3.T6 uncommitted) | new `housekeeping/state.rs`, `housekeeping/tests/{state,consent}.rs` | state file, consent stamps, `grant`, fail closed | state/consent tests | `cargo test -p ofa --locked -- housekeeping::tests::state housekeeping::tests::consent housekeeping::tests::writer` | critical | opus medium | opus high |
-| P3.T8 | `settings_window/section.rs`, `catalog.rs`, new `pages/cleanup.rs`, `i18n/vi/settings.tsv` | page, rows, confirm and stamp on enabling, "not confirmed" line | page test; screenshots | `cargo test -p ofa --locked -- settings_window` | high | sonnet high | opus medium |
+| P3.T8 (Base: 0ab8a19b) | `settings_window/section.rs`, `catalog.rs`, new `pages/cleanup.rs`, `i18n/vi/settings.tsv` | page, rows, confirm and stamp on enabling, "not confirmed" line | page test; screenshots | `cargo test -p ofa --locked -- settings_window` | high | sonnet high | opus medium |
 | P4.T9 | new `cleanup_drawer/auto.rs`, `ai.rs`, `phone/view.rs` | `ScanOrigin`, fire-once (a), countdown, close cancels | auto_after_scan tests | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::auto_after_scan` | critical | opus high | opus high + advisor |
 | P5.T10 | new `housekeeping/schedule.rs`, `housekeeping/lock.rs`, `power/battery.rs`, `power/tests/battery.rs`, `housekeeping/tests/{due,lock,run}.rs` | `due`, loop, lock, pending writer, battery | due/lock/run/battery tests | `cargo test -p ofa --locked -- housekeeping::tests power::tests::battery` and `just lint-linux` and `just lint-windows` | high | opus medium | opus high |
 | P5.T11 | `app.rs`, new `cleanup_drawer/scheduled.rs`, `dispatch/hosts.rs` (`local_peer_snapshot`) | separate entry point, guards, dry-run notification, records | scheduled tests; gpui fake-clock run records history | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::scheduled` | critical | opus high | opus high + advisor |

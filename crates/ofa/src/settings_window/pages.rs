@@ -1,5 +1,6 @@
 //! The behaviour pages: one module per Settings page, each rebuilt from the
 //! shared row and control builders in `ui`.
+pub(in crate::settings_window) mod cleanup;
 pub(crate) mod companies;
 mod configuration;
 mod custom_colors;

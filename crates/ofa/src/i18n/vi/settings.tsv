@@ -867,3 +867,53 @@ Teams	Các team
 Team keys to display in the Linear tab, comma separated. Empty uses the repository rule alone.	Mã các team hiển thị trong tab Linear, cách nhau bởi dấu phẩy. Để trống sẽ chỉ dùng quy tắc của repository.
 Use team keys such as ENG, OPS, at most 20.	Dùng mã team như ENG, OPS, tối đa 20 mục.
 {} of {} themes / discovering installed themes...	{} trên {} chủ đề / đang tìm chủ đề đã cài...
+After a scan	Sau khi quét
+Deletes what the AI picks as safe after a scan you start, following a {} s countdown you can stop.	Xoá những mục AI chọn là an toàn sau lần quét bạn chạy, sau {} giây đếm ngược bạn có thể dừng.
+Deletes what the AI picks as safe after a scan you start, following a short countdown you can stop.	Xoá những mục AI chọn là an toàn sau lần quét bạn chạy, sau một lần đếm ngược ngắn bạn có thể dừng.
+Scans and cleans up on its own. A missed run happens once, soon after OFA starts.	Tự quét và dọn dẹp. Lần bị lỡ chỉ chạy một lần, ngay sau khi OFA khởi động.
+Countdown (seconds)	Đếm ngược (giây)
+How long a scheduled clean up waits before it deletes, 10 to 600.	Thời gian lần dọn dẹp theo lịch chờ trước khi xoá, từ 10 đến 600.
+Most per run (GiB)	Tối đa mỗi lần (GiB)
+The most one automatic clean up deletes, 1 to 4096.	Dung lượng tối đa một lần dọn dẹp tự động xoá, từ 1 đến 4096.
+Connected SSH devices	Thiết bị SSH đang kết nối
+The automatic clean ups also run on connected SSH devices, with the same limits.	Dọn dẹp tự động cũng chạy trên các thiết bị SSH đang kết nối, với cùng giới hạn.
+Idle after (hours)	Coi là rảnh sau (giờ)
+Awake hours a container must stay quiet before the drawer offers to stop it.	Số giờ máy thức mà container phải yên lặng trước khi ngăn dọn dẹp đề nghị dừng nó.
+Never offer to stop	Không bao giờ đề nghị dừng
+Container or compose project names, comma separated.	Tên container hoặc dự án compose, cách nhau bằng dấu phẩy.
+Every {} hours	Mỗi {} giờ
+Automatic clean up	Dọn dẹp tự động
+Custom interval (hours)	Khoảng tuỳ chỉnh (giờ)
+Hours between scheduled clean ups, 6 to 2160. Empty turns the schedule off.	Số giờ giữa các lần dọn dẹp theo lịch, từ 6 đến 2160. Để trống là tắt lịch.
+Use a whole number from 6 to 2160.	Hãy dùng số nguyên từ 6 đến 2160.
+Use a whole number from 10 to 600.	Hãy dùng số nguyên từ 10 đến 600.
+Use a whole number from 1 to 4096.	Hãy dùng số nguyên từ 1 đến 4096.
+Recent automatic clean ups	Các lần dọn dẹp tự động gần đây
+Long running after (days)	Coi là chạy lâu sau (ngày)
+Days a container must be up before the drawer offers it as long running.	Số ngày container phải chạy trước khi ngăn dọn dẹp coi nó là chạy lâu.
+Use Docker container or compose project names, at most 64.	Hãy dùng tên container Docker hoặc dự án compose, tối đa 64 tên.
+Cannot turn on	Không thể bật
+The confirm could not be saved, so nothing runs on its own yet.	Không lưu được xác nhận, nên chưa có gì tự chạy.
+On in the config file but not confirmed: confirm in Settings > Clean up	Đã bật trong tệp cấu hình nhưng chưa xác nhận: hãy xác nhận trong Cài đặt > Dọn dẹp
+Not confirmed	Chưa xác nhận
+After each scan you start	Sau mỗi lần quét bạn chạy
+Every {} hours, on its own	Mỗi {} giờ, tự chạy
+On connected SSH devices too	Cả trên các thiết bị SSH đang kết nối
+Turn on automatic clean up?	Bật dọn dẹp tự động?
+It may delete what the AI picks as safe: build caches and artifacts, dev tool caches, logs, merged worktrees, and unused Docker images and build cache. Up to {} GiB per run, after a countdown you can stop.	Nó có thể xoá những mục AI chọn là an toàn: cache và sản phẩm build, cache công cụ phát triển, log, worktree đã merge, cùng image và build cache Docker không dùng. Tối đa {} GiB mỗi lần, sau một lần đếm ngược bạn có thể dừng.
+It never deletes anything in a project or folder a terminal pane is in, system files that need root, the Trash, temp folders, snap data, or Docker containers and volumes, and it never stops a container.	Nó không bao giờ xoá bất cứ thứ gì trong dự án hay thư mục có ô terminal đang mở, tệp hệ thống cần quyền root, Thùng rác, thư mục tạm, dữ liệu snap, hay container và volume Docker, và không bao giờ dừng container.
+Turn on	Bật
+No automatic clean up has run yet	Chưa có lần dọn dẹp tự động nào
+Show fewer	Hiện ít hơn
+Show all	Hiện tất cả
+Run now from a phone	Chạy ngay từ điện thoại
+Scheduled	Theo lịch
+Freed {}: {} removed, {} left alone	Đã giải phóng {}: xoá {}, giữ lại {}
+{} stopped, {} left alone	Đã dừng {}, giữ lại {}
+Every 3 days	Mỗi 3 ngày
+The automatic clean up state was written by another OFA version	Trạng thái dọn dẹp tự động do một phiên bản OFA khác ghi
+The automatic clean up state could not be read	Không đọc được trạng thái dọn dẹp tự động
+Clean ups that run on their own. Each one asks before it turns on.	Các lần dọn dẹp tự chạy. Mỗi loại đều hỏi trước khi bật.
+The setting could not be saved to the config file.	Không lưu được cài đặt vào tệp cấu hình.
+Turning it off could not be recorded, so nothing changed. It is still on.	Không ghi nhận được việc tắt, nên chưa có gì thay đổi. Nó vẫn đang bật.
+Not saved	Chưa lưu

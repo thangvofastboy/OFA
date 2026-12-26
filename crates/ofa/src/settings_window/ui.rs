@@ -61,6 +61,7 @@ fn header_icon(key: &str) -> &'static str {
         "Closing" | "Session restore" => "icons/sessions.svg",
         "Sound" | "In-app toasts" | "Delivery" => "icons/bell.svg",
         "Updates" | "Routines" => "icons/refresh.svg",
+        "Automatic clean up" | "Recent automatic clean ups" | "Docker" => "icons/trash.svg",
         "Status indicators" | "Items" => "icons/pulse.svg",
         "Files" => "icons/file.svg",
         "Companies" | "Members" | "Roles" | "Organization chart" => "icons/user.svg",

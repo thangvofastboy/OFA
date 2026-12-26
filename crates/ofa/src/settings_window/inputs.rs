@@ -90,6 +90,8 @@ pub(in crate::settings_window) enum DropdownField {
     CursorColor,
     CursorWidth,
     TerminalCursorWidth,
+    /// `[cleanup] auto_every_hours`, as Off or one of a few intervals.
+    CleanupSchedule,
 }
 
 impl DropdownField {
@@ -104,6 +106,7 @@ impl DropdownField {
             Self::CursorColor => "theme-cursor-color-control",
             Self::CursorWidth => "theme-cursor-width-control",
             Self::TerminalCursorWidth => "theme-terminal-cursor-width-control",
+            Self::CleanupSchedule => "cleanup-schedule-control",
         }
     }
 }
@@ -156,6 +159,13 @@ impl SettingsWindow {
         let local = index.checked_sub(1);
         let flag = local.map(|choice| choice == 0);
         let edit = match field {
+            DropdownField::CleanupSchedule => {
+                if let Some(hours) = super::pages::cleanup::schedule_hours(index) {
+                    self.change_cleanup(super::pages::cleanup::Change::EveryHours(hours), cx);
+                }
+                cx.notify();
+                return;
+            }
             DropdownField::Layout => {
                 let choices = crate::config::LayoutMode::choices(self.config.layout.mode);
                 if let Some(mode) = choices.get(index) {
