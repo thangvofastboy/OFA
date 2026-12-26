@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -48,6 +49,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -544,23 +546,33 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                         RowIcon(SettingRow.RunMode)
                         Text(stringResource(R.string.run_mode), Modifier.weight(1f))
                     }
-                    Spacer(Modifier.size(10.dp))
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                        RunMode.entries.forEachIndexed { index, mode ->
-                            SegmentedButton(
-                                selected = Prefs.runMode == mode,
-                                onClick = {
-                                    Prefs.setRunMode(context, mode)
-                                    BubbleService.sync(context)
-                                },
-                                shape = SegmentedButtonDefaults.itemShape(index, RunMode.entries.size),
-                                modifier = Modifier.fillMaxHeight(),
-                                contentPadding = SegmentTightPadding,
-                            ) { SegmentLabel(stringResource(mode.labelRes)) }
+                    Spacer(Modifier.size(6.dp))
+                    // Stacked rows, not segments: "Performance" and "Tiết kiệm pin" do not fit a
+                    // third of a narrow phone at a large font. The chosen mode's hint shows under it.
+                    Column(Modifier.selectableGroup()) {
+                        RunMode.entries.forEach { mode ->
+                            val selected = Prefs.runMode == mode
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .selectable(selected = selected, role = Role.RadioButton) {
+                                        Prefs.setRunMode(context, mode)
+                                        BubbleService.sync(context)
+                                    }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(horizontal = 8.dp))
+                                Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                                    Text(stringResource(mode.labelRes), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                                    if (selected) {
+                                        Text(stringResource(mode.hintRes), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                                    }
+                                }
+                            }
                         }
                     }
-                    Spacer(Modifier.size(6.dp))
-                    Text(stringResource(Prefs.runMode.hintRes), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
                     // Balanced and Saver have fixed intervals; only Performance follows the user's choice.
                     if (Prefs.runMode == RunMode.Performance) {
                         Spacer(Modifier.size(14.dp))
