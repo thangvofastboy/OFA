@@ -62,6 +62,20 @@ class RunModeTest {
     }
 
     @Test
+    fun thePerformancePickerAlwaysShowsTheIntervalThatRuns() {
+        assertEquals(PERFORMANCE_POLL_OPTIONS.size, PERFORMANCE_POLL_OPTIONS.toSet().size)
+        for (sec in PERFORMANCE_POLL_OPTIONS) {
+            assertEquals(sec, performancePollSec(sec))
+            assertEquals(sec * 1_000L, bgPollMs(RunMode.Performance, sec))
+        }
+        // Every value the old picker offered, and the bounds, selects one of the segments.
+        for (saved in listOf(1, 15, 30, 60, 120, 300)) {
+            assertTrue("$saved", performancePollSec(saved) in PERFORMANCE_POLL_OPTIONS)
+        }
+        assertEquals(60, performancePollSec(120))
+    }
+
+    @Test
     fun exitedOrNothingWantedStopsInEveryMode() {
         for (mode in RunMode.entries) for (visible in bools) for (has in computers) {
             for (overlay in bools) for (alerts in bools) {

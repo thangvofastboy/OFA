@@ -24,9 +24,15 @@ private const val BALANCED_POLL_MS = 120_000L
 /** The longest interval Performance offers; a longer saved one is Balanced's business. */
 private const val PERFORMANCE_MAX_SEC = 60
 
+/** The intervals Settings offers under Performance, in seconds. */
+internal val PERFORMANCE_POLL_OPTIONS = listOf(15, 30, PERFORMANCE_MAX_SEC)
+
+/** Performance's interval for the saved `userSec`: an older, longer choice (120 s) runs, and shows, as the longest. */
+internal fun performancePollSec(userSec: Int): Int = normalizeBackgroundPollSec(userSec).coerceAtMost(PERFORMANCE_MAX_SEC)
+
 /** How often the monitor polls while the app is hidden; only Performance follows the user's `userSec`. */
 internal fun bgPollMs(mode: RunMode, userSec: Int): Long = when (mode) {
-    RunMode.Performance -> normalizeBackgroundPollSec(userSec).coerceAtMost(PERFORMANCE_MAX_SEC) * 1_000L
+    RunMode.Performance -> performancePollSec(userSec) * 1_000L
     RunMode.Balanced, RunMode.Saver -> BALANCED_POLL_MS
 }
 

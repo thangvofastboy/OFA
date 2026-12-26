@@ -5,6 +5,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
 import androidx.compose.material.icons.automirrored.rounded.SpeakerNotes
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.BubbleChart
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ChatBubble
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PendingActions
 import androidx.compose.material.icons.rounded.QuestionAnswer
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Translate
@@ -65,7 +65,8 @@ internal enum class SettingRow(val section: SettingsSection, val title: Int, val
     SmartTerminalTabs(SettingsSection.Terminal, R.string.smart_terminal_tabs, R.string.smart_terminal_tabs_hint, Icons.Rounded.FilterList),
     ReadAloud(SettingsSection.Voice, R.string.read_aloud, R.string.read_aloud_hint, Icons.AutoMirrored.Rounded.VolumeUp),
     VoiceLoop(SettingsSection.Voice, R.string.voice_loop, R.string.voice_loop_hint, Icons.Rounded.GraphicEq),
-    BackgroundPollInterval(SettingsSection.Background, R.string.background_poll_interval, R.string.background_poll_interval_hint, Icons.Rounded.Schedule),
+    // Its hint is the chosen mode's, shown under the segments.
+    RunMode(SettingsSection.Background, R.string.run_mode, null, Icons.Rounded.BatterySaver),
     ChatBubble(SettingsSection.Background, R.string.chat_bubble, R.string.chat_bubble_hint, Icons.Rounded.ChatBubble),
     Bubble(SettingsSection.Background, R.string.bubble, R.string.bubble_hint, Icons.Rounded.BubbleChart),
     Lock(SettingsSection.Security, R.string.lock, R.string.lock_hint, Icons.Rounded.Fingerprint),

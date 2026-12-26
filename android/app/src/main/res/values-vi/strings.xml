@@ -905,7 +905,6 @@
     <string name="smart_terminal_tabs_hint">Chỉ hiện tab gắn sao, đang chạy hoặc vừa xong chưa đọc trong dropdown</string>
     <string name="speech_rate">Tốc độ đọc</string>
     <string name="background_poll_interval">Chu kỳ kiểm tra nền</string>
-    <string name="background_poll_interval_hint">Tần suất kiểm tra máy tính khi app đang chạy nền</string>
     <string name="run_mode">Chế độ chạy</string>
     <string name="run_mode_saver">Tiết kiệm pin</string>
     <string name="run_mode_saver_hint">Ngừng kiểm tra một phút sau khi bạn rời OFA, sau đó khoảng 15 phút kiểm tra một lần. Thông báo có thể đến trễ 15 phút hoặc hơn: khi điện thoại đang nghỉ, hoặc khi Android ít thấy OFA được dùng (có khi chỉ một lần mỗi ngày).</string>

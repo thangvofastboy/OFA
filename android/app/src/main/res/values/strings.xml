@@ -916,7 +916,6 @@
     <string name="smart_terminal_tabs_hint">Show only starred, running, or unread finished tabs in the dropdown</string>
     <string name="speech_rate">Speech speed</string>
     <string name="background_poll_interval">Background check interval</string>
-    <string name="background_poll_interval_hint">How often to check paired computers while the app is hidden</string>
     <string name="run_mode">Run mode</string>
     <string name="run_mode_saver">Battery saver</string>
     <string name="run_mode_saver_hint">Stops checking a minute after you leave OFA, then checks about every 15 minutes. Notifications may come 15 minutes late or later: when the phone is idle, or when Android rarely sees OFA used (as rarely as once a day).</string>

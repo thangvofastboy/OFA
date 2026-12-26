@@ -74,7 +74,6 @@ enum class DefaultComputerTab(val key: String, val tabIndex: Int) {
     }
 }
 
-internal val BACKGROUND_POLL_OPTIONS = listOf(15, 30, 60, 120)
 internal val SPEECH_RATE_OPTIONS = listOf(0.85f, 1.0f, 1.25f, 1.5f)
 
 internal fun normalizeBackgroundPollSec(sec: Int): Int = sec.coerceIn(15, 300)
