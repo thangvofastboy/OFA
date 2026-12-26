@@ -58,6 +58,9 @@ pub enum Command {
     /// Switches the interface between Terminal and App, and saves it.
     ToggleInterface,
     DevicesOverview,
+    /// A tile for every agent the sidebar lists; back to it from an agent
+    /// opened there.
+    AgentsGrid,
     /// This app's processes, with their CPU and memory.
     AppProcesses,
     IncreaseFontSize,
@@ -575,6 +578,11 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Devices Overview"),
     },
     CommandInfo {
+        command: Command::AgentsGrid,
+        name: "agents_grid",
+        label: trk("Agents Grid"),
+    },
+    CommandInfo {
         command: Command::AppProcesses,
         name: "app_processes",
         label: trk("App Processes"),
@@ -859,6 +867,7 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::ToggleExplorer
         | Command::ToggleInterface
         | Command::DevicesOverview
+        | Command::AgentsGrid
         | Command::AppProcesses
         | Command::IncreaseFontSize
         | Command::DecreaseFontSize

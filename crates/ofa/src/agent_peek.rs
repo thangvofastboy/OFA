@@ -14,8 +14,6 @@ pub use api::{Error, Malformed, Result};
 pub(crate) use api::{Reason, api_socket, call};
 pub(crate) use cache::{Cache, Key};
 pub(crate) use clip::Peek;
-// T3 (desktop grid) names it.
-#[cfg_attr(not(test), allow(unused_imports))]
 pub(crate) use due::Due;
 pub(crate) use read::read;
 

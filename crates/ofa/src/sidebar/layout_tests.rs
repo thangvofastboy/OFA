@@ -642,6 +642,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         agent_favorites: Default::default(),
         agent_sort: Default::default(),
         agent_sort_modified: false,
+        agents_grid: Default::default(),
         avatars: None,
         #[cfg(feature = "integration-test")]
         input_probe: crate::smoke::InputProbe::default(),

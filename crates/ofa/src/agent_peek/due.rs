@@ -17,13 +17,11 @@ struct Last {
 }
 
 /// What one tile last read.
-#[cfg_attr(not(test), allow(dead_code))] // T3 keeps one per tile.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Due {
     last: Option<Last>,
 }
 
-#[cfg_attr(not(test), allow(dead_code))] // T3 schedules with these.
 impl Due {
     /// Whether to read a tile whose agent is in `status` at the daemon's
     /// `state_change_seq`.

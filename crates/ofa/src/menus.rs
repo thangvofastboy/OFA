@@ -279,6 +279,12 @@ pub(crate) fn menus(layout: Layout) -> Vec<Menu> {
                     },
                 ),
                 MenuItem::action(
+                    trk("Agents Grid"),
+                    RunCommand {
+                        command: Command::AgentsGrid,
+                    },
+                ),
+                MenuItem::action(
                     trk("App Processes"),
                     RunCommand {
                         command: Command::AppProcesses,

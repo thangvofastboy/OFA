@@ -2,7 +2,7 @@
 //! next, and numbered shortcuts step through, as Herdr's TUI steps through
 //! its own sidebar: every listed host's rows, top to bottom.
 
-use super::agents::panel_agents;
+use super::agents::{agent_place, panel_agents};
 use crate::sidebar_groups::{Arrangement, Slot};
 use crate::{HerdrWindow, controls::Command, state::LiveState};
 use herdr_client::protocol::{ClientShellAgent, ClientShellSnapshot};
@@ -10,6 +10,14 @@ use herdr_client::protocol::{ClientShellAgent, ClientShellSnapshot};
 /// A listed row: its host, by endpoint index, and the workspace or agent
 /// pane it shows.
 pub(crate) type Row<'a> = (usize, &'a str);
+
+/// A listed agent for the agents grid: its host, by endpoint index, the
+/// agent, and its workspace and, when it earns a place, tab labels.
+pub(crate) type GridAgent<'a> = (
+    usize,
+    &'a ClientShellAgent,
+    Option<(&'a str, Option<&'a str>)>,
+);
 
 impl HerdrWindow {
     /// Each host the sidebar lists, with the live state it draws from.
@@ -62,6 +70,26 @@ impl HerdrWindow {
     /// Every listed host's agents in the panel's sort, before the groups.
     pub(super) fn listed_agents(&self) -> Vec<(usize, &ClientShellAgent)> {
         panel_agents(self.listed_lives(), self.agent_sort)
+    }
+
+    /// Every agent the sidebar lists, in the panel's sort, whether or not a
+    /// folded group hides its row, with its host, by endpoint index, and
+    /// its workspace and tab labels: the agents grid's tiles.
+    pub(crate) fn grid_agents(&self) -> Vec<GridAgent<'_>> {
+        self.listed_agents()
+            .into_iter()
+            .map(|(index, agent)| {
+                let live = if index == self.selected_endpoint {
+                    Some(&self.live)
+                } else {
+                    self.endpoints.get(index).map(|endpoint| &endpoint.live)
+                };
+                let place = live
+                    .and_then(|live| live.snapshot.as_deref())
+                    .and_then(|snapshot| agent_place(agent, snapshot));
+                (index, agent, place)
+            })
+            .collect()
     }
 
     /// The agents the panel lists, in the order it paints them and without
