@@ -15,7 +15,7 @@ use gpui::{prelude::*, *};
 use std::time::Duration;
 
 /// How long the drawer takes to slide in.
-const SLIDE: Duration = Duration::from_millis(180);
+pub(super) const SLIDE: Duration = Duration::from_millis(180);
 
 impl HerdrWindow {
     fn claude_heading(&self, text: &'static str) -> Div {
@@ -452,9 +452,12 @@ impl HerdrWindow {
     fn render_claude_body(&self, drawer: &ClaudeDrawer, cx: &mut Context<Self>) -> Div {
         let body = div().flex().flex_col().gap(px(6.)).px(px(12.)).pb(px(12.));
         match &drawer.session {
-            Shown::NotLocal => body.child(div().pt(px(10.)).child(tr(
-                "Claude session details read this computer's files; this window shows another computer",
-            ))),
+            // The commands are typed into the pane, so they work on any host.
+            Shown::NotLocal => body
+                .child(div().pt(px(10.)).child(tr(
+                    "Claude session details read this computer's files; this window shows another computer",
+                )))
+                .child(self.render_claude_commands(cx)),
             Shown::Loading => body
                 .child(self.render_claude_environment(drawer))
                 .child(self.claude_note(tr("Reading the session…"))),
@@ -484,6 +487,7 @@ impl HerdrWindow {
                 .child(self.render_claude_context(drawer, gathered))
                 .children(self.render_claude_activity(&gathered.activity))
                 .child(self.render_claude_conversation(&drawer.chat, cx))
+                .child(self.render_claude_commands(cx))
                 .child(self.render_claude_connectors(drawer, gathered, cx))
                 .child(self.render_claude_changes(drawer.pr.as_ref(), cx)),
         }

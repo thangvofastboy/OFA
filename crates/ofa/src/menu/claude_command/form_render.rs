@@ -43,7 +43,15 @@ impl HerdrWindow {
                     .text_color(rgb(theme.muted))
                     .text_font(&self.config.terminal)
                     .child(form.row.template),
-            );
+            )
+            .when(form.row.opens_in_pane(), |body| {
+                body.child(
+                    div()
+                        .debug_selector(|| "claude-form-in-pane".into())
+                        .text_color(rgb(theme.muted))
+                        .child(tr("This opens in Claude's pane; continue there.")),
+                )
+            });
         for (index, (slot, field)) in form.row.slots.iter().zip(&form.fields).enumerate() {
             let mut section = div().flex().flex_col().gap(px(4.));
             match (field, slot.kind) {

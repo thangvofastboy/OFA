@@ -6,6 +6,7 @@
 //! only what `apply` prepared.
 mod activity;
 mod cached;
+mod commands;
 mod read;
 mod render;
 mod rows;

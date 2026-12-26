@@ -69,6 +69,8 @@ fn failure_text(failure: &ClaudeFailure) -> String {
 /// A command rendered and checked against its pane, ready to type.
 #[derive(Debug, Clone)]
 pub(crate) struct Prepared {
+    /// The command opens a picker or board in the pane.
+    pub(crate) opens_in_pane: bool,
     pub(crate) pane: String,
     /// The host, boot and tab the pane was found on; the words go nowhere else.
     pub(crate) place: ClaudePane,
@@ -119,6 +121,7 @@ impl HerdrWindow {
         );
         match found {
             Ok(ClaudeAnswer::Pane(place)) => Ok(Prepared {
+                opens_in_pane: row.opens_in_pane(),
                 pane,
                 place,
                 rendered,
@@ -186,6 +189,7 @@ impl HerdrWindow {
             pane,
             place,
             rendered,
+            ..
         } = prepared;
         let typing = cx
             .default_global::<TypingLock>()

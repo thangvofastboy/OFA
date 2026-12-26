@@ -308,4 +308,5 @@ fn a_command_while_another_is_typed_types_nothing(cx: &mut TestAppContext) {
 }
 
 mod form;
+mod in_pane;
 mod wrap;

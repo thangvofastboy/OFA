@@ -227,6 +227,19 @@ impl HerdrWindow {
                             .child(styled(&entry.detail, &hit.highlights.detail)),
                     ),
             )
+            .when(
+                matches!(entry.action, Action::Claude(row) if row.opens_in_pane()),
+                |row| {
+                    row.child(
+                        div()
+                            .flex_none()
+                            .debug_selector(move || format!("palette-row-{index}-in-pane"))
+                            .text_xs()
+                            .text_color(rgb(self.theme.muted))
+                            .child(tr("opens in the pane")),
+                    )
+                },
+            )
             .when(!entry.badge.is_empty(), |row| {
                 row.child(
                     div()

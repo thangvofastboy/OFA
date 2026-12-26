@@ -157,3 +157,6 @@ Greyed names use characters a command cannot carry; rename them in claude-swap f
 Words of letters, digits, dots, dashes and underscores, separated by spaces. Always confirmed before typing.	Các từ gồm chữ, số, dấu chấm, gạch ngang và gạch dưới, cách nhau bằng dấu cách. Luôn được xác nhận trước khi gõ.
 The selected host changed since this was opened; open it again	Máy đang chọn đã đổi từ lúc mở; hãy mở lại
 Your home folder was not found, so profiles are not listed; type the name.	Không tìm thấy thư mục home nên không liệt kê được profile; hãy gõ tên.
+opens in the pane	mở trong pane
+This opens in Claude's pane; continue there.	Lệnh này mở trong pane của Claude; hãy làm tiếp ở đó.
+The pane the Claude drawer shows is gone	Pane mà ngăn Claude đang hiện đã không còn

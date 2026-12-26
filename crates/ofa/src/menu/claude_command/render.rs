@@ -63,6 +63,16 @@ impl HerdrWindow {
                         .child(prepared.rendered.text.clone()),
                 ),
             )
+            .when(prepared.opens_in_pane, |page| {
+                page.child(
+                    div()
+                        .debug_selector(|| "claude-command-in-pane".into())
+                        .px(px(8.))
+                        .pt(px(8.))
+                        .text_color(rgb(theme.muted))
+                        .child(tr("This opens in Claude's pane; continue there.")),
+                )
+            })
             .children(warnings.map(|warning| {
                 div()
                     .px(px(8.))

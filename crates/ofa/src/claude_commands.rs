@@ -357,6 +357,12 @@ impl Row {
             .collect()
     }
 
+    /// Whether the command opens a picker or board in Claude's pane, which
+    /// then wants the keyboard there.
+    pub(crate) fn opens_in_pane(&self) -> bool {
+        self.surface == Surface::PaneInteractive
+    }
+
     /// How the row is confirmed, read from its words, where a slot fills an
     /// entry's `*`; a Custom row is always destructive.
     /// [`render::Rendered::danger`] is the one that counts.
