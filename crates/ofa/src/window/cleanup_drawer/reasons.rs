@@ -26,6 +26,7 @@ fn changed(changed: Changed) -> &'static str {
         Changed::NoLongerUnused => tr("It is in use again"),
         Changed::NotAutoremovable => tr("Another package needs it again"),
         Changed::NotOld => tr("Something in it changed within the last week"),
+        Changed::Opened => tr("A terminal pane is open in it now"),
         Changed::Owner => tr("It now belongs to another user"),
         Changed::Prune => tr("Git would now prune something else"),
         Changed::RunningKernel => tr("It belongs to the running kernel"),
@@ -73,6 +74,7 @@ pub(super) fn text(reason: &Reason) -> String {
             tr("Not authorized: the administrator password was not given").to_owned()
         }
         Reason::Disconnected => tr("The device the scan ran on is not connected").to_owned(),
+        Reason::NotAuto => tr("An automatic clean up never removes this").to_owned(),
         Reason::NotLocal => tr("Switch to this machine's local session").to_owned(),
         Reason::OtherDevice => tr("Worktrees skipped: the window shows another device").to_owned(),
         Reason::PackageManagerBusy => {

@@ -29,6 +29,43 @@ pub(crate) fn inside(open: &[PathBuf], path: &Path) -> bool {
     open.iter().any(|cwd| cwd.starts_with(path))
 }
 
+/// Whether `target` counts as open in a terminal pane, given the panes'
+/// directories in `open`: the one rule the drawer's lines, the phone and
+/// the automatic runs share. Only checkouts, build artifacts and running
+/// units' folders are ever open; every other target is not.
+pub(crate) fn open_for(target: &Target, open: &[PathBuf]) -> bool {
+    match target {
+        Target::Cache(cache) => cache_open(cache, open),
+        Target::Running { unit, .. } => running_open(unit, open),
+        Target::Workspace(tree) => worktree_open(tree, open),
+        Target::BuildCache { .. }
+        | Target::Container { .. }
+        | Target::Home(_)
+        | Target::Image { .. }
+        | Target::Prune(_)
+        | Target::System(_)
+        | Target::Volume { .. } => false,
+    }
+}
+
+/// A build artifact is open while a pane is anywhere in its project.
+pub(crate) fn cache_open(cache: &super::caches::Cache, open: &[PathBuf]) -> bool {
+    inside(open, &cache.root)
+}
+
+/// A running unit is open while a pane is in its folder, as the scan
+/// resolved it.
+pub(crate) fn running_open(unit: &super::RunningUnit, open: &[PathBuf]) -> bool {
+    unit.folder
+        .as_deref()
+        .is_some_and(|folder| inside(open, folder))
+}
+
+/// A workspace's checkout is open while it is focused or a pane is in it.
+pub(crate) fn worktree_open(tree: &super::worktrees::Worktree, open: &[PathBuf]) -> bool {
+    tree.focused || tree.path.as_deref().is_some_and(|path| inside(open, path))
+}
+
 /// `text` cut to the longest text a reply carries.
 pub(crate) fn clip(text: &str) -> String {
     text.chars().take(MAX_TEXT).collect()
@@ -439,7 +476,7 @@ fn worktrees(report: &Report, open: &[PathBuf]) -> Group<WorktreeLine> {
             kept,
             name: clip(&tree.label),
             number: tree.number,
-            open: tree.focused || tree.path.as_deref().is_some_and(|p| inside(open, p)),
+            open: worktree_open(tree, open),
             path: tree
                 .path
                 .as_deref()
@@ -486,7 +523,7 @@ fn caches(report: &Report, open: &[PathBuf]) -> Group<CacheLine> {
             total.add(Some(cache.size));
             CacheLine {
                 kind: cache.kind,
-                open: inside(open, &cache.root),
+                open: cache_open(cache, open),
                 outside_repo: cache.outside_repo,
                 path: clip(&cache.path.to_string_lossy()),
                 size: cache.size.into(),

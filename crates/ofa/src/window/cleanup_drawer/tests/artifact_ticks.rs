@@ -139,7 +139,7 @@ fn the_phone_never_removes_what_may_hold_data_or_lies_outside_a_repository() {
 #[test]
 fn the_ai_never_picks_a_walked_risky_or_busy_artifact_or_a_sweep() {
     let listing = listing();
-    let candidates = listing.ai_candidates(None);
+    let candidates = listing.ai_candidates(None, cleanup::auto::Allowance::Drawer);
     for label in [SAFE, APP_CACHE, APT] {
         assert!(candidate(&candidates, &listing, label).safe_auto, "{label}");
     }

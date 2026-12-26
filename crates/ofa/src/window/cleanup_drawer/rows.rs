@@ -3,7 +3,8 @@
 use crate::{
     cleanup::{
         CacheSize, Docker, DockerItems, FreedGroup, Item, Kept, Mark, Phase, Report, RunningUnit,
-        Step, SystemNote, Target, Unavailable, Why, WorktreeState, bound, clip, inside,
+        Step, SystemNote, Target, Unavailable, Why, WorktreeState, bound, cache_open, clip, inside,
+        running_open, worktree_open,
     },
     i18n::{tr, trf},
     merged_cleanup::Skip,
@@ -303,13 +304,6 @@ fn running_reason(unit: &RunningUnit) -> String {
     format!("{}; {}", tr("Running"), reasons.join("; "))
 }
 
-/// Whether a pane is in `unit`'s folder, as the scan resolved it.
-fn running_open(open: &[std::path::PathBuf], unit: &RunningUnit) -> bool {
-    unit.folder
-        .as_deref()
-        .is_some_and(|folder| inside(open, folder))
-}
-
 /// What a removable item is called, in the lines and in the result.
 pub(super) fn label(target: &Target) -> String {
     match target {
@@ -350,7 +344,7 @@ fn worktrees(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Gr
         };
         lines.push(Line {
             label,
-            open: tree.focused || tree.path.as_deref().is_some_and(|p| inside(open, p)),
+            open: worktree_open(tree, open),
             reason: Some(reason.to_owned()),
             size: size_text(tree.size),
             item: claim(
@@ -425,7 +419,7 @@ fn caches(report: &Report, open: &[std::path::PathBuf], items: &[Item]) -> Group
         total.add(Some(cache.size));
         lines.push(Line {
             label: cache.path.display().to_string(),
-            open: inside(open, &cache.root),
+            open: cache_open(cache, open),
             reason: cache_reason(cache.busy, cache.kind, cache.outside_repo, cache.walked)
                 .map(str::to_owned),
             size: size_text(Some(cache.size)),
@@ -504,7 +498,7 @@ fn docker_items(
     for unit in &found.offered {
         lines.push(Line {
             label: running_label(unit),
-            open: running_open(open, unit),
+            open: running_open(unit, open),
             reason: Some(running_reason(unit)),
             item: claim(
                 &mut running,

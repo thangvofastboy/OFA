@@ -17,6 +17,7 @@ mod pin;
 mod reasons;
 mod removal;
 mod report;
+mod revalidate;
 mod rows;
 mod view;
 

@@ -27,6 +27,7 @@ mod other_drawers;
 mod palette;
 mod phases;
 mod phone_lines;
+mod phone_revalidate;
 mod phone_start;
 mod pin;
 mod remove_flow;

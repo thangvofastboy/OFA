@@ -133,9 +133,33 @@ pub(crate) enum State {
     },
     /// `step` is `None` before the scan reports its first.
     Scanning { step: Option<Step> },
-    /// A clean up a phone asked for waits `starts_in` seconds, during
-    /// which it can be cancelled at the computer or from the phone.
-    Starting { device: String, starts_in: u64 },
+    /// A clean up a phone or an automatic run asked for waits `starts_in`
+    /// seconds, during which it can be cancelled at the computer or from
+    /// the phone.
+    Starting {
+        /// The phone's name, or [`THIS_COMPUTER`] when the computer asked.
+        device: String,
+        /// Who asked; an app before this field only counted down for phones.
+        #[serde(default)]
+        requested_by: StartedBy,
+        starts_in: u64,
+    },
+}
+
+/// The `device` of a clean up this computer asked for itself, untranslated
+/// like a phone's name.
+pub(crate) const THIS_COMPUTER: &str = "this computer";
+
+/// Who asked for a clean up that waits to start.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum StartedBy {
+    // keep-sorted start
+    Auto,
+    Desktop,
+    #[default]
+    Phone,
+    // keep-sorted end
 }
 
 impl State {

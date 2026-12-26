@@ -1,6 +1,9 @@
 //! What the drawer shows of a phone's clean up: the countdown with Cancel,
 //! and the latest refusal.
-use super::{super::CleanupDrawer, HerdrWindow, Pending};
+use super::{
+    super::{CleanupDrawer, removal::Requester},
+    HerdrWindow, Pending,
+};
 use crate::{
     config::corners,
     i18n::{tr, trf},
@@ -29,10 +32,16 @@ impl HerdrWindow {
                     .flex_1()
                     .min_w_0()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(trf(
-                        "Clean up from {} starts in {} s",
-                        &[&pending.device, &pending.starts_in],
-                    )),
+                    .child(match &pending.requester {
+                        Requester::Phone(device) => trf(
+                            "Clean up from {} starts in {} s",
+                            &[device, &pending.starts_in],
+                        ),
+                        requester => trf(
+                            "{} starts in {} s",
+                            &[&requester.label(), &pending.starts_in],
+                        ),
+                    }),
             )
             .child(
                 div()

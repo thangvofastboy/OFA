@@ -535,3 +535,7 @@ Preview not available on this host	Máy này không xem trước được
 Waiting for output	Đang chờ output
 Pane closed	Ô đã đóng
 Preview did not answer	Xem trước không phản hồi
+A terminal pane is open in it now	Đang có một khung terminal mở trong đó
+Auto clean up	Tự dọn dẹp
+{} starts in {} s	{} bắt đầu sau {} giây
+An automatic clean up never removes this	Tự dọn dẹp không bao giờ xoá mục này

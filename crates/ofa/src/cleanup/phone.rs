@@ -91,6 +91,8 @@ pub enum PhoneRefusal {
     NotLocal,
     #[error("the removal could not start")]
     NotStarted,
+    #[error("{0} is open in a terminal pane now")]
+    Open(String),
     #[error("{0} items are more than one request may name")]
     TooMany(usize),
     #[error("item {0} is not in the list")]
@@ -106,7 +108,9 @@ impl PhoneRefusal {
         match self {
             Self::Busy | Self::NotStarted => "busy",
             Self::Changed => "changed",
-            Self::ComputerOnly(_) | Self::Unknown(_) | Self::Workspace(_) => "not_allowed",
+            Self::ComputerOnly(_) | Self::Open(_) | Self::Unknown(_) | Self::Workspace(_) => {
+                "not_allowed"
+            }
             Self::Empty | Self::TooMany(_) => "bad_request",
             Self::NotLocal => "not_local",
             Self::NothingPending => "nothing_pending",

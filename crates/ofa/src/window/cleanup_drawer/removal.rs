@@ -55,10 +55,28 @@ impl Wire {
 /// Who asked for a removal.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Requester {
+    /// An automatic run, once its countdown ran out; nothing in it runs
+    /// as the administrator.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "automatic runs start from P4.T9 on")
+    )]
+    Auto(crate::housekeeping::Trigger),
     /// The person at the computer, through the drawer's confirmation.
     Desktop,
     /// A paired phone, by its cleaned name, once its countdown ran out.
     Phone(String),
+}
+
+impl Requester {
+    /// Who a waiting clean up is for, as the drawer and the phone show it.
+    pub(super) fn label(&self) -> String {
+        match self {
+            Self::Auto(_) => tr("Auto clean up").to_owned(),
+            Self::Desktop => tr("Clean up").to_owned(),
+            Self::Phone(device) => device.clone(),
+        }
+    }
 }
 
 /// Where a removal is.
@@ -231,6 +249,14 @@ impl HerdrWindow {
             return Err(PhoneRefusal::Changed);
         };
         let (audit, remember_polkit) = match requester {
+            Requester::Auto(trigger) => {
+                let labels: Vec<String> = items
+                    .iter()
+                    .map(|item| rows::label(item.target()))
+                    .collect();
+                tracing::info!(?trigger, items = ?labels, "Auto clean up started");
+                (None, false)
+            }
             Requester::Desktop => (None, drawer.remember_polkit),
             Requester::Phone(device) => (Some(Audit::new(device, &items)), false),
         };

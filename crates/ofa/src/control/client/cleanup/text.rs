@@ -2,8 +2,8 @@
 use crate::{
     cleanup::{
         Availability, Bound, CacheLine, DockerLine, EntryLine, Group, ItemKind, ItemRef,
-        KeptBecause, Mark, Overview, Phase, RemovalStage, Removed, RunningWhy, Size, State,
-        SystemNote, SystemPart, Total, Verdict, WorktreeLine, bound,
+        KeptBecause, Mark, Overview, Phase, RemovalStage, Removed, RunningWhy, Size, StartedBy,
+        State, SystemNote, SystemPart, Total, Verdict, WorktreeLine, bound,
     },
     control::client::hosts::bytes,
 };
@@ -351,10 +351,19 @@ pub(super) fn state(state: &State) -> String {
                 .unwrap_or_default();
             format!("{part} {done} of {total} done{current}{command}")
         }
-        State::Starting { device, starts_in } => format!(
-            "A clean up from {} starts in {starts_in} s unless cancelled",
-            printable(device)
-        ),
+        State::Starting {
+            device,
+            requested_by,
+            starts_in,
+        } => match requested_by {
+            StartedBy::Auto => {
+                format!("An automatic clean up starts in {starts_in} s unless cancelled")
+            }
+            StartedBy::Desktop | StartedBy::Phone => format!(
+                "A clean up from {} starts in {starts_in} s unless cancelled",
+                printable(device)
+            ),
+        },
         State::Failed { message, reason } => {
             let why = reason.why();
             match message {

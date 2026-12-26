@@ -10,7 +10,11 @@
 //! One clean up runs at a time in the app (`housekeeping::run`): a run
 //! claims before it scans or removes, holds the claim while it runs, and
 //! hands it to the scan that follows its removal.
-use super::{CleanupDrawer, Failure, HerdrWindow, Scan, removal::Removal, rows};
+use super::{
+    CleanupDrawer, Failure, HerdrWindow, Scan,
+    removal::{Removal, Requester},
+    rows,
+};
 use crate::{
     housekeeping::{
         JobKind,
@@ -204,7 +208,11 @@ fn chip_line(drawer: &CleanupDrawer) -> (String, Progress) {
     };
     match &drawer.removal {
         Some(Removal::Pending(pending)) => {
-            (trf("Clean up from {}", &[&pending.device]), Progress::Busy)
+            let line = match &pending.requester {
+                Requester::Phone(device) => trf("Clean up from {}", &[device]),
+                requester => requester.label(),
+            };
+            (line, Progress::Busy)
         }
         Some(Removal::Running { progress, .. }) => {
             match progress
