@@ -79,6 +79,8 @@ class OfaTileService : TileService() {
         startActivityAndCollapse(intent)
     }
 
+    // The tile shows the bubble setting. In Saver with OFA hidden the dot is not drawn even when it
+    // is on (the monitor hibernates); it comes back with the monitor when OFA is opened.
     private fun updateTileState() {
         val tile = qsTile ?: return
         val enabled = Prefs.bubble(applicationContext) && Settings.canDrawOverlays(applicationContext) && !AppExit.exited(applicationContext)

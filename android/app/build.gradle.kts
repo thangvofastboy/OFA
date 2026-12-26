@@ -101,6 +101,8 @@ dependencies {
     implementation(files(tailnetAar))
     // The Browser screen's WebView reaches the computer through that node's proxy.
     implementation(libs.webkit)
+    // Saver's periodic check while the monitor service is stopped.
+    implementation(libs.work.runtime)
     testImplementation(libs.json)
     testImplementation(libs.junit)
 }

@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import android.app.NotificationManager
 import android.content.Context
 import androidx.core.content.edit
 import org.json.JSONArray
@@ -39,6 +40,20 @@ data class NoticeState(
  * same question hashes the same in another process.
  */
 internal fun questionHash(question: AgentQuestion): Int = 31 * question.question.hashCode() + question.choices.hashCode()
+
+/**
+ * The state with only the notices still on screen (`activeIds`, the posted notification ids): a
+ * reboot, a force stop or an update clears the screen but not the saved file, and a notice kept
+ * that is not there would never be posted again while taking a slot.
+ */
+fun NoticeState.onScreen(activeIds: Set<Int>): NoticeState =
+    copy(kept = kept.filterTo(LinkedHashSet()) { noticeId(it) in activeIds }, shownMore = shownMore.filterKeys { moreId(it) in activeIds })
+
+/** The saved state as far as it is still on screen; for a new owner of the notices. */
+internal fun loadShownNoticeState(context: Context): NoticeState {
+    val active = runCatching { context.getSystemService(NotificationManager::class.java).activeNotifications }.getOrDefault(emptyArray())
+    return loadNoticeState(context).onScreen(active.mapTo(HashSet()) { it.id })
+}
 
 /** The caps hold here, so a saved file is bounded whatever state was handed in. */
 fun NoticeState.encode(): String {

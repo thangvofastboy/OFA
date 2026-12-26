@@ -5,10 +5,22 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import java.util.concurrent.ConcurrentHashMap
 
 /** What one computer's poll brought: its agents and queue (or why not), and its event notices. */
 internal class PollBundle(val poll: Poll, val events: List<RemoteNotice>)
+
+/** One computer's outcome in a round, with whether its overview was asked and the `approve` it gave. */
+internal class Polled(
+    val server: Server,
+    val poll: Poll,
+    val events: List<RemoteNotice>,
+    val askedOverview: Boolean,
+    val approve: Boolean?,
+)
 
 /**
  * One owner's rounds of polling and notices: it asks a computer for its agents, queue, events and
@@ -121,6 +133,25 @@ internal class FleetRound(saved: NoticeState? = null) {
         }
         if (moved) questionMoved += cacheKey
         return moved
+    }
+
+    /**
+     * Polls `due` together. A computer that answered is asked its overview too when `askOverview`
+     * says so, so an unreachable one keeps "first sight".
+     */
+    suspend fun pollAll(due: List<Server>, askOverview: (Server) -> Boolean): List<Polled> = coroutineScope {
+        due.map { server ->
+            val api = ApiPool.get(server)
+            val ask = askOverview(server)
+            async {
+                val outcome = poll(api, server.origin)
+                val overview = ask && outcome.poll is Poll.Done
+                val approval = if (overview) approval(api) else null
+                // An overview 401 refuses the computer just as an agents 401 does: never asked again.
+                val refused = (approval?.exceptionOrNull() as? ApiError)?.status == 401
+                Polled(server, if (refused) Poll.Rejected(401) else outcome.poll, outcome.events, overview, approval?.getOrNull())
+            }
+        }.awaitAll()
     }
 
     // A failed overview keeps the last known setting; only a 401 changes the poll it rode on.
@@ -258,16 +289,17 @@ internal class FleetRound(saved: NoticeState? = null) {
             .build()
 
     /**
-     * Notices left by an older process: this one's `kept` could never cancel them. They are all
-     * gone afterwards, so the state of what is on screen starts over.
+     * Notices left by an older process that this round does not track: its `kept` could never
+     * cancel them. Those of the loaded state (a background job's, or the last run's) stay, so they
+     * are still cancelled when their item goes, and the ledger need not post them again.
      */
     fun clearStale(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
+        val spared = sparedNoticeIds(kept, shownMore.keys)
         runCatching { manager.activeNotifications }.getOrDefault(emptyArray()).filter {
-            it.id >= FIRST_NOTICE_ID || it.id in LEGACY_IDS || it.notification.group?.startsWith(NotificationContract.PREFIX) == true
+            it.id !in spared &&
+                (it.id >= FIRST_NOTICE_ID || it.id in LEGACY_IDS || it.notification.group?.startsWith(NotificationContract.PREFIX) == true)
         }.forEach { runCatching { manager.cancel(it.tag, it.id) } }
-        kept = emptySet()
-        shownMore = emptyMap()
     }
 
     private companion object {

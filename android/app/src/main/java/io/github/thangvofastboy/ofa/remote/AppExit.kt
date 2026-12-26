@@ -35,12 +35,6 @@ internal fun backgroundPlan(
  */
 internal fun keepsRunning(plan: BackgroundPlan): Boolean = plan == BackgroundPlan.Start || plan == BackgroundPlan.AskStore
 
-/** What Saver's grace delay does when it ends with the app still hidden. */
-internal enum class GraceAction { Hibernate, Restart }
-
-/** A pending Tailscale login needs the app's process and node: the delay starts over instead. */
-internal fun graceAction(loginPending: Boolean): GraceAction = if (loginPending) GraceAction.Restart else GraceAction.Hibernate
-
 /**
  * Exit: ends everything the app keeps running in the background (the monitor service, the
  * Tailscale node, its notifications, every task) and keeps it ended until the user opens OFA
@@ -60,12 +54,18 @@ object AppExit {
 
     fun exited(context: Context): Boolean = prefs(context).getBoolean(EXITED, false)
 
-    /** The user opened OFA: clears the flag and brings the background work back. No-op unless exited. */
+    /**
+     * The user opened OFA: clears the flag and brings the background work back. No-op unless
+     * exited. An activity calls this before it is started, and [Hibernate] syncs when OFA comes
+     * to the front; syncing here too would plan for a hidden app first (one extra stop and start
+     * in Saver). So only an already visible app syncs now, and a caller with no screen (the tile)
+     * starts what it needs itself.
+     */
     fun resume(context: Context) {
         if (!exited(context)) return
         val app = context.applicationContext
         prefs(app).edit { remove(EXITED) }
-        BubbleService.sync(app)
+        if (BubbleService.appVisible()) BubbleService.sync(app)
     }
 
     /** Main thread. The flag goes first so nothing restarts meanwhile; finishing the tasks always runs. */
@@ -73,6 +73,7 @@ object AppExit {
         val app = context.applicationContext
         prefs(app).edit(commit = true) { putBoolean(EXITED, true) }
         runCatching { BubbleService.stop(app) }
+        runCatching { Hibernate.exit(app) }
         runCatching { Tailnet.shutdown() }
         runCatching { NotificationManagerCompat.from(app).cancelAll() }
         app.getSystemService(ActivityManager::class.java)?.appTasks?.forEach { task -> runCatching { task.finishAndRemoveTask() } }

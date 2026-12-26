@@ -65,6 +65,20 @@ class NoticeStateTest {
     }
 
     @Test
+    fun onlyNoticesStillOnScreenAreKeptOnLoad() {
+        val shown = blocked(a.origin, "p1")
+        val gone = NoticeKey(NoticeKind.PROPOSAL, b.origin, "7")
+        val state = full.copy(kept = setOf(shown, gone), shownMore = mapOf(a.origin to 3, b.origin to 1))
+        // A reboot, a force stop or an update took the others off the screen; the file still lists them.
+        val onScreen = state.onScreen(setOf(noticeId(shown), moreId(b.origin), 12345))
+        assertEquals(setOf(shown), onScreen.kept)
+        assertEquals(mapOf(b.origin to 1), onScreen.shownMore)
+        assertEquals("the rest stays", state.questions, onScreen.questions)
+        assertEquals(state.shownAbilities, onScreen.shownAbilities)
+        assertEquals(NoticeState(), NoticeState().onScreen(emptySet()))
+    }
+
+    @Test
     fun hashFollowsWhatCountsAsTheSameQuestion() {
         assertEquals("a highlight move is the same question", questionHash(question("Go?", 0)), questionHash(question("Go?", 1)))
         assertTrue(questionHash(question("Go?")) != questionHash(question("Stop?")))

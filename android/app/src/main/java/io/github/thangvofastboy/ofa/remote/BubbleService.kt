@@ -36,11 +36,8 @@ import io.github.thangvofastboy.ofa.remote.widget.FleetWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,8 +82,10 @@ class BubbleService : Service() {
     private lateinit var windows: WindowManager
     private var dotColor = Palette.good
     // Polls and notices, with the notices on screen; only the watch loop touches it. It starts
-    // from nothing: clearStale empties the screen at start, so a saved state would be out of date.
-    private val round = FleetRound()
+    // from the saved state, so the notices a background job left are kept and still tracked.
+    private lateinit var round: FleetRound
+    // The abilities the loaded notices were drawn with, for computers not asked yet this run.
+    private var loadedAbilities = emptyMap<String, Abilities>()
     // What was last saved of the round's state, so an unchanged round writes nothing.
     private var savedNotices: NoticeState? = null
     @Volatile private var prefsDirty = false
@@ -166,7 +165,7 @@ class BubbleService : Service() {
         }
         // A sticky restart after a kill while exited or hibernating, or a stop that came while
         // starting: the foreground contract is met, then it ends without setting anything up.
-        if (!keepsRunning(plan(this)) || stopWanted) {
+        if (endsNow() || stopWanted) {
             stopSelf()
             return
         }
@@ -183,13 +182,19 @@ class BubbleService : Service() {
         screenRegistered = true
         WATCHED_PREFS.forEach { getSharedPreferences(it, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefsChanged) }
         Prefs.load(this)
-        round.clearStale(this)
-        saveNotices()
-        scope.launch { watch() }
+        scope.launch {
+            // Read off the main thread; only what is still on screen is taken over.
+            val saved = withContext(Dispatchers.IO) { loadShownNoticeState(this@BubbleService) }
+            loadedAbilities = saved.shownAbilities
+            round = FleetRound(saved)
+            round.clearStale(this@BubbleService)
+            saveNotices()
+            watch()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!enterForeground() || !keepsRunning(plan(this)) || stopWanted) {
+        if (!enterForeground() || endsNow() || stopWanted) {
             stopWanted = false
             stopSelf()
             return START_NOT_STICKY
@@ -252,21 +257,7 @@ class BubbleService : Service() {
             if (due.isNotEmpty()) {
                 val asked = SystemClock.elapsedRealtime()
                 if (!interactive) screenOffNextAt = asked + bgPollMs
-                val polled = coroutineScope {
-                    due.map { server ->
-                        val api = ApiPool.get(server)
-                        val ask = overviewDue(overviewTried[server.key()], asked)
-                        async {
-                            val outcome = round.poll(api, server.origin)
-                            // Only a computer that answered is asked, so an unreachable one keeps "first sight".
-                            val overview = ask && outcome.poll is Poll.Done
-                            val approval = if (overview) round.approval(api) else null
-                            // An overview 401 refuses the computer just as an agents 401 does: never asked again.
-                            val refused = (approval?.exceptionOrNull() as? ApiError)?.status == 401
-                            Polled(server, if (refused) Poll.Rejected(401) else outcome.poll, outcome.events, overview, approval?.getOrNull())
-                        }
-                    }.awaitAll()
-                }
+                val polled = round.pollAll(due) { overviewDue(overviewTried[it.key()], asked) }
                 polled.forEach {
                     if (it.askedOverview) overviewTried[it.server.key()] = asked
                     it.approve?.let { value -> approve[it.server.key()] = value }
@@ -283,7 +274,8 @@ class BubbleService : Service() {
             round.retainOrigins(origins)
             paint(fleet, withContext(Dispatchers.IO) { store.last() })
             val abilities = fleet.servers.associate { state ->
-                state.server.origin to Abilities(approve[state.server.key()], ReplyRefusals.contains(state.server.origin))
+                val origin = state.server.origin
+                origin to Abilities(approve[state.server.key()] ?: loadedAbilities[origin]?.approve, ReplyRefusals.contains(origin))
             }
             if (alertsWanted) {
                 round.notices(this, fleet, abilities, eventBatch) {
@@ -308,19 +300,13 @@ class BubbleService : Service() {
 
     /** Saves the round's state for a later owner, only when it changed since the last save. */
     private fun saveNotices() {
+        // After Exit the saved state was cleared and must stay so.
+        if (AppExit.exited(this)) return
         val state = round.state()
         if (state == savedNotices) return
         saveNoticeState(this, state)
         savedNotices = state
     }
-
-    private class Polled(
-        val server: Server,
-        val poll: Poll,
-        val events: List<RemoteNotice>,
-        val askedOverview: Boolean,
-        val approve: Boolean?,
-    )
 
     /**
      * The dot shows the last-opened computer's last good poll; neutral until it has one, or once
@@ -465,6 +451,9 @@ class BubbleService : Service() {
     companion object {
         @Volatile private var running = false
 
+        /** Whether this process's monitor runs; the periodic job skips its runs meanwhile. */
+        internal val isRunning: Boolean get() = running
+
         // Between startForegroundService and onCreate's startForeground, stopService makes Android
         // end the app ("did not then call startForeground"); a stop then waits for onStartCommand.
         @Volatile private var starting = false
@@ -478,6 +467,15 @@ class BubbleService : Service() {
         // Never the notice state's file: each save would wake the loop again.
         internal val WATCHED_PREFS = listOf(Store.PREFS, Prefs.FILE)
         private const val TAP_SLOP = 12f
+
+        /**
+         * Whether a starting monitor ends at once: its plan stops it, or in Saver while hidden the
+         * grace logic hands over to the periodic job. A sticky restart or a boot lands here.
+         */
+        private fun Context.endsNow(): Boolean = when (val plan = plan(this)) {
+            BackgroundPlan.Hibernate -> Hibernate.endsService(this)
+            else -> !keepsRunning(plan)
+        }
 
         internal fun appVisible() =
             ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
@@ -494,14 +492,19 @@ class BubbleService : Service() {
          */
         fun sync(context: Context, hasComputers: Boolean? = null) {
             when (plan(context, hasComputers)) {
-                BackgroundPlan.Stop, BackgroundPlan.Hibernate -> stop(context)
+                BackgroundPlan.Stop -> stop(context)
                 BackgroundPlan.Start -> start(context)
+                BackgroundPlan.Hibernate -> Hibernate.settle(context)
                 BackgroundPlan.AskStore -> CoroutineScope(Dispatchers.IO).launch {
                     val app = context.applicationContext
                     val servers = Store(app).load()
                     withContext(Dispatchers.Main) {
                         // Asked again: Exit, the settings or the visibility may have changed while the pairings were read.
-                        if (plan(app, servers.isNotEmpty()) == BackgroundPlan.Start) start(app) else stop(app)
+                        when (plan(app, servers.isNotEmpty())) {
+                            BackgroundPlan.Start -> start(app)
+                            BackgroundPlan.Hibernate -> Hibernate.settle(app)
+                            BackgroundPlan.Stop, BackgroundPlan.AskStore -> stop(app)
+                        }
                     }
                 }
             }

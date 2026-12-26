@@ -309,6 +309,9 @@ object Tailnet {
 
     fun loggedIn(context: Context) = prefs(context).getBoolean(LOGGED_IN, false)
 
+    /** A login was needed again and noticed, and the node has not run since: kept across processes. */
+    fun reloginNoticed(context: Context) = prefs(context).getBoolean(NOTICED, false)
+
     private fun active(): Boolean {
         val context = app ?: return false
         return supported && state.value.failure == null && nodeAllowed(enabled(context), loggedIn(context), AppExit.exited(context))

@@ -93,12 +93,6 @@ class RunModeTest {
     }
 
     @Test
-    fun graceWaitsForAPendingLogin() {
-        assertEquals(GraceAction.Restart, graceAction(loginPending = true))
-        assertEquals(GraceAction.Hibernate, graceAction(loginPending = false))
-    }
-
-    @Test
     fun theServiceKeepsRunningOnlyWhileThePlanStarts() {
         assertTrue(keepsRunning(BackgroundPlan.Start))
         assertTrue("the store is read by the loop itself", keepsRunning(BackgroundPlan.AskStore))
