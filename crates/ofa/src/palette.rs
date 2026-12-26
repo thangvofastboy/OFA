@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 mod activate;
 mod agent_filter;
+mod claude;
 mod frecency;
 pub(crate) use frecency::{Frecency, now as unix_now};
 mod go_to;
@@ -74,15 +75,18 @@ pub(crate) enum Filter {
     Projects,
     /// Checkouts the user keeps a note on.
     Notes,
+    /// claude-swap, /mods and /tutien commands for the focused Claude pane.
+    Claude,
 }
 
 impl Filter {
-    const ALL: [Self; 5] = [
+    const ALL: &[Self] = &[
         Self::All,
         Self::Navigation,
         Self::Commands,
         Self::Projects,
         Self::Notes,
+        Self::Claude,
     ];
 
     fn label(self) -> &'static str {
@@ -92,6 +96,7 @@ impl Filter {
             Self::Commands => trk("Commands"),
             Self::Projects => trk("Projects"),
             Self::Notes => trk("Notes"),
+            Self::Claude => trk("Claude"),
         }
     }
 
@@ -106,6 +111,7 @@ impl Filter {
                     Action::Go { .. } => Self::Navigation,
                     Action::Project(_) | Action::NewProject(_) => Self::Projects,
                     Action::Note { .. } => Self::Notes,
+                    Action::Claude(_) => Self::Claude,
                 }
     }
 }
@@ -133,6 +139,8 @@ enum Action {
         boot: String,
         workspace: String,
     },
+    /// A claude-swap, /mods or /tutien command for the focused Claude pane.
+    Claude(&'static crate::claude_commands::Row),
 }
 
 #[derive(Clone)]
@@ -204,6 +212,7 @@ enum Identity {
     Note(String, String),
     Saved(String),
     SaveText(String),
+    Claude(&'static str),
 }
 
 impl Action {
@@ -223,6 +232,7 @@ impl Action {
                 workspace,
                 ..
             } => Identity::Note(endpoint.clone(), workspace.clone()),
+            Self::Claude(row) => Identity::Claude(row.id),
         }
     }
 }
@@ -764,6 +774,7 @@ impl HerdrWindow {
                     }),
             );
         }
+        claude::entries(&mut entries);
         entries.extend(palette.projects.projects.iter().map(|project| {
             let mut entry = Entry::new(
                 project.label.clone(),

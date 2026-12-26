@@ -64,8 +64,9 @@ mod watchdog;
 #[allow(clippy::unwrap_used)]
 mod tests;
 
-pub(crate) use api::Failure as ApiFailure;
+pub(crate) use api::{ClaudeAnswer, ClaudeCall, ClaudeFailure, ClaudePane, Failure as ApiFailure};
 pub(crate) use config::{PhoneCleanup, Settings, permitted};
+pub(crate) use desk::claude_step;
 pub(crate) use network::{Addresses, Reach, reach_of};
 pub(crate) use pane_attach::{pane_get, pane_process_config, pane_processes};
 pub(crate) use panel::open as open_panel;

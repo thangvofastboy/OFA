@@ -1,6 +1,6 @@
-//! The window's half of a phone's Claude command: each step finds its pane
-//! and checks it with [`claude_target`] again, as the HTTP thread waits
-//! between the words and Enter. UI thread only.
+//! The window's half of a Claude command from the phone or the palette: each
+//! step finds its pane and checks it with [`claude_target`] again, as the
+//! caller waits between the words and Enter. UI thread only.
 use super::{Repeated, endpoint_for, not_connected, not_here, with_window};
 use crate::{
     claude_commands::{Danger, claude_target},
@@ -16,7 +16,7 @@ pub(crate) fn claude(cx: &mut App, call: ClaudeCall) -> Result<ClaudeAnswer, Cla
     with_window(cx, |view, _, _| Ok(step(view, call))).unwrap_or_else(|failure| Err(failure.into()))
 }
 
-pub(in crate::remote) fn step(
+pub(crate) fn step(
     view: &crate::window::HerdrWindow,
     call: ClaudeCall,
 ) -> Result<ClaudeAnswer, ClaudeFailure> {

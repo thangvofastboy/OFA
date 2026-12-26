@@ -22,6 +22,9 @@ pub(crate) enum Page {
     CarryPane,
     /// A checkout's agent checkpoints, and restoring one.
     Checkpoints,
+    /// Asks before typing a claude-swap, /mods or /tutien command that
+    /// changes or spends something into a Claude pane.
+    ClaudeCommand,
     /// Go to Symbol and Go to File over the focused pane's checkout.
     CodeSearch,
     /// The sidebar's company switcher: which company agents work for.

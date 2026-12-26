@@ -21,8 +21,7 @@ use std::path::PathBuf;
 mod claude;
 
 pub(crate) use claude::claude;
-#[cfg(test)]
-pub(in crate::remote) use claude::step as claude_step;
+pub(crate) use claude::step as claude_step;
 
 /// Safe, non-destructive commands a phone may run on the computer's window:
 /// navigation, splits, tabs, layout toggles, panels, and display settings.

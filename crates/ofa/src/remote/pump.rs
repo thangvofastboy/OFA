@@ -687,7 +687,11 @@ fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<R
     let address = settings.address();
     let listener = http::bind(address)?;
     let (jobs, calls) = mpsc::sync_channel::<Job>(QUEUE);
-    let api = Arc::new(Api::new(settings, store, Arc::new(AppBackend::new(jobs))));
+    let typing = cx
+        .default_global::<crate::claude_commands::TypingLock>()
+        .clone();
+    let api =
+        Arc::new(Api::new(settings, store, Arc::new(AppBackend::new(jobs))).sharing_typing(typing));
     let answering = api.clone();
     let handler = Handler::new(move |request| answering.reply(request, Instant::now(), unix_now()))
         .admitting(move |request| api.admit(request, Instant::now()));

@@ -328,6 +328,12 @@ impl HerdrWindow {
             "enter" if self.menu.page == Some(Page::AgentMessage) => {
                 self.confirm_agent_message(window, cx);
             }
+            // The Enter that chose the palette row may still be held: only a
+            // fresh press confirms.
+            "enter" if event.is_held && self.menu.page == Some(Page::ClaudeCommand) => {}
+            "enter" if self.menu.page == Some(Page::ClaudeCommand) => {
+                self.confirm_claude_command(window, cx);
+            }
             // An agent decides when this opens, so a press of Enter meant
             // for the terminal must not confirm it: Yes is click-only.
             "enter" if self.menu.page == Some(Page::DiscordLink) => {}

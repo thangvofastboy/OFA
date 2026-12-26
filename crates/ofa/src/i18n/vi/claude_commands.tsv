@@ -132,3 +132,19 @@ Open the Tu Tien mini web page	Mở mini web Tu Tiên
 List every /tutien command	Danh sách mọi lệnh /tutien
 Update Tu Tien	Cập nhật Tu Tiên
 Type the rest of a /tutien command	Tự gõ phần còn lại của lệnh /tutien
+Claude	Claude
+Anything not yet sent in Claude's prompt is sent with it, and a picker open in that pane takes the text instead.	Nội dung chưa gửi trong ô nhập của Claude sẽ bị gửi kèm, và nếu pane đang mở một bảng chọn thì bảng chọn đó nhận chữ này.
+OFA checks the agent again just before typing, but a question Claude has only just asked may not have reached OFA yet.	OFA kiểm tra lại agent ngay trước khi gõ, nhưng câu hỏi Claude vừa đặt ra có thể chưa kịp tới OFA.
+This command removes, replaces or updates something. Check the text first.	Lệnh này xoá, thay thế hoặc cập nhật một thứ gì đó. Hãy kiểm tra kỹ nội dung trước.
+Type this into Claude on {}, tab {}?	Gõ lệnh này vào Claude trên {}, tab {}?
+Type it	Gõ lệnh
+The command's words are still in Claude's prompt; clear them there before pressing Enter.	Chữ của lệnh vẫn nằm trong ô nhập của Claude; hãy xoá chúng ở đó trước khi nhấn Enter.
+This command opens something on the computer running Claude, so it runs only in this computer's panes	Lệnh này mở một thứ trên máy đang chạy Claude, nên chỉ chạy được trong pane của máy này
+Focus a Claude agent's pane first	Hãy chọn pane của một agent Claude trước
+Claude is waiting for an answer in that tab.	Claude đang chờ câu trả lời trong tab đó.
+This command waits until Claude finishes its turn.	Lệnh này chờ đến khi Claude xong lượt.
+That tab is not running Claude.	Tab đó không chạy Claude.
+OFA could not reach the pane	OFA không tới được pane
+The pane's connection did not take the input	Kết nối của pane không nhận chữ gõ vào
+The pane is not the one previewed (OFA's daemon restarted or the pane moved); preview the command again	Pane không còn là pane đã xem trước (daemon của OFA đã khởi động lại hoặc pane đã chuyển chỗ); hãy xem trước lệnh lần nữa
+Another command is being typed into Claude; try again in a moment	Một lệnh khác đang được gõ vào Claude; hãy thử lại sau giây lát

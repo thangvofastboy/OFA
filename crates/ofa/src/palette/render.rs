@@ -56,7 +56,7 @@ impl HerdrWindow {
                             .flex()
                             .flex_wrap()
                             .gap(px(4.))
-                            .children(Filter::ALL.into_iter().map(|filter| {
+                            .children(Filter::ALL.iter().copied().map(|filter| {
                                 div()
                                     .id(("palette-filter", filter as usize))
                                     .debug_selector(move || {
@@ -143,6 +143,7 @@ impl HerdrWindow {
             Action::NewProject(_) => Some("icons/plus.svg"),
             Action::Saved(_) | Action::SaveText(_) => Some("icons/note.svg"),
             Action::Note { .. } => Some("icons/note.svg"),
+            Action::Claude(_) => Some("icons/agent-claude.svg"),
         };
         // Grey, brightening on the chosen row, and in no box: tinted squares
         // stay off the chrome. Colorful icons blend their accent into it.

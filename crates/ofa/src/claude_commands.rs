@@ -31,10 +31,12 @@ mod mods;
 mod profile;
 mod render;
 mod tutien;
+mod typing;
 
-pub(crate) use render::render;
+pub(crate) use render::{Rendered, render};
 #[cfg(test)]
-use render::{Rendered, is_word, judge};
+use render::{is_word, judge};
+pub(crate) use typing::{Guard as TypingGuard, TypingLock};
 
 pub(crate) type Result<T, E = Error> = std::result::Result<T, E>;
 

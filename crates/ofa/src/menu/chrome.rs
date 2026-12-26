@@ -517,6 +517,7 @@ impl HerdrWindow {
                     page,
                     Page::Install
                         | Page::AgentMessage
+                        | Page::ClaudeCommand
                         | Page::DiscordLink
                         | Page::AgentSkill
                         | Page::VersionMismatch
@@ -702,6 +703,8 @@ impl HerdrWindow {
             panel = panel.child(self.render_worktree_script(cx));
         } else if page == Page::AgentMessage {
             panel = panel.child(self.render_agent_message(cx));
+        } else if page == Page::ClaudeCommand {
+            panel = panel.child(self.render_claude_command(cx));
         } else if page == Page::DiscordLink {
             panel = panel.child(self.render_discord_link(cx));
         } else if page == Page::OpenLink {

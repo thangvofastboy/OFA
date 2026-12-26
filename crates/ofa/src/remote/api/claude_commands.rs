@@ -17,11 +17,7 @@ use crate::{
     i18n::vietnamese_of,
 };
 use serde_json::json;
-use std::{
-    collections::VecDeque,
-    sync::{Mutex, MutexGuard},
-    time::Duration,
-};
+use std::{collections::VecDeque, sync::Mutex, time::Duration};
 
 const CATALOG_PATH: &str = "/api/claude/commands";
 const PREVIEW_PATH: &str = "/api/claude/commands/preview";
@@ -146,7 +142,7 @@ struct Pending {
 #[derive(Default)]
 pub(super) struct Previews {
     pending: Mutex<VecDeque<Pending>>,
-    typing: Mutex<()>,
+    typing: catalog::TypingLock,
 }
 
 impl Previews {
@@ -162,8 +158,13 @@ impl Previews {
     /// Removes and returns the live preview `token` names.
     /// Held from a send's words to its Enter, and around the terminal's
     /// ordinary input, so neither types into the middle of the other.
-    pub(super) fn typing(&self) -> MutexGuard<'_, ()> {
-        self.typing.lock().unwrap_or_else(PoisonError::into_inner)
+    pub(super) fn typing(&self) -> catalog::TypingGuard {
+        self.typing.hold()
+    }
+
+    /// Shares the lock with the windows, whose palette types too.
+    pub(super) fn share_typing(&mut self, lock: catalog::TypingLock) {
+        self.typing = lock;
     }
 
     fn take(&self, token: &str, now: Instant) -> Option<Pending> {

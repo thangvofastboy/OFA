@@ -401,6 +401,13 @@ pub(super) fn host_allowed(settings: &Settings, host: &str) -> bool {
 }
 
 impl Api {
+    /// This API with the windows' typing lock, so a phone send and a
+    /// palette send never type into the same prompt at once.
+    pub(crate) fn sharing_typing(mut self, lock: crate::claude_commands::TypingLock) -> Self {
+        self.claude_previews.share_typing(lock);
+        self
+    }
+
     pub(crate) fn new(settings: Settings, store: Arc<Store>, backend: Arc<dyn Backend>) -> Self {
         super::tasks::arm();
         let shares = share::Shares::new({
