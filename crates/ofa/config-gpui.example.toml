@@ -307,6 +307,19 @@ project_roots = []
 # docker_keep = []
 # Up for at least this many days. Default 14.
 # docker_max_uptime_days = 14
+# Automatic clean up deletes only what the AI picks as safe to rebuild, after
+# a countdown. Turn it on in Settings > Clean up, which asks to confirm first:
+# a flag set here or with `ofa config set` alone runs nothing.
+# After a scan you started. Default false.
+# auto_after_scan = false
+# Hours between scheduled clean ups: 0 (off, the default) or 6 to 2160.
+# auto_every_hours = 0
+# Countdown of a scheduled clean up, 10 to 600 seconds. Default 60.
+# auto_delay_secs = 60
+# The most one automatic clean up deletes, 1 to 4096 GiB. Default 50.
+# auto_max_gib = 50
+# Also on connected SSH devices, while one of the above is on. Default false.
+# auto_ssh = false
 
 # Native shortcuts. Each key is a command; the value is one keystroke or a list,
 # primary first. "" or [] unbinds it. Assigning a keystroke here takes it away

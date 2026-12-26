@@ -51,13 +51,14 @@ mod zen;
 
 pub use backdrop::Backdrop;
 pub use cleanup::Cleanup;
+pub(crate) use cleanup::{AUTO_DELAY_SECS, AUTO_EVERY_HOURS, AUTO_MAX_GIB, AutoScopes};
 pub use code::Code;
 pub(crate) use code::Switch as CodeSwitch;
 pub(crate) use code::TerminalSide;
 pub use colors::Colors;
 use devices::MAX_DEVICES;
 pub(crate) use devices::{DeviceSettings, KeybindingSource};
-pub(crate) use edit::{Layer, parse_value};
+pub(crate) use edit::{Editor, Layer, parse_value};
 pub use features::{Feature, Features};
 use files::write_config;
 pub use font_weight::bold as bold_font_weight;

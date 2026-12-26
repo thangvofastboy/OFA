@@ -381,6 +381,8 @@ pub enum Error {
     #[error(transparent)]
     Guard(#[from] crate::guard::Error),
     #[error(transparent)]
+    Housekeeping(#[from] crate::housekeeping::Error),
+    #[error(transparent)]
     Ide(#[from] crate::ide::Error),
     #[error(transparent)]
     IdeCommit(#[from] crate::ide::source_control::Error),

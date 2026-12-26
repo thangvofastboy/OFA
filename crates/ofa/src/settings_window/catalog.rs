@@ -5,6 +5,7 @@ use super::Section;
 use crate::config::{Feature, RightBarItem};
 use crate::i18n::{tr, trk};
 
+#[derive(Clone, Copy)]
 pub(super) struct Entry {
     pub section: Section,
     pub id: &'static str,
@@ -69,7 +70,45 @@ const fn feature(feature: Feature) -> Entry {
     )
 }
 
-pub(super) const CATALOG: &[Entry] = &[
+mod cleanup;
+mod connect;
+
+/// Every row, in search order: the parts in page order, each its own list
+/// so a page's rows live beside it.
+const PARTS: &[&[Entry]] = &[APPEARANCE_AND_BEHAVIOUR, cleanup::ENTRIES, connect::ENTRIES];
+const LEN: usize = total(PARTS);
+const JOINED: [Entry; LEN] = join(PARTS);
+pub(super) const CATALOG: &[Entry] = &JOINED;
+
+const fn total(parts: &[&[Entry]]) -> usize {
+    let mut len = 0;
+    let mut part = 0;
+    while part < parts.len() {
+        len += parts[part].len();
+        part += 1;
+    }
+    len
+}
+
+/// `parts` one after another. The first row stands in until each slot is
+/// filled; a catalog with no rows does not compile.
+const fn join<const N: usize>(parts: &[&[Entry]]) -> [Entry; N] {
+    let mut rows = [parts[0][0]; N];
+    let (mut at, mut part) = (0, 0);
+    while part < parts.len() {
+        let mut row = 0;
+        while row < parts[part].len() {
+            rows[at] = parts[part][row];
+            at += 1;
+            row += 1;
+        }
+        part += 1;
+    }
+    rows
+}
+
+/// Appearance and Behaviour, before the Clean up page's rows.
+const APPEARANCE_AND_BEHAVIOUR: &[Entry] = &[
     entry(
         Section::Theme,
         "theme-mode",
@@ -737,160 +776,6 @@ pub(super) const CATALOG: &[Entry] = &[
         trk(
             "Solid, Tiles and Edge rail are drawn by OFA only; Herdr's terminal client keeps its dots or symbols.",
         ),
-    ),
-    entry(
-        Section::Integrations,
-        "integrations-search",
-        trk("Integrations"),
-        trk("Agents Herdr can launch and track."),
-    ),
-    entry(
-        Section::Plugins,
-        "plugins-values",
-        trk("Sidebar values"),
-        trk("Show a value a plugin reports as its own sidebar row."),
-    ),
-    entry(
-        Section::Extensions,
-        "extensions-tabs",
-        trk("Extensions"),
-        trk(
-            "Turn Herdr and Claude plugins, MCP servers, skills, and agents on or off, or install and remove them.",
-        ),
-    ),
-    entry(
-        Section::Linear,
-        "linear-key-status",
-        trk("API key"),
-        trk("Copy the key from Linear, then paste it here."),
-    ),
-    entry(
-        Section::Linear,
-        "linear-key-clear",
-        trk("Remove saved key"),
-        trk("Removes the key from the keyring. LINEAR_API_KEY is not changed."),
-    ),
-    entry(
-        Section::Linear,
-        "linear-grafana-url",
-        trk("Server"),
-        trk("Set in the config file under [grafana] url; https, or http for localhost."),
-    ),
-    entry(
-        Section::Linear,
-        "linear-grafana-token-status",
-        trk("Saved in the system keyring"),
-        trk("Create a service-account token in Grafana, copy it, then paste it here."),
-    ),
-    entry(
-        Section::Linear,
-        "linear-grafana-token-clear",
-        trk("Remove saved token"),
-        trk("Removes the token from the keyring. GRAFANA_TOKEN is not changed."),
-    ),
-    entry(
-        Section::Discord,
-        "discord-enabled",
-        trk("Enabled"),
-        trk("Connect the bot when OFA starts."),
-    ),
-    entry(
-        Section::Discord,
-        "discord-token-status",
-        trk("Bot token"),
-        trk("Copy the bot token from the Discord developer portal, then paste it here."),
-    ),
-    entry(
-        Section::Discord,
-        "discord-token-clear",
-        trk("Remove saved token"),
-        trk("Removes the token from the keyring."),
-    ),
-    entry(
-        Section::Discord,
-        "discord-users",
-        trk("Add a user"),
-        trk(
-            "Only these Discord users can type into an agent. With nobody listed the bot obeys no one. Copy a user ID with Developer Mode on, then add it.",
-        ),
-    ),
-    entry(
-        Section::Remote,
-        "remote-bind",
-        trk("Address"),
-        trk("Only for an address the window's network choice does not offer."),
-    ),
-    entry(
-        Section::Remote,
-        "remote-port",
-        trk("Port"),
-        trk("The port the web app is served on."),
-    ),
-    entry(
-        Section::Remote,
-        "remote-pair",
-        trk("Pair a phone"),
-        trk(
-            "Turn remote control on, pick the network, scan the code, and choose what a phone may do.",
-        ),
-    ),
-    entry(
-        Section::UsageAccounts,
-        "usage-accounts",
-        trk("Usage accounts"),
-        trk("Keys and cookies usage providers read, saved in the system keyring."),
-    ),
-    entry(
-        Section::Configuration,
-        "config-local",
-        trk("GUI overrides"),
-        trk("The file holding this machine's GUI settings."),
-    ),
-    entry(
-        Section::Configuration,
-        "config-shared",
-        trk("Herdr configuration"),
-        trk("Herdr's shared configuration file."),
-    ),
-    entry(
-        Section::Configuration,
-        "config-trusted-scripts",
-        trk("Trusted script files"),
-        trk("Worktree scripts you allowed to run. Forgetting one asks again before it next runs."),
-    ),
-    entry(
-        Section::Configuration,
-        "config-github-client-id",
-        trk("GitHub app client ID"),
-        trk(
-            "A GitHub App or OAuth App with Device Flow. Empty uses OFA's own app. Sign in from the GitHub page.",
-        ),
-    ),
-    entry(
-        Section::Configuration,
-        "config-github-plaintext",
-        trk("Allow unencrypted GitHub tokens"),
-        trk(
-            "Only for desktops without a keyring. Saves tokens unencrypted in a 0600 file that software running as you and backups can read.",
-        ),
-    ),
-    entry(
-        Section::Configuration,
-        "config-ignored-tools",
-        trk("Ignored tools"),
-        trk("Tools the startup dialog no longer offers. Reset offers them all again."),
-    ),
-    entry(
-        Section::Configuration,
-        "config-pricing",
-        trk("Model prices"),
-        trk("pricing.toml, your own prices for cost estimates."),
-    ),
-    entry(
-        Section::Configuration,
-        "config-reload",
-        trk("Reload configuration"),
-        trk("Re-reads both files. Does not restart the daemon."),
     ),
 ];
 

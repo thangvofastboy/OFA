@@ -191,7 +191,7 @@ impl Group {
 }
 
 /// `1.5 GiB`, in binary units as the rest of the app shows sizes.
-pub(super) fn bytes_text(bytes: u64) -> String {
+pub(crate) fn bytes_text(bytes: u64) -> String {
     let mut value = bytes as f64;
     let mut unit = "B";
     for next in ["KiB", "MiB", "GiB", "TiB", "PiB"] {

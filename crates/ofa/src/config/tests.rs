@@ -8,6 +8,7 @@ mod bold_color;
 mod builtin_names;
 mod checkpoint_limit;
 mod cleanup;
+mod cleanup_auto;
 mod code;
 mod code_navigation;
 mod default_fonts;

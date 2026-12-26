@@ -171,6 +171,8 @@ struct SettingsWindow {
     pricing_file: Option<std::path::PathBuf>,
     /// The danger row whose removal waits for a second click, by row id.
     pending_removal: Option<String>,
+    /// The Clean up page: the automatic clean up state and its confirm.
+    cleanup: pages::cleanup::CleanupPage,
     /// The Remote control page: `ofa-remote.toml` and its fields.
     remote: pages::remote::RemotePage,
     /// Which usage provider values are saved or set, never the values.
@@ -310,6 +312,7 @@ impl SettingsWindow {
             grafana_token: crate::grafana::TokenStatus::default(),
             pricing_file: None,
             pending_removal: None,
+            cleanup: Default::default(),
             remote: Default::default(),
             text_fields: Default::default(),
             usage_keys: Default::default(),
@@ -663,6 +666,7 @@ impl SettingsWindow {
         }
         self.dropdown = None;
         self.pending_removal = None;
+        self.cleanup.leave();
         self.dismiss_control_font_picker(window, cx);
         self.clear_search(cx);
         self.section = section;
@@ -670,6 +674,9 @@ impl SettingsWindow {
         self.navigation_scroll.scroll_to_item(section.nav_item());
         if section == Section::Remote {
             self.open_remote_page(window, cx);
+        }
+        if section == Section::Cleanup {
+            self.open_cleanup_page(cx);
         }
         if matches!(
             section,
@@ -680,6 +687,7 @@ impl SettingsWindow {
                 | Section::Tabs
                 | Section::Configuration
                 | Section::Integrations
+                | Section::Cleanup
         ) {
             self.open_text_fields(window, cx);
         }

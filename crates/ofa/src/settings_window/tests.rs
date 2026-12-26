@@ -6,6 +6,7 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
 };
 
+mod cleanup_page;
 mod companies;
 mod company_activity;
 mod company_gates;

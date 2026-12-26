@@ -273,6 +273,11 @@ impl SettingsWindow {
                     .as_ref()
                     .map(|_| (self.config.theme.clone(), self.theme.clone()));
                 crate::config::corners::set_percent(loaded.config.corner_radius);
+                // A confirm asked about the old `[cleanup]` no longer says
+                // what its arm would do.
+                if loaded.config.cleanup != self.config.cleanup {
+                    self.cleanup.pending = None;
+                }
                 self.config = loaded.config;
                 self.changed = loaded.changed;
                 if let Some(mode) = self.layout_intent {
@@ -299,6 +304,10 @@ impl SettingsWindow {
                 // samples and holds off while that window's theme picker is open.
                 if let Some(source) = self.source.upgrade() {
                     source.read(cx).sound.set_volume(self.config.sound.volume);
+                }
+                // The scheduler may have disarmed what the file turned off.
+                if self.section == Section::Cleanup {
+                    self.open_cleanup_page(cx);
                 }
             }
             Err(error) => {
@@ -397,7 +406,7 @@ impl SettingsWindow {
         shared: bool,
         cx: &mut Context<Self>,
     ) {
-        self.save_with_completion(operation, load, shared, |_| {}, cx);
+        self.save_with_completion(operation, load, shared, |_, _, _| {}, cx);
     }
 
     pub(super) fn save_with_completion(
@@ -405,7 +414,8 @@ impl SettingsWindow {
         operation: impl FnOnce() -> crate::Result<()> + Send + 'static,
         load: impl FnOnce() -> crate::Result<Loaded> + Send + 'static,
         shared: bool,
-        on_saved: impl FnOnce(&mut Context<Self>) + 'static,
+        // Runs whether or not the write succeeded, with whether it did.
+        on_done: impl FnOnce(&mut Self, bool, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
         if self.busy() {
@@ -446,9 +456,7 @@ impl SettingsWindow {
                 // Its switch shows the saved state again, whatever happened.
                 this.controls.pending_preference = None;
                 this.saved_sample = written;
-                if saved.is_ok() {
-                    on_saved(cx);
-                }
+                on_done(this, saved.is_ok(), cx);
                 if this.quitting {
                     return;
                 }

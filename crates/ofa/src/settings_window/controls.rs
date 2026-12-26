@@ -292,6 +292,7 @@ impl SettingsWindow {
             Section::General => self.render_general(cx),
             Section::Tabs => self.render_tabs(cx),
             Section::Notifications => self.render_notifications(cx),
+            Section::Cleanup => self.render_cleanup(cx),
             Section::Configuration => self.render_configuration(cx),
             Section::Theme
             | Section::Integrations
