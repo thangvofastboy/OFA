@@ -194,6 +194,14 @@
     <string name="sort_recent">Gần đây</string>
     <string name="agents_done_count">%1$d xong</string>
     <string name="agents_none_match">Không có agent nào khớp</string>
+    <string name="agents_view_list">Danh sách</string>
+    <string name="agents_view_grid">Lưới</string>
+    <string name="drawer_agents_grid">Lưới agent</string>
+    <string name="peek_needs_secret">Cần mã terminal để xem trước</string>
+    <string name="peek_remote_host">Agent ở máy khác, chỉ xem trạng thái</string>
+    <string name="peek_old_ofa">Cập nhật OFA trên máy tính để xem trước</string>
+    <string name="peek_unavailable">Không xem trước được</string>
+    <string name="peek_waiting">Đang chờ output</string>
     <string name="question_words_hint">Câu trả lời của bạn</string>
     <string name="question_send">Gửi câu trả lời</string>
     <string name="question_close">Ẩn câu hỏi</string>
@@ -1027,4 +1035,13 @@
     <string name="agent_tasks_profile_changed">Đang chạy với hồ sơ %1$s</string>
     <string name="agent_tasks_profile_line">Hồ sơ %1$s</string>
     <string name="agent_tasks_retry_as">Chạy lại với hồ sơ</string>
+    <string name="drawer_back">Tính năng</string>
+    <string name="drawer_fleet_agents">Agent trên mọi máy</string>
+    <string name="drawer_group_app">Ứng dụng</string>
+    <string name="drawer_group_claude">Claude</string>
+    <string name="drawer_group_dev">Vòng phát triển</string>
+    <string name="drawer_group_system">Hệ thống</string>
+    <string name="drawer_group_tools">Công cụ</string>
+    <string name="drawer_group_work">Làm việc</string>
+    <string name="drawer_workspaces">Workspace &amp; agent</string>
 </resources>

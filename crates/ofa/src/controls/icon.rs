@@ -8,6 +8,7 @@ impl Command {
     /// The bundled SVG beside the command's name, if one fits it.
     pub(crate) fn icon(self) -> Option<&'static str> {
         Some(match self {
+            Self::AgentsGrid => "icons/agent-generic.svg",
             Self::AnnotateSelection
             | Self::EditScrollback
             | Self::RenamePane
@@ -48,6 +49,7 @@ impl Command {
             Self::NewWorktree | Self::OpenWorktree => "icons/git-branch.svg",
             Self::OpenNotificationTarget => "icons/bell.svg",
             Self::OpenOrchestrator => "icons/chart.svg",
+            Self::AssignTask => "icons/play.svg",
             Self::Quit => "icons/x.svg",
             Self::Reconnect | Self::ReloadConfig | Self::ReopenClosedTab => "icons/refresh.svg",
             Self::RemoveWorktree => "icons/trash.svg",

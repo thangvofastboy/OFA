@@ -59,13 +59,16 @@ fn family(name: &str) -> &'static str {
             "ofa ui sidebar [on|off|toggle]\nofa ui statusbar [on|off|toggle]\nofa ui font-size +|-|reset|POINTS\n    For this window and session; settings are changed with `config`."
         }
         "tab" => {
-            "ofa tab [list]\n    The app's own tabs: pages, code, reviews, the orchestrator, Devices.\n    Terminal tabs belong to Herdr: use `herdr tab`.\nofa tab focus|close ID\n    Show a tab, switching to its workspace, or close it."
+            "ofa tab [list]\n    The app's own tabs: pages, code, reviews, the orchestrator, Devices,\n    the agents grid.\n    Terminal tabs belong to Herdr: use `herdr tab`.\nofa tab focus|close ID\n    Show a tab, switching to its workspace, or close it."
         }
         "code" => {
             "ofa code open FILE[:LINE]\n    Open a local file in a code tab, at LINE, to read or edit.\nofa code edit FILE[:LINE]\n    Open it in your terminal editor ($VISUAL, $EDITOR) in a new pane."
         }
         "devices" => {
             "ofa devices [open]\n    Open the Devices overview tab in the caller's workspace."
+        }
+        "grid" => {
+            "ofa grid [open]\n    Open, or bring forward, the agents grid tab of the caller's workspace:\n    a live preview of every running agent's screen. Close it with\n    `ofa tab close ID`."
         }
         "orchestrator" => {
             "ofa orchestrator [open] [--repo PATH]\n    Open the orchestrator of the caller's checkout, or of PATH.\nofa orchestrator items|issues|prs [--repo PATH]\n    List what it last synced, from its local database (no network).\n    Runs here; OFA need not run. Exits 4 before its first sync."

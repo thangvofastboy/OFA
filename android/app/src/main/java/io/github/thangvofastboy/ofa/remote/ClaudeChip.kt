@@ -8,13 +8,8 @@ import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,34 +47,20 @@ fun ClaudeMenu(
     val line = label?.let(::claudeLine)
     Box(Modifier.padding(end = endPadding)) {
         GlassIconButton(Icons.Rounded.Tune, stringResource(R.string.model), { setExpanded(true) }, size = size)
-        SaasMenu(expanded = expanded, onDismissRequest = { setExpanded(false) }) {
-            @Composable
-            fun detail(icon: ImageVector, name: Int, value: String?) {
-                value ?: return
-                DropdownMenuItem(
-                    text = { Text("${stringResource(name)}: $value") },
-                    leadingIcon = { Icon(icon, null, tint = Palette.accent) },
-                    onClick = {},
-                    enabled = false,
-                )
-            }
+        val modelLabel = stringResource(R.string.model)
+        val effortLabel = stringResource(R.string.effort)
+        val advisorLabel = stringResource(R.string.advisor)
+        val contextLabel = stringResource(R.string.context_size)
+        TintedMenu(expanded = expanded, onDismissRequest = { setExpanded(false) }) {
             if (line != null) {
-                detail(Icons.Rounded.Psychology, R.string.model, line.model.ifEmpty { null })
-                detail(Icons.Rounded.Speed, R.string.effort, line.effort)
-                detail(Icons.Rounded.SupportAgent, R.string.advisor, line.advisor)
-                detail(Icons.Rounded.DataUsage, R.string.context_size, line.context)
-                HorizontalDivider()
+                line.model.ifEmpty { null }?.let { info(Icons.Rounded.Psychology, "$modelLabel: $it") }
+                line.effort?.let { info(Icons.Rounded.Speed, "$effortLabel: $it") }
+                line.advisor?.let { info(Icons.Rounded.SupportAgent, "$advisorLabel: $it") }
+                line.context?.let { info(Icons.Rounded.DataUsage, "$contextLabel: $it") }
+                divider()
             }
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.change_model)) },
-                leadingIcon = { Icon(Icons.Rounded.Psychology, null, tint = Palette.muted) },
-                onClick = { setExpanded(false); run("/model") },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.change_advisor)) },
-                leadingIcon = { Icon(Icons.Rounded.SupportAgent, null, tint = Palette.muted) },
-                onClick = { setExpanded(false); run("/advisor") },
-            )
+            item(R.string.change_model, Icons.Rounded.Psychology) { run("/model") }
+            item(R.string.change_advisor, Icons.Rounded.SupportAgent) { run("/advisor") }
         }
     }
 }

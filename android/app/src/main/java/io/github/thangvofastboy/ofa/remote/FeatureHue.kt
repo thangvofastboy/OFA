@@ -42,18 +42,7 @@ enum class FeatureHue(private val dark: Long, private val light: Long) {
     ;
 
     /** The hue on [theme], lifted toward its text until an icon reads on its badge on every surface. */
-    fun on(theme: DarkTheme): Color =
-        resolved.getOrPut(Resolved(this, theme.isLight, theme.canvas, theme.card, theme.raised, theme.text)) { guard(theme) }
-
-    private fun guard(theme: DarkTheme): Color {
-        val base = Color(if (theme.isLight) light else dark)
-        val surfaces = listOf(theme.canvas, theme.card, theme.raised)
-        for (step in 0..GUARD_STEPS) {
-            val color = lerp(base, theme.text, step / GUARD_STEPS.toFloat())
-            if (surfaces.all { contrastRatio(color, badge(color, theme, it)) >= ICON_CONTRAST }) return color
-        }
-        return theme.text
-    }
+    fun on(theme: DarkTheme): Color = guardedIcon(Color(if (theme.isLight) light else dark), theme)
 
     /** The badge's translucent fill; it composites over whatever surface it sits on. */
     fun tint(theme: DarkTheme): Color = wash(on(theme), theme)
@@ -68,18 +57,31 @@ enum class FeatureHue(private val dark: Long, private val light: Long) {
     val color: Color get() = on(Palette.theme)
 }
 
-/** What [FeatureHue.on] depends on; the accent is left out, so a custom accent adds no entries. */
-private data class Resolved(val hue: FeatureHue, val light: Boolean, val canvas: Color, val card: Color, val raised: Color, val text: Color)
+/** What [guardedIcon] depends on; the accent is left out, so a custom accent adds no entries. */
+private data class Resolved(val base: Color, val light: Boolean, val canvas: Color, val card: Color, val raised: Color, val text: Color)
 
-// Bounded by hues x themes; read from the UI thread and the bubble service.
+// Bounded by base colours x themes; read from the UI thread and the bubble service.
 private val resolved = ConcurrentHashMap<Resolved, Color>()
+
+/** [base] on [theme], lifted toward its text until an icon reads on its badge on every surface. */
+internal fun guardedIcon(base: Color, theme: DarkTheme): Color =
+    resolved.getOrPut(Resolved(base, theme.isLight, theme.canvas, theme.card, theme.raised, theme.text)) { guard(base, theme) }
+
+private fun guard(base: Color, theme: DarkTheme): Color {
+    val surfaces = listOf(theme.canvas, theme.card, theme.raised)
+    for (step in 0..GUARD_STEPS) {
+        val color = lerp(base, theme.text, step / GUARD_STEPS.toFloat())
+        if (surfaces.all { contrastRatio(color, badge(color, theme, it)) >= ICON_CONTRAST }) return color
+    }
+    return theme.text
+}
 
 private const val GUARD_STEPS = 20
 private const val ICON_CONTRAST = 3f
 
-private fun wash(color: Color, theme: DarkTheme): Color = color.copy(alpha = if (theme.isLight) 0.12f else 0.16f)
+internal fun wash(color: Color, theme: DarkTheme): Color = color.copy(alpha = if (theme.isLight) 0.12f else 0.16f)
 
-private fun badge(color: Color, theme: DarkTheme, surface: Color): Color = wash(color, theme).compositeOver(surface)
+internal fun badge(color: Color, theme: DarkTheme, surface: Color): Color = wash(color, theme).compositeOver(surface)
 
 /** WCAG contrast ratio of two opaque colours, 1 to 21. */
 fun contrastRatio(a: Color, b: Color): Float {
@@ -127,13 +129,17 @@ fun FeatureIcon(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     size: Dp = 28.dp,
-) {
+) = HueBadge(icon, hue.on(Palette.theme), contentDescription, modifier, size)
+
+/** [icon] in [fg] on a rounded badge washed in the same colour. */
+@Composable
+internal fun HueBadge(icon: ImageVector, fg: Color, contentDescription: String?, modifier: Modifier, size: Dp) {
     val theme = Palette.theme
     val shape = RoundedCornerShape(9.dp)
     Box(
-        modifier.size(size).clip(shape).background(hue.tint(theme)).border(1.dp, hue.edge(theme), shape),
+        modifier.size(size).clip(shape).background(wash(fg, theme)).border(1.dp, fg.copy(alpha = 0.30f), shape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription, Modifier.size(size * 0.58f), tint = hue.on(theme))
+        Icon(icon, contentDescription, Modifier.size(size * 0.58f), tint = fg)
     }
 }

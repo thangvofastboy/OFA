@@ -58,6 +58,9 @@ pub enum Command {
     /// Switches the interface between Terminal and App, and saves it.
     ToggleInterface,
     DevicesOverview,
+    /// A tile for every agent the sidebar lists; back to it from an agent
+    /// opened there.
+    AgentsGrid,
     /// This app's processes, with their CPU and memory.
     AppProcesses,
     IncreaseFontSize,
@@ -86,6 +89,8 @@ pub enum Command {
     NewBrowserTab,
     /// The focused workspace's repository's issues, pull requests, and runs.
     OpenOrchestrator,
+    /// The orchestrator's start dialog, empty, to hand an agent a new task.
+    AssignTask,
     InstallBrowserSkill,
     SplitEditor,
     ToggleFullScreen,
@@ -575,6 +580,11 @@ pub const COMMANDS: &[CommandInfo] = &[
         label: trk("Devices Overview"),
     },
     CommandInfo {
+        command: Command::AgentsGrid,
+        name: "agents_grid",
+        label: trk("Agents Grid"),
+    },
+    CommandInfo {
         command: Command::AppProcesses,
         name: "app_processes",
         label: trk("App Processes"),
@@ -678,6 +688,11 @@ pub const COMMANDS: &[CommandInfo] = &[
         command: Command::OpenOrchestrator,
         name: "open_orchestrator",
         label: trk("Open Orchestrator"),
+    },
+    CommandInfo {
+        command: Command::AssignTask,
+        name: "assign_task",
+        label: trk("Assign Task"),
     },
     CommandInfo {
         command: Command::InstallBrowserSkill,
@@ -859,6 +874,7 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::ToggleExplorer
         | Command::ToggleInterface
         | Command::DevicesOverview
+        | Command::AgentsGrid
         | Command::AppProcesses
         | Command::IncreaseFontSize
         | Command::DecreaseFontSize
@@ -881,6 +897,7 @@ pub fn request(command: Command, snapshot: &ClientShellSnapshot) -> Option<(Meth
         | Command::OpenNotificationTarget
         | Command::NewBrowserTab
         | Command::OpenOrchestrator
+        | Command::AssignTask
         | Command::InstallBrowserSkill
         | Command::SplitEditor
         | Command::ToggleFullScreen

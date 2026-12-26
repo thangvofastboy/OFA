@@ -178,6 +178,14 @@ fn local_target(target: &ConnectTarget) -> bool {
 }
 
 impl OrchestratorView {
+    /// Opens the start dialog with nothing filled in, unless a dialog is
+    /// open: replacing it would drop what the user typed or was reading.
+    pub(crate) fn open_blank_task_start(&mut self, cx: &mut Context<Self>) {
+        if !self.has_dialog() {
+            self.open_task_start(TaskStartPrefill::default(), cx);
+        }
+    }
+
     /// Opens the start dialog on the Tasks tab, filled with `prefill`. The
     /// one way in for `ofa task start` and the tab's own New task button;
     /// starting needs the user's click on Start.

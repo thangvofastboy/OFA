@@ -14,6 +14,7 @@ mod discord_commands;
 mod docs_commands;
 mod favorite_commands;
 mod gate_commands;
+mod grid_commands;
 mod guard_commands;
 mod lessons_commands;
 mod mcp_commands;

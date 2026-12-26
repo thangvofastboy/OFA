@@ -1,7 +1,7 @@
 //! Tabs opened in the caller's workspace: code, the editor, Devices, the
-//! orchestrator, and the review. Each feature opens its tab in the focused
-//! workspace, so the window first switches to the caller's, and the tab
-//! opens once a snapshot says the switch landed.
+//! agents grid, the orchestrator, and the review. Each feature opens its tab
+//! in the focused workspace, so the window first switches to the caller's,
+//! and the tab opens once a snapshot says the switch landed.
 use super::{busy, closed};
 use crate::{
     HerdrWindow,
@@ -262,6 +262,29 @@ pub(super) fn devices(
             view.open_devices_overview(window, cx);
             opened(view, workspace, "the Devices overview", cx, |location| {
                 matches!(location, Location::Devices)
+            })
+        },
+    );
+}
+
+/// The workspace's agents grid. A workspace has one, which a second request
+/// brings forward as it is.
+pub(super) fn grid(
+    caller: &Caller,
+    incoming: socket::Incoming,
+    watches: &mut Watches,
+    cx: &mut App,
+) {
+    open_there(
+        caller,
+        incoming,
+        watches,
+        cx,
+        |_| true,
+        |view, workspace, window, cx| {
+            view.open_agents_grid(window, cx);
+            opened(view, workspace, "the agents grid", cx, |location| {
+                matches!(location, Location::Agents)
             })
         },
     );

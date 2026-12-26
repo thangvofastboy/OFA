@@ -2,6 +2,7 @@ use super::*;
 use crate::controls::platform_default as default;
 use herdr_client::protocol::ClientShellCommand;
 
+mod agents_grid;
 mod custom_reference;
 mod literal_plus;
 mod pane_keys;
@@ -323,7 +324,7 @@ fn custom(id: &str, labels: &[&str]) -> ClientShellCommand {
 fn custom_commands_bind_after_the_keymap() {
     let keymap = Keymap::default();
     let commands = [
-        custom("git", &["prefix+y", "ctrl+alt+g"]),
+        custom("git", &["prefix+y", "ctrl+alt+y"]),
         // Herdr's own chord for New Tab, which the keymap keeps.
         custom(
             "shadowed",
@@ -339,16 +340,16 @@ fn custom_commands_bind_after_the_keymap() {
             .map(|command| command.command_id.as_str())
     };
     assert_eq!(find("y", true), Some("git"));
-    assert_eq!(find("ctrl-alt-g", false), Some("git"));
+    assert_eq!(find("ctrl-alt-y", false), Some("git"));
     assert_eq!(find("y", false), None);
     // Herdr's `goto` holds the prefix and g.
     assert_eq!(find("g", true), None);
-    assert_eq!(find("ctrl-alt-g", true), None);
+    assert_eq!(find("ctrl-alt-y", true), None);
     assert_eq!(find("c", true), None);
     assert_eq!(find(default("cmd-t"), false), None);
     assert_eq!(find("u", false), None);
     assert_eq!(find("ctrl-b", false), None);
-    assert_eq!(running(&keymap, &commands, 0), ["ctrl-b y", "ctrl-alt-g"]);
+    assert_eq!(running(&keymap, &commands, 0), ["ctrl-b y", "ctrl-alt-y"]);
     assert!(running(&keymap, &commands, 2).is_empty());
     // `binding_label` drops `prefix+`, so it alone binds nothing.
     let mut old = custom("old", &[]);
@@ -368,7 +369,7 @@ fn custom_commands_bind_after_the_keymap() {
             .custom_command(&commands, &keystroke("y"), true)
             .is_none()
     );
-    assert_eq!(running(&keymap, &commands, 0), ["ctrl-alt-g"]);
+    assert_eq!(running(&keymap, &commands, 0), ["ctrl-alt-y"]);
 }
 
 #[test]

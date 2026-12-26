@@ -280,6 +280,10 @@ impl HerdrWindow {
                 self.open_orchestrator(window, cx);
                 return;
             }
+            Command::AssignTask => {
+                self.assign_task(window, cx);
+                return;
+            }
             Command::SplitEditor => {
                 self.split_active_group(window, cx);
                 return;
@@ -436,6 +440,10 @@ impl HerdrWindow {
             }
             Command::DevicesOverview => {
                 self.open_devices_overview(window, cx);
+                return;
+            }
+            Command::AgentsGrid => {
+                self.agents_grid_command(window, cx);
                 return;
             }
             Command::AppProcesses => {

@@ -75,6 +75,9 @@ pub(crate) enum Location {
     },
     /// Every device this window connects to, drawn by the app, never a page.
     Devices,
+    /// A tile for every agent the sidebar lists, drawn by the app, never a
+    /// page.
+    Agents,
     /// The agent dispatch hub's task trees, drawn by the app, never a page.
     /// The checkout is the workspace's: a new root task starts in its
     /// repository.
@@ -207,6 +210,7 @@ impl Location {
             | Self::Code { .. }
             | Self::Orchestrator { .. }
             | Self::Devices
+            | Self::Agents
             | Self::Tasks { .. } => "about:blank".to_owned(),
         }
     }
@@ -219,6 +223,7 @@ impl Location {
                 | Self::Code { .. }
                 | Self::Orchestrator { .. }
                 | Self::Devices
+                | Self::Agents
                 | Self::Tasks { .. }
         )
     }
@@ -232,6 +237,7 @@ impl Location {
             Self::Code { file } => file.path.clone(),
             Self::Orchestrator { repo } => format!("Orchestrator of {}", repo.name()),
             Self::Devices => "Devices overview".to_owned(),
+            Self::Agents => "Agents grid".to_owned(),
             Self::Tasks { .. } => "Tasks".to_owned(),
         }
     }
@@ -245,6 +251,7 @@ impl Location {
             Self::Code { file } => file.name().to_owned(),
             Self::Orchestrator { repo } => trf("Orchestrator \u{00b7} {}", &[&repo.name()]),
             Self::Devices => tr("Devices").to_owned(),
+            Self::Agents => tr("Agents").to_owned(),
             Self::Tasks { .. } => tr("Tasks").to_owned(),
         }
     }

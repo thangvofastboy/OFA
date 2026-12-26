@@ -22,6 +22,8 @@ pub enum Error {
     #[error(transparent)]
     AgentMessage(#[from] crate::agent_message::Error),
     #[error(transparent)]
+    AgentPeek(#[from] crate::agent_peek::Error),
+    #[error(transparent)]
     ArgoCd(#[from] crate::argocd::Error),
     #[error(transparent)]
     Assist(#[from] crate::assist::Error),

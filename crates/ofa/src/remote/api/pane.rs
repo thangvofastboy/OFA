@@ -25,7 +25,7 @@ const MAX_CLICK_TEXT: usize = 4_096;
 const MAX_CLICK_REVISION: usize = 256;
 
 /// Parses an optional `host_id` field (`None` if missing or `null`, error if present and invalid).
-pub(super) fn optional_host_id(body: &Value) -> Result<Option<String>, Response> {
+pub(in crate::remote) fn optional_host_id(body: &Value) -> Result<Option<String>, Response> {
     match body.get("host_id") {
         None | Some(Value::Null) => Ok(None),
         Some(value) => match bounded_id(value) {
@@ -36,7 +36,7 @@ pub(super) fn optional_host_id(body: &Value) -> Result<Option<String>, Response>
 }
 
 /// Whether `pane`, taken from a path, is a pane id as Herdr makes them.
-pub(super) fn herdr_pane_id(pane: &str) -> bool {
+pub(in crate::remote) fn herdr_pane_id(pane: &str) -> bool {
     let id_char = |c: char| c.is_ascii_alphanumeric() || matches!(c, ':' | '-' | '_' | '.');
     !pane.is_empty() && pane.len() <= MAX_PANE_ID && pane.chars().all(id_char)
 }

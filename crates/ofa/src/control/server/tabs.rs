@@ -44,6 +44,7 @@ pub(super) fn serve(
         TabOp::Code { path, line } => arrive::code(&caller, &path, line, incoming, watches, cx),
         TabOp::Edit { path, line } => arrive::edit(&caller, &path, line, incoming, watches, cx),
         TabOp::Devices => arrive::devices(&caller, incoming, watches, cx),
+        TabOp::Grid => arrive::grid(&caller, incoming, watches, cx),
         TabOp::Orchestrator { repo } => arrive::orchestrator(&caller, repo, incoming, watches, cx),
         TabOp::Review { against, commit } => {
             arrive::review(&caller, incoming, watches, (against, commit), cx)
@@ -61,6 +62,7 @@ fn kind(tab: &Tab) -> TabKind {
         Some(Location::Orchestrator { .. }) => TabKind::Orchestrator,
         Some(Location::Code { .. }) => TabKind::Code,
         Some(Location::Devices) => TabKind::Devices,
+        Some(Location::Agents) => TabKind::Agents,
         Some(Location::Tasks { .. }) => TabKind::Tasks,
     }
 }
@@ -76,7 +78,7 @@ fn location(tab: &Tab) -> Option<String> {
             .unwrap_or_else(|| checkout.repo_key.clone()),
         Location::Orchestrator { repo } => repo.checkout.clone(),
         Location::Code { file } => file.path.clone(),
-        Location::Devices => return None,
+        Location::Devices | Location::Agents => return None,
         Location::Tasks { repo } => repo.checkout.clone(),
     })
 }

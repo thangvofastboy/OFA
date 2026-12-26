@@ -529,3 +529,9 @@ Scan finished: {} items, {}	Đã quét xong: {} mục, {}
 Clean up finished	Dọn dẹp xong
 Worktrees skipped: the window shows another device	Đã bỏ qua worktree: cửa sổ đang hiện thiết bị khác
 The device the scan ran on is not connected	Thiết bị đã quét không còn kết nối
+Agents Grid	Lưới agent
+No agents running	Chưa có agent nào chạy
+Preview not available on this host	Máy này không xem trước được
+Waiting for output	Đang chờ output
+Pane closed	Ô đã đóng
+Preview did not answer	Xem trước không phản hồi

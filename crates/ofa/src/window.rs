@@ -131,6 +131,8 @@ pub(crate) struct HerdrWindow {
     /// stored session. Until then the daemon's `ui.agent_panel_sort` decides,
     /// including after a config reload, as upstream's manual override does.
     pub(crate) agent_sort_modified: bool,
+    /// The agents grid's tabs, tiles, and refresh job.
+    pub(crate) agents_grid: crate::agents_grid::AgentsGrid,
     /// The App Updates dialog's own notes cache, so scrolling and redraws do not
     /// re-parse the release body.
     pub(crate) app_update_notes: crate::release_notes::Prepared,
@@ -669,6 +671,7 @@ impl HerdrWindow {
             cx.notify();
         }
         self.poll_devices_overview(cx);
+        self.poll_agents_grid(window, cx);
         if self.update_system_load() {
             cx.notify();
         }
