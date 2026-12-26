@@ -241,8 +241,9 @@ Shared with row 18, so nothing here is shaped for files only.
   (thiserror) with one `#[error(transparent)] Housekeeping(#[from] housekeeping::Error)` variant in
   the crate's root `Error`.
 - `housekeeping/schedule.rs`: `install(cx)` in `app.rs` inside `LaunchMode::Normal` only (never in a
-  headless or pre-login instance; noted in that plan). A loop wakes every `CHECK_EVERY = 5 min`
-  (and when `PENDING` gains a record), first check `STARTUP_GRACE = 10 min` after launch.
+  headless or pre-login instance; noted in that plan). A loop checks every `CHECK_EVERY = 15 min`
+  (user decision 2026-12-26; a 30 s tick only drains `PENDING` when it holds records), first run
+  `STARTUP_GRACE = 10 min` after launch.
 - `due(now, stamp, every, launched) -> Off | NotYet(at) | Grace(at) | Now` per job kind: off when
   `auto_every_hours == 0` or the schedule consent is missing; never run means after grace;
   `now >= last_attempt + every`; a stamp > 1 day in the future counts as now; missed intervals give
@@ -288,7 +289,8 @@ Shared with row 18, so nothing here is shaped for files only.
   directory. Coordinate with dispatch row 6 (power modes), which works in the same module.
 
 As built (P5.T10): `schedule::install` starts the loop from `app.rs` now (tick 30 s, a full check
-every 5 min or at once while `PENDING` holds records). Off the UI thread it resolves the state path
+every 15 min; between checks the tick only drains `PENDING` when it holds records and reads no file
+otherwise). Off the UI thread it resolves the state path
 before taking `PENDING` (a missing one keeps them queued), drains the records, and follows the
 `[cleanup]` table it reads from the config file then, not the windows' copy, so a confirm saved
 before the windows reload is never undone; an unreadable config disarms and runs nothing. The
@@ -303,6 +305,31 @@ under it, stamp `last_attempt`) are wired in P5.T11. An unarmed schedule reads a
 only when a job is due; supplies with `scope` `Device` (wireless mice, keyboards, headsets) are
 ignored; macOS runs `/usr/bin/pmset` bounded to 5 s; a failure, Windows and unknown supplies read
 as mains.
+
+As built (P5.T11): `schedule::check_with` begins a due job (`begin_at`) and returns `Polled { checked,
+ready }`; the loop then calls `window::start_scheduled_cleanup`, which tries windows in
+`autopilot::windows` order (active first) and stops at the first whose endpoint 0 is the verified
+local daemon. `begin_at` no longer stamps: `started_at` stamps `last_attempt` once a window took the
+run, else records the refusal as `last_skip` and keeps the interval (race-free, since the run lock
+is held throughout). The loop holds `Ready` (the run lock) until no claim is held and no scan or
+removal thread is still at work (`run_ended`, so a removal outliving its closed window keeps it),
+and the run's record is written. The entry
+is `HerdrWindow::start_auto_cleanup(trigger, ..)` in `cleanup_drawer/scheduled.rs` (no `AutoStart`
+struct; the pin comes from a private `local_pin()` there instead of `dispatch/hosts.rs`). It refuses
+`NoLocalPeer`, `DrawerOpen` (a shown drawer) and `Busy` (a drawer that runs or counts down, or a
+claim held), claims with `Trigger::Schedule` from the scan on, and places a hidden drawer with no
+focus change and no other drawer closed; a hidden idle drawer is replaced, keeping its summary. From
+the scan on it is `auto`'s run under the schedule scope (`auto::scope_on`): the pick, `auto::plan`,
+a countdown of `auto_delay_secs` announced every time, the first run included, by the dry-run toast
+and a desktop warning posted even with notifications off (the Settings schedule confirm says so),
+consent read again at its end, revalidation, and the removal. Open checkouts are skipped by the
+panes of every local window, not only the run's own: the scan's open set and an automatic run's
+revalidation add the other windows' local panes. The scan's claim is passed on to the countdown's (`RunClaim::pass_on`), so each run
+leaves one record: `done` after a removal or when nothing was safe, `cancelled` otherwise, including
+a countdown refused after the hand-over (`run::queue_cancelled`; `Record` has no reason field, so the
+reason goes to the log and the drawer's note). A hidden
+scheduled scan finishing says nothing. Not done here: cancelling from the notification's click, and
+a gpui fake-clock test of the loop itself (its pieces are tested; the glue is not).
 
 ### 6. State `<state_dir>/housekeeping.json`
 ```
@@ -594,7 +621,7 @@ Decided and applied: logs (decision 1, through `auto_only`); phone control (deci
 | P3.T8 (Base: 0ab8a19b) | `settings_window/section.rs`, `catalog.rs`, new `pages/cleanup.rs`, `i18n/vi/settings.tsv` | page, rows, confirm and stamp on enabling, "not confirmed" line | page test; screenshots | `cargo test -p ofa --locked -- settings_window` | high | sonnet high | opus medium |
 | P4.T9 (Base: b2e95ca7) | new `cleanup_drawer/auto.rs`, `ai.rs`, `phone/view.rs` | `ScanOrigin`, fire-once (a), countdown, close cancels | auto_after_scan tests | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::auto_after_scan` | critical | opus high | opus high + advisor |
 | P5.T10 (Base: 9ac75762) | new `housekeeping/schedule.rs`, `housekeeping/lock.rs`, `power/battery.rs`, `power/tests/battery.rs`, `housekeeping/tests/{due,lock,run}.rs` | `due`, loop, lock, pending writer, battery | due/lock/run/battery tests | `cargo test -p ofa --locked -- housekeeping::tests power::tests::battery` and `just lint-linux` and `just lint-windows` | high | opus medium | opus high |
-| P5.T11 | `app.rs`, new `cleanup_drawer/scheduled.rs`, `dispatch/hosts.rs` (`local_peer_snapshot`) | separate entry point, guards, dry-run notification, records | scheduled tests; gpui fake-clock run records history | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::scheduled` | critical | opus high | opus high + advisor |
+| P5.T11 (Base: 9b0e7f87) | `app.rs`, new `cleanup_drawer/scheduled.rs`, `dispatch/hosts.rs` (`local_peer_snapshot`) | separate entry point, guards, dry-run notification, records | scheduled tests; gpui fake-clock run records history | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::scheduled` | critical | opus high | opus high + advisor |
 | P5.T12 | `control/*/cleanup*`, `docs/cli.md`, `docs/user-guide.md`, `README.md`, `skills/ofa-browser/SKILL.md`, `AGENTS.md` | `cleanup auto` status with `--window`, docs, exception text above | protocol/client tests; `git diff --check` | `cargo test -p ofa --locked -- control::tests` and `git diff --check` | high | sonnet medium | opus medium |
 | P5.T13 | `remote/cleanup.rs`, new `remote/cleanup_auto.rs`, `remote/api.rs` routing, `remote/tests/cleanup_auto.rs`, `docs/remote.md` | GET field, settings/run/cancel routes, nonce confirm, cooldowns | phone route tests | `cargo test -p ofa --locked -- remote::tests::cleanup_auto` | critical | opus high | opus high + advisor |
 | P6.T14 | after remote plan R1.T1-R3.T5: `housekeeping/schedule.rs`, `cleanup_drawer/scheduled.rs` | SSH auto per connected Linux host, pinned, remote v1 items only | fake-runner tests; no root, no worktrees on hosts | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::scheduled cleanup::remote::tests` | critical | opus high | opus high + advisor |

@@ -1,8 +1,10 @@
 //! Scheduled clean ups: when one is due, and the check the app's loop runs.
 //!
-//! The loop ([`install`], normal launches only) wakes every [`TICK`]. Every
-//! [`CHECK_EVERY`], and sooner when a run's record waits to be written, it
-//! gathers what the windows show on the UI thread and runs [`check_at`] on
+//! The loop ([`install`], normal launches only) wakes every [`TICK`], which
+//! looks only at memory: records waiting to be written are drained
+//! ([`drain_with`]), and nothing touches the disk otherwise. Every
+//! [`CHECK_EVERY`] it gathers what the windows show on the UI thread and
+//! runs [`check_at`] on
 //! the background executor: it disarms a scope whose flag is off
 //! (`follow_config`), writes the waiting records, then asks whether the
 //! files job is due. A due job meets the guards; one that fails them is
@@ -29,7 +31,7 @@ use std::{
 /// How long after launch the first scheduled run may start.
 pub(crate) const STARTUP_GRACE: Duration = Duration::from_secs(10 * 60);
 /// How often the loop checks whether a job is due.
-pub(crate) const CHECK_EVERY: Duration = Duration::from_secs(5 * 60);
+pub(crate) const CHECK_EVERY: Duration = Duration::from_secs(15 * 60);
 /// How often the loop wakes to look for records waiting to be written.
 const TICK: Duration = Duration::from_secs(30);
 /// How far ahead a stamp may be before it is taken for a clock set back.
@@ -287,12 +289,9 @@ fn record_skip(
     })
 }
 
-/// A due job begun: its attempt is stamped and the run lock held, until
-/// this drops after its record is written.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the scheduled run begins in P5.T11")
-)]
+/// A due job begun: the run lock is held and due was checked again under
+/// it. Its attempt is stamped once a window takes the run
+/// ([`started_at`]); this drops after the run's record is written.
 #[derive(Debug)]
 pub(crate) struct Ready {
     pub(crate) at: DateTime<Utc>,
@@ -300,10 +299,6 @@ pub(crate) struct Ready {
 }
 
 /// What starting a due job found.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the scheduled run begins in P5.T11")
-)]
 #[derive(Debug)]
 pub(crate) enum Begun {
     // keep-sorted start
@@ -314,30 +309,17 @@ pub(crate) enum Begun {
     // keep-sorted end
 }
 
-/// Starts the files job [`check_at`] found due: takes the run lock, checks
-/// due again under it and stamps `last_attempt`. Another process holding
-/// the lock is a skip. Blocking.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the scheduled run begins in P5.T11")
-)]
+/// Begins the files job [`check_at`] found due: takes the run lock and
+/// checks due again under it. Another process holding the lock is a skip.
+/// Nothing is stamped yet: while the lock is held no other process can
+/// begin, so stamping once a window took the run stays race-free and a run
+/// no window took loses no interval. Blocking.
 pub(crate) fn begin_at(path: &Path, check: &Check) -> crate::Result<Begun> {
     let Some(lock) = try_run_lock(path)? else {
         record_skip(path, &read_at(path), SkipReason::OtherProcess, check.now)?;
         return Ok(Begun::Skipped(SkipReason::OtherProcess));
     };
-    let stamped = update_if_at(path, |state| {
-        let read = Read {
-            found: super::state::Found::Ok,
-            state: state.clone(),
-        };
-        let now = check.due(&read) == Due::Now;
-        if now {
-            state.jobs.files.last_attempt = Some(check.now);
-        }
-        (now, now)
-    })?;
-    if !stamped {
+    if check.due(&read_at(path)) != Due::Now {
         return Ok(Begun::NotDue);
     }
     tracing::info!(at = %check.now, "Scheduled clean up begins");
@@ -347,6 +329,34 @@ pub(crate) fn begin_at(path: &Path, check: &Check) -> crate::Result<Begun> {
     }))
 }
 
+/// What a window answered the run `ready` began: stamps `last_attempt`
+/// when one took it, else records why none did as the last skip, leaving
+/// the interval as it was. Blocking.
+pub(crate) fn started_at(
+    path: &Path,
+    ready: &Ready,
+    started: Result<(), SkipReason>,
+) -> crate::Result<()> {
+    match started {
+        Ok(()) => update_if_at(path, |state| {
+            state.jobs.files.last_attempt = Some(ready.at);
+            ((), true)
+        }),
+        Err(reason) => record_skip(path, &read_at(path), reason, ready.at),
+    }
+}
+
+/// Whether no clean up runs in this process any more.
+fn run_ended() -> bool {
+    ended(crate::window::cleanup_scan_running())
+}
+
+/// Whether no run holds the claim and, by `scanning`, no scan or removal
+/// thread is still at work, as one is when its window closed mid-removal.
+pub(crate) fn ended(scanning: bool) -> bool {
+    run::active().is_none() && !scanning
+}
+
 /// Starts the loop; normal launches only. Each check reads the state file,
 /// the lock and the battery on the background executor.
 pub(crate) fn install(cx: &mut gpui::App) {
@@ -354,26 +364,68 @@ pub(crate) fn install(cx: &mut gpui::App) {
     cx.spawn(async move |cx: &mut gpui::AsyncApp| {
         let executor = cx.background_executor().clone();
         let mut last_check: Option<Instant> = None;
+        // The run this loop started holds the run lock until it settles
+        // and its record is written.
+        let mut running: Option<Ready> = None;
         loop {
             executor.timer(TICK).await;
+            let finished = running.is_some() && run_ended();
             let full = last_check.is_none_or(|at| at.elapsed() >= CHECK_EVERY);
-            if !full && !run::has_pending() {
+            if !full {
+                if finished || run::has_pending() {
+                    let drained = executor
+                        .spawn(async move { drain_with(super::state::path) })
+                        .await;
+                    if let Err(error) = drained {
+                        tracing::warn!(%error, "Housekeeping records not written");
+                    }
+                }
+                // The run is over and its record was written, or stays
+                // queued after a failed write: its lock goes.
+                if finished {
+                    running = None;
+                }
                 continue;
             }
             let facts = cx.update(gather);
             let since_launch = launched.elapsed();
-            let checked = executor
+            let polled = executor
                 .spawn(async move { check_now(facts, since_launch) })
                 .await;
-            if full {
-                last_check = Some(Instant::now());
+            last_check = Some(Instant::now());
+            // The run is over and the check above tried to write its record
+            // (a failed write keeps it queued for the next check): its lock
+            // goes.
+            if finished {
+                running = None;
             }
-            match checked {
-                // The run itself starts from P5.T11 on.
-                Ok(Some(Checked::Due)) => {
-                    tracing::debug!("Scheduled clean up due; nothing runs it yet");
+            match polled {
+                Ok(Polled {
+                    ready: Some(ready), ..
+                }) => {
+                    let started = cx.update(crate::window::start_scheduled_cleanup);
+                    match &started {
+                        Ok(()) => tracing::info!(at = %ready.at, "Scheduled clean up started"),
+                        Err(reason) => tracing::info!(?reason, "Scheduled clean up not started"),
+                    }
+                    let taken = started.is_ok();
+                    let (ready, written) = executor
+                        .spawn(async move {
+                            let written = super::state::path()
+                                .and_then(|path| started_at(&path, &ready, started));
+                            (ready, written)
+                        })
+                        .await;
+                    if let Err(error) = written {
+                        tracing::warn!(%error, "Scheduled clean up start not recorded");
+                    }
+                    if taken {
+                        running = Some(ready);
+                    }
                 }
-                Ok(checked) => tracing::debug!(?checked, "Scheduled clean up checked"),
+                Ok(polled) => {
+                    tracing::debug!(checked = ?polled.checked, "Scheduled clean up checked")
+                }
                 Err(error) => tracing::warn!(%error, "Scheduled clean up check failed"),
             }
         }
@@ -381,8 +433,18 @@ pub(crate) fn install(cx: &mut gpui::App) {
     .detach();
 }
 
+/// Writes the records waiting in memory to the state file at `path`, which
+/// is resolved and read only when there are some. Blocking.
+pub(crate) fn drain_with(path: impl FnOnce() -> crate::Result<PathBuf>) -> crate::Result<()> {
+    if !run::has_pending() {
+        return Ok(());
+    }
+    let path = path()?;
+    drain_at(&path, run::take_pending())
+}
+
 /// The loop's check of the user's state file and config. Blocking.
-fn check_now(facts: Option<Facts>, since_launch: Duration) -> crate::Result<Option<Checked>> {
+fn check_now(facts: Option<Facts>, since_launch: Duration) -> crate::Result<Polled> {
     check_with(
         super::state::path,
         || crate::config::Config::load().map(|config| config.cleanup),
@@ -398,8 +460,8 @@ fn check_now(facts: Option<Facts>, since_launch: Duration) -> crate::Result<Opti
 /// windows last reloaded is never undone, and the windows' `facts` (None
 /// with no window, which writes the waiting records and nothing more).
 /// The path is known before records leave the queue, so a missing one
-/// keeps them. A config that cannot be read disarms and runs nothing.
-/// Blocking.
+/// keeps them. A config that cannot be read disarms and runs nothing. A
+/// due job is begun ([`begin_at`]), which the caller then starts. Blocking.
 pub(crate) fn check_with(
     path: impl FnOnce() -> crate::Result<PathBuf>,
     config: impl FnOnce() -> crate::Result<Cleanup>,
@@ -407,11 +469,11 @@ pub(crate) fn check_with(
     since_launch: Duration,
     now: DateTime<Utc>,
     battery: impl FnOnce() -> Option<bool>,
-) -> crate::Result<Option<Checked>> {
+) -> crate::Result<Polled> {
     let path = path()?;
     let pending = run::take_pending();
     let Some(facts) = facts else {
-        return drain_at(&path, pending).map(|()| None);
+        return drain_at(&path, pending).map(|()| Polled::default());
     };
     let cleanup = match config() {
         Ok(cleanup) => cleanup,
@@ -427,7 +489,36 @@ pub(crate) fn check_with(
         scopes: cleanup.auto_scopes(),
         since_launch,
     };
-    check_at(&path, &check, pending, battery).map(Some)
+    let checked = check_at(&path, &check, pending, battery)?;
+    if checked != Checked::Due {
+        return Ok(Polled {
+            checked: Some(checked),
+            ready: None,
+        });
+    }
+    Ok(match begin_at(&path, &check)? {
+        Begun::Ready(ready) => Polled {
+            checked: Some(Checked::Due),
+            ready: Some(ready),
+        },
+        Begun::NotDue => Polled {
+            checked: Some(Checked::Off),
+            ready: None,
+        },
+        Begun::Skipped(reason) => Polled {
+            checked: Some(Checked::Skipped(reason)),
+            ready: None,
+        },
+    })
+}
+
+/// What one of the loop's checks found, and the job it began when one was
+/// due; None with no window to read the config from.
+#[derive(Debug, Default)]
+pub(crate) struct Polled {
+    pub(crate) checked: Option<Checked>,
+    /// The due job, begun: start it, and hold this until it settles.
+    pub(crate) ready: Option<Ready>,
 }
 
 /// What the windows show that may keep a due job from running; None with

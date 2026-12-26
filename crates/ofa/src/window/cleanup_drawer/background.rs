@@ -313,6 +313,10 @@ impl HerdrWindow {
         else {
             return;
         };
+        // A scheduled run tells its countdown instead, or nothing.
+        if drawer.origin == ScanOrigin::Schedule {
+            return;
+        }
         let body = match &drawer.scan {
             Scan::Done(listing) => trf(
                 "Scan finished: {} items, {}",
@@ -341,8 +345,27 @@ impl HerdrWindow {
         self.tell_hidden(title, body, window, cx);
     }
 
-    fn tell_hidden(&mut self, title: &str, body: String, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn tell_hidden(
+        &mut self,
+        title: &str,
+        body: String,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         self.post_cleanup_done(title, body.clone(), window, cx);
+        self.background_toast(title, body, cx);
+    }
+
+    /// [`Self::tell_hidden`] for a warning before an automatic deletion,
+    /// which reaches the desktop even with notifications off.
+    pub(super) fn warn_hidden(
+        &mut self,
+        title: &str,
+        body: String,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.post_cleanup_warning(title, body.clone(), window, cx);
         self.background_toast(title, body, cx);
     }
 }

@@ -4,7 +4,7 @@
 use super::*;
 use crate::housekeeping::{
     lock::try_run_lock,
-    schedule::{Begun, begin_at},
+    schedule::{Begun, begin_at, started_at},
     state::{SkipReason, read_at, update_at},
 };
 
@@ -39,17 +39,40 @@ fn a_due_run_with_the_lock_held_elsewhere_is_skipped_as_another_process() {
 }
 
 #[test]
-fn begin_stamps_the_attempt_and_holds_the_lock_until_dropped() {
+fn begin_holds_the_lock_and_a_window_taking_the_run_stamps_it() {
     let (_dir, path) = state_file();
     armed(&path);
     let Begun::Ready(ready) = begin_at(&path, &check(at(0))).unwrap() else {
         panic!("a due run begins");
     };
     assert_eq!(ready.at, at(0));
-    assert_eq!(read_at(&path).state.jobs.files.last_attempt, Some(at(0)));
+    // Not before a window took it.
+    assert_eq!(read_at(&path).state.jobs.files.last_attempt, None);
     assert!(try_run_lock(&path).unwrap().is_none());
+    started_at(&path, &ready, Ok(())).unwrap();
+    assert_eq!(read_at(&path).state.jobs.files.last_attempt, Some(at(0)));
     drop(ready);
     assert!(try_run_lock(&path).unwrap().is_some());
+}
+
+#[test]
+fn a_run_no_window_took_keeps_its_interval_and_says_why() {
+    let (_dir, path) = state_file();
+    armed(&path);
+    let Begun::Ready(ready) = begin_at(&path, &check(at(0))).unwrap() else {
+        panic!("a due run begins");
+    };
+    started_at(&path, &ready, Err(SkipReason::DrawerOpen)).unwrap();
+    let files = read_at(&path).state.jobs.files;
+    assert_eq!(files.last_attempt, None);
+    let skip = files.last_skip.unwrap();
+    assert_eq!((skip.at, skip.reason), (at(0), SkipReason::DrawerOpen));
+    drop(ready);
+    // Still due at the next check.
+    assert!(matches!(
+        begin_at(&path, &check(at(15))).unwrap(),
+        Begun::Ready(_)
+    ));
 }
 
 #[test]

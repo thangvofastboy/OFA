@@ -21,6 +21,14 @@ fn one_run_at_a_time_and_the_claim_names_its_window() {
 }
 
 #[test]
+fn a_claim_passed_on_to_the_run_s_next_claim_queues_nothing() {
+    let held = claim(start(Some(Trigger::Schedule))).unwrap();
+    held.pass_on();
+    assert!(take_pending().is_empty());
+    assert!(active().is_none());
+}
+
+#[test]
 fn dropping_an_unsettled_automatic_run_queues_cancelled() {
     let held = claim(start(Some(Trigger::Schedule))).unwrap();
     let running = active().unwrap();

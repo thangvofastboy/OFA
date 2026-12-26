@@ -20,6 +20,7 @@ mod removal;
 mod report;
 mod revalidate;
 mod rows;
+mod scheduled;
 mod view;
 
 use self::{
@@ -27,7 +28,10 @@ use self::{
     pick::Listing,
     removal::{Removal, Summary},
 };
-pub(crate) use self::{auto::ScanOrigin, background::Leave, cached::DrawerView, rows::bytes_text};
+pub(crate) use self::{
+    auto::ScanOrigin, background::Leave, cached::DrawerView, rows::bytes_text,
+    scheduled::start_scheduled_cleanup,
+};
 use super::{HerdrWindow, drawer_kit::bars};
 use crate::{
     background_run::{self, Job, Slot},
@@ -336,6 +340,25 @@ impl HerdrWindow {
             self.show_cleanup_drawer(CleanupDrawer::failed(Failure::NotLocal), window, cx);
             return;
         };
+        let job = self.scan_job(snapshot, Vec::new());
+        // Beside the scan, never in it: a hung mount must not stall Clean up.
+        let space = Snapshot::start();
+        self.start_cleanup_scan(&SCAN, job, window, cx);
+        if let Some(drawer) = &mut self.cleanup_drawer {
+            drawer.origin = origin;
+            drawer.scan_space = space.clone();
+        }
+        self.notify_when_read(space, window, cx);
+    }
+
+    /// The scan of the device `snapshot` shows, with the panes open there
+    /// and in `also_open`.
+    fn scan_job(
+        &self,
+        snapshot: &herdr_client::protocol::ClientShellSnapshot,
+        also_open: Vec<PathBuf>,
+    ) -> impl FnOnce(&Job<'_, Option<Step>>) -> cleanup::Result<Scanned> + Send + 'static + use<>
+    {
         let cache = &self.menu.pr_cache;
         let mut input = Input::new(
             snapshot,
@@ -350,32 +373,20 @@ impl HerdrWindow {
             .flatten()
             .map(PathBuf::from)
             .filter(|cwd| cwd.is_absolute())
+            .chain(also_open)
             .collect();
-        // Beside the scan, never in it: a hung mount must not stall Clean up.
-        let space = Snapshot::start();
-        self.start_cleanup_scan(
-            &SCAN,
-            move |job| {
-                let report =
-                    cleanup::scan(&input, chrono::Utc::now(), job.cancel_flag(), |step| {
-                        *job.progress()
-                            .lock()
-                            .unwrap_or_else(PoisonError::into_inner) = Some(step);
-                    })?;
-                Ok(Scanned {
-                    open: with_resolved(cwds),
-                    polkit_installed: cleanup::polkit::polkit_active(),
-                    report,
-                })
-            },
-            window,
-            cx,
-        );
-        if let Some(drawer) = &mut self.cleanup_drawer {
-            drawer.origin = origin;
-            drawer.scan_space = space.clone();
+        move |job| {
+            let report = cleanup::scan(&input, chrono::Utc::now(), job.cancel_flag(), |step| {
+                *job.progress()
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner) = Some(step);
+            })?;
+            Ok(Scanned {
+                open: with_resolved(cwds),
+                polkit_installed: cleanup::polkit::polkit_active(),
+                report,
+            })
         }
-        self.notify_when_read(space, window, cx);
     }
 
     /// Repaints once `space` has been read, so what shows it never stays on
@@ -423,9 +434,24 @@ impl HerdrWindow {
             let failed = CleanupDrawer::failed(background::claimed());
             return self.show_cleanup_drawer(failed, window, cx);
         };
-        claim.set_phase(Phase::Scanning);
         let pin = self.cleanup_pin();
-        let drawer = match background_run::start(slot, "ofa-cleanup-scan", None, job) {
+        let drawer = self.scan_drawer(slot, job, claim, pin, window, cx);
+        self.show_cleanup_drawer(drawer, window, cx);
+    }
+
+    /// A drawer following `job`, run under `slot`, which holds `claim` and
+    /// is pinned to `pin`; a failed one when the job could not start.
+    fn scan_drawer(
+        &mut self,
+        slot: &'static Slot,
+        job: impl FnOnce(&Job<'_, Option<Step>>) -> cleanup::Result<Scanned> + Send + 'static,
+        claim: RunClaim,
+        pin: Option<cleanup::RunPin>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> CleanupDrawer {
+        claim.set_phase(Phase::Scanning);
+        match background_run::start(slot, "ofa-cleanup-scan", None, job) {
             Ok(run) => {
                 let progress = run.progress();
                 let cancel = Canceller(run.canceller());
@@ -444,8 +470,7 @@ impl HerdrWindow {
                 drawer
             }
             Err(error) => CleanupDrawer::failed(error.into()),
-        };
-        self.show_cleanup_drawer(drawer, window, cx);
+        }
     }
 
     /// Shows `drawer` in place of the open one, keeping what its last
@@ -460,6 +485,12 @@ impl HerdrWindow {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         drawer.focus = Some(focus);
+        self.place_cleanup_drawer(drawer, cx);
+    }
+
+    /// Puts `drawer` in place of the open one, as [`Self::show_cleanup_drawer`]
+    /// does, without touching focus.
+    fn place_cleanup_drawer(&mut self, mut drawer: CleanupDrawer, cx: &mut Context<Self>) {
         if let Some(mut old) = self.cleanup_drawer.take() {
             drawer.summary = old.summary.take();
             drawer.run_space = std::mem::take(&mut old.run_space);

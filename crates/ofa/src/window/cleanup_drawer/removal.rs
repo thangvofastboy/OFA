@@ -82,11 +82,16 @@ impl Requester {
         }
     }
 
-    /// The seconds its countdown waits.
-    pub(super) fn delay(&self) -> u64 {
+    /// The seconds its countdown waits: a scheduled run, which nobody
+    /// asked for just then, waits `auto_delay_secs`; a phone's run now
+    /// waits as any phone request does.
+    pub(super) fn delay(&self, auto_delay_secs: u64) -> u64 {
         match self {
             Self::Auto(Trigger::AfterScan) => AUTO_AFTER_SCAN_SECS,
-            Self::Auto(_) | Self::Desktop | Self::Phone(_) => PHONE_DELAY_SECS,
+            Self::Auto(Trigger::Schedule) => auto_delay_secs,
+            Self::Auto(Trigger::PhoneRunNow { .. }) | Self::Desktop | Self::Phone(_) => {
+                PHONE_DELAY_SECS
+            }
         }
     }
 }

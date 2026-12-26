@@ -20,7 +20,7 @@ use crate::{
         Item, Outcome, PHONE_DELAY_SECS, PhoneRefusal, PhoneRefused, PhoneRequest, PhoneView,
         RemoveProgress, ScanRef, Selection, auto::Allowance, clip,
     },
-    housekeeping::{Trigger, run::Phase},
+    housekeeping::run::Phase,
     i18n::trf,
     notifications::Notice,
 };
@@ -319,8 +319,9 @@ impl HerdrWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<u64, Refusal> {
+        let also_open = self.auto_also_open(&requester, window, cx);
         let claimed = self
-            .revalidate(scan, &ids, &requester, window)
+            .revalidate(scan, &ids, &requester, &also_open, window)
             .and_then(|_| {
                 self.claim_cleanup_run_by(Phase::Countdown, requester.trigger(), window)
                     .ok_or(PhoneRefusal::Busy.into())
@@ -332,7 +333,7 @@ impl HerdrWindow {
                 return Err(refusal);
             }
         };
-        let delay = requester.delay();
+        let delay = requester.delay(self.config.cleanup.auto_delay_secs);
         let countdown = self.count_down(delay, slot, run, wire, window, cx);
         let Some(drawer) = &mut self.cleanup_drawer else {
             return Err(PhoneRefusal::Changed.into());
@@ -452,13 +453,13 @@ impl HerdrWindow {
                         return;
                     }
                 }
-                // An automatic run after a scan reads its consent again.
-                let Ok(recheck) = this.update(cx, |this, cx| this.recheck_after_scan(cx)) else {
+                // An automatic run reads its consent again.
+                let Ok(recheck) = this.update(cx, |this, cx| this.recheck_auto(cx)) else {
                     return;
                 };
                 if let Some(recheck) = recheck {
                     let consent = recheck.await;
-                    let go = this.update(cx, |this, cx| this.after_scan_consented(consent, cx));
+                    let go = this.update(cx, |this, cx| this.auto_consented(consent, cx));
                     if !matches!(go, Ok(true)) {
                         return;
                     }
@@ -500,17 +501,19 @@ impl HerdrWindow {
         // The countdown is the caller: let it finish, never drop it mid-poll.
         countdown.detach();
         // Turned off in Settings while it counted down: nothing goes.
-        if requester == Requester::Auto(Trigger::AfterScan) && !self.config.cleanup.auto_after_scan
+        if let Requester::Auto(trigger) = &requester
+            && !super::auto::scope_on(self.config.cleanup.auto_scopes(), trigger)
         {
             if let Some(drawer) = &mut self.cleanup_drawer {
                 drawer.claim = None;
                 drawer.auto_note = Some(super::auto::AutoNote::TurnedOff);
             }
-            tracing::info!("Auto clean up after a scan turned off before it started");
+            tracing::info!(?trigger, "Auto clean up turned off before it started");
             return cx.notify();
         }
+        let also_open = self.auto_also_open(&requester, window, cx);
         let started = self
-            .revalidate(scan, &ids, &requester, window)
+            .revalidate(scan, &ids, &requester, &also_open, window)
             .and_then(|checked| {
                 if checked.items.is_empty() {
                     return Ok(Err(checked.skipped));
@@ -544,6 +547,22 @@ impl HerdrWindow {
             }
         }
         cx.notify();
+    }
+
+    /// The panes of other local windows an automatic run keeps out of; a
+    /// phone's and the person's checks read only the run's device.
+    fn auto_also_open(
+        &self,
+        requester: &Requester,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<PathBuf> {
+        match requester {
+            Requester::Auto(_) => {
+                super::scheduled::other_local_cwds(window.window_handle().window_id(), cx)
+            }
+            Requester::Desktop | Requester::Phone(_) => Vec::new(),
+        }
     }
 
     /// Keeps a phone's refusal for it; an automatic run's goes to the log.

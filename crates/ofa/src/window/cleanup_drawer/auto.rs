@@ -5,6 +5,9 @@
 //! before the removal. It acts only while the scope is on in the config and
 //! armed in the consent record, which is read off the UI thread.
 //!
+//! A scheduled run (`scheduled`) goes the same way from its hidden scan,
+//! under the schedule scope instead, with or without the drawer showing.
+//!
 //! The scan's claim is held through the pick, so no other run starts in
 //! between; the countdown then claims as the automatic run. Closing the
 //! drawer, or another drawer taking its place, cancels the countdown: a
@@ -25,7 +28,7 @@ use crate::{
     },
     config::AutoScopes,
     housekeeping::{
-        Trigger,
+        JobKind, JobResult, Outcome, Trigger,
         run::RunClaim,
         state::{Found, Read},
     },
@@ -48,6 +51,8 @@ pub(crate) enum ScanOrigin {
     /// The app scanned again by itself: after a removal, or a listing a
     /// removal outdated while hidden.
     Rescan,
+    /// A scheduled clean up, in a hidden drawer.
+    Schedule,
     /// The person at the computer: the right bar or Scan again.
     User,
     // keep-sorted end
@@ -148,20 +153,37 @@ fn record() -> Read {
     })
 }
 
-/// Whether the record arms `scopes`' after-scan now. Blocking.
-fn consent(scopes: AutoScopes) -> Consent {
+/// Whether `scopes` hold the scope `trigger` runs under: after-scan for
+/// itself, the schedule for a scheduled run and a phone's run now.
+pub(super) fn scope_on(scopes: AutoScopes, trigger: &Trigger) -> bool {
+    match trigger {
+        Trigger::AfterScan => scopes.after_scan,
+        Trigger::PhoneRunNow { .. } | Trigger::Schedule => scopes.schedule,
+    }
+}
+
+/// Whether the record arms the scope of `scopes` that `trigger` runs
+/// under, now. Blocking.
+fn consent(scopes: AutoScopes, trigger: &Trigger) -> Consent {
     let read = record();
     match read.found {
         Found::Bad | Found::OtherVersion | Found::Unreadable => Consent::Unread,
-        Found::Missing | Found::Ok if read.state.active(scopes).after_scan => Consent::Active,
+        Found::Missing | Found::Ok if scope_on(read.state.active(scopes), trigger) => {
+            Consent::Active
+        }
         Found::Missing | Found::Ok => Consent::Inactive,
     }
 }
 
-/// What the AI picks of `candidates`, once the record says `scopes`'
-/// after-scan acts; the caps come after. Blocking.
-fn pick(scopes: AutoScopes, candidates: Vec<AiCandidate>, model: Option<String>) -> Picked {
-    if consent(scopes) != Consent::Active {
+/// What the AI picks of `candidates`, once the record says the scope
+/// `trigger` runs under acts; the caps come after. Blocking.
+fn pick(
+    scopes: AutoScopes,
+    trigger: &Trigger,
+    candidates: Vec<AiCandidate>,
+    model: Option<String>,
+) -> Picked {
+    if consent(scopes, trigger) != Consent::Active {
         return None;
     }
     let pick = crate::cleanup::ai_pick::pick(&candidates, false, model.as_deref());
@@ -171,11 +193,18 @@ fn pick(scopes: AutoScopes, candidates: Vec<AiCandidate>, model: Option<String>)
 impl CleanupDrawer {
     /// An automatic run after this drawer's scan counts down.
     pub(super) fn after_scan_pending(&self) -> bool {
-        matches!(
-            &self.removal,
-            Some(Removal::Pending(pending))
-                if pending.requester == Requester::Auto(Trigger::AfterScan)
-        )
+        self.auto_pending() == Some(&Trigger::AfterScan)
+    }
+
+    /// What started the automatic run counting down, while one does.
+    pub(super) fn auto_pending(&self) -> Option<&Trigger> {
+        match &self.removal {
+            Some(Removal::Pending(pending)) => match &pending.requester {
+                Requester::Auto(trigger) => Some(trigger),
+                Requester::Desktop | Requester::Phone(_) => None,
+            },
+            _ => None,
+        }
     }
 
     /// Lets the scan's claim go, unless a removal took it over.
@@ -188,7 +217,8 @@ impl CleanupDrawer {
 
 impl HerdrWindow {
     /// The drawer's scan is done, `claim` its run's: picks what to delete
-    /// automatically when every condition holds, else lets the claim go.
+    /// automatically when every condition holds, else lets the claim go
+    /// (a scheduled run's records it cancelled).
     pub(super) fn auto_after_scan(
         &mut self,
         claim: Option<RunClaim>,
@@ -204,19 +234,27 @@ impl HerdrWindow {
         let Some(drawer) = &mut self.cleanup_drawer else {
             return;
         };
-        let (Some(claim), true, Scan::Done(listing), Some(scan_id)) =
-            (claim, scopes.after_scan, &drawer.scan, drawer.scan_id)
-        else {
+        let trigger = match drawer.origin {
+            ScanOrigin::User => Trigger::AfterScan,
+            ScanOrigin::Schedule => Trigger::Schedule,
+            ScanOrigin::Control | ScanOrigin::Phone | ScanOrigin::Rescan => return,
+        };
+        let (Some(claim), true, Scan::Done(listing), Some(scan_id)) = (
+            claim,
+            scope_on(scopes, &trigger),
+            &drawer.scan,
+            drawer.scan_id,
+        ) else {
             return;
         };
-        if drawer.origin != ScanOrigin::User
-            || !drawer.visible
-            || drawer.removal.is_some()
-            || drawer.confirming
-        {
+        // After a scan, only for the person looking at it; a scheduled run
+        // goes on hidden.
+        let looked_at = drawer.visible || trigger != Trigger::AfterScan;
+        if !looked_at || drawer.removal.is_some() || drawer.confirming {
             return;
         }
         let candidates = listing.ai_candidates(None, Allowance::Auto);
+        let picked_for = trigger.clone();
         // Ticks the person makes while the AI picks are theirs to keep.
         let ticks = listing.ticks();
         drawer.claim = Some(claim);
@@ -231,14 +269,14 @@ impl HerdrWindow {
             if let Some(delay) = delay {
                 executor.timer(delay).await;
             }
-            pick(scopes, candidates, model)
+            pick(scopes, &trigger, candidates, model)
         });
         let task = cx.spawn_in(
             window,
             async move |this: WeakEntity<Self>, cx: &mut AsyncWindowContext| {
                 let picked = picked.await;
                 let _ = this.update_in(cx, |this, window, cx| {
-                    this.apply_auto_pick(scan_id, &ticks, picked, window, cx);
+                    this.apply_auto_pick(scan_id, picked_for, &ticks, picked, window, cx);
                 });
             },
         );
@@ -246,20 +284,22 @@ impl HerdrWindow {
         cx.notify();
     }
 
-    /// The pick for scan `scan_id` came back: ticks what the caps let
-    /// through and counts down, or says why not. `ticks` are the lines
-    /// ticked when the scan ended.
+    /// The pick for scan `scan_id`, for `trigger`, came back: ticks what the
+    /// caps let through and counts down, or says why not. `ticks` are the
+    /// lines ticked when the scan ended.
     fn apply_auto_pick(
         &mut self,
         scan_id: u64,
+        trigger: Trigger,
         ticks: &[usize],
         picked: Picked,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let max_bytes = self.config.cleanup.auto_max_gib.saturating_mul(GIB);
+        let delay = Requester::Auto(trigger.clone()).delay(self.config.cleanup.auto_delay_secs);
         // Turned off in Settings while the AI picked.
-        let still_on = self.config.cleanup.auto_after_scan;
+        let still_on = scope_on(self.config.cleanup.auto_scopes(), &trigger);
         let Some(drawer) = &mut self.cleanup_drawer else {
             return;
         };
@@ -272,7 +312,7 @@ impl HerdrWindow {
         }
         let current = still_on
             && drawer.scan_id == Some(scan_id)
-            && drawer.visible
+            && (drawer.visible || trigger != Trigger::AfterScan)
             && drawer.removal.is_none()
             && !drawer.confirming;
         let (true, Some((candidates, pick)), Scan::Done(listing)) =
@@ -294,8 +334,17 @@ impl HerdrWindow {
         let plan = auto::plan(listing.items(), &candidates, &pick, limits);
         if plan.ids.is_empty() {
             drawer.auto_note = Some(AutoNote::NothingSafe);
+            // An automatic run's claim records it done with nothing
+            // removed; the person's after a scan records nothing.
+            if let Some(claim) = &mut drawer.claim {
+                claim.settle(
+                    Outcome::Done,
+                    JobResult::nothing(JobKind::Files),
+                    Vec::new(),
+                );
+            }
             drawer.release_auto_claim();
-            tracing::info!("Auto clean up after a scan found nothing safe to delete");
+            tracing::info!(?trigger, "Auto clean up found nothing safe to delete");
             return cx.notify();
         }
         tracing::info!(
@@ -309,17 +358,37 @@ impl HerdrWindow {
         indices.sort_unstable();
         drawer.ai_pick = Some(AiPickState::Done(AiPickResult { indices, ..pick }));
         // The countdown claims again as the automatic run, in this same
-        // update, so nothing can start in between.
-        drawer.claim = None;
+        // update, so nothing can start in between; that claim records it.
+        if let Some(claim) = drawer.claim.take() {
+            claim.pass_on();
+        }
         let scan = ScanRef {
             id: scan_id,
             window: window_id(window),
         };
-        if let Err(refusal) = self.start_auto_countdown(scan, plan.ids, window, cx) {
-            // What the AI ticked is not left looking as if it will go.
-            self.clear_cleanup_ticks(cx);
-            if let Some(drawer) = &mut self.cleanup_drawer {
-                drawer.auto_note = Some(AutoNote::NotStarted(refusal));
+        let count = plan.ids.len();
+        match self.start_auto_countdown(trigger.clone(), scan, plan.ids, window, cx) {
+            // A run nobody is looking at is announced before anything goes.
+            Ok(_) if trigger != Trigger::AfterScan => {
+                let body = trf(
+                    "Auto clean up will delete {} items (about {}) in {} s. Open OFA to review or cancel.",
+                    &[&count, &super::bytes_text(plan.bytes), &delay],
+                );
+                self.warn_hidden(tr("Auto clean up"), body, window, cx);
+            }
+            Ok(_) => {}
+            Err(refusal) => {
+                // The scan passed its claim on and the countdown claimed
+                // none: the run still leaves its one record. The reason
+                // is logged where it was refused and kept in the note.
+                if trigger != Trigger::AfterScan {
+                    crate::housekeeping::run::queue_cancelled(JobKind::Files, trigger);
+                }
+                // What the AI ticked is not left looking as if it will go.
+                self.clear_cleanup_ticks(cx);
+                if let Some(drawer) = &mut self.cleanup_drawer {
+                    drawer.auto_note = Some(AutoNote::NotStarted(refusal));
+                }
             }
         }
         cx.notify();
@@ -328,13 +397,14 @@ impl HerdrWindow {
     #[cfg(not(test))]
     fn start_auto_countdown(
         &mut self,
+        trigger: Trigger,
         scan: ScanRef,
         ids: Vec<usize>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<u64, Refusal> {
         self.start_cleanup_countdown(
-            Requester::Auto(Trigger::AfterScan),
+            Requester::Auto(trigger),
             scan,
             ids,
             &super::SCAN,
@@ -350,6 +420,7 @@ impl HerdrWindow {
     #[cfg(test)]
     fn start_auto_countdown(
         &mut self,
+        trigger: Trigger,
         scan: ScanRef,
         ids: Vec<usize>,
         window: &mut Window,
@@ -359,7 +430,7 @@ impl HerdrWindow {
             return Err(crate::cleanup::PhoneRefusal::NotStarted.into());
         };
         self.start_cleanup_countdown(
-            Requester::Auto(Trigger::AfterScan),
+            Requester::Auto(trigger),
             scan,
             ids,
             slot,
@@ -373,31 +444,37 @@ impl HerdrWindow {
     /// The countdown's Cancel, or "Review instead" when `review`: both stop
     /// it; Cancel also clears what the AI ticked.
     pub(super) fn cancel_auto_cleanup(&mut self, review: bool, cx: &mut Context<Self>) {
-        let after_scan = self
+        let auto = self
             .cleanup_drawer
             .as_ref()
-            .is_some_and(CleanupDrawer::after_scan_pending);
+            .is_some_and(|drawer| drawer.auto_pending().is_some());
         self.cancel_phone_cleanup(cx);
-        if after_scan && !review {
+        if auto && !review {
             self.clear_cleanup_ticks(cx);
         }
     }
 
-    /// The window's config was read again, `loaded` unless that failed: a
-    /// countdown after a scan stops when the setting is off, or no longer
-    /// known to be on.
+    /// The window's config was read again, `loaded` unless that failed: an
+    /// automatic countdown stops when the setting it runs under is off, or
+    /// no longer known to be on.
     pub(crate) fn auto_cleanup_config_changed(&mut self, loaded: bool, cx: &mut Context<Self>) {
+        let scopes = self.config.cleanup.auto_scopes();
+        let turned_off = self
+            .cleanup_drawer
+            .as_ref()
+            .and_then(CleanupDrawer::auto_pending)
+            .is_some_and(|trigger| !scope_on(scopes, trigger));
         if !loaded {
-            self.stop_after_scan(AutoNote::ConfigUnread, false, cx);
-        } else if !self.config.cleanup.auto_after_scan {
-            self.stop_after_scan(AutoNote::TurnedOff, false, cx);
+            self.stop_auto_countdown(AutoNote::ConfigUnread, false, cx);
+        } else if turned_off {
+            self.stop_auto_countdown(AutoNote::TurnedOff, false, cx);
         }
     }
 
-    /// Stops a countdown after a scan, telling `note`, and records it
+    /// Stops an automatic countdown, telling `note`, and records it
     /// cancelled. `from_countdown` when its own task asks, which must
     /// finish rather than be dropped mid-poll.
-    pub(super) fn stop_after_scan(
+    pub(super) fn stop_auto_countdown(
         &mut self,
         note: AutoNote,
         from_countdown: bool,
@@ -406,7 +483,7 @@ impl HerdrWindow {
         let Some(drawer) = &mut self.cleanup_drawer else {
             return;
         };
-        if !drawer.after_scan_pending() {
+        if drawer.auto_pending().is_none() {
             return;
         }
         if let Some(Removal::Pending(pending)) = drawer.removal.take()
@@ -415,38 +492,35 @@ impl HerdrWindow {
             pending.let_finish();
         }
         drawer.claim = None;
-        tracing::info!(?note, "Auto clean up after a scan stopped");
+        tracing::info!(?note, "Auto clean up stopped");
         drawer.auto_note = Some(note);
         cx.notify();
     }
 
-    /// The countdown after a scan ran out: reads the consent record again,
-    /// off the UI thread. None for any other countdown.
-    pub(super) fn recheck_after_scan(&self, cx: &mut Context<Self>) -> Option<Task<Consent>> {
-        let pending = self
+    /// An automatic countdown ran out: reads the consent record again, off
+    /// the UI thread. None for a phone's or the person's.
+    pub(super) fn recheck_auto(&self, cx: &mut Context<Self>) -> Option<Task<Consent>> {
+        let trigger = self
             .cleanup_drawer
             .as_ref()
-            .is_some_and(CleanupDrawer::after_scan_pending);
+            .and_then(CleanupDrawer::auto_pending)?
+            .clone();
         let scopes = self.config.cleanup.auto_scopes();
-        pending.then(|| {
+        Some(
             cx.background_executor()
-                .spawn(async move { consent(scopes) })
-        })
+                .spawn(async move { consent(scopes, &trigger) }),
+        )
     }
 
     /// What the record said at the countdown's end: whether it may go on.
     /// Its own task asks, so a stop lets that task finish.
-    pub(super) fn after_scan_consented(
-        &mut self,
-        consent: Consent,
-        cx: &mut Context<Self>,
-    ) -> bool {
+    pub(super) fn auto_consented(&mut self, consent: Consent, cx: &mut Context<Self>) -> bool {
         let note = match consent {
             Consent::Active => return true,
             Consent::Inactive => AutoNote::NotArmed,
             Consent::Unread => AutoNote::ConsentUnread,
         };
-        self.stop_after_scan(note, true, cx);
+        self.stop_auto_countdown(note, true, cx);
         false
     }
 }

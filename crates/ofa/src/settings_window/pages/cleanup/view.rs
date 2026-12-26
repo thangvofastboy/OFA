@@ -252,6 +252,13 @@ impl SettingsWindow {
                     tr("It never deletes anything in a project or folder a terminal pane is in, system files that need root, the Trash, temp folders, snap data, or Docker containers and volumes, and it never stops a container.")
                         .to_owned(),
                 ))
+                .children(pending.confirm.schedule.then(|| {
+                    text(
+                        tr("Before a scheduled clean up deletes anything, OFA warns on the desktop, even with notifications off.")
+                            .to_owned(),
+                    )
+                    .debug_selector(|| "cleanup-confirm-warning".into())
+                }))
                 .child(
                     div()
                         .flex()

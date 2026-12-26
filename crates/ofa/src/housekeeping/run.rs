@@ -185,6 +185,23 @@ pub(crate) fn requeue(records: Vec<Record>) {
     });
 }
 
+/// Queues a `Cancelled` record for an automatic run of `kind` that
+/// `trigger` started and that ended holding no claim: its countdown was
+/// refused after the scan passed its claim on.
+pub(crate) fn queue_cancelled(kind: JobKind, trigger: Trigger) {
+    queue(Record {
+        at: chrono::Utc::now(),
+        host: None,
+        id: RunId::next(),
+        items: Vec::new(),
+        kind,
+        more: 0,
+        outcome: Outcome::Cancelled,
+        result: JobResult::nothing(kind),
+        trigger,
+    });
+}
+
 fn queue(record: Record) {
     with_pending(|pending| {
         if pending.len() >= MAX_PENDING {
@@ -227,6 +244,12 @@ impl RunClaim {
             tracing::info!(run = ?record.id, outcome = ?record.outcome, result = ?record.result, "Automatic clean up settled");
             queue(record);
         }
+    }
+
+    /// Lets the claim go to the same run's next claim, which records the
+    /// run: queues nothing.
+    pub(crate) fn pass_on(mut self) {
+        self.settled = true;
     }
 
     fn record(
