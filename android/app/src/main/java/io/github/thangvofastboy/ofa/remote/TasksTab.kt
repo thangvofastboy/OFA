@@ -44,7 +44,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -384,30 +383,17 @@ private fun LinearTasksTab(
                         }
                         Box {
                             GlassIconButton(Icons.Default.MoreVert, stringResource(R.string.more_options), { overflowOpen = true }, size = 34.dp)
-                            SaasMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.dispatch_custom_cta)) },
-                                    leadingIcon = { Icon(Icons.Rounded.RocketLaunch, null, tint = FeatureHue.Tasks.color) },
-                                    onClick = { overflowOpen = false; dispatchPayload = DispatchPayload.Custom() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.refresh)) },
-                                    leadingIcon = { Icon(Icons.Rounded.Refresh, null, tint = Palette.accent) },
-                                    onClick = { overflowOpen = false; reloadNonce++ },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.linear_disconnect)) },
-                                    leadingIcon = { Icon(Icons.Rounded.LinkOff, null, tint = Palette.bad) },
-                                    onClick = {
-                                        overflowOpen = false
-                                        scope.launch {
-                                            withContext(Dispatchers.IO) { linearStore.clearKey() }
-                                            apiKey = null
-                                            workspace = null
-                                            issues = emptyList()
-                                        }
-                                    },
-                                )
+                            TintedMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
+                                item(R.string.dispatch_custom_cta, Icons.Rounded.RocketLaunch) { dispatchPayload = DispatchPayload.Custom() }
+                                item(R.string.refresh, Icons.Rounded.Refresh) { reloadNonce++ }
+                                item(R.string.linear_disconnect, Icons.Rounded.LinkOff, danger = true) {
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) { linearStore.clearKey() }
+                                        apiKey = null
+                                        workspace = null
+                                        issues = emptyList()
+                                    }
+                                }
                             }
                         }
                     }

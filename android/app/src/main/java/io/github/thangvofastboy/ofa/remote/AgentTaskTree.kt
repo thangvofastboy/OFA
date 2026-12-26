@@ -39,7 +39,6 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -191,15 +190,16 @@ internal fun AgentTreeCard(
             }
             Box {
                 GlassIconButton(Icons.Rounded.MoreVert, stringResource(R.string.agent_tasks_tree_actions), { menu = true }, size = 34.dp)
-                SaasMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    treeActions(root, usage).forEach { action ->
-                        val tint = if (action == AgentTreeAction.CANCEL) Palette.bad else Palette.text
-                        DropdownMenuItem(
-                            text = { Text(stringResource(action.labelRes()), color = tint) },
-                            leadingIcon = { Icon(action.icon(), null, tint = tint) },
+                val offered = treeActions(root, usage)
+                TintedMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    AgentTreeAction.entries.forEach { action ->
+                        item(
+                            action.labelRes(),
+                            action.icon(),
+                            danger = action == AgentTreeAction.CANCEL,
+                            visible = action in offered,
                             enabled = !busy,
-                            onClick = { menu = false; onAction(action) },
-                        )
+                        ) { onAction(action) }
                     }
                 }
             }

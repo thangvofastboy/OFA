@@ -32,7 +32,6 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -259,32 +258,14 @@ private fun AgentRow(
             IconButton(onClick = { menuOpen = true }) {
                 Icon(Icons.Default.MoreVert, stringResource(R.string.more_options), tint = Palette.muted)
             }
-            SaasMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(if (muted) R.string.agent_unmute else R.string.agent_mute)) },
-                    leadingIcon = {
-                        Icon(
-                            if (muted) Icons.Rounded.NotificationsNone else Icons.Rounded.NotificationsOff,
-                            null,
-                            tint = if (muted) Palette.warn else Palette.muted,
-                        )
-                    },
-                    onClick = { menuOpen = false; Prefs.toggleMutedAgent(context, agent.paneId) },
-                )
-                if (duplicate != null) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.duplicate_agent)) },
-                        leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, tint = Palette.muted) },
-                        onClick = { menuOpen = false; duplicate() },
-                    )
-                }
-                if (close != null) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.close_agent), color = Palette.bad) },
-                        leadingIcon = { Icon(Icons.Rounded.Close, null, tint = Palette.bad) },
-                        onClick = { menuOpen = false; close() },
-                    )
-                }
+            TintedMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                item(
+                    R.string.agent_mute,
+                    if (muted) Icons.Rounded.NotificationsNone else Icons.Rounded.NotificationsOff,
+                    text = if (muted) R.string.agent_unmute else R.string.agent_mute,
+                ) { Prefs.toggleMutedAgent(context, agent.paneId) }
+                item(R.string.duplicate_agent, Icons.Rounded.ContentCopy, visible = duplicate != null) { duplicate?.invoke() }
+                item(R.string.close_agent, Icons.Rounded.Close, danger = true, visible = close != null) { close?.invoke() }
             }
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.open_terminal), tint = Palette.muted)
