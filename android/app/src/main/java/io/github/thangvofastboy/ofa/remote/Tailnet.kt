@@ -9,9 +9,13 @@ import android.net.Network
 import android.os.Build
 import android.os.Process
 import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -23,6 +27,11 @@ import java.net.Proxy
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import io.github.thangvofastboy.ofa.gomobile.tailnet.Listener as GoListener
 import io.github.thangvofastboy.ofa.gomobile.tailnet.Tailnet as GoTailnet
@@ -113,6 +122,133 @@ internal class PeerLookups(private val hitTtlNs: Long, private val missTtlNs: Lo
     }
 }
 
+/** How long the node stays up in Saver after the last request ended, with the app hidden. */
+internal const val IDLE_STOP_NS = 45_000_000_000L
+
+/**
+ * How long a login that is open (the node asks for one, or gave a login URL) holds the idle stop
+ * back. A login the user opened is kept longer by [Tailnet.keepAlive] from the Settings card; one
+ * nobody opened (an expired key while OFA was hidden, whose URL a request asked for by itself)
+ * then lets the node stop, rather than keep it up in Saver until the next open.
+ */
+internal const val LOGIN_HOLD_NS = 600_000_000_000L
+
+/** Whether `status` has a login open: the node waits for one, or gave its URL. */
+internal fun loginOpen(status: TailnetStatus): Boolean = status.phase == TailnetPhase.NeedsLogin || status.loginUrl != null
+
+/**
+ * Whether the idle timer stops the node now: only in Saver with the app hidden, no request in
+ * flight, [IDLE_STOP_NS] after the last one ended, past any [Tailnet.keepAlive], and not within
+ * [LOGIN_HOLD_NS] of a login opening (`loginSinceNs`): its page opens in the phone's browser,
+ * which hides OFA, and a stop would drop the login URL the user is completing.
+ */
+internal fun idleStopDue(
+    mode: RunMode,
+    visible: Boolean,
+    status: TailnetStatus,
+    loginSinceNs: Long,
+    inFlight: Int,
+    lastUseNs: Long,
+    keepAliveUntilNs: Long,
+    nowNs: Long,
+): Boolean =
+    mode == RunMode.Saver && !visible && !(loginOpen(status) && nowNs - loginSinceNs < LOGIN_HOLD_NS) &&
+        inFlight == 0 && nowNs - lastUseNs >= IDLE_STOP_NS && nowNs > keepAliveUntilNs
+
+/**
+ * The route for a name remembered as a peer ([Tailnet.needsNode]) that took the tailnet path:
+ * it is never refused, so a node that is not ready (a key that expired) leaves it on the phone's
+ * network, as a LAN name went before it was remembered.
+ */
+internal fun knownPeerRoute(route: TailnetRoute): TailnetRoute = if (route == TailnetRoute.NotReady) TailnetRoute.Direct else route
+
+/** At most this many names are remembered as tailnet peers ([rememberPeer]). */
+internal const val MAX_PEER_NAMES = 32
+
+/**
+ * The names remembered as tailnet peers after `host` was looked up: a peer goes to the front, a
+ * name the running node does not know is forgotten, and the oldest fall off past [MAX_PEER_NAMES].
+ */
+internal fun rememberPeer(names: List<String>, host: String, peer: Boolean): List<String> {
+    val rest = names.filter { it != host }
+    return if (peer) (listOf(host) + rest).take(MAX_PEER_NAMES) else rest
+}
+
+/** When the idle stop could next be due: the idle delay, the keep-alive and any login hold (`loginHeldUntilNs`, 0 for none) all over. */
+internal fun idleCheckAt(lastUseNs: Long, keepAliveUntilNs: Long, loginHeldUntilNs: Long = 0): Long =
+    maxOf(lastUseNs + IDLE_STOP_NS, keepAliveUntilNs + 1, loginHeldUntilNs)
+
+/** Whether a LAN or Internet request starts the node for later; Saver keeps a hidden app's node off. */
+internal fun lanWakes(mode: RunMode, visible: Boolean): Boolean = mode != RunMode.Saver || visible
+
+/**
+ * Waits up to `timeoutMs` for the node to run. Gives up at once when it no longer comes up by
+ * itself (a login only the user can do, a failure, stopped).
+ */
+internal suspend fun awaitPhase(states: Flow<TailnetStatus>, timeoutMs: Long): Boolean {
+    val settled = withTimeoutOrNull(timeoutMs) { states.first { it.phase == TailnetPhase.Running || !worthWaiting(it) } }
+    return settled?.phase == TailnetPhase.Running
+}
+
+/**
+ * The node's requests in flight and when the last one ended (monotonic, from `now`), with the
+ * keep-alive. The count goes up and down only in [use], with the lower in `finally`, so a failed
+ * or cancelled request cannot leave it raised.
+ */
+internal class NodeUse(private val now: () -> Long) {
+    private val count = AtomicInteger()
+    @Volatile var lastUseNs: Long = now()
+        private set
+    private val keepAliveUntil = AtomicLong()
+    val keepAliveUntilNs: Long get() = keepAliveUntil.get()
+
+    val inFlight: Int get() = count.get()
+
+    inline fun <T> use(block: () -> T): T {
+        enter()
+        try {
+            return block()
+        } finally {
+            leave()
+        }
+    }
+
+    // Synchronized with runIfIdle: a request either comes before the idle check sees the count,
+    // or waits for its action (the stop) and then starts the node again itself. Only requests
+    // on IO threads enter, so that wait never lands on the main thread.
+    @Synchronized
+    fun enter() {
+        count.incrementAndGet()
+        lastUseNs = now()
+    }
+
+    fun leave() {
+        lastUseNs = now()
+        count.decrementAndGet()
+    }
+
+    /** Runs `action` only if `due` holds, with no request able to start meanwhile. */
+    @Synchronized
+    fun runIfIdle(due: (NodeUse) -> Boolean, action: () -> Unit): Boolean {
+        if (!due(this)) return false
+        action()
+        return true
+    }
+
+    /** A request that only asked the way, outside [use]: it still counts as a use. */
+    fun touch() {
+        lastUseNs = now()
+    }
+
+    /** Keeps the node for `ms` from now at least; an earlier end never shortens a later one. */
+    // Lock-free, so it never waits on a stop in progress; one that lands during the idle check
+    // may come too late for that stop, and the node then starts again on the next request.
+    fun keepAlive(ms: Long) {
+        val until = now() + ms * 1_000_000
+        keepAliveUntil.getAndUpdate { maxOf(it, until) }
+    }
+}
+
 /** The Go node is ARM64 only; other phones keep the system network and the rest of the app. */
 private fun abiSupported(): Boolean = Process.is64Bit() && "arm64-v8a" in Build.SUPPORTED_64_BIT_ABIS
 
@@ -130,6 +266,7 @@ object Tailnet {
     private const val ENABLED = "enabled"
     private const val LOGGED_IN = "logged_in"
     private const val NOTICED = "relogin_noticed"
+    private const val PEER_NAMES = "peer_names"
     private const val WAIT_MS = 4_000L
     private const val NOTICE_ID = 0x7a11
     private const val PEER_HIT_TTL_NS = 60_000_000_000L
@@ -143,6 +280,13 @@ object Tailnet {
     private var network: ConnectivityManager.NetworkCallback? = null
     private val worker = Executors.newSingleThreadExecutor()
     private val peers = PeerLookups(PEER_HIT_TTL_NS, PEER_MISS_TTL_NS)
+    internal val nodeUse = NodeUse(System::nanoTime)
+    // Runs the one pending idle check; it never wakes the phone, only a process already awake.
+    private val idleTimer = ScheduledThreadPoolExecutor(1) { Thread(it, "tailnet-idle").apply { isDaemon = true } }
+        .apply { removeOnCancelPolicy = true }
+    private var idleCheck: ScheduledFuture<*>? = null
+    // When the open login began (monotonic); meaningful only while [loginOpen].
+    @Volatile private var loginSinceNs = 0L
 
     private val epochs = AtomicLong()
 
@@ -171,17 +315,29 @@ object Tailnet {
     }
 
     /**
+     * Whether a request to `host` needs the node: a tailnet host, or a name (a MagicDNS short name
+     * such as `mypc`) the node once named as a peer. A background job asks this, not [onTailnet]
+     * alone, before it waits for a cold node.
+     */
+    fun needsNode(host: String): Boolean = onTailnet(host) || (!ipLiteral(host) && host in peerNames())
+
+    /**
      * Where a connection to `host` goes. A tailnet host (an address in Tailscale's ranges, a
-     * `.ts.net` name) waits up to [WAIT_MS] while the node comes up; any other name goes through
-     * the node only when it is a peer of the running node. Blocks: never on the main thread.
+     * `.ts.net` name) or a name remembered as a peer waits up to [WAIT_MS] while the node comes
+     * up; any other name goes through the node only when it is a peer of the running node.
+     * Blocks: never on the main thread.
      */
     fun route(host: String): TailnetRoute {
         if (!active()) return TailnetRoute.Direct
-        if (!onTailnet(host)) {
-            // A LAN or Internet request never waits for the node; it only wakes it for later.
-            if (!started) refresh()
-            val peer = !ipLiteral(host) && state.value.phase == TailnetPhase.Running && resolve(host, fresh = false) != null
-            return if (peer) TailnetRoute.Proxy else TailnetRoute.Direct
+        nodeUse.touch()
+        // A remembered name waits for a cold node only where a LAN request no longer wakes it
+        // (Saver, hidden); everywhere else it goes exactly as any LAN name.
+        val known = !onTailnet(host) && !lanWakes(runMode(), visible()) && needsNode(host)
+        if (!onTailnet(host) && !known) {
+            // A LAN or Internet request never waits for the node; it only wakes it for later,
+            // except in Saver with the app hidden, where a LAN-only fleet never starts it.
+            if (!started && lanWakes(runMode(), visible())) refresh()
+            return if (runningPeer(host)) TailnetRoute.Proxy else TailnetRoute.Direct
         }
         ensureStarted()
         // A key that expired while the node ran leaves it waiting for a login nobody asked for.
@@ -193,7 +349,28 @@ object Tailnet {
         if (worthWaiting(state.value)) {
             runBlocking { withTimeoutOrNull(WAIT_MS) { state.first { !worthWaiting(it) } } }
         }
-        return tailnetRoute(active(), state.value.phase, tailnetHost = true)
+        val route = tailnetRoute(active(), state.value.phase, tailnetHost = true)
+        if (!known) return route
+        // A remembered name the running node no longer knows goes on the phone's network again.
+        if (route == TailnetRoute.Proxy && !runningPeer(host)) return TailnetRoute.Direct
+        return knownPeerRoute(route)
+    }
+
+    /** Whether the running node names `host` as a peer; the answer is remembered for [needsNode]. */
+    private fun runningPeer(host: String): Boolean {
+        if (ipLiteral(host) || state.value.phase != TailnetPhase.Running) return false
+        val peer = resolve(host, fresh = false) != null
+        val context = app ?: return peer
+        val names = peerNames()
+        val next = rememberPeer(names, host, peer)
+        if (next != names) prefs(context).edit { putString(PEER_NAMES, next.joinToString("\n")) }
+        return peer
+    }
+
+    private fun peerNames(): List<String> {
+        val context = app ?: return emptyList()
+        val text = try { prefs(context).getString(PEER_NAMES, null) } catch (_: ClassCastException) { null }
+        return text?.split('\n')?.filter { it.isNotEmpty() }?.take(MAX_PEER_NAMES).orEmpty()
     }
 
     /** The node's proxy for a connection to `host`, or null for the phone's network. Blocks as [route] does. */
@@ -236,6 +413,91 @@ object Tailnet {
         if (!started) throw notReady()
         return parseDevices(GoNode.peers())
     }
+
+    /** Requests of the node now in flight, for tests and the idle stop. */
+    internal val inFlight: Int get() = nodeUse.inFlight
+
+    /**
+     * Runs one request that may go through the node. The node is not stopped for being idle
+     * while one runs, and its end restarts the idle delay, also when it failed.
+     */
+    internal inline fun <T> use(block: () -> T): T {
+        try {
+            return nodeUse.use(block)
+        } finally {
+            scheduleIdleStop()
+        }
+    }
+
+    /**
+     * Keeps the node up until the returned release runs, for a page whose proxy override names
+     * this run's port and password: an idle stop would leave it pointing at a dead proxy. Take it
+     * off the main thread (it may wait for a stop in progress); the release may run anywhere,
+     * and only its first call counts.
+     */
+    fun hold(): () -> Unit {
+        nodeUse.enter()
+        val released = AtomicBoolean()
+        return {
+            if (released.compareAndSet(false, true)) {
+                nodeUse.leave()
+                scheduleIdleStop()
+            }
+        }
+    }
+
+    /** Keeps the node up for `ms` from now, past the idle delay (a notice the user may answer soon). */
+    fun keepAlive(ms: Long) {
+        nodeUse.keepAlive(ms)
+        scheduleIdleStop()
+    }
+
+    /**
+     * Waits up to `timeoutMs` for the node to run, starting it first; only a background job that
+     * found it stopped waits this long. Blocks while the node starts: never on the main thread.
+     */
+    suspend fun awaitRunning(timeoutMs: Long): Boolean {
+        if (!active()) return false
+        // Counted as a request, so the idle check cannot stop the node between its start and the wait.
+        return use {
+            ensureStarted()
+            awaitPhase(state, timeoutMs)
+        }
+    }
+
+    /**
+     * Sets the one idle check for when the node could next be idle. Called when a request ends,
+     * on a keep-alive, when the node starts, and by whoever hides the app.
+     */
+    fun scheduleIdleStop() {
+        // Only Saver with the app hidden ever stops for idleness; other modes keep no timer at all.
+        if (!started || runMode() != RunMode.Saver || visible()) return
+        val loginHeld = if (loginOpen(state.value)) loginSinceNs + LOGIN_HOLD_NS else 0
+        val delayNs = (idleCheckAt(nodeUse.lastUseNs, nodeUse.keepAliveUntilNs, loginHeld) - System.nanoTime()).coerceAtLeast(0)
+        synchronized(idleTimer) {
+            idleCheck?.cancel(false)
+            idleCheck = runCatching { idleTimer.schedule({ worker.execute(::stopIfIdle) }, delayNs, TimeUnit.NANOSECONDS) }.getOrNull()
+        }
+    }
+
+    private fun stopIfIdle() {
+        if (!started) return
+        // Read under the lock with the count, so a request or a login starting meanwhile is seen.
+        val stopped = nodeUse.runIfIdle({
+            idleStopDue(runMode(), visible(), state.value, loginSinceNs, it.inFlight, it.lastUseNs, it.keepAliveUntilNs, System.nanoTime())
+        }, ::stop)
+        if (stopped) return
+        // Not due yet (the delay, a keep-alive, a login hold): looked at again when it could be.
+        // A request in flight schedules its own check as it ends; another mode or the app open
+        // needs no timer, and hiding the app schedules one again.
+        if (nodeUse.inFlight == 0) scheduleIdleStop()
+    }
+
+    private fun runMode(): RunMode = app?.let { Prefs.runMode(it) } ?: RunMode.Balanced
+
+    // Read off the main thread too: only adding observers must happen there.
+    private fun visible(): Boolean =
+        runCatching { ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }.getOrDefault(true)
 
     /** [ensureStarted] off the caller's thread, for Settings. */
     fun refresh() = worker.execute { ensureStarted() }
@@ -289,6 +551,8 @@ object Tailnet {
         prefs(context).edit {
             putBoolean(LOGGED_IN, false)
             putBoolean(NOTICED, false)
+            // Another account's tailnet has other names.
+            remove(PEER_NAMES)
         }
         synchronized(this) {
             runCatching { if (supported) GoNode.logout(stateDir(context).path) }
@@ -312,6 +576,7 @@ object Tailnet {
             newEpoch()
             started = true
             watchNetwork(context)
+            scheduleIdleStop()
         } catch (failure: Throwable) {
             // Not only Go's errors: a library that will not load throws an Error, and the mode must
             // turn off rather than take the app down.
@@ -358,18 +623,24 @@ object Tailnet {
         if (started) runCatching { GoNode.networkChanged() }
     }
 
+    /** Updates the status, noting when a login opens for [LOGIN_HOLD_NS]. */
+    private fun changeStatus(change: (TailnetStatus) -> TailnetStatus) {
+        val before = state.getAndUpdate(change)
+        if (!loginOpen(before) && loginOpen(state.value)) loginSinceNs = System.nanoTime()
+    }
+
     /** The node's events, on Go's threads; nothing here may throw back into Go. */
     private val events = object : NodeEvents {
         override fun state(name: String) {
             val phase = phaseOf(name)
             // Before the update wakes requests waiting in `route`: they must see the new run.
             if (phase == TailnetPhase.Running) newEpoch()
-            state.update { it.copy(phase = phase, loginUrl = if (phase == TailnetPhase.Running) null else it.loginUrl) }
+            changeStatus { it.copy(phase = phase, loginUrl = if (phase == TailnetPhase.Running) null else it.loginUrl) }
             if (phase == TailnetPhase.Running) worker.execute(::running)
         }
 
         override fun loginUrl(url: String) {
-            state.update { it.copy(loginUrl = url) }
+            changeStatus { it.copy(loginUrl = url) }
             worker.execute(::noticeRelogin)
         }
 
@@ -389,6 +660,8 @@ object Tailnet {
         val ip = runCatching { GoNode.selfIp() }.getOrDefault("")
         state.update { it.copy(error = null, name = name.ifEmpty { null }, ip = ip.ifEmpty { null }) }
         context.getSystemService(NotificationManager::class.java)?.cancel(NOTICE_ID)
+        // A login held the idle check back; it may look again now.
+        scheduleIdleStop()
     }
 
     /** Once per expiry: a node that had logged in now asks for a login, and requests fail until then. */
