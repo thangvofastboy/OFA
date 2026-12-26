@@ -441,10 +441,7 @@ class BubbleService : Service() {
     )
 
     private fun channel() {
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_STATUS, getString(R.string.bubble), NotificationManager.IMPORTANCE_MIN),
-        )
+        statusChannel(this)
         Notifier.ensureChannels(this)
     }
 
@@ -462,6 +459,14 @@ class BubbleService : Service() {
         // stopService was called and onDestroy has not run: `running` is still true, but a start must go through.
         @Volatile private var stopping = false
         private const val CHANNEL_STATUS = "bubble"
+
+        /** The silent status channel, created if missing; the reply job's "sending" line uses it too. */
+        internal fun statusChannel(context: Context): String {
+            context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+                NotificationChannel(CHANNEL_STATUS, context.getString(R.string.bubble), NotificationManager.IMPORTANCE_MIN),
+            )
+            return CHANNEL_STATUS
+        }
         private const val STATUS_ID = 1
         private const val ALERT_ID = 2
         // Never the notice state's file: each save would wake the loop again.

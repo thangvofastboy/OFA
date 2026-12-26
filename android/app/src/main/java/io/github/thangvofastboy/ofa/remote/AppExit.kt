@@ -74,6 +74,7 @@ object AppExit {
         prefs(app).edit(commit = true) { putBoolean(EXITED, true) }
         runCatching { BubbleService.stop(app) }
         runCatching { Hibernate.exit(app) }
+        runCatching { ReplyWorker.cancelAll(app) }
         runCatching { Tailnet.shutdown() }
         runCatching { NotificationManagerCompat.from(app).cancelAll() }
         app.getSystemService(ActivityManager::class.java)?.appTasks?.forEach { task -> runCatching { task.finishAndRemoveTask() } }

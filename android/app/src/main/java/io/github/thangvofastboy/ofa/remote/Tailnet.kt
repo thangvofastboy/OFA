@@ -312,7 +312,8 @@ object Tailnet {
     /** A login was needed again and noticed, and the node has not run since: kept across processes. */
     fun reloginNoticed(context: Context) = prefs(context).getBoolean(NOTICED, false)
 
-    private fun active(): Boolean {
+    /** Whether the built-in node may carry requests: supported, switched on, logged in, not failed or exited. */
+    internal fun active(): Boolean {
         val context = app ?: return false
         return supported && state.value.failure == null && nodeAllowed(enabled(context), loggedIn(context), AppExit.exited(context))
     }
@@ -323,6 +324,13 @@ object Tailnet {
      * alone, before it waits for a cold node.
      */
     fun needsNode(host: String): Boolean = onTailnet(host) || (!ipLiteral(host) && host in peerNames())
+
+    /**
+     * Whether a request to `host` would wait for the node, as [route] decides: the mode is on and
+     * the host is a tailnet host, or a remembered peer name in Saver while hidden.
+     */
+    fun needsColdStart(host: String): Boolean =
+        active() && (onTailnet(host) || (!lanWakes(runMode(), visible()) && needsNode(host)))
 
     /**
      * Where a connection to `host` goes. A tailnet host (an address in Tailscale's ranges, a

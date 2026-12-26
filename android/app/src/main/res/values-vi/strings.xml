@@ -269,6 +269,7 @@
     <string name="notice_too_long">Dài hơn 256 ký tự. Mở app để trả lời.</string>
     <string name="notice_unpaired">Máy tính này không còn nhận điện thoại này</string>
     <string name="notice_timed_out">Máy tính không trả lời kịp</string>
+    <string name="notice_still_sending">Vẫn đang gửi câu trả lời trước</string>
     <string name="notice_failed">Không kết nối được tới máy tính</string>
     <string name="notice_refused">Máy tính từ chối yêu cầu này</string>
     <string name="notice_unlock">Mở khoá điện thoại trước</string>

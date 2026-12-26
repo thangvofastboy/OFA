@@ -272,6 +272,7 @@
     <string name="notice_too_long">Longer than 256 characters. Open the app to reply.</string>
     <string name="notice_unpaired">This computer no longer accepts this phone</string>
     <string name="notice_timed_out">The computer did not answer in time</string>
+    <string name="notice_still_sending">Still sending the previous answer</string>
     <string name="notice_failed">Could not reach the computer</string>
     <string name="notice_refused">The computer refused that</string>
     <string name="notice_unlock">Unlock the phone first</string>
