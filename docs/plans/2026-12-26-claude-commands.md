@@ -81,7 +81,9 @@ Status: plan reviewed 2026-12-26 (review 2: no blocking issues; should-fix items
 ### 5. Phone UI
 - New `ClaudeCommandsApi.kt` holds the GET, preview and send calls (S8).
 - `DrawerGroupKind` gains Profile, Mods and Tutien. Each opens a `ClaudeCommandsSheet` with sections, search and a Custom row.
-- Tapping a row with slots opens a form: enum chips, number stepper, word field, or prose field. Then the phone calls preview. If danger is not none, a dialog shows the server's exact text, host and tab (red for destructive) and warns about drafts and open pickers. Then send.
+- Tapping a row with slots opens a form: enum chips, number stepper, word field, or prose field. Then the phone calls preview. If danger is not none, a dialog shows the server's exact text, host and tab (red for destructive) and warns about drafts and open pickers. It also says the PC re-checks the agent just before typing, but a question Claude has only just asked may not have reached the PC yet. Then send.
+- Requests send the phone's language in the `X-OFA-Lang` header (`vi` or nothing): the server drops query strings.
+- Send replies to handle: `409 stale_preview` (the daemon restarted or the pane moved tab since the preview: preview again), `404 unknown_token` (expired or used), `500 partly_typed` (the words are in Claude's prompt without Enter: tell the user to clear them).
 - The target is the focused agent pane and its `hostId`.
 - Sends run under `inputs.withLock`. They never go through `Outbox` or `Drafts` and are never retried (S7). On failure, the reply is shown.
 - After a PaneInteractive row, the phone switches to the Terminal tab.
@@ -125,6 +127,12 @@ Status: plan reviewed 2026-12-26 (review 2: no blocking issues; should-fix items
 - An SSH host may lack the plugin or run another version. Claude then answers "unknown command".
 - Plugin syntax can drift. The catalog notes the versions it was taken from (claude-swap 0.13.1, terminal-polish 0.28.0, tutien 0.3.7); re-check when they change.
 - `/profile swap` on the PC switches every session on that machine.
+- The `Blocked` check can only narrow the window, never close it. The PC reads the agent's status from its last daemon snapshot just before the words and again before Enter, but a question Claude has only just asked may not be in that snapshot yet, so Enter could answer it. P4's confirm text (and P3's) says so in plain words.
+- One lock serialises a phone send (words to Enter) with the terminal's ordinary input route (`/api/terminal/input`). Other ways text reaches the pane do not take it: the phone's image and file pastes, other phone routes that type, the desktop keyboard, and other Herdr clients. One of them typing between the words and Enter would be submitted with the command; the confirm's draft warning covers what the user can see. A Words step the app gave up waiting for answers `partly_typed`, as its words may still arrive.
+- Herdr reuses pane ids such as `p1` after a restart. The preview records the daemon's boot and the pane's tab, and the words are refused (`stale_preview`) when either has changed.
+
+## Merge order
+- P2 merges to develop together with the AGENTS.md exception line from P5: the routes let the phone confirm a destructive command, which AGENTS.md forbids without that line. The coordinator adds the line when P2 lands.
 
 ## Phases
 | id | files | work | done command | model/effort | reviewer |

@@ -11,7 +11,7 @@ pub(super) mod peek;
 pub(super) use ops::{Answer, Op};
 
 use super::{
-    api::{Api, Backend, Failure, Image},
+    api::{Api, Backend, ClaudeAnswer, ClaudeCall, ClaudeFailure, Failure, Image},
     chat::{self, ChatFeed},
     cleanup,
     config::{self, Settings},
@@ -284,6 +284,13 @@ impl Backend for AppBackend {
         match self.call(Op::Peek(entries.to_vec()))? {
             Answer::Peek(resolved) => Ok(resolved),
             _ => Err(Failure::Unavailable),
+        }
+    }
+
+    fn claude(&self, call: ClaudeCall) -> Result<ClaudeAnswer, ClaudeFailure> {
+        match self.call(Op::Claude(call))? {
+            Answer::Claude(answer) => answer,
+            _ => Err(Failure::Unavailable.into()),
         }
     }
 

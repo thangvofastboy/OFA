@@ -165,6 +165,8 @@ impl Api {
             Err(response) => return response,
         };
         let mut answer = Value::Null;
+        // A phone's Claude command between its words and Enter finishes first.
+        let _typing = self.claude_previews.typing();
         for (index, (wait, message)) in terminal::messages(inputs).into_iter().enumerate() {
             // The HTTP connection's own thread, never the UI thread.
             std::thread::sleep(wait);

@@ -78,16 +78,19 @@ fn danger_is_worked_out_from_the_words() {
 }
 
 #[test]
-fn a_row_and_its_text_agree_on_waiting() {
-    for row in all().filter(|row| !row.is_custom()) {
+fn a_row_and_its_text_agree_on_waiting_danger_and_host() {
+    for row in all() {
         let values: Vec<_> = row.slots.iter().map(|slot| sample(slot.kind)).collect();
-        assert_eq!(
-            render(row, &values).unwrap().idle_only,
-            row.idle_only(),
-            "{}",
-            row.id
-        );
+        let rendered = render(row, &values).unwrap();
+        assert_eq!(rendered.danger, row.danger(), "{}", row.id);
+        if row.is_custom() {
+            continue;
+        }
+        assert_eq!(rendered.idle_only, row.idle_only(), "{}", row.id);
+        assert_eq!(rendered.host_desktop, row.host_desktop(), "{}", row.id);
     }
+    assert!(row("mods.standup").host_desktop());
+    assert!(!row("profile.custom").host_desktop());
 }
 
 #[test]

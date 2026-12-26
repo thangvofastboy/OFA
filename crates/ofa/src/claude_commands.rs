@@ -32,16 +32,9 @@ mod profile;
 mod render;
 mod tutien;
 
-#[cfg_attr(
-    not(test),
-    allow(
-        unused_imports,
-        reason = "the routes and the palette do not use it yet"
-    )
-)]
-pub(crate) use render::{Rendered, render};
+pub(crate) use render::render;
 #[cfg(test)]
-use render::{is_word, judge};
+use render::{Rendered, is_word, judge};
 
 pub(crate) type Result<T, E = Error> = std::result::Result<T, E>;
 
@@ -353,16 +346,39 @@ impl Row {
         )
     }
 
-    /// Whether the row's fixed words wait for an idle agent. A Custom row is
-    /// judged on the text it types, through [`Rendered::idle_only`].
-    pub(crate) fn idle_only(&self) -> bool {
-        let fixed: Vec<&str> = self
-            .template
+    /// The template's words after the prefix, up to its first slot.
+    fn fixed_words(&self) -> Vec<&'static str> {
+        self.template
             .split(' ')
             .skip(1)
             .take_while(|word| !word.starts_with('{'))
-            .collect();
-        render::waits_for_idle(self.group, &fixed)
+            .collect()
+    }
+
+    /// How the row is confirmed, read from its fixed words; a Custom row is
+    /// always destructive. [`render::Rendered::danger`] is the one that counts.
+    pub(crate) fn danger(&self) -> Danger {
+        if self.is_custom() {
+            return Danger::Destructive;
+        }
+        render::danger_of(self.group, &self.fixed_words())
+    }
+
+    /// Whether the row is PC-local, so the phone's catalog leaves it out. A
+    /// Custom row is judged on the text it types, through
+    /// [`render::Rendered::host_desktop`].
+    pub(crate) fn host_desktop(&self) -> bool {
+        let fixed = self.fixed_words();
+        self.surface == Surface::HostDesktop
+            || fixed
+                .first()
+                .is_some_and(|first| render::opens_on_host(self.group, first))
+    }
+
+    /// Whether the row's fixed words wait for an idle agent. A Custom row is
+    /// judged on the text it types, through [`render::Rendered::idle_only`].
+    pub(crate) fn idle_only(&self) -> bool {
+        render::waits_for_idle(self.group, &self.fixed_words())
     }
 }
 

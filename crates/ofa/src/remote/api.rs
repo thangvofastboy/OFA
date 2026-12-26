@@ -8,13 +8,16 @@
 //! send. All but pairing need `Authorization: Bearer <device token>`. Ten
 //! failed pairings or tokens within a minute close the door for a minute to
 //! the address that made them, so one host cannot lock every phone out.
+mod claude_commands;
 mod favorite;
+mod gate;
 mod pane;
 mod pr_log;
 mod pr_merge;
 mod prompt;
 mod transfer;
 
+pub(crate) use claude_commands::{ClaudeAnswer, ClaudeCall, ClaudeFailure, ClaudePane, Typed};
 pub(super) use pane::{herdr_pane_id, optional_host_id};
 pub(crate) use transfer::{Image, ImageKind};
 
@@ -22,7 +25,7 @@ use super::{
     Error, assets,
     chat::ChatFeed,
     cleanup,
-    config::{PhoneCleanup, Settings, permitted, tailnet_or_loopback},
+    config::{PhoneCleanup, Settings, permitted},
     devices::{Device, Store},
     health,
     http::{FILE_PATH, IMAGE_PATH, MAX_BODY, Method, Reply, Request, Response, Stream},
@@ -245,6 +248,10 @@ pub(crate) trait Backend: Send + Sync {
     ) -> Result<Vec<super::peek::Resolved>, Failure> {
         Err(Failure::Unavailable)
     }
+    /// One step of typing a catalog command into a Claude pane.
+    fn claude(&self, _call: ClaudeCall) -> Result<ClaudeAnswer, ClaudeFailure> {
+        Err(Failure::Unavailable.into())
+    }
     /// The agent task hub's calls, past `tasks::route`'s gate and checks.
     fn tasks(&self, _call: super::tasks::Call) -> Result<Value, super::tasks::Error> {
         Err(Failure::Unavailable.into())
@@ -273,6 +280,8 @@ pub(crate) trait Backend: Send + Sync {
 pub(crate) struct Api {
     attaches: Attaches,
     backend: Arc<dyn Backend>,
+    /// The phone's previewed Claude commands, until sent or expired.
+    claude_previews: claude_commands::Previews,
     /// When a phone last opened the Clean up drawer or started a removal.
     cleanup: cleanup::Cooldowns,
     health: health::Health,
@@ -401,6 +410,7 @@ impl Api {
         Self {
             attaches: Attaches::default(),
             backend,
+            claude_previews: claude_commands::Previews::default(),
             cleanup: cleanup::Cooldowns::default(),
             health: health::Health::local(),
             lockout: Mutex::new(Lockout::default()),
@@ -760,6 +770,9 @@ impl Api {
                 return error(405, "method", "Use POST");
             }
             _ => {
+                if let Some(response) = self.claude_commands(request, now) {
+                    return response;
+                }
                 if let Some(response) = super::tasks::route(self, request, now) {
                     return response;
                 }
@@ -860,51 +873,6 @@ impl Api {
 }
 
 impl Api {
-    /// The terminal is served only when allowed. A phone holding a token can
-    /// type into a shell, so a local network address also needs the secret key
-    /// (`terminal_secret`); where a key is set it is required on every
-    /// address, and a wrong one counts toward the lockout.
-    pub(super) fn terminal_gate(&self, request: &Request, now: Instant) -> Result<(), Response> {
-        if !self.settings.allow_terminal {
-            return Err(error(
-                403,
-                "terminal_disabled",
-                "The terminal is off; set allow_terminal = true in ofa-remote.toml",
-            ));
-        }
-        self.secret_gate(request, now)
-    }
-
-    /// The terminal's secret key without its `allow_terminal` check, for
-    /// calls as weighty as typing into a shell, such as removing files: off
-    /// a tailnet or loopback address the key is required, and a wrong one
-    /// counts toward the lockout.
-    pub(super) fn secret_gate(&self, request: &Request, now: Instant) -> Result<(), Response> {
-        let secret = &self.settings.terminal_secret;
-        if !tailnet_or_loopback(self.settings.bind) && !secret.is_set() {
-            return Err(error(
-                403,
-                "terminal_network",
-                "A local network address needs terminal_secret in ofa-remote.toml",
-            ));
-        }
-        if secret.is_set() {
-            // A missing key is the page asking for one, not a guess.
-            let given = request.header("x-ofa-terminal-secret");
-            if !given.is_some_and(|given| secret.matches(given)) {
-                if given.is_some() {
-                    self.fail(now, request.peer);
-                }
-                return Err(error(
-                    403,
-                    "terminal_secret",
-                    "Enter the terminal secret key",
-                ));
-            }
-        }
-        Ok(())
-    }
-
     /// Switches the Claude profile. The name is checked again by claude-swap's
     /// bridge before it reaches a command line; here it is only bounded.
     fn switch_profile(&self, request: &Request) -> Response {

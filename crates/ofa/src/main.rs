@@ -29,12 +29,6 @@ mod caffeine;
 mod caret;
 mod chat;
 mod checkpoint;
-// The phone routes and the palette are wired to the catalog in later
-// changes; until then only its tests use it.
-#[cfg_attr(
-    not(test),
-    allow(dead_code, reason = "the routes and the palette do not use it yet")
-)]
 mod claude_commands;
 mod claude_session;
 mod claude_status;

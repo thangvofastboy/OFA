@@ -1,7 +1,7 @@
 //! The calls the HTTP threads queue for the UI thread, what it answers, and
 //! [`run`], which answers one of them there.
 use super::super::{
-    api::{Failure, Image},
+    api::{ClaudeAnswer, ClaudeCall, ClaudeFailure, Failure, Image},
     cleanup, desk, devloop,
     pane_attach::Attachable,
     peek::{Entry, Resolved},
@@ -26,6 +26,8 @@ pub(in crate::remote) enum Op {
     AskCleanup,
     Attachable,
     Checkout,
+    /// One step of typing a catalog command into a Claude pane.
+    Claude(ClaudeCall),
     /// Answers the menu the pane waits on, after reading it again.
     Choose {
         choose: Choose,
@@ -112,6 +114,7 @@ pub(in crate::remote) enum Op {
 pub(in crate::remote) enum Answer {
     AiCandidates(Result<(Vec<AiCandidate>, Option<String>), PhoneRefusal>),
     Attachable(Option<Attachable>),
+    Claude(Result<ClaudeAnswer, ClaudeFailure>),
     /// Whether a phone's cancel stopped a clean up's countdown.
     Cancelled(Result<(), PhoneRefusal>),
     /// The focused workspace's checkout, when this client may run Git in it.
@@ -174,6 +177,7 @@ pub(super) fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
             desk::navigate_on(cx, target, host.as_deref()).map(Answer::Json)
         }
         Op::AskCleanup => desk::ask_cleanup(cx).map(Answer::Json),
+        Op::Claude(call) => Ok(Answer::Claude(desk::claude(cx, call))),
         Op::CleanupView => cleanup::read_window(cx).map(Answer::Json),
         Op::CleanupRemove(request) => cleanup::remove_in_window(cx, request).map(Answer::Started),
         Op::CleanupAiCandidates => cleanup::ai_candidates_in_window(cx).map(Answer::AiCandidates),

@@ -221,8 +221,8 @@ fn shown(english: &str, text: &'static str) -> &'static str {
     }
 }
 
-/// The Vietnamese text for `english`, for tests that check an entry exists.
-#[cfg(test)]
+/// The Vietnamese text for `english`, whatever the app's own language: for
+/// the phone, which asks for its own, and for tests that check an entry exists.
 pub(crate) fn vietnamese_of(english: &'static str) -> &'static str {
     lookup(Language::Vietnamese, english)
 }

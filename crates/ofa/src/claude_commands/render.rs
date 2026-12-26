@@ -81,26 +81,35 @@ pub(super) fn judge(group: Group, text: String) -> Result<Rendered> {
             word: (*word).to_owned(),
         });
     }
-    let danger = if rest.iter().any(|word| word.eq_ignore_ascii_case("--force"))
-        || leads_with_any(words.destructive, &rest)
+    Ok(Rendered {
+        danger: danger_of(group, &rest),
+        host_desktop: opens_on_host(group, first),
+        idle_only: waits_for_idle(group, &rest),
+        text,
+    })
+}
+
+/// How the words after the prefix must be confirmed.
+pub(super) fn danger_of(group: Group, rest: &[&str]) -> Danger {
+    let words = group.words();
+    if rest.iter().any(|word| word.eq_ignore_ascii_case("--force"))
+        || leads_with_any(words.destructive, rest)
     {
         Danger::Destructive
-    } else if leads_with_any(words.confirm, &rest) {
+    } else if leads_with_any(words.confirm, rest) {
         Danger::Confirm
     } else {
         Danger::None
-    };
-    let idle_only = waits_for_idle(group, &rest);
-    let host_desktop = words
+    }
+}
+
+/// Whether a command starting with `first` is PC-local.
+pub(super) fn opens_on_host(group: Group, first: &str) -> bool {
+    group
+        .words()
         .host_desktop
         .iter()
-        .any(|word| word.eq_ignore_ascii_case(first));
-    Ok(Rendered {
-        danger,
-        host_desktop,
-        idle_only,
-        text,
-    })
+        .any(|word| word.eq_ignore_ascii_case(first))
 }
 
 /// Whether the words after the prefix name a command refused unless the
