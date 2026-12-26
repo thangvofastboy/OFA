@@ -61,7 +61,6 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -137,6 +136,8 @@ fun HomeScreen(
     switchTo: (Server, Int) -> Unit = { _, _ -> },
     /** The tabs the user hid; the chat bubble, a terminal window, passes none. */
     hiddenTabs: Set<ComputerTab> = Prefs.hiddenTabs,
+    /** Opens a tab of the all-computers screen for the side panel; null (the chat bubble) leaves those entries out. */
+    hub: ((HubTab) -> Unit)? = null,
 ) {
     val api = remember(server) { ApiPool.get(server) }
     val cached = remember(server.origin) { ApiPool.cached(server.origin) }
@@ -189,6 +190,8 @@ fun HomeScreen(
     var themeOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var dispatchOpen by remember { mutableStateOf(false) }
+    var profilesOpen by remember { mutableStateOf(false) }
+    var devicesOpen by remember { mutableStateOf(false) }
     val dispatchHistory = rememberDispatchHistory(context, emptyList())
     val dispatchedToast = stringResource(R.string.dispatch_sent_toast)
     val openChat = rememberChatBubble()
@@ -794,10 +797,43 @@ fun HomeScreen(
         gesturesEnabled = drawer.isOpen,
         drawerContent = {
             ModalDrawerSheet(drawerContainerColor = Palette.canvas, drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)) {
-                Sidebar(agents, desk, computers = back, browser = {
-                    browserOpen = true
-                    changesOpen = false
-                }.takeIf { Prefs.shows(AppFeature.Browser) }) { scope.launch { drawer.close() } }
+                val closeDrawer: () -> Unit = { scope.launch { drawer.close() } }
+                FeatureDrawer(
+                    open = drawer.isOpen,
+                    groups = drawerGroups(
+                        DrawerAvailability(
+                            shown = AppFeature.entries.filter(Prefs::shows).toSet(),
+                            profiles = overview?.profiles?.list?.isNotEmpty() == true,
+                            chatBubble = ChatBubble.supported,
+                            devices = Tailnet.supported,
+                            hub = hub != null,
+                        ),
+                    ),
+                    close = closeDrawer,
+                    pick = { entry ->
+                        when (entry) {
+                            DrawerEntry.AssignTask -> actions.assignTask()
+                            DrawerEntry.Tasks -> hub?.invoke(HubTab.Tasks)
+                            DrawerEntry.Workspaces -> Unit
+                            DrawerEntry.FleetAgents -> hub?.invoke(HubTab.Agents)
+                            DrawerEntry.Profiles -> profilesOpen = true
+                            DrawerEntry.Browser -> actions.openBrowser()
+                            DrawerEntry.Changes -> actions.openChanges()
+                            DrawerEntry.Cleanup -> actions.openCleanup()
+                            DrawerEntry.PcControl -> actions.openPcControl()
+                            DrawerEntry.Devices -> devicesOpen = true
+                            DrawerEntry.Reports -> actions.openDevLoop(DevLoopSection.Reports)
+                            DrawerEntry.DevTools -> actions.openDevLoop(DevLoopSection.CostAndAwake)
+                            DrawerEntry.Computers -> back()
+                            DrawerEntry.Studio -> hub?.invoke(HubTab.Studio)
+                            DrawerEntry.Theme -> themeOpen = true
+                            DrawerEntry.ChatBubble -> openChat()
+                            DrawerEntry.Settings -> settingsOpen = true
+                        }
+                    },
+                ) {
+                    Sidebar(agents, desk, computers = back, browser = actions.openBrowser.takeIf { Prefs.shows(AppFeature.Browser) }, close = closeDrawer)
+                }
             }
         },
     ) {
@@ -896,72 +932,28 @@ fun HomeScreen(
                     // Browser and Changes live in the ⋮ menu; the header keeps its room for the connection line.
                     Box {
                         IconButton(onClick = { menu = true }, modifier = Modifier.size(headerBtnSize)) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
-                        SaasMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            if (Prefs.shows(AppFeature.Browser)) DropdownMenuItem(
-                                text = { Text(stringResource(R.string.browser)) },
-                                leadingIcon = { Icon(Icons.Rounded.Public, null, tint = Palette.muted) },
-                                onClick = { menu = false; changesOpen = false; browserOpen = true },
-                            )
-                            if (Prefs.shows(AppFeature.Changes)) DropdownMenuItem(
-                                text = { Text(stringResource(R.string.changes)) },
-                                leadingIcon = { Icon(Icons.Rounded.Difference, null, tint = Palette.muted) },
-                                onClick = { menu = false; browserOpen = false; changesOpen = true },
-                            )
-                            if (Prefs.shows(AppFeature.Cleanup)) DropdownMenuItem(
-                                text = { Text(stringResource(R.string.cleanup_title)) },
-                                leadingIcon = { Icon(Icons.Rounded.CleaningServices, null, tint = Palette.muted) },
-                                onClick = { menu = false; browserOpen = false; changesOpen = false; devLoopSection = null; cleanupOpen = true },
-                            )
-                            if (Prefs.shows(AppFeature.Reports)) DropdownMenuItem(
-                                text = { Text(stringResource(R.string.reports_title)) },
-                                leadingIcon = { Icon(Icons.Rounded.BarChart, null, tint = Palette.muted) },
-                                onClick = { menu = false; browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = DevLoopSection.Reports },
-                            )
-                            if (Prefs.shows(AppFeature.DevTools)) DropdownMenuItem(
-                                text = { Text(stringResource(R.string.dev_tools_title)) },
-                                leadingIcon = { Icon(Icons.Rounded.Build, null, tint = Palette.muted) },
-                                onClick = { menu = false; browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = DevLoopSection.CostAndAwake },
-                            )
-                            if (Prefs.shows(AppFeature.PcControl)) DropdownMenuItem(
-                                text = { Text(stringResource(R.string.pc_control_title)) },
-                                leadingIcon = { Icon(Icons.Rounded.Computer, null, tint = Palette.muted) },
-                                onClick = { menu = false; browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; pcControlOpen = true },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.clipboard_pull)) },
-                                leadingIcon = { Icon(Icons.Rounded.ContentPaste, null, tint = Palette.muted) },
-                                onClick = { menu = false; pullClipboard() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.clipboard_push)) },
-                                leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, tint = Palette.muted) },
-                                onClick = { menu = false; pushClipboard() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.theme)) },
-                                leadingIcon = { Icon(Icons.Rounded.Palette, null, tint = Palette.muted) },
-                                onClick = { menu = false; themeOpen = true },
-                            )
-                            if (ChatBubble.supported) DropdownMenuItem(
-                                text = { Text(stringResource(R.string.chat_bubble)) },
-                                leadingIcon = { Icon(Icons.Rounded.ChatBubble, null, tint = Palette.muted) },
-                                onClick = { menu = false; openChat() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.settings)) },
-                                leadingIcon = { Icon(Icons.Rounded.Settings, null, tint = Palette.muted) },
-                                onClick = { menu = false; settingsOpen = true },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.forget)) },
-                                leadingIcon = { Icon(Icons.Rounded.LinkOff, null, tint = Palette.muted) },
-                                onClick = { menu = false; confirm = Confirm.Forget },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.exit_app)) },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Logout, null, tint = Palette.muted) },
-                                onClick = { menu = false; AppExit.exit(context) },
-                            )
+                        TintedMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            item(R.string.browser, Icons.Rounded.Public, visible = Prefs.shows(AppFeature.Browser)) { changesOpen = false; browserOpen = true }
+                            item(R.string.changes, Icons.Rounded.Difference, visible = Prefs.shows(AppFeature.Changes)) { browserOpen = false; changesOpen = true }
+                            item(R.string.cleanup_title, Icons.Rounded.CleaningServices, visible = Prefs.shows(AppFeature.Cleanup)) {
+                                browserOpen = false; changesOpen = false; devLoopSection = null; cleanupOpen = true
+                            }
+                            item(R.string.reports_title, Icons.Rounded.BarChart, visible = Prefs.shows(AppFeature.Reports)) {
+                                browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = DevLoopSection.Reports
+                            }
+                            item(R.string.dev_tools_title, Icons.Rounded.Build, visible = Prefs.shows(AppFeature.DevTools)) {
+                                browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = DevLoopSection.CostAndAwake
+                            }
+                            item(R.string.pc_control_title, Icons.Rounded.Computer, visible = Prefs.shows(AppFeature.PcControl)) {
+                                browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; pcControlOpen = true
+                            }
+                            item(R.string.clipboard_pull, Icons.Rounded.ContentPaste) { pullClipboard() }
+                            item(R.string.clipboard_push, Icons.Rounded.ContentCopy) { pushClipboard() }
+                            item(R.string.theme, Icons.Rounded.Palette) { themeOpen = true }
+                            item(R.string.chat_bubble, Icons.Rounded.ChatBubble, visible = ChatBubble.supported) { openChat() }
+                            item(R.string.settings, Icons.Rounded.Settings) { settingsOpen = true }
+                            item(R.string.forget, Icons.Rounded.LinkOff, danger = true) { confirm = Confirm.Forget }
+                            item(R.string.exit_app, Icons.AutoMirrored.Rounded.Logout) { AppExit.exit(context) }
                         }
                     }
                 }
@@ -1159,6 +1151,11 @@ fun HomeScreen(
         )
     }
     if (themeOpen) ThemeDialog { themeOpen = false }
+    val sheetProfiles = overview?.profiles
+    // Profiles can vanish while the sheet is asked for (claude-swap gone); the request then ends instead of waiting.
+    LaunchedEffect(sheetProfiles == null) { if (sheetProfiles == null) profilesOpen = false }
+    if (profilesOpen && sheetProfiles != null) ProfilesSheet(sheetProfiles, actions.switchProfile) { profilesOpen = false }
+    if (devicesOpen) TailnetDevicesSheet { devicesOpen = false }
     // The chat opener lives here, not in the sheet: closing the sheet would
     // drop a permission answer still on its way.
     if (settingsOpen) SettingsDialog(openChat) { settingsOpen = false }

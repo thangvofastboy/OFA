@@ -127,6 +127,13 @@
     <string name="share_image">Chia sẻ ảnh</string>
     <string name="copied">Đã sao chép</string>
     <string name="capture_failed">Không lưu được ảnh</string>
+    <string name="save_text">Lưu văn bản…</string>
+    <string name="save_image">Lưu ảnh…</string>
+    <string name="file_saved">Đã lưu tệp</string>
+    <string name="save_failed">Không lưu được tệp</string>
+    <string name="copy_failed">Không sao chép được</string>
+    <string name="nothing_to_copy">Màn hình chưa có gì để sao chép hoặc lưu</string>
+    <string name="copied_tail">Chỉ sao chép phần mới nhất. Dùng Lưu văn bản để lấy tất cả</string>
     <string name="keep_awake">Giữ màn hình sáng</string>
     <string name="keep_awake_hint">Khi đang mở terminal.</string>
     <string name="haptics">Rung khi bấm phím</string>
@@ -1020,4 +1027,13 @@
     <string name="agent_tasks_profile_changed">Đang chạy với hồ sơ %1$s</string>
     <string name="agent_tasks_profile_line">Hồ sơ %1$s</string>
     <string name="agent_tasks_retry_as">Chạy lại với hồ sơ</string>
+    <string name="drawer_back">Tính năng</string>
+    <string name="drawer_fleet_agents">Agent trên mọi máy</string>
+    <string name="drawer_group_app">Ứng dụng</string>
+    <string name="drawer_group_claude">Claude</string>
+    <string name="drawer_group_dev">Vòng phát triển</string>
+    <string name="drawer_group_system">Hệ thống</string>
+    <string name="drawer_group_tools">Công cụ</string>
+    <string name="drawer_group_work">Làm việc</string>
+    <string name="drawer_workspaces">Workspace &amp; agent</string>
 </resources>

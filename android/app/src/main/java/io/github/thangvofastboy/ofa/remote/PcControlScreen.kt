@@ -431,14 +431,14 @@ fun PcControlScreen(
                             GlassChip(
                                 stringResource(R.string.clipboard_pull),
                                 onPullClipboard,
-                                leading = { Icon(Icons.Rounded.ContentPaste, null, Modifier.size(15.dp), tint = Palette.muted) },
+                                leading = { Icon(Icons.Rounded.ContentPaste, null, Modifier.size(15.dp), tint = tintFor(R.string.clipboard_pull).on(Palette.theme)) },
                             )
                         }
                         if (onPushClipboard != null) {
                             GlassChip(
                                 stringResource(R.string.clipboard_push),
                                 onPushClipboard,
-                                leading = { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(15.dp), tint = Palette.muted) },
+                                leading = { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(15.dp), tint = tintFor(R.string.clipboard_push).on(Palette.theme)) },
                             )
                         }
                     }

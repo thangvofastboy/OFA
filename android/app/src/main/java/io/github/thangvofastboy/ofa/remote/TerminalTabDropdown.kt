@@ -37,7 +37,6 @@ import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Tab
 import androidx.compose.material.icons.rounded.Workspaces
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -909,27 +908,16 @@ private fun TabDropdownRow(
                 IconButton(onClick = { actionsOpen = true }, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Default.MoreVert, stringResource(R.string.more_options), Modifier.size(16.dp), tint = Palette.muted)
                 }
-                SaasMenu(expanded = actionsOpen, onDismissRequest = { actionsOpen = false }) {
-                    if (onRename != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.tab_rename_title)) },
-                            leadingIcon = { Icon(Icons.Default.Edit, null, tint = Palette.muted) },
-                            onClick = { actionsOpen = false; onRename() },
-                        )
-                    }
-                    if (onDuplicate != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(if (isAgentAction) R.string.duplicate_agent else R.string.duplicate_tab)) },
-                            leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, tint = Palette.muted) },
-                            onClick = { actionsOpen = false; onDuplicate() },
-                        )
-                    }
-                    if (onClose != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(if (isAgentAction) R.string.close_agent else R.string.close_tab), color = Palette.bad) },
-                            leadingIcon = { Icon(Icons.Rounded.Close, null, tint = Palette.bad) },
-                            onClick = { actionsOpen = false; onClose() },
-                        )
+                TintedMenu(expanded = actionsOpen, onDismissRequest = { actionsOpen = false }) {
+                    item(R.string.tab_rename_title, Icons.Default.Edit, visible = onRename != null) { onRename?.invoke() }
+                    item(
+                        R.string.duplicate_tab,
+                        Icons.Rounded.ContentCopy,
+                        visible = onDuplicate != null,
+                        text = if (isAgentAction) R.string.duplicate_agent else R.string.duplicate_tab,
+                    ) { onDuplicate?.invoke() }
+                    item(R.string.close_tab, Icons.Rounded.Close, danger = true, visible = onClose != null, text = if (isAgentAction) R.string.close_agent else R.string.close_tab) {
+                        onClose?.invoke()
                     }
                 }
             }

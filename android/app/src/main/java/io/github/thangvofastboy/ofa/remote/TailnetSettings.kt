@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.VpnLock
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,7 +56,7 @@ internal fun TailnetSettings() {
         }
     }
 
-    Toggle(R.string.tailnet_title, R.string.tailnet_hint, Icons.Rounded.VpnLock, enabled && Tailnet.supported) { on ->
+    Toggle(SettingRow.TailnetTitle, enabled && Tailnet.supported) { on ->
         if (!Tailnet.supported) return@Toggle
         enabled = on
         Tailnet.setEnabled(context, on)

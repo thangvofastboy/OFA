@@ -30,41 +30,12 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
 import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.BubbleChart
-import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Compress
-import androidx.compose.material.icons.rounded.Contrast
-import androidx.compose.material.icons.rounded.DoNotDisturbOn
-import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Nightlight
-import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.NotificationsPaused
-import androidx.compose.material.icons.rounded.PendingActions
-import androidx.compose.material.icons.rounded.QuestionAnswer
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.automirrored.rounded.SpeakerNotes
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VerticalAlignBottom
-import androidx.compose.material.icons.rounded.Vibration
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -115,7 +86,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.abs
 
-private enum class SettingsSection(val labelRes: Int) {
+internal enum class SettingsSection(val labelRes: Int) {
     All(R.string.settings_filter_all),
     Notifications(R.string.settings_notifications),
     General(R.string.settings_general),
@@ -142,7 +113,7 @@ private val SettingsSection.hue: FeatureHue?
     }
 
 /** The hue of the group a row sits in, so rows need not pass it. */
-private val LocalFeatureHue = compositionLocalOf<FeatureHue?> { null }
+private val LocalRowTints = compositionLocalOf<Map<Int, IconTint>> { emptyMap() }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -255,7 +226,7 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
 
             if (show(SettingsSection.Notifications)) {
                 Group(R.string.settings_notifications) {
-                    Toggle(R.string.alerts_enabled, R.string.alerts_enabled_hint, Icons.Rounded.NotificationsActive, Prefs.alerts) { on ->
+                    Toggle(SettingRow.AlertsEnabled, Prefs.alerts) { on ->
                         Prefs.setAlerts(context, on)
                         if (on) askNotifications()
                         BubbleService.sync(context)
@@ -284,44 +255,44 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                         Spacer(Modifier.size(14.dp))
                         SubHeader(R.string.notify_types_title)
                         Spacer(Modifier.size(8.dp))
-                        Toggle(R.string.notify_blocked, R.string.notify_blocked_hint, Icons.Rounded.QuestionAnswer, Prefs.notifyBlocked) {
+                        Toggle(SettingRow.NotifyBlocked, Prefs.notifyBlocked) {
                             Prefs.setNotifyBlocked(context, it)
                         }
                         Spacer(Modifier.size(12.dp))
-                        Toggle(R.string.notify_proposals, R.string.notify_proposals_hint, Icons.Rounded.PendingActions, Prefs.notifyProposals) {
+                        Toggle(SettingRow.NotifyProposals, Prefs.notifyProposals) {
                             Prefs.setNotifyProposals(context, it)
                         }
                         Spacer(Modifier.size(12.dp))
-                        Toggle(R.string.notify_finished, R.string.notify_finished_hint, Icons.Rounded.CheckCircle, Prefs.notifyFinished) {
+                        Toggle(SettingRow.NotifyFinished, Prefs.notifyFinished) {
                             Prefs.setNotifyFinished(context, it)
                         }
                         Spacer(Modifier.size(12.dp))
-                        Toggle(R.string.notify_custom, R.string.notify_custom_hint, Icons.Rounded.AutoAwesome, Prefs.notifyCustom) {
+                        Toggle(SettingRow.NotifyCustom, Prefs.notifyCustom) {
                             Prefs.setNotifyCustom(context, it)
                         }
 
                         Spacer(Modifier.size(14.dp))
                         SubHeader(R.string.notify_delivery_title)
                         Spacer(Modifier.size(8.dp))
-                        Toggle(R.string.notify_only_favorites, R.string.notify_only_favorites_hint, Icons.Rounded.Star, Prefs.notifyOnlyFavorites) {
+                        Toggle(SettingRow.NotifyOnlyFavorites, Prefs.notifyOnlyFavorites) {
                             Prefs.setNotifyOnlyFavorites(context, it)
                         }
                         Spacer(Modifier.size(12.dp))
-                        Toggle(R.string.notify_in_foreground, R.string.notify_in_foreground_hint, Icons.Rounded.Visibility, Prefs.notifyInForeground) {
+                        Toggle(SettingRow.NotifyInForeground, Prefs.notifyInForeground) {
                             Prefs.setNotifyInForeground(context, it)
                         }
                         Spacer(Modifier.size(12.dp))
-                        Toggle(R.string.notify_quick_actions, R.string.notify_quick_actions_hint, Icons.Rounded.TouchApp, Prefs.notifyQuickActions) {
+                        Toggle(SettingRow.NotifyQuickActions, Prefs.notifyQuickActions) {
                             Prefs.setNotifyQuickActions(context, it)
                         }
                         Spacer(Modifier.size(12.dp))
-                        Toggle(R.string.notify_screen_off, R.string.notify_screen_off_hint, Icons.Rounded.Nightlight, Prefs.notifyScreenOff) {
+                        Toggle(SettingRow.NotifyScreenOff, Prefs.notifyScreenOff) {
                             Prefs.setNotifyScreenOff(context, it)
                         }
                     }
 
                     Spacer(Modifier.size(14.dp))
-                    Toggle(R.string.quiet_hours, R.string.quiet_hours_hint, Icons.Rounded.DoNotDisturbOn, Prefs.quietEnabled) {
+                    Toggle(SettingRow.QuietHours, Prefs.quietEnabled) {
                         Prefs.setQuietEnabled(context, it)
                     }
                     if (Prefs.quietEnabled) {
@@ -366,7 +337,7 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
             if (show(SettingsSection.General)) {
                 Group(R.string.settings_general) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        RowIcon(Icons.Rounded.Translate)
+                        RowIcon(SettingRow.Language)
                         Text(stringResource(R.string.language))
                     }
                     Spacer(Modifier.size(10.dp))
@@ -459,15 +430,15 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                     }
 
                     Spacer(Modifier.size(14.dp))
-                    Toggle(R.string.compact_headers, R.string.compact_headers_hint, Icons.Rounded.Compress, Prefs.compactHeaders) {
+                    Toggle(SettingRow.CompactHeaders, Prefs.compactHeaders) {
                         Prefs.setCompactHeaders(context, it)
                     }
                     Spacer(Modifier.size(12.dp))
-                    Toggle(R.string.confirm_close, R.string.confirm_close_hint, Icons.Rounded.Close, Prefs.confirmClose) {
+                    Toggle(SettingRow.ConfirmClose, Prefs.confirmClose) {
                         Prefs.setConfirmClose(context, it)
                     }
                     Spacer(Modifier.size(12.dp))
-                    Toggle(R.string.show_load, R.string.show_load_hint, Icons.Rounded.Memory, Prefs.showHealth) {
+                    Toggle(SettingRow.ShowLoad, Prefs.showHealth) {
                         Prefs.setShowHealth(context, it)
                     }
                 }
@@ -475,19 +446,19 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
 
             if (show(SettingsSection.Chat)) {
                 Group(R.string.settings_chat) {
-                    Toggle(R.string.chat_show_tools_setting, R.string.chat_show_tools_hint, Icons.Rounded.Build, Prefs.chatShowTools) {
+                    Toggle(SettingRow.ChatShowToolsSetting, Prefs.chatShowTools) {
                         Prefs.setChatShowTools(context, it)
                     }
                     Spacer(Modifier.size(12.dp))
-                    Toggle(R.string.chat_show_notes, R.string.chat_show_notes_hint, Icons.AutoMirrored.Rounded.SpeakerNotes, Prefs.chatShowNotes) {
+                    Toggle(SettingRow.ChatShowNotes, Prefs.chatShowNotes) {
                         Prefs.setChatShowNotes(context, it)
                     }
                     Spacer(Modifier.size(12.dp))
-                    Toggle(R.string.chat_auto_scroll, R.string.chat_auto_scroll_hint, Icons.Rounded.VerticalAlignBottom, Prefs.chatAutoScroll) {
+                    Toggle(SettingRow.ChatAutoScroll, Prefs.chatAutoScroll) {
                         Prefs.setChatAutoScroll(context, it)
                     }
                     Spacer(Modifier.size(12.dp))
-                    Toggle(R.string.chat_slash_suggestions, R.string.chat_slash_suggestions_hint, Icons.Rounded.Tune, Prefs.chatSlashSuggestions) {
+                    Toggle(SettingRow.ChatSlashSuggestions, Prefs.chatSlashSuggestions) {
                         Prefs.setChatSlashSuggestions(context, it)
                     }
                     Spacer(Modifier.size(14.dp))
@@ -510,23 +481,23 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
 
             if (show(SettingsSection.Terminal)) {
                 Group(R.string.settings_terminal) {
-                    Toggle(R.string.enter_sends, R.string.enter_sends_hint, Icons.AutoMirrored.Rounded.KeyboardReturn, Prefs.enterSends) {
+                    Toggle(SettingRow.EnterSends, Prefs.enterSends) {
                         Prefs.setEnterSends(context, it)
                     }
                     Spacer(Modifier.size(12.dp))
-                    Toggle(R.string.haptics, R.string.haptics_hint, Icons.Rounded.Vibration, Prefs.haptics) {
+                    Toggle(SettingRow.Haptics, Prefs.haptics) {
                         Prefs.setHaptics(context, it)
                     }
                     Spacer(Modifier.size(12.dp))
-                    Toggle(R.string.keep_awake, R.string.keep_awake_hint, Icons.Rounded.LightMode, Prefs.keepAwake) {
+                    Toggle(SettingRow.KeepAwake, Prefs.keepAwake) {
                         Prefs.setKeepAwake(context, it)
                     }
                     Spacer(Modifier.size(12.dp))
-                    Toggle(R.string.terminal_keys_default, R.string.terminal_keys_default_hint, Icons.Rounded.Keyboard, Prefs.terminalKeysDefault) {
+                    Toggle(SettingRow.TerminalKeysDefault, Prefs.terminalKeysDefault) {
                         Prefs.setTerminalKeysDefault(context, it)
                     }
                     Spacer(Modifier.size(12.dp))
-                    Toggle(R.string.smart_terminal_tabs, R.string.smart_terminal_tabs_hint, Icons.Rounded.FilterList, Prefs.smartTerminalTabs) {
+                    Toggle(SettingRow.SmartTerminalTabs, Prefs.smartTerminalTabs) {
                         Prefs.setSmartTerminalTabs(context, it)
                     }
                     Spacer(Modifier.size(6.dp))
@@ -540,11 +511,11 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
 
             if (show(SettingsSection.Voice)) {
                 Group(R.string.settings_voice) {
-                    Toggle(R.string.read_aloud, R.string.read_aloud_hint, Icons.AutoMirrored.Rounded.VolumeUp, Prefs.readAloud) {
+                    Toggle(SettingRow.ReadAloud, Prefs.readAloud) {
                         Prefs.setReadAloud(context, it)
                     }
                     Spacer(Modifier.size(12.dp))
-                    Toggle(R.string.voice_loop, R.string.voice_loop_hint, Icons.Rounded.GraphicEq, Prefs.voiceLoop) {
+                    Toggle(SettingRow.VoiceLoop, Prefs.voiceLoop) {
                         Prefs.setVoiceLoop(context, it)
                     }
                     Spacer(Modifier.size(14.dp))
@@ -568,7 +539,7 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
             if (show(SettingsSection.Background)) {
                 Group(R.string.settings_background) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        RowIcon(Icons.Rounded.Schedule)
+                        RowIcon(SettingRow.BackgroundPollInterval)
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.background_poll_interval))
                             Text(stringResource(R.string.background_poll_interval_hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
@@ -593,7 +564,7 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                     Spacer(Modifier.size(14.dp))
                     if (ChatBubble.supported) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            RowIcon(Icons.Rounded.ChatBubble)
+                            RowIcon(SettingRow.ChatBubble)
                             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                                 Text(stringResource(R.string.chat_bubble))
                                 Text(stringResource(R.string.chat_bubble_hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
@@ -602,7 +573,7 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
                         }
                         Spacer(Modifier.size(14.dp))
                     }
-                    Toggle(R.string.bubble, R.string.bubble_hint, Icons.Rounded.BubbleChart, bubble, ::setBubble)
+                    Toggle(SettingRow.Bubble, bubble, ::setBubble)
                 }
             }
 
@@ -612,7 +583,7 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
 
             if (show(SettingsSection.Security)) {
                 Group(R.string.settings_security) {
-                    Toggle(R.string.lock, R.string.lock_hint, Icons.Rounded.Fingerprint, lock) {
+                    Toggle(SettingRow.Lock, lock) {
                         if (it && !canUnlock(context)) {
                             Toast.makeText(context, R.string.lock_unavailable, Toast.LENGTH_LONG).show()
                             return@Toggle
@@ -687,18 +658,16 @@ private fun Group(title: Int, content: @Composable () -> Unit) {
             .background(Palette.raised)
             .then(if (hue != null) Modifier.border(1.dp, hue.edge(Palette.theme), shape) else Modifier)
             .padding(16.dp),
-    ) { CompositionLocalProvider(LocalFeatureHue provides hue, content = content) }
+    ) {
+        val tints = rememberTints(SettingsSection.entries.firstOrNull { it.labelRes == title }?.let(::settingTitles).orEmpty())
+        CompositionLocalProvider(LocalRowTints provides tints, content = content)
+    }
 }
 
-/** A row's leading icon: a badge in the group's colour, in the slot the plain icon had. */
+/** A row's leading icon: a badge in the row's own soft tint, distinct within its group. */
 @Composable
-private fun RowIcon(icon: ImageVector) {
-    val hue = LocalFeatureHue.current
-    if (hue == null) {
-        Icon(icon, null, Modifier.padding(end = 14.dp).size(24.dp), tint = Palette.accent)
-    } else {
-        FeatureIcon(icon, hue, null, Modifier.padding(end = 10.dp))
-    }
+private fun RowIcon(row: SettingRow) {
+    TintIcon(row.icon, tintFor(row.title, LocalRowTints.current), Modifier.padding(end = 10.dp), size = 28.dp)
 }
 
 /** Follow the system, or keep the app dark or light. */
@@ -707,7 +676,7 @@ private fun RowIcon(icon: ImageVector) {
 private fun AppearanceRow() {
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        RowIcon(Icons.Rounded.Contrast)
+        RowIcon(SettingRow.Appearance)
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.appearance))
             Text(stringResource(R.string.appearance_hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
@@ -778,12 +747,12 @@ internal fun SegmentLabel(text: String, style: TextStyle = LocalTextStyle.curren
 }
 
 @Composable
-internal fun Toggle(title: Int, hint: Int, icon: ImageVector, on: Boolean, change: (Boolean) -> Unit) {
+internal fun Toggle(row: SettingRow, on: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        RowIcon(icon)
+        RowIcon(row)
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(stringResource(title))
-            Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+            Text(stringResource(row.title))
+            row.hint?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = Palette.muted) }
         }
         Switch(checked = on, onCheckedChange = change)
     }

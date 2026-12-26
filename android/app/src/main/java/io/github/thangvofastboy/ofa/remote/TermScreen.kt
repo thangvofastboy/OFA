@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +67,10 @@ private const val PLAIN_SP = 12f
 private const val PREFETCH_TOP_THRESHOLD = 35
 
 private val sharedRowCache = AnsiRowCache()
+
+/** Whether some text is selected, which holds the screen still. */
+internal val SelectionState.holds: Boolean
+    get() = selectedTexts.any { it.isNotEmpty() }
 
 /** Where `query` appears in `text`, ignoring case; nothing for an empty query. */
 fun findAll(text: String, query: String): List<IntRange> {
@@ -137,6 +142,7 @@ internal fun TermCanvas(
     paneKey: String? = null,
     topClearance: Dp = 4.dp,
     onJumpToBottom: (() -> Unit)? = null,
+    selection: SelectionState,
     /** A tap on a character: its row in `frame`, its UTF-16 offset, and the row's text. */
     tap: (Int, Int, String) -> Unit,
 ) {
@@ -185,9 +191,13 @@ internal fun TermCanvas(
         var following by remember(paneKey) { mutableStateOf(true) }
         var draggingScrollbar by remember { mutableStateOf(false) }
         var historyOffset by remember(paneKey) { mutableIntStateOf(0) }
+        val selecting by remember(selection) { derivedStateOf { selection.holds } }
         val trackAndSendHistory by rememberUpdatedState { lines: Int ->
-            historyOffset = clampHistoryOffset(historyOffset, lines)
-            onHistory(lines)
+            // A held screen would not show the computer scrolling.
+            if (!selection.holds) {
+                historyOffset = clampHistoryOffset(historyOffset, lines)
+                onHistory(lines)
+            }
         }
         val isDraggingBar by rememberUpdatedState(draggingScrollbar)
 
@@ -227,16 +237,16 @@ internal fun TermCanvas(
                 }
             }
         }
-        LaunchedEffect(totalItems, frame.revision, following, isDraggingBar) {
-            if (following && !listState.isScrollInProgress && !isDraggingBar && totalItems > 0 && frame.scrollOffset == 0) {
+        LaunchedEffect(totalItems, frame.revision, following, isDraggingBar, selecting) {
+            if (following && !selecting && !listState.isScrollInProgress && !isDraggingBar && totalItems > 0 && frame.scrollOffset == 0) {
                 listState.scrollToItem(totalItems - 1)
             }
         }
 
         // Prefetch older scrollback automatically when the user scrolls near the top of local cache.
         val nearTop by remember { derivedStateOf { listState.firstVisibleItemIndex < PREFETCH_TOP_THRESHOLD } }
-        LaunchedEffect(nearTop, paneKey, historyState.hasMoreRemote) {
-            if (nearTop && historyState.hasMoreRemote) {
+        LaunchedEffect(nearTop, paneKey, historyState.hasMoreRemote, selecting) {
+            if (nearTop && !selecting && historyState.hasMoreRemote) {
                 onNeedMore?.invoke()
             }
         }
@@ -298,7 +308,7 @@ internal fun TermCanvas(
                 Modifier.fillMaxSize().nestedScroll(historyNestedScroll)
             }
             Box(scrollHostModifier) {
-                SelectionContainer {
+                SelectionContainer(state = selection) {
                     LazyColumn(
                         state = listState,
                         modifier = if (pans) Modifier.fillMaxHeight().width(paneContentWidth) else Modifier.fillMaxSize(),
@@ -348,6 +358,7 @@ internal fun TermCanvas(
             TermJumpBottomButton(
                 visible = showJumpButton,
                 onClick = {
+                    selection.clear()
                     following = true
                     scope.launch {
                         if (totalItems > 0) listState.scrollToItem(totalItems - 1)
