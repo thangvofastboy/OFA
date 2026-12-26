@@ -12,13 +12,16 @@ use std::collections::{BTreeMap, BTreeSet};
 /// administrator's password, a running container to stop, what may hold
 /// data (volumes, containers, a venv, a snap revision's data), an artifact
 /// outside a repository, or a worktree a pane is `open` in.
-fn from_phone(target: &Target, open: bool) -> bool {
+pub(in super::super) fn from_phone(target: &Target, open: bool) -> bool {
     // Every variant named, so a new kind of item must be decided here.
     match target {
         Target::BuildCache { .. } | Target::Image { .. } | Target::Prune(_) => true,
         Target::Cache(cache) => cache.phone_ok(),
         Target::Home(entry) => entry.kind != ItemKind::SnapUserData,
+        // The phone never causes a deletion on an SSH device (user
+        // decision 2026-12-26).
         Target::Container { .. }
+        | Target::Remote(_)
         | Target::Running { .. }
         | Target::System(_)
         | Target::Volume { .. } => false,

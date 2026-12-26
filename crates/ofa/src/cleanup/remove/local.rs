@@ -108,7 +108,7 @@ impl Privileged<'static> {
 /// back its workspace worktrees for the window to send. Blocking and minutes long: run it on a thread of
 /// its own. `cancelled` stops it between items; a deletion already running
 /// finishes.
-pub(crate) fn remove(
+pub(super) fn remove(
     selection: Selection,
     cancelled: &AtomicBool,
     progress: impl FnMut(Message),
@@ -138,6 +138,7 @@ pub(in crate::cleanup) fn remove_with(
         remember_polkit,
         skipped,
         workspaces,
+        ..
     } = selection;
     let mut outcome = Outcome {
         skipped,
@@ -226,6 +227,7 @@ pub(in crate::cleanup) fn freed(target: &Target) -> Freed {
             bytes: 0,
             exact: true,
         }),
+        Target::Remote(item) => Some(item.size()),
         Target::System(entry) => entry.size(),
         Target::Volume { volume, .. } => volume.size.map(inexact),
     };
@@ -360,6 +362,8 @@ impl Remover<'_> {
                 )
             }
             Target::Prune(prune) => prune_worktrees(prune, running),
+            // An SSH device's path must never reach this machine's file system.
+            Target::Remote(_) => Err(Reason::WrongDevice),
             Target::Running { host, unit } => {
                 self.pin(host)?;
                 stop_unit(unit, host, self.tools.docker, self.cancelled, running)

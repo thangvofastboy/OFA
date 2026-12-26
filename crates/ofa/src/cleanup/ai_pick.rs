@@ -52,6 +52,7 @@ pub(crate) fn is_safe_auto(target: &Target, open: bool) -> bool {
         // Never logs, crash reports, core dumps or snapd's cache.
         Target::System(entry) => !matches!(entry, SystemEntry::Sweep { .. }),
         Target::Home(entry) => entry.ticked,
+        Target::Remote(item) => !matches!(item, super::RemoteItem::DevCache { busy: true, .. }),
         Target::Container { .. }
         | Target::Prune(_)
         | Target::Running { .. }

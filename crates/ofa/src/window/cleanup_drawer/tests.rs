@@ -32,6 +32,7 @@ mod phone_revalidate;
 mod phone_run;
 mod phone_start;
 mod pin;
+mod remote;
 mod remove_flow;
 mod report;
 mod root_flow;

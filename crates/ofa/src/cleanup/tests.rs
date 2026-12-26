@@ -33,8 +33,10 @@ mod pathspec;
 mod polkit;
 mod polkit_v4;
 mod progress;
+mod remote_target;
 mod remove;
 mod remove_artifacts;
+mod remove_dispatch;
 mod remove_lists;
 mod report;
 #[cfg(target_os = "linux")]

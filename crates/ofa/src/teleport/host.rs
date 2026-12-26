@@ -126,8 +126,10 @@ export PATH
             .map_err(script(step))
     }
 
-    /// [`Host::run`] without Teleport's step context.
-    fn stream(
+    /// [`Host::run`] without Teleport's step context: the one call that
+    /// takes both input and caller-chosen limits, for clean up on an SSH
+    /// device.
+    pub(crate) fn stream(
         &self,
         body: &str,
         input: impl Read + Send,

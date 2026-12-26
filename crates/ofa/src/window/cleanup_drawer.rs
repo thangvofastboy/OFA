@@ -16,6 +16,7 @@ mod phone;
 mod pick;
 mod pin;
 mod reasons;
+mod remote;
 mod removal;
 mod report;
 mod revalidate;
@@ -106,7 +107,7 @@ impl Failure {
             Self::NotLocal => {
                 tr("Clean up scans this machine. Switch to its local session.").to_owned()
             }
-            Self::Scan(error) => error.to_string(),
+            Self::Scan(error) => remote::scan_text(error),
             Self::Spawn(error) => error.to_string(),
             Self::Stopped => tr("The scan stopped unexpectedly.").to_owned(),
             Self::RemovalBusy => {
@@ -339,12 +340,11 @@ impl HerdrWindow {
             }
             return cx.notify();
         }
-        // The guard every later step checks: a scan no step could remove for
-        // does not start.
-        let pinned = self.cleanup_pin().is_some();
-        let Some(snapshot) = self.live.snapshot.as_ref().filter(|_| pinned) else {
-            self.show_cleanup_drawer(CleanupDrawer::failed(Failure::NotLocal), window, cx);
-            return;
+        let snapshot = match self.cleanup_scan_target() {
+            Ok(snapshot) => snapshot,
+            Err(failure) => {
+                return self.show_cleanup_drawer(CleanupDrawer::failed(failure), window, cx);
+            }
         };
         let job = self.scan_job(snapshot, Vec::new());
         // Beside the scan, never in it: a hung mount must not stall Clean up.

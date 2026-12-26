@@ -417,6 +417,8 @@ Failed: {}	Lỗi: {}
 You are in that workspace now	Bạn đang ở trong workspace đó
 Switch to this machine's local session	Hãy chuyển sang phiên cục bộ của máy này
 Removing this is not supported here	Chưa hỗ trợ xoá mục này ở đây
+Found on another device; not removed here	Tìm thấy trên thiết bị khác; không xoá ở đây
+Clean up on the SSH device {} is not available yet. Switch to this machine's local session.	Dọn rác trên thiết bị SSH {} chưa có. Hãy chuyển sang phiên cục bộ của máy này.
 Herdr refused: {}	Herdr từ chối: {}
 It is now installed by hand	Gói này giờ được cài thủ công
 Another package needs it again	Một gói khác lại cần nó
