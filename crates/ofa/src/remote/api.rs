@@ -9,6 +9,7 @@
 //! failed pairings or tokens within a minute close the door for a minute to
 //! the address that made them, so one host cannot lock every phone out.
 mod claude_commands;
+mod cleanup_routes;
 mod favorite;
 mod gate;
 mod pane;
@@ -24,7 +25,7 @@ pub(crate) use transfer::{Image, ImageKind};
 use super::{
     Error, assets,
     chat::ChatFeed,
-    cleanup,
+    cleanup, cleanup_auto,
     config::{PhoneCleanup, Settings, permitted},
     devices::{Device, Store},
     health,
@@ -43,6 +44,10 @@ use crate::{
     agent_prompt::{Choose, Prompt},
     cleanup::{PhoneRequest, ScanRef},
     controls::Command,
+    housekeeping::{
+        run::RunId,
+        state::{SkipReason, State},
+    },
     navigation::OwnedNavigationTarget,
     pull_request::MergeMethod,
 };
@@ -240,6 +245,30 @@ pub(crate) trait Backend: Send + Sync {
     /// Runs AI or rule-based safe auto-selection for the phone's Clean up list.
     fn cleanup_ai_pick(&self) -> Result<Value, cleanup::Error> {
         Err(Failure::Unavailable.into())
+    }
+    /// The effective `[cleanup]`, read again. Blocks.
+    fn cleanup_auto_config(&self) -> Result<crate::config::Cleanup, Failure> {
+        Err(Failure::Unavailable)
+    }
+    /// Automatic clean up's state file, read again. Blocks.
+    fn cleanup_auto_read(&self) -> Result<crate::housekeeping::state::Read, Failure> {
+        Err(Failure::Unavailable)
+    }
+    /// Changes automatic clean up's state file. Blocks.
+    fn cleanup_auto_update(&self, _change: &mut dyn FnMut(&mut State)) -> cleanup_auto::Saved {
+        Err(cleanup_auto::Error::App(Failure::Unavailable))
+    }
+    /// Writes one automatic clean up key of the config file. Blocks.
+    fn cleanup_auto_write(&self, _change: crate::config::AutoChange) -> cleanup_auto::Saved {
+        Err(cleanup_auto::Error::App(Failure::Unavailable))
+    }
+    /// Starts the schedule's clean up now on this machine for phone `device`.
+    fn cleanup_auto_run(&self, _device: &str) -> Result<Result<RunId, SkipReason>, Failure> {
+        Err(Failure::Unavailable)
+    }
+    /// Cancels the automatic run `run`; false when it is not running.
+    fn cleanup_auto_cancel(&self, _run: RunId) -> Result<bool, Failure> {
+        Err(Failure::Unavailable)
     }
     /// Where each listed agent of `entries` is read, settled on the UI thread.
     fn peek_targets(
@@ -685,34 +714,8 @@ impl Api {
             ("/api/pr/merge", false) => return self.pr_merge(request, device),
             ("/api/wake-info", true) => Ok(json!({ "wake": self.wake_info() })),
             ("/api/stop", false) => self.backend.stop(),
-            ("/api/cleanup", true) => {
-                let gate = || self.secret_gate(request, now);
-                return cleanup::view(self.settings.phone_cleanup, self.backend(), gate);
-            }
-            ("/api/cleanup/ask" | "/api/cleanup/open", false) => {
-                return self
-                    .cleanup
-                    .open(self.settings.phone_cleanup, self.backend(), now);
-            }
-            ("/api/cleanup/remove", false) => {
-                let gate = || self.secret_gate(request, now);
-                let setting = self.settings.phone_cleanup;
-                return self.cleanup.remove(
-                    setting,
-                    self.backend(),
-                    gate,
-                    request,
-                    &device.name,
-                    now,
-                );
-            }
-            ("/api/cleanup/cancel", false) => {
-                let gate = || self.secret_gate(request, now);
-                return cleanup::cancel(self.settings.phone_cleanup, self.backend(), gate, request);
-            }
-            ("/api/cleanup/ai-pick", false) => {
-                let gate = || self.secret_gate(request, now);
-                return cleanup::ai_pick(self.settings.phone_cleanup, self.backend(), gate);
+            (path, get) if cleanup_routes::PATHS.contains(&path) => {
+                return self.cleanup_route(path, get, request, device, now);
             }
             ("/api/decide", false) => return self.decide(request),
             ("/api/terminal", true) => return self.screen(request, now),
@@ -744,7 +747,7 @@ impl Api {
             (
                 "/api/overview" | "/api/queue" | "/api/agents" | "/api/notifications"
                 | "/api/terminal" | "/api/changes" | "/api/health" | "/api/processes" | "/api/pr"
-                | "/api/wake-info" | "/api/cleanup",
+                | "/api/wake-info",
                 false,
             ) => {
                 return error(405, "method", "Use GET");
@@ -752,11 +755,6 @@ impl Api {
             (
                 "/api/stop"
                 | "/api/agents/favorite"
-                | "/api/cleanup/ask"
-                | "/api/cleanup/open"
-                | "/api/cleanup/remove"
-                | "/api/cleanup/cancel"
-                | "/api/cleanup/ai-pick"
                 | "/api/decide"
                 | "/api/pr/merge"
                 | "/api/unpair"

@@ -5,6 +5,7 @@
 //! they queue a [`Job`] on a bounded channel and wait up to five seconds.
 //! [`apply`] changes the running configuration from the window without a
 //! restart: it saves the settings, stops the listener, and starts it again.
+pub(super) mod auto_run;
 mod ops;
 pub(super) mod peek;
 
@@ -13,7 +14,7 @@ pub(super) use ops::{Answer, Op};
 use super::{
     api::{Api, Backend, ClaudeAnswer, ClaudeCall, ClaudeFailure, Failure, Image},
     chat::{self, ChatFeed},
-    cleanup,
+    cleanup, cleanup_auto,
     config::{self, Settings},
     devices::Store,
     devloop,
@@ -28,6 +29,10 @@ use crate::{
     agent_prompt::{Choose, Prompt},
     cleanup::{PhoneRequest, ScanRef},
     controls::Command,
+    housekeeping::{
+        run::RunId,
+        state::{self, SkipReason},
+    },
     i18n::tr,
     navigation::OwnedNavigationTarget,
     pull_request::MergeMethod,
@@ -63,6 +68,9 @@ const ANSWER_GRACE: Duration = Duration::from_millis(500);
 /// How long a change waits for the old listener's thread to release its port.
 const SETTLE_STEP: Duration = Duration::from_millis(20);
 const SETTLE_WITHIN: Duration = Duration::from_secs(3);
+
+/// Where a queued job's answer arrives.
+pub(in crate::remote) type Answered = Receiver<Result<Answer, Failure>>;
 
 pub(super) struct Job {
     pub(super) op: Op,
@@ -122,6 +130,14 @@ impl AppBackend {
     }
 
     fn call(&self, op: Op) -> Result<Answer, Failure> {
+        self.send(op)?
+            .recv_timeout(ANSWER_WITHIN + ANSWER_GRACE)
+            .map_err(|_| Failure::Unavailable)?
+    }
+
+    /// Queues `op` for the UI thread; its answer comes on the receiver, or
+    /// the receiver disconnects when the job is dropped unrun.
+    fn send(&self, op: Op) -> Result<Answered, Failure> {
         let (reply, wait) = mpsc::sync_channel(1);
         let deadline = Instant::now() + ANSWER_WITHIN;
         self.jobs
@@ -131,8 +147,7 @@ impl AppBackend {
                 deadline,
             })
             .map_err(|_| Failure::Busy)?;
-        wait.recv_timeout(ANSWER_WITHIN + ANSWER_GRACE)
-            .map_err(|_| Failure::Unavailable)?
+        Ok(wait)
     }
 
     /// `op`'s JSON and the Claude agents whose profiles it may carry.
@@ -275,6 +290,77 @@ impl Backend for AppBackend {
         };
         let (candidates, model) = candidates?;
         Ok(cleanup::run_ai_pick(candidates, model))
+    }
+
+    fn cleanup_auto_config(&self) -> Result<crate::config::Cleanup, Failure> {
+        crate::config::Config::load()
+            .map(|config| config.cleanup)
+            .map_err(|error| {
+                tracing::warn!(%error, "Phone: the clean up config could not be read");
+                Failure::Unavailable
+            })
+    }
+
+    fn cleanup_auto_read(&self) -> Result<state::Read, Failure> {
+        state::read().map_err(|error| {
+            tracing::warn!(%error, "Phone: the clean up state could not be read");
+            Failure::Unavailable
+        })
+    }
+
+    fn cleanup_auto_update(
+        &self,
+        change: &mut dyn FnMut(&mut state::State),
+    ) -> cleanup_auto::Saved {
+        state::update(change).map_err(|error| cleanup_auto::Error::Save(Box::new(error)))
+    }
+
+    fn cleanup_auto_write(&self, change: crate::config::AutoChange) -> cleanup_auto::Saved {
+        let written = match change.value() {
+            Some(value) => crate::config::Config::set_key(change.key(), value),
+            None => crate::config::Config::unset_key(change.key()).map(drop),
+        };
+        written.map_err(|error| cleanup_auto::Error::Save(Box::new(error)))
+    }
+
+    fn cleanup_auto_run(&self, device: &str) -> Result<Result<RunId, SkipReason>, Failure> {
+        // This process's own run holds the lock too; say that first.
+        if crate::housekeeping::run::active().is_some() {
+            return Ok(Err(SkipReason::Busy));
+        }
+        let taken = state::path().and_then(|path| {
+            crate::housekeeping::lock::try_run_lock(&path).map(|lock| (path, lock))
+        });
+        let (path, lock) = taken.map_err(|error| {
+            tracing::warn!(%error, "Phone: the clean up run lock could not be taken");
+            Failure::Unavailable
+        })?;
+        let Some(lock) = lock else {
+            return Ok(Err(SkipReason::OtherProcess));
+        };
+        let sent = self.send(Op::AutoCleanupRun(device.to_owned()))?;
+        let stamp = move || {
+            let stamped = crate::housekeeping::schedule::attempted_at(&path, chrono::Utc::now());
+            if let Err(error) = stamped {
+                tracing::warn!(%error, "Phone: the clean up attempt was not stamped");
+            }
+        };
+        auto_run::settle(
+            lock,
+            sent,
+            ANSWER_WITHIN + ANSWER_GRACE,
+            stamp,
+            |lock, started| {
+                crate::housekeeping::schedule::hold_until_ended(lock, started);
+            },
+        )
+    }
+
+    fn cleanup_auto_cancel(&self, run: RunId) -> Result<bool, Failure> {
+        match self.call(Op::AutoCleanupCancel(run))? {
+            Answer::AutoCancelled(cancelled) => Ok(cancelled),
+            _ => Err(Failure::Unavailable),
+        }
     }
 
     fn peek_targets(

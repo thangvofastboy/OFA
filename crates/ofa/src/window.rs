@@ -11,7 +11,8 @@ pub(crate) mod claude_control;
 pub(crate) mod claude_drawer;
 mod cleanup_drawer;
 pub(crate) use cleanup_drawer::{
-    Leave, ScanOrigin, bytes_text, cleanup_scan_running, start_scheduled_cleanup,
+    Leave, ScanOrigin, automatic_countdown_secs, bytes_text, cancel_automatic_cleanup,
+    cleanup_scan_running, start_automatic_cleanup, start_scheduled_cleanup,
 };
 mod clipboard;
 mod commands;

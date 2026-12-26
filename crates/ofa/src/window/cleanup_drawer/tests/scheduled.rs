@@ -19,9 +19,9 @@ use removal::{Removal, Requester};
 use std::sync::mpsc;
 
 /// The countdown the tests set: the shortest `auto_delay_secs`.
-const DELAY: u64 = 10;
+pub(super) const DELAY: u64 = 10;
 
-fn update<T>(
+pub(super) fn update<T>(
     view: &Entity<HerdrWindow>,
     cx: &mut VisualTestContext,
     f: impl FnOnce(&mut HerdrWindow, &mut Window, &mut Context<HerdrWindow>) -> T,
@@ -29,7 +29,7 @@ fn update<T>(
     cx.update(|window, cx| view.update(cx, |view, cx| f(view, window, cx)))
 }
 
-fn wait(cx: &mut VisualTestContext, seconds: u64) {
+pub(super) fn wait(cx: &mut VisualTestContext, seconds: u64) {
     for _ in 0..seconds {
         cx.executor().advance_clock(Duration::from_secs(1));
         cx.run_until_parked();
@@ -37,7 +37,7 @@ fn wait(cx: &mut VisualTestContext, seconds: u64) {
 }
 
 /// The consent record arms `scopes`, as Settings records a confirm.
-fn arm(scopes: AutoScopes) {
+pub(super) fn arm(scopes: AutoScopes) {
     let mut state = State::default();
     state.grant_settings(scopes, chrono::Utc::now());
     CONSENT.with(|consent| {
@@ -48,7 +48,7 @@ fn arm(scopes: AutoScopes) {
     });
 }
 
-fn schedule() -> AutoScopes {
+pub(super) fn schedule() -> AutoScopes {
     AutoScopes {
         schedule: true,
         ..AutoScopes::default()
@@ -57,7 +57,7 @@ fn schedule() -> AutoScopes {
 
 /// A window on this machine's daemon with a daily schedule in its config,
 /// whose automatic removal hands its labels to the receiver.
-fn window_on<'a>(
+pub(super) fn window_on<'a>(
     cx: &'a mut TestAppContext,
     removal: &'static Slot,
 ) -> (
@@ -136,7 +136,10 @@ fn records() -> Vec<(housekeeping::Outcome, housekeeping::JobResult)> {
         .collect()
 }
 
-fn toasts(view: &Entity<HerdrWindow>, cx: &mut VisualTestContext) -> Vec<(String, String)> {
+pub(super) fn toasts(
+    view: &Entity<HerdrWindow>,
+    cx: &mut VisualTestContext,
+) -> Vec<(String, String)> {
     view.read_with(cx, |view, _| {
         view.endpoints[view.selected_endpoint]
             .toasts
@@ -197,12 +200,13 @@ fn it_never_replaces_a_drawer_that_shows_or_runs(cx: &mut TestAppContext) {
         view.seed_cleanup_report(&scanned.report, &scanned.open);
     });
     assert_eq!(start(&view, &SLOT, cx), Err(Refused::DrawerOpen));
-    // Hidden while it counts down: still its own run.
+    // Hidden while it counts down: still its own run, and the phone is
+    // told it counts down.
     update(&view, cx, |view, window, cx| {
         view.seed_cleanup_countdown(window, cx);
         view.leave_cleanup_drawer(Leave::MakeRoom, cx);
     });
-    assert_eq!(start(&view, &SLOT, cx), Err(Refused::Busy));
+    assert_eq!(start(&view, &SLOT, cx), Err(Refused::Countdown));
 }
 
 #[gpui::test]

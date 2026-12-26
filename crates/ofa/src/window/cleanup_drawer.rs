@@ -29,8 +29,14 @@ use self::{
     removal::{Removal, Summary},
 };
 pub(crate) use self::{
-    auto::ScanOrigin, background::Leave, cached::DrawerView, rows::bytes_text,
-    scheduled::start_scheduled_cleanup,
+    auto::ScanOrigin,
+    background::Leave,
+    cached::DrawerView,
+    rows::bytes_text,
+    scheduled::{
+        automatic_countdown_secs, cancel_automatic_cleanup, start_automatic_cleanup,
+        start_scheduled_cleanup,
+    },
 };
 use super::{HerdrWindow, drawer_kit::bars};
 use crate::{

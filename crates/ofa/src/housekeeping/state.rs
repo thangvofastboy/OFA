@@ -474,7 +474,6 @@ fn empty(found: Found) -> Read {
 
 /// Applies `change` to the state as it is now, under the state lock, and
 /// writes it. Refused when another OFA version wrote the file. Blocking.
-#[cfg_attr(test, expect(dead_code, reason = "tests use the `_at` forms"))]
 pub(crate) fn update<T>(change: impl FnOnce(&mut State) -> T) -> crate::Result<T> {
     update_at(&path()?, change)
 }

@@ -100,6 +100,11 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
+/// `N` random bytes as lowercase hex.
+pub(super) fn random_hex<const N: usize>() -> Result<String> {
+    random::<N>().map(|bytes| hex(&bytes))
+}
+
 fn random<const N: usize>() -> Result<[u8; N]> {
     let mut bytes = [0u8; N];
     getrandom::fill(&mut bytes).map_err(Error::Random)?;

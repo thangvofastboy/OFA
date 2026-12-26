@@ -8,6 +8,7 @@
 //! this side gates, bounds and carries it, and hands it to the UI thread.
 use super::{
     api::{Backend, Failure, MAX_MESSAGE, error, failure_response, json_response, parse_body},
+    cleanup_auto,
     config::PhoneCleanup,
     desk,
     http::{Request, Response},
@@ -49,10 +50,10 @@ impl From<Failure> for Error {
 /// asked, so two calls at once make one, and given back when the app did not
 /// take the call.
 #[derive(Debug, Default)]
-struct Cooldown(Mutex<Option<Instant>>);
+pub(super) struct Cooldown(Mutex<Option<Instant>>);
 
 /// A slot taken at `at`, until given back.
-struct Taken<'a> {
+pub(super) struct Taken<'a> {
     at: Instant,
     before: Option<Instant>,
     cooldown: &'a Cooldown,
@@ -64,7 +65,7 @@ impl Cooldown {
     }
 
     /// The slot at `now`, or `None` within [`COOLDOWN`] of the last.
-    fn take(&self, now: Instant) -> Option<Taken<'_>> {
+    pub(super) fn take(&self, now: Instant) -> Option<Taken<'_>> {
         let mut last = self.last();
         if last
             .and_then(|at| now.checked_duration_since(at))
@@ -81,7 +82,7 @@ impl Cooldown {
 }
 
 impl Taken<'_> {
-    fn give_back(self) {
+    pub(super) fn give_back(self) {
         let mut last = self.cooldown.last();
         // A call that took the slot since keeps it.
         if *last == Some(self.at) {
@@ -94,8 +95,16 @@ impl Taken<'_> {
 /// with its own slot.
 #[derive(Debug, Default)]
 pub(super) struct Cooldowns {
+    /// Changing automatic clean up's setting.
+    pub(super) auto: Cooldown,
+    /// The confirm nonces automatic clean up's setting hands out.
+    pub(super) nonces: cleanup_auto::Nonces,
     open: Cooldown,
     remove: Cooldown,
+    /// Running automatic clean up now.
+    pub(super) run: Cooldown,
+    /// What the `auto` field last read.
+    pub(super) view: cleanup_auto::ViewCache,
 }
 
 impl Cooldowns {
@@ -186,13 +195,24 @@ impl Cooldowns {
 /// What a phone reads: the setting to any paired phone, and the drawer's
 /// lines, state and report only under `confirm_on_phone` and behind the
 /// secret. Never opens or scans.
+///
+/// `auto` carries automatic clean up's flags for any paired phone, and its
+/// whole view only past the gate; it is left out when the config cannot be
+/// read.
 pub(super) fn view(
+    cache: &cleanup_auto::ViewCache,
     setting: PhoneCleanup,
     backend: &dyn Backend,
     gate: impl FnOnce() -> Result<(), Response>,
+    now: Instant,
 ) -> Response {
     if setting != PhoneCleanup::ConfirmOnPhone {
-        return json_response(200, &json!({ "setting": setting }));
+        let mut view = json!({ "setting": setting });
+        if let (Some(fields), Some(auto)) = (view.as_object_mut(), cache.field(backend, false, now))
+        {
+            fields.insert("auto".to_owned(), auto);
+        }
+        return json_response(200, &view);
     }
     if let Err(denied) = gate() {
         return denied;
@@ -208,6 +228,9 @@ pub(super) fn view(
                     state.remove("last_removal");
                 }
                 fields.insert("setting".to_owned(), json!(setting));
+                if let Some(auto) = cache.field(backend, true, now) {
+                    fields.insert("auto".to_owned(), auto);
+                }
                 json_response(200, &view)
             }
             None => failure_response(Failure::Unavailable),
@@ -253,7 +276,7 @@ pub(super) fn ai_pick(
 
 /// Removing and cancelling: only under `confirm_on_phone`, then behind the
 /// secret.
-fn confirm_gate(
+pub(super) fn confirm_gate(
     setting: PhoneCleanup,
     gate: impl FnOnce() -> Result<(), Response>,
 ) -> Result<(), Response> {

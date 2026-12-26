@@ -367,6 +367,58 @@ pub(crate) fn started_at(
     }
 }
 
+/// How often a lock held for a run outside the loop looks whether it ended:
+/// a check is one uncontended mutex, so the lock goes soon after the run.
+const HOLD_POLL: Duration = Duration::from_millis(250);
+
+/// Stamps the files job's `last_attempt` at `at`, for a run started outside
+/// the loop, such as a phone's run now. Blocking.
+pub(crate) fn attempted_at(path: &Path, at: DateTime<Utc>) -> crate::Result<()> {
+    update_if_at(path, |state| {
+        state.jobs.files.last_attempt = Some(at);
+        ((), true)
+    })
+}
+
+/// Keeps `lock`, the run lock a run started outside the loop took, until
+/// that run has ended and the records it left are written, so no other OFA
+/// begins one meanwhile. `started` (blocking, on the holder's thread) says
+/// whether the run began at all; one that did not lets the lock go at once.
+/// A thread that cannot start lets the lock go at once.
+pub(crate) fn hold_until_ended(lock: RunLock, started: impl FnOnce() -> bool + Send + 'static) {
+    let drain = || {
+        if let Err(error) = drain_with(super::state::path) {
+            tracing::warn!(%error, "Housekeeping records not written");
+        }
+    };
+    if let Err(error) = hold_with(lock, started, run_ended, HOLD_POLL, drain) {
+        tracing::warn!(%error, "Clean up run lock let go early");
+    }
+}
+
+/// [`hold_until_ended`] with what it waits on: once `started` says a run
+/// began, `ended` is polled every `poll` and `after` runs when it holds,
+/// before the lock goes.
+pub(super) fn hold_with(
+    lock: RunLock,
+    started: impl FnOnce() -> bool + Send + 'static,
+    ended: impl Fn() -> bool + Send + 'static,
+    poll: Duration,
+    after: impl FnOnce() + Send + 'static,
+) -> std::io::Result<std::thread::JoinHandle<()>> {
+    std::thread::Builder::new()
+        .name("ofa-cleanup-lock".into())
+        .spawn(move || {
+            if started() {
+                while !ended() {
+                    std::thread::sleep(poll);
+                }
+                after();
+            }
+            drop(lock);
+        })
+}
+
 /// Whether no clean up runs in this process any more.
 fn run_ended() -> bool {
     ended(crate::window::cleanup_scan_running())

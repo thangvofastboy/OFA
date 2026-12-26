@@ -30,6 +30,7 @@ mod api;
 mod assets;
 pub(crate) mod chat;
 mod cleanup;
+mod cleanup_auto;
 mod config;
 mod desk;
 mod devices;

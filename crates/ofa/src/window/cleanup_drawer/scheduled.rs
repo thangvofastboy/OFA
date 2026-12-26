@@ -16,22 +16,30 @@
 //! away a drawer that runs nothing drops it, so a hidden idle one is
 //! either a scan that finished unseen, ticked only by default, or a stale
 //! listing whose ticks a removal already spent.
-use super::{HerdrWindow, SCAN, ScanOrigin, Scanned, Snapshot, phone::pane_cwds};
+use super::{
+    HerdrWindow, SCAN, ScanOrigin, Scanned, Snapshot, phone::pane_cwds, removal::Requester,
+};
 use crate::{
     background_run::{Job, Slot},
     cleanup::{self, Step},
-    housekeeping::{Trigger, run::Phase, state::SkipReason},
+    housekeeping::{
+        Trigger,
+        run::{self, Phase, RunId},
+        state::SkipReason,
+    },
     pull_request::Origin,
 };
 use gpui::{App, Context, Window, WindowId};
 use std::path::PathBuf;
 
-/// Why a window did not start a scheduled clean up.
+/// Why a window did not start an automatic clean up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum Refused {
     // keep-sorted start
-    #[error("a clean up runs or counts down")]
+    #[error("a clean up runs")]
     Busy,
+    #[error("a clean up counts down")]
+    Countdown,
     #[error("the Clean up drawer shows")]
     DrawerOpen,
     #[error("endpoint 0 is not this machine's verified daemon")]
@@ -43,6 +51,7 @@ impl From<Refused> for SkipReason {
     fn from(refused: Refused) -> Self {
         match refused {
             Refused::Busy => Self::Busy,
+            Refused::Countdown => Self::Countdown,
             Refused::DrawerOpen => Self::DrawerOpen,
             Refused::NoLocalPeer => Self::NoLocalPeer,
         }
@@ -54,17 +63,55 @@ impl From<Refused> for SkipReason {
 /// whose endpoint 0 is this machine's verified daemon. Why none did, as
 /// the schedule records a skip.
 pub(crate) fn start_scheduled_cleanup(cx: &mut App) -> Result<(), SkipReason> {
+    start_automatic_cleanup(Trigger::Schedule, cx).map(drop)
+}
+
+/// The seconds the countdown of an automatic run `trigger` started waits,
+/// with `[cleanup] auto_delay_secs` at `auto_delay_secs`; it begins once the
+/// scan and the AI's pick are done.
+pub(crate) fn automatic_countdown_secs(trigger: &Trigger, auto_delay_secs: u64) -> u64 {
+    Requester::Auto(trigger.clone()).delay(auto_delay_secs)
+}
+
+/// [`start_scheduled_cleanup`] for what `trigger` asks, such as a phone's
+/// run now: this machine only. The id of the run it started.
+pub(crate) fn start_automatic_cleanup(trigger: Trigger, cx: &mut App) -> Result<RunId, SkipReason> {
     for handle in crate::autopilot::windows(cx) {
         let started = handle.update(cx, |view, window, cx| {
-            view.start_auto_cleanup(Trigger::Schedule, window, cx)
+            view.start_auto_cleanup(trigger.clone(), window, cx)
         });
         match started {
-            Ok(Ok(())) => return Ok(()),
+            Ok(Ok(())) => {
+                return run::active().map(|run| run.id).ok_or(SkipReason::Busy);
+            }
             Ok(Err(Refused::NoLocalPeer)) | Err(_) => {}
             Ok(Err(refused)) => return Err(refused.into()),
         }
     }
     Err(SkipReason::NoLocalPeer)
+}
+
+/// Stops the automatic run `id` in the phase it is in, in whichever window
+/// holds it: its countdown is cancelled, its scan or removal asked to stop,
+/// and an AI pick still running ends it when it returns. False when `id` is
+/// not an automatic run in progress.
+pub(crate) fn cancel_automatic_cleanup(id: RunId, cx: &mut App) -> bool {
+    let Some(active) = run::active().filter(|active| active.id == id) else {
+        return false;
+    };
+    if !run::cancel(id) {
+        return false;
+    }
+    let handle = crate::autopilot::windows(cx)
+        .into_iter()
+        .find(|handle| handle.window_id() == active.window);
+    let Some(handle) = handle else {
+        // The window closed; its removal ends on its own thread.
+        return true;
+    };
+    handle
+        .update(cx, |view, _, cx| view.stop_automatic_cleanup(id, cx))
+        .is_ok()
 }
 
 /// The pane directories of every other window's local sessions: a
@@ -126,7 +173,10 @@ impl HerdrWindow {
             if drawer.visible {
                 return Err(Refused::DrawerOpen);
             }
-            if drawer.busy() || drawer.starting() {
+            if drawer.starting() {
+                return Err(Refused::Countdown);
+            }
+            if drawer.busy() {
                 return Err(Refused::Busy);
             }
         }
@@ -143,6 +193,24 @@ impl HerdrWindow {
         tracing::info!("Scheduled clean up scans");
         self.place_cleanup_drawer(drawer, cx);
         Ok(())
+    }
+
+    /// [`cancel_automatic_cleanup`] in this window.
+    fn stop_automatic_cleanup(&mut self, id: RunId, cx: &mut Context<Self>) {
+        let Some(drawer) = &self.cleanup_drawer else {
+            return;
+        };
+        if drawer.claim.as_ref().map(run::RunClaim::id) != Some(id) {
+            return;
+        }
+        if drawer.starting() {
+            self.cancel_auto_cleanup(false, cx);
+        } else if drawer.busy() {
+            // An automatic run never runs a command as the administrator,
+            // which alone refuses to stop.
+            let _ = drawer.stop();
+        }
+        cx.notify();
     }
 
     /// The pin of endpoint 0 while it is connected and this machine's

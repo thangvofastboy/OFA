@@ -1,6 +1,6 @@
 use super::*;
 use crate::housekeeping::{
-    run::{MAX_PENDING, active, claim, take_pending},
+    run::{MAX_PENDING, RunId, active, cancel, claim, take_pending},
     schedule::{Checked, Facts, check_at, follow_at},
     state::{SkipReason, read_at, update_at},
 };
@@ -258,4 +258,35 @@ fn each_guard_skips_a_due_job_with_its_reason() {
         let skip = read_at(&path).state.jobs.files.last_skip.unwrap();
         assert_eq!(skip.reason, reason);
     }
+}
+
+#[test]
+fn only_the_automatic_run_in_progress_can_be_cancelled_by_its_id() {
+    let person = claim(start(None)).unwrap();
+    assert!(
+        !cancel(person.id()),
+        "a person's run is the drawer's to stop"
+    );
+    drop(person);
+    let auto = claim(start(Some(Trigger::Schedule))).unwrap();
+    assert!(!auto.cancel_requested());
+    let other: RunId = serde_json::from_value(serde_json::json!(u64::MAX)).unwrap();
+    assert!(!cancel(other), "another id names nothing running");
+    assert!(cancel(auto.id()));
+    assert!(auto.cancel_requested());
+    assert!(active().unwrap().cancelled());
+}
+
+#[test]
+fn a_countdown_says_when_it_ends_and_a_later_phase_clears_it() {
+    let auto = claim(start(Some(Trigger::Schedule))).unwrap();
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    auto.count_down(until);
+    let run = active().unwrap();
+    assert_eq!(
+        (run.phase, run.countdown_until),
+        (Phase::Countdown, Some(until))
+    );
+    auto.set_phase(Phase::Removing);
+    assert_eq!(active().unwrap().countdown_until, None);
 }

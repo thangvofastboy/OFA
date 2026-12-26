@@ -454,6 +454,28 @@ and Ask both refuse), then `terminal_gate` (the secret). Two new slots in `Coold
   countdown, removal; auto never runs a root command) through `ACTIVE.cancel`, whatever window runs
   it. `409 nothing_running` when no run or another id. No cooldown.
 - The existing `phone_cleanup_cancel` keeps cancelling only the phone's own pending countdown.
+- As built (P5.T13): the routes sit in `remote/cleanup_auto.rs` (`Cooldowns::auto_route`, one
+  arm in `api.rs`); the gate is `confirm_gate` then `secret_gate`, as for `/remove`. The nonce
+  (16 random bytes, hex) lives in `Cooldowns::nonces`, one per device id (at most 16 kept), and
+  any use spends it. The confirm text is the Settings confirm's own `tr()` strings. New `Backend`
+  methods read the config (`Config::load`) and the state file and write them on the HTTP thread;
+  the key write goes through the shared `config::AutoChange` (the Settings page's `Change`, moved
+  down). Run now: `run::active()` first (busy), then `try_run_lock` (other_process), then the UI
+  thread starts `start_automatic_cleanup(Trigger::PhoneRunNow { device_id })`; on a start the
+  HTTP thread stamps `last_attempt` and a thread holds the lock until `run_ended()` and drains
+  the records. `Refused::Busy` split off `Countdown`. Cancel: `run::cancel(id)` sets the claim's
+  flag, then the window holding it cancels its countdown or stops its scan or removal; an AI pick
+  still running sees the flag when it returns. The scan's claim is now carried into the countdown
+  (`carry_auto_claim`), so a run keeps one id from scan to removal, and a scheduled scan's
+  trigger is read from its claim, so a run now stays `PhoneRunNow`. `ActiveRun` gains `host` and
+  `countdown_until`.
+  Review round: run now answers `starts_in` from `automatic_countdown_secs` (the window's own
+  `Requester::delay`, so today `PHONE_DELAY_SECS` for a run now) and `after_scan_and_pick: true`;
+  `AppBackend::send` lets `pump/auto_run::settle` keep the lock in the holder when the UI thread
+  does not answer in time, until it answers late (stamping a late start) or drops the job; the
+  holder polls every 250 ms; a 200 that changed nothing gives the slot back; the `auto` field
+  reuses the config and state read for 3 s (`ViewCache`), cleared when a change is written; the
+  cleanup arms moved to `remote/api/cleanup_routes.rs`.
 
 ### 9. SSH hosts (P6, after the remote plan's v1)
 - After the local part of a scheduled job (not a phone run-now), each enabled, connected SSH

@@ -236,7 +236,12 @@ impl HerdrWindow {
         };
         let trigger = match drawer.origin {
             ScanOrigin::User => Trigger::AfterScan,
-            ScanOrigin::Schedule => Trigger::Schedule,
+            // A scheduled scan, or a phone's run now, which scans the same
+            // way: its claim says which.
+            ScanOrigin::Schedule => claim
+                .as_ref()
+                .and_then(|claim| claim.trigger().cloned())
+                .unwrap_or(Trigger::Schedule),
             ScanOrigin::Control | ScanOrigin::Phone | ScanOrigin::Rescan => return,
         };
         let (Some(claim), true, Scan::Done(listing), Some(scan_id)) = (
@@ -310,7 +315,13 @@ impl HerdrWindow {
         if matches!(drawer.ai_pick, Some(AiPickState::Running)) {
             drawer.ai_pick = None;
         }
+        // A phone cancelled the run while the AI picked.
+        let cancelled = drawer
+            .claim
+            .as_ref()
+            .is_some_and(RunClaim::cancel_requested);
         let current = still_on
+            && !cancelled
             && drawer.scan_id == Some(scan_id)
             && (drawer.visible || trigger != Trigger::AfterScan)
             && drawer.removal.is_none()
@@ -357,11 +368,8 @@ impl HerdrWindow {
         let mut indices = plan.ids.clone();
         indices.sort_unstable();
         drawer.ai_pick = Some(AiPickState::Done(AiPickResult { indices, ..pick }));
-        // The countdown claims again as the automatic run, in this same
-        // update, so nothing can start in between; that claim records it.
-        if let Some(claim) = drawer.claim.take() {
-            claim.pass_on();
-        }
+        // The countdown carries the scan's claim on (`carry_auto_claim`),
+        // and that claim records the run.
         let scan = ScanRef {
             id: scan_id,
             window: window_id(window),
@@ -378,11 +386,11 @@ impl HerdrWindow {
             }
             Ok(_) => {}
             Err(refusal) => {
-                // The scan passed its claim on and the countdown claimed
-                // none: the run still leaves its one record. The reason
-                // is logged where it was refused and kept in the note.
-                if trigger != Trigger::AfterScan {
-                    crate::housekeeping::run::queue_cancelled(JobKind::Files, trigger);
+                // A claim the countdown did not take goes: an automatic
+                // run's records it cancelled, once. The reason is logged
+                // where it was refused and kept in the note.
+                if let Some(drawer) = &mut self.cleanup_drawer {
+                    drawer.claim = None;
                 }
                 // What the AI ticked is not left looking as if it will go.
                 self.clear_cleanup_ticks(cx);
