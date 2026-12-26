@@ -287,6 +287,23 @@ Shared with row 18, so nothing here is shaped for files only.
   `Some(true)`; none means `None`); macOS `pmset -g ps`; else `None`. Pure parsers over text or a
   directory. Coordinate with dispatch row 6 (power modes), which works in the same module.
 
+As built (P5.T10): `schedule::install` starts the loop from `app.rs` now (tick 30 s, a full check
+every 5 min or at once while `PENDING` holds records). Off the UI thread it resolves the state path
+before taking `PENDING` (a missing one keeps them queued), drains the records, and follows the
+`[cleanup]` table it reads from the config file then, not the windows' copy, so a confirm saved
+before the windows reload is never undone; an unreadable config disarms and runs nothing. The
+Settings reload hook (`menu/settings.rs`) also reads the config inside its background task.
+Writes go through `state::update_if_at`, which checks again under the lock and writes only on a
+change. A failed write puts the records back (`run::requeue`), a file of another version drops
+them with a warning. The startup grace counts from an `Instant` taken at install, so a wall clock
+change does not move it. A due job is not acted on yet: the runner and `begin_at` (lock, re-check
+under it, stamp `last_attempt`) are wired in P5.T11. An unarmed schedule reads as `Due::Off`, so no
+`NotConfirmed` skip is written; a skip is written only when its reason differs from the stored
+`last_skip` or an attempt came after it, so `at` is when that streak began. The battery is read
+only when a job is due; supplies with `scope` `Device` (wireless mice, keyboards, headsets) are
+ignored; macOS runs `/usr/bin/pmset` bounded to 5 s; a failure, Windows and unknown supplies read
+as mains.
+
 ### 6. State `<state_dir>/housekeeping.json`
 ```
 { "version": 1,
@@ -576,7 +593,7 @@ Decided and applied: logs (decision 1, through `auto_only`); phone control (deci
 | P3.T7 (Base: 7118f0c9, with P3.T6 uncommitted) | new `housekeeping/state.rs`, `housekeeping/tests/{state,consent}.rs` | state file, consent stamps, `grant`, fail closed | state/consent tests | `cargo test -p ofa --locked -- housekeeping::tests::state housekeeping::tests::consent housekeeping::tests::writer` | critical | opus medium | opus high |
 | P3.T8 (Base: 0ab8a19b) | `settings_window/section.rs`, `catalog.rs`, new `pages/cleanup.rs`, `i18n/vi/settings.tsv` | page, rows, confirm and stamp on enabling, "not confirmed" line | page test; screenshots | `cargo test -p ofa --locked -- settings_window` | high | sonnet high | opus medium |
 | P4.T9 (Base: b2e95ca7) | new `cleanup_drawer/auto.rs`, `ai.rs`, `phone/view.rs` | `ScanOrigin`, fire-once (a), countdown, close cancels | auto_after_scan tests | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::auto_after_scan` | critical | opus high | opus high + advisor |
-| P5.T10 | new `housekeeping/schedule.rs`, `housekeeping/lock.rs`, `power/battery.rs`, `power/tests/battery.rs`, `housekeeping/tests/{due,lock,run}.rs` | `due`, loop, lock, pending writer, battery | due/lock/run/battery tests | `cargo test -p ofa --locked -- housekeeping::tests power::tests::battery` and `just lint-linux` and `just lint-windows` | high | opus medium | opus high |
+| P5.T10 (Base: 9ac75762) | new `housekeeping/schedule.rs`, `housekeeping/lock.rs`, `power/battery.rs`, `power/tests/battery.rs`, `housekeeping/tests/{due,lock,run}.rs` | `due`, loop, lock, pending writer, battery | due/lock/run/battery tests | `cargo test -p ofa --locked -- housekeeping::tests power::tests::battery` and `just lint-linux` and `just lint-windows` | high | opus medium | opus high |
 | P5.T11 | `app.rs`, new `cleanup_drawer/scheduled.rs`, `dispatch/hosts.rs` (`local_peer_snapshot`) | separate entry point, guards, dry-run notification, records | scheduled tests; gpui fake-clock run records history | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::scheduled` | critical | opus high | opus high + advisor |
 | P5.T12 | `control/*/cleanup*`, `docs/cli.md`, `docs/user-guide.md`, `README.md`, `skills/ofa-browser/SKILL.md`, `AGENTS.md` | `cleanup auto` status with `--window`, docs, exception text above | protocol/client tests; `git diff --check` | `cargo test -p ofa --locked -- control::tests` and `git diff --check` | high | sonnet medium | opus medium |
 | P5.T13 | `remote/cleanup.rs`, new `remote/cleanup_auto.rs`, `remote/api.rs` routing, `remote/tests/cleanup_auto.rs`, `docs/remote.md` | GET field, settings/run/cancel routes, nonce confirm, cooldowns | phone route tests | `cargo test -p ofa --locked -- remote::tests::cleanup_auto` | critical | opus high | opus high + advisor |

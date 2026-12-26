@@ -163,12 +163,26 @@ pub(crate) fn active() -> Option<ActiveRun> {
 }
 
 /// The records waiting to be written, oldest first, taken.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the scheduler's loop writes them (P5.T10)")
-)]
 pub(crate) fn take_pending() -> Vec<Record> {
     with_pending(std::mem::take)
+}
+
+/// Whether any record waits to be written.
+pub(crate) fn has_pending() -> bool {
+    with_pending(|pending| !pending.is_empty())
+}
+
+/// Puts back `records` a write failed for, before any queued since, within
+/// [`MAX_PENDING`]: the oldest go first when there are too many.
+pub(crate) fn requeue(records: Vec<Record>) {
+    with_pending(|pending| {
+        let newer = std::mem::replace(pending, records);
+        pending.extend(newer);
+        let over = pending.len().saturating_sub(MAX_PENDING);
+        for dropped in pending.drain(..over) {
+            tracing::warn!(run = ?dropped.id, "Housekeeping record dropped: too many waiting");
+        }
+    });
 }
 
 fn queue(record: Record) {

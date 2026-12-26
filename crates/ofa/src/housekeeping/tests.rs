@@ -2,6 +2,9 @@ use super::*;
 use crate::housekeeping::run::{Phase, Start};
 
 mod consent;
+mod due;
+mod lock;
+mod loop_check;
 mod run;
 mod state;
 mod writer;
@@ -48,4 +51,35 @@ fn state_file() -> (tempfile::TempDir, std::path::PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("housekeeping.json");
     (dir, path)
+}
+
+/// The schedule turned on and confirmed in Settings, as of [`at`]'s moment
+/// a day ago.
+fn armed(path: &std::path::Path) {
+    let scopes = crate::config::AutoScopes {
+        schedule: true,
+        ..Default::default()
+    };
+    crate::housekeeping::state::update_at(path, |state| state.grant_settings(scopes, at(-24 * 60)))
+        .unwrap();
+}
+
+/// A daily schedule's check at `now`, an hour after launch, with nothing in
+/// its way.
+fn check(now: chrono::DateTime<chrono::Utc>) -> schedule::Check {
+    schedule::Check {
+        every_hours: 24,
+        facts: schedule::Facts {
+            busy: false,
+            countdown: false,
+            drawer_open: false,
+            local_peer: true,
+        },
+        now,
+        scopes: crate::config::AutoScopes {
+            schedule: true,
+            ..Default::default()
+        },
+        since_launch: std::time::Duration::from_secs(60 * 60),
+    }
 }

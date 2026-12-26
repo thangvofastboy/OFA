@@ -467,6 +467,16 @@ pub(crate) fn update<T>(change: impl FnOnce(&mut State) -> T) -> crate::Result<T
 }
 
 pub(crate) fn update_at<T>(path: &Path, change: impl FnOnce(&mut State) -> T) -> crate::Result<T> {
+    update_if_at(path, |state| (change(state), true))
+}
+
+/// [`update_at`], writing only when `change` says it changed the state: a
+/// check made again under the lock, so a writer that lost a race to the
+/// same change leaves the file as it is. Blocking.
+pub(crate) fn update_if_at<T>(
+    path: &Path,
+    change: impl FnOnce(&mut State) -> (T, bool),
+) -> crate::Result<T> {
     let parent = path.parent().ok_or(crate::Error::MissingStateRoot)?;
     fs::create_dir_all(parent)?;
     // The file is replaced by a rename, so the lock is a sibling that stays
@@ -480,12 +490,16 @@ pub(crate) fn update_at<T>(path: &Path, change: impl FnOnce(&mut State) -> T) ->
     // A file that could not be read is never written over: its error is
     // the answer.
     let Read { found, mut state } = load(path)?;
-    match found {
-        Found::OtherVersion => return Err(Error::OtherVersion.into()),
-        Found::Bad => fs::rename(path, beside(path, ".bad"))?,
-        Found::Missing | Found::Ok | Found::Unreadable => {}
+    if found == Found::OtherVersion {
+        return Err(Error::OtherVersion.into());
     }
-    let answer = change(&mut state);
+    let (answer, changed) = change(&mut state);
+    if !changed {
+        return Ok(answer);
+    }
+    if found == Found::Bad {
+        fs::rename(path, beside(path, ".bad"))?;
+    }
     state.version = VERSION;
     state.cap_phones();
     state.cap_history();

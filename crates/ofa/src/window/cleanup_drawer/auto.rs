@@ -69,9 +69,9 @@ pub(super) enum AutoNote {
     HandPicked,
     /// The consent record no longer arms it when the countdown ended.
     NotArmed,
-    NotStarted(Refusal),
     /// The pick, after the caps, left nothing.
     NothingSafe,
+    NotStarted(Refusal),
     /// Turned off in Settings during the countdown.
     TurnedOff,
     // keep-sorted end

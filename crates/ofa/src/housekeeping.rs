@@ -2,7 +2,9 @@
 //! files and of junk processes. What both kinds share lives here, so neither
 //! is shaped for the other: the run in progress across every window
 //! ([`run`]), what started it, and what each run leaves in the history.
+pub(crate) mod lock;
 pub(crate) mod run;
+pub(crate) mod schedule;
 pub(crate) mod state;
 
 pub(crate) use state::Error;
