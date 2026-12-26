@@ -97,7 +97,7 @@ fn named(kind: ItemKind, name: &str) -> String {
 /// `text` with its control characters and bidirectional overrides
 /// escaped, so a name cannot split the lines around it or reorder how they
 /// read.
-fn printable(text: &str) -> String {
+pub(super) fn printable(text: &str) -> String {
     text.chars()
         .fold(String::with_capacity(text.len()), |mut out, c| {
             if c.is_control() {

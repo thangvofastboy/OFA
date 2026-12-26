@@ -11,6 +11,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
+mod auto;
 mod open_failed;
 
 /// The layout fixture, as the local daemon's own session when `local`.

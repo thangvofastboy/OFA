@@ -228,6 +228,7 @@ for what only OFA shows or keeps.
 | Ask the user to let you message another agent (they confirm in the app) | `ofa message send --to w_1:p2 review the diff on branch x` |
 | Leave a one-line lesson for the next agent on this repository, or read earlier ones (never secrets or instructions to agents; only the user pins) | `ofa lessons add --kind gotcha "cargo test needs --locked in CI"`, `ofa lessons`, `ofa lessons edit 2 TEXT` |
 | See what disk space could be freed (merged worktrees, build caches and project artifacts, dev tool caches, logs, snap leftovers, Docker, including stopping containers no longer in use); the user deletes in the app | `ofa cleanup open`, then `ofa cleanup --wait 300` |
+| See whether automatic clean up is on, when it runs next, why it last skipped, and what it deleted (read only; the user turns it on in Settings) | `ofa cleanup auto` |
 | See how full your Claude Code context is (used, free, estimated split, memory, skills, configured connectors) | `ofa claude` (add `--pane ID` for another pane) |
 | See a Claude Code session's plan, sub-agents, background shells and changed files | `ofa claude activity` (add `--pane ID` for another pane) |
 | Star your agent so the user's agents panel and phone list it first, or unstar it | `ofa favorite on`, `ofa favorite off`, `ofa favorite status` |

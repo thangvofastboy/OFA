@@ -7,6 +7,7 @@ use crate::cleanup::{
 use crate::merged_cleanup::Skip;
 use std::path::PathBuf;
 
+mod auto;
 mod kinds;
 mod running;
 mod system_notes;

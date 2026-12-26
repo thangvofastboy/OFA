@@ -1,10 +1,13 @@
 //! `cleanup`: the Clean up drawer of the running app. `open` shows it, which
 //! scans; `status` reads it. Ticking, deleting, and confirming happen only
-//! in the drawer.
+//! in the drawer. `auto` reads automatic clean up; turning it on stays in
+//! Settings.
 use super::{Args, CliError, MAX_WAIT, unknown};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CleanupCommand {
+    /// What automatic clean up is set to and has done.
+    Auto,
     /// Open the drawer, unless it is open already.
     Open,
     /// The drawer's state, waiting up to `wait` seconds for a scan or removal
@@ -25,7 +28,13 @@ pub(super) fn cleanup(args: &mut Args) -> Result<CleanupCommand, CliError> {
             wait: wait.unwrap_or(0),
         },
         "open" if wait.is_none() => CleanupCommand::Open,
-        "open" => {
+        // `auto` and `auto status` read the same; there is nothing else.
+        "auto" if wait.is_none() => match args.verb() {
+            None => CleanupCommand::Auto,
+            Some(verb) if verb == "status" => CleanupCommand::Auto,
+            Some(verb) => return Err(unknown("cleanup auto", verb)),
+        },
+        "auto" | "open" => {
             return Err(CliError::Unexpected {
                 command: args.name(),
                 argument: "--wait".into(),

@@ -125,6 +125,7 @@ ofa theme "Kanagawa Wave"       # Đổi nhanh theme giao diện sang Kanagawa W
 ofa status                      # Kiểm tra trạng thái kết nối daemon và số lượng agent
 ofa cleanup open                # Mở ngăn dọn rác và quét máy
 ofa cleanup --wait 300          # Xem kết quả quét (chỉ đọc; việc xóa xác nhận trong app)
+ofa cleanup auto                # Xem tự dọn dẹp: phạm vi đang bật, lượt kế tiếp, lịch sử (chỉ đọc)
 ofa mcp config --client claude-code   # In lệnh `claude mcp add ofa -- ... mcp` để agent dùng công cụ của OFA qua MCP
 ```
 

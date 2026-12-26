@@ -1,7 +1,9 @@
 //! `cleanup`: open the Clean up drawer of the running app, or read it.
 //! Reading prints what the drawer holds and starts nothing. Exits 0 with a
 //! report (even one with nothing to clean), 4 while there is none yet, and 1
-//! when the scan failed.
+//! when the scan failed. `cleanup auto` reads automatic clean up and exits
+//! 0.
+mod auto;
 mod text;
 
 #[cfg(test)]
@@ -13,23 +15,26 @@ use crate::{
     cli::control::CleanupCommand,
     control::protocol::{
         Request, Response,
-        cleanup::{CleanupOp, Reply},
+        cleanup::{AutoStatus, CleanupOp, Reply},
     },
 };
 
 pub(super) fn cleanup(command: CleanupCommand, context: &Context) -> crate::Result<Output> {
     let op = match command {
+        CleanupCommand::Auto => CleanupOp::Auto {},
         CleanupCommand::Open => CleanupOp::Open,
         CleanupCommand::Status { wait } => CleanupOp::Status { wait_seconds: wait },
     };
     match context.call(Request::Cleanup, op)? {
         Response::Cleanup {
+            reply: Reply::Auto { status },
+        } => auto_status(&status),
+        Response::Cleanup {
             reply: Reply::Opened { already_open },
         } => opened(already_open),
         Response::Cleanup {
-            // Whether the drawer is hidden is told from P5.T12 on.
-            reply: Reply::Status { state, .. },
-        } => status(&state),
+            reply: Reply::Status { hidden, state },
+        } => hidden_status(&state, hidden),
         response => Err(unexpected(response)),
     }
 }
@@ -44,6 +49,26 @@ fn opened(already_open: bool) -> crate::Result<Output> {
         text,
         &serde_json::json!({ "already_open": already_open, "opened": !already_open }),
     )
+}
+
+/// Automatic clean up's output: a read that always succeeds.
+fn auto_status(status: &AutoStatus) -> crate::Result<Output> {
+    Output::data(auto::text(status), status)
+}
+
+/// [`status`], saying when the drawer is hidden while its run goes on:
+/// `"hidden": true` beside the state, which an older app never sends.
+fn hidden_status(state: &State, hidden: bool) -> crate::Result<Output> {
+    let mut output = status(state)?;
+    if hidden {
+        output
+            .text
+            .push_str("\nThe drawer is hidden; what it runs goes on.");
+        if let serde_json::Value::Object(fields) = &mut output.json {
+            fields.insert("hidden".into(), true.into());
+        }
+    }
+    Ok(output)
 }
 
 /// The state's output and exit status.

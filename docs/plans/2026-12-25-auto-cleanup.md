@@ -407,6 +407,22 @@ writes nothing.
   contract; the state is app-global): settings, consent per scope, `next_due`, `last_skip`, run in
   progress, history of both kinds. No `run` command. `cleanup status` gains optional
   `hidden: true` and `requester: "auto"`.
+  As built (P5.T12): `CleanupOp::Auto {}` (an empty struct, so a field sent with it is refused)
+  answers `Reply::Auto { status: AutoStatus }`, built by `AutoStatus::new` from the effective
+  `[cleanup]` of the `--window` (or caller's) window, `housekeeping.json` read on the background
+  executor, `run::active()` and `schedule::since_launch()`. Scopes read `on`, `off` or
+  `not_confirmed`; `next` comes from `schedule::files_due`, the same rule as the loop's; each
+  history record carries at most 5 names of at most 300 bytes, the rest counted in `more`. The
+  client prints it and exits 0. `cleanup status` now prints `hidden` (a line, and `"hidden": true`
+  in `--json`); `requested_by: "auto"` was already sent.
+  Review round: names from the state file or a window (items, host, window title) are printed
+  through `printable()`; the history copied is capped at `MAX_RECORDS` per kind
+  (`State::recent_history`), and host, phone id and window title at 300 bytes, so a hand-edited
+  file cannot push a reply past the message bound; a schedule on whose interval cannot be counted
+  says so. Docs ahead of code: the phone sentences in AGENTS.md, `docs/cli.md` and the user guide
+  (turning it on from a phone, a phone's run now, cancel) describe P5.T13, and the SSH sentences
+  describe P6; until P6 the Settings SSH toggle is saved and confirmed but does nothing. No release
+  ships before P5.T13, P6 and P7.
 
 ### 8. Phone routes (`remote/cleanup.rs`, `remote/cleanup_auto.rs` new)
 All POSTs: `confirm_gate` (403 `cleanup_disabled` unless `phone_cleanup = confirm_on_phone`, so Off
@@ -622,7 +638,7 @@ Decided and applied: logs (decision 1, through `auto_only`); phone control (deci
 | P4.T9 (Base: b2e95ca7) | new `cleanup_drawer/auto.rs`, `ai.rs`, `phone/view.rs` | `ScanOrigin`, fire-once (a), countdown, close cancels | auto_after_scan tests | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::auto_after_scan` | critical | opus high | opus high + advisor |
 | P5.T10 (Base: 9ac75762) | new `housekeeping/schedule.rs`, `housekeeping/lock.rs`, `power/battery.rs`, `power/tests/battery.rs`, `housekeeping/tests/{due,lock,run}.rs` | `due`, loop, lock, pending writer, battery | due/lock/run/battery tests | `cargo test -p ofa --locked -- housekeeping::tests power::tests::battery` and `just lint-linux` and `just lint-windows` | high | opus medium | opus high |
 | P5.T11 (Base: 9b0e7f87) | `app.rs`, new `cleanup_drawer/scheduled.rs`, `dispatch/hosts.rs` (`local_peer_snapshot`) | separate entry point, guards, dry-run notification, records | scheduled tests; gpui fake-clock run records history | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::scheduled` | critical | opus high | opus high + advisor |
-| P5.T12 | `control/*/cleanup*`, `docs/cli.md`, `docs/user-guide.md`, `README.md`, `skills/ofa-browser/SKILL.md`, `AGENTS.md` | `cleanup auto` status with `--window`, docs, exception text above | protocol/client tests; `git diff --check` | `cargo test -p ofa --locked -- control::tests` and `git diff --check` | high | sonnet medium | opus medium |
+| P5.T12 (Base: 714e1dd5) | `control/*/cleanup*`, `docs/cli.md`, `docs/user-guide.md`, `README.md`, `skills/ofa-browser/SKILL.md`, `AGENTS.md` | `cleanup auto` status with `--window`, docs, exception text above | protocol/client tests; `git diff --check` | `cargo test -p ofa --locked -- control::tests` and `git diff --check` | high | sonnet medium | opus medium |
 | P5.T13 | `remote/cleanup.rs`, new `remote/cleanup_auto.rs`, `remote/api.rs` routing, `remote/tests/cleanup_auto.rs`, `docs/remote.md` | GET field, settings/run/cancel routes, nonce confirm, cooldowns | phone route tests | `cargo test -p ofa --locked -- remote::tests::cleanup_auto` | critical | opus high | opus high + advisor |
 | P6.T14 | after remote plan R1.T1-R3.T5: `housekeeping/schedule.rs`, `cleanup_drawer/scheduled.rs` | SSH auto per connected Linux host, pinned, remote v1 items only | fake-runner tests; no root, no worktrees on hosts | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::scheduled cleanup::remote::tests` | critical | opus high | opus high + advisor |
 | P7.T15 | `android/.../CleanupModels.kt`, cleanup screen | auto status, toggles, interval, run now, cancel, first-enable confirm screen showing the server text | builds; screenshot | `cd android && ./gradlew assembleDebug` and a screenshot | high | sonnet high | opus medium |

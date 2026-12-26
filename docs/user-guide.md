@@ -302,6 +302,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - **Kiểm tra lại từng mục**: trước khi xóa mỗi mục, OFA kiểm tra lại nó còn đúng như lúc quét, nếu không thì **bỏ qua** và ghi lý do (Herdr đã khởi động lại, Docker nay nói chuyện với daemon khác, thư mục nay là symlink hoặc đã chuyển chỗ, file đánh dấu loại cache đã mất, Git nay theo dõi nó, container chạy lại, volume được dùng lại, workspace đã đổi). Worktree của workspace đi qua daemon Herdr từng cái một: OFA kiểm tra lại pull request và trạng thái sạch rồi mới xin daemon xóa, và chỉ tính là đã giải phóng khi daemon trả lời đã xóa và workspace biến khỏi snapshot; yêu cầu mới được xếp hàng thì hiện là **đang chờ Herdr**. Workspace bạn đang đứng, hoặc có agent đang bận, không bị xóa.
 - Xóa xong, OFA hiện kết quả (đã giải phóng bao nhiêu, mục nào bị bỏ qua và vì sao) rồi **quét lại từ đầu**; báo cáo cũ không bao giờ được vá lại.
 - **Dòng lệnh**: `ofa cleanup open` mở ngăn rồi trả về ngay (ngăn đã mở thì để nguyên, vì đóng đi mở lại sẽ hủy lượt quét hoặc xóa đang chạy); `ofa cleanup [--wait GIÂY]` đọc trạng thái và báo cáo, không bao giờ tự quét hay mở giao diện. Không có lệnh xóa: xóa chỉ làm được ở hộp xác nhận của ngăn. Xem [docs/cli.md](cli.md).
+- **Tự dọn dẹp** (mặc định tắt, bật ở **Settings > Clean up**): sau mỗi lượt quét bạn bắt đầu trong ngăn, theo lịch (mỗi N giờ, 6 đến 2160), hoặc khi điện thoại bấm chạy ngay, OFA để AI chọn và chỉ xóa những mục an toàn: cache dựng lại được ngoài checkout đang mở, cache công cụ, log của người dùng, image Docker treo và build cache Docker, worktree sạch của PR đã merge. Không bao giờ xóa volume hay container Docker, không chạy gì bằng quyền root, không đụng Thùng rác, thư mục tạm, dữ liệu snap hay thứ có pane đang ở trong. Lần bật nào cũng hỏi xác nhận; bật bằng `ofa config set` hay sửa file cấu hình thì chưa chạy cho tới khi xác nhận trong Settings. Mỗi lượt chờ một khoảng đếm ngược hủy được, kiểm tra lại từng mục, và báo trước trên màn hình nền (kể cả khi đã tắt thông báo) trước khi xóa theo lịch. Lịch được kiểm tra 15 phút một lần, lần đầu sau khi mở app 10 phút, và bỏ qua khi máy chạy pin. Máy SSH chỉ được bật trên máy tính. `ofa cleanup auto` đọc trạng thái, lượt kế tiếp, lần bỏ qua gần nhất và lịch sử; không có lệnh bật, chạy hay hủy.
 
 ### 6.8. Phiên Claude (Claude session)
 
@@ -356,6 +357,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 | `ofa skills enable --category <nhóm>` | Bật toàn bộ kỹ năng thuộc nhóm (marketing, seo, dev,...) |
 | `ofa lessons` | Liệt kê các kinh nghiệm, bài học đã lưu lại cho dự án hiện tại |
 | `ofa cleanup open`, `ofa cleanup --wait 300` | Mở ngăn Clean up trong cửa sổ của bạn, rồi đọc kết quả quét (không bao giờ xóa; xóa chỉ ở hộp xác nhận của ngăn) |
+| `ofa cleanup auto` | Xem tự dọn dẹp đang bật gì, lượt kế tiếp, lần bỏ qua gần nhất và lịch sử (chỉ đọc; bật ở Settings > Clean up) |
 | `ofa docs` | Xuất dàn ý Markdown của repository kèm ước tính dung lượng token |
 | `ofa company list` | Liệt kê các tổ chức / công ty đa agent đã cấu hình |
 | `ofa company init <mẫu> --name <tên>` | Khởi tạo cấu hình công ty mới từ mẫu (dev, marketing,...) |

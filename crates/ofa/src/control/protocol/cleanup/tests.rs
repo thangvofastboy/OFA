@@ -13,6 +13,8 @@ use crate::{
 use serde_json::json;
 use std::path::PathBuf;
 
+mod auto;
+
 fn call(op: &str) -> String {
     format!(r#"{{"method":"cleanup","caller":{{}},"op":{op}}}"#)
 }
