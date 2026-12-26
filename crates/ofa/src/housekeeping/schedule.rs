@@ -139,19 +139,40 @@ pub(crate) struct Check {
 impl Check {
     /// When the files job of `read` runs next.
     fn due(&self, read: &Read) -> Due {
-        let active = read.state.active(self.scopes).schedule;
-        let every = i64::try_from(self.every_hours)
-            .ok()
-            .filter(|hours| *hours > 0)
-            .and_then(chrono::Duration::try_hours)
-            .filter(|_| active);
-        due(
+        files_due(
+            read,
+            self.scopes,
+            self.every_hours,
             self.now,
-            read.state.jobs.files.last_attempt,
-            every,
             self.since_launch,
         )
     }
+}
+
+/// When the files job of `read` runs next under the effective `scopes`
+/// and `every_hours`: off unless the schedule scope is on and armed.
+pub(crate) fn files_due(
+    read: &Read,
+    scopes: AutoScopes,
+    every_hours: u64,
+    now: DateTime<Utc>,
+    since_launch: Duration,
+) -> Due {
+    let active = read.state.active(scopes).schedule;
+    let every = i64::try_from(every_hours)
+        .ok()
+        .filter(|hours| *hours > 0)
+        .and_then(chrono::Duration::try_hours)
+        .filter(|_| active);
+    due(now, read.state.jobs.files.last_attempt, every, since_launch)
+}
+
+/// When the loop started, for the startup grace others report.
+static LAUNCHED: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+
+/// How long the loop has run; with no loop, its grace is long over.
+pub(crate) fn since_launch() -> Duration {
+    LAUNCHED.get().map_or(Duration::MAX, Instant::elapsed)
 }
 
 /// What a check found.
@@ -360,7 +381,7 @@ pub(crate) fn ended(scanning: bool) -> bool {
 /// Starts the loop; normal launches only. Each check reads the state file,
 /// the lock and the battery on the background executor.
 pub(crate) fn install(cx: &mut gpui::App) {
-    let launched = Instant::now();
+    let launched = *LAUNCHED.get_or_init(Instant::now);
     cx.spawn(async move |cx: &mut gpui::AsyncApp| {
         let executor = cx.background_executor().clone();
         let mut last_check: Option<Instant> = None;

@@ -1,0 +1,176 @@
+//! `cleanup auto` as lines for a person: each scope, the next scheduled
+//! run, the run in progress, the last skip, and the history.
+use crate::{
+    control::{
+        client::hosts::bytes,
+        protocol::cleanup::{AutoStatus, NextRun, ScopeState},
+    },
+    housekeeping::{
+        JobKind, JobResult, Outcome, Record, Trigger,
+        run::Phase,
+        state::{Found, SkipReason},
+    },
+};
+use chrono::{DateTime, Utc};
+use std::fmt::Write as _;
+
+const NOT_CONFIRMED: &str =
+    "on in the config file but not confirmed: confirm in Settings > Clean up";
+
+fn when(at: DateTime<Utc>) -> String {
+    at.with_timezone(&chrono::Local)
+        .format("%Y-%m-%d %H:%M")
+        .to_string()
+}
+
+fn scope(state: ScopeState) -> &'static str {
+    match state {
+        ScopeState::NotConfirmed => NOT_CONFIRMED,
+        ScopeState::Off => "off",
+        ScopeState::On => "on",
+    }
+}
+
+fn trigger(trigger: Option<&Trigger>) -> &'static str {
+    match trigger {
+        None => "started by you",
+        Some(Trigger::AfterScan) => "after a scan",
+        Some(Trigger::PhoneRunNow { .. }) => "run now from a phone",
+        Some(Trigger::Schedule) => "scheduled",
+    }
+}
+
+fn phase(phase: Phase) -> &'static str {
+    match phase {
+        Phase::Countdown => "counting down",
+        Phase::Removing => "removing",
+        Phase::Scanning => "scanning",
+        Phase::Worktrees => "removing worktrees",
+    }
+}
+
+fn skip(reason: SkipReason) -> &'static str {
+    match reason {
+        SkipReason::Busy => "another clean up was running",
+        SkipReason::Countdown => "a clean up was counting down",
+        SkipReason::DrawerOpen => "the Clean up drawer was open",
+        SkipReason::NoLocalPeer => "no window showed this machine's own session",
+        SkipReason::NotConfirmed => "not confirmed in Settings",
+        SkipReason::OnBattery => "on battery",
+        SkipReason::OtherProcess => "another OFA was running one",
+    }
+}
+
+fn schedule(status: &AutoStatus) -> String {
+    let every = status.every_hours;
+    match (status.schedule, status.next) {
+        (ScopeState::Off, _) => "off".to_owned(),
+        (ScopeState::NotConfirmed, _) => format!("every {every} hours, {NOT_CONFIRMED}"),
+        (ScopeState::On, NextRun::At { at, grace: true }) => {
+            format!(
+                "every {every} hours, next not before {} (just started)",
+                when(at)
+            )
+        }
+        (ScopeState::On, NextRun::At { at, grace: false }) => {
+            format!("every {every} hours, next at {}", when(at))
+        }
+        (ScopeState::On, NextRun::Now) => format!("every {every} hours, due now"),
+        (ScopeState::On, NextRun::Off) => format!("every {every} hours"),
+    }
+}
+
+fn record(record: &Record) -> String {
+    let outcome = match record.outcome {
+        Outcome::Cancelled => "cancelled",
+        Outcome::Done => "done",
+    };
+    let mut line = format!(
+        "{} {outcome}, {}",
+        when(record.at),
+        trigger(Some(&record.trigger))
+    );
+    if let Some(host) = &record.host {
+        let _ = write!(line, " on {host}");
+    }
+    match record.result {
+        JobResult::Files {
+            freed,
+            left,
+            removed,
+        } => {
+            let _ = write!(line, ": removed {removed}, freed {}", bytes(freed));
+            if left > 0 {
+                let _ = write!(line, ", {left} left");
+            }
+        }
+        JobResult::Processes { left, stopped } => {
+            let _ = write!(line, ": stopped {stopped}");
+            if left > 0 {
+                let _ = write!(line, ", {left} left");
+            }
+        }
+    }
+    if !record.items.is_empty() {
+        let _ = write!(line, " ({}", record.items.join(", "));
+        if record.more > 0 {
+            let _ = write!(line, " and {} more", record.more);
+        }
+        line.push(')');
+    }
+    line
+}
+
+/// The status as lines.
+pub(super) fn text(status: &AutoStatus) -> String {
+    let mut text = String::from("Automatic clean up\n");
+    let file = match status.state_file {
+        Found::Ok | Found::Missing => None,
+        Found::Bad => Some("its state file is damaged, so nothing counts as confirmed"),
+        Found::OtherVersion => {
+            Some("its state file is another OFA version's, so nothing counts as confirmed")
+        }
+        Found::Unreadable => Some("its state file could not be read now"),
+    };
+    if let Some(file) = file {
+        let _ = writeln!(text, "  Note: {file}");
+    }
+    let _ = writeln!(text, "  After a scan: {}", scope(status.after_scan));
+    let _ = writeln!(text, "  Schedule: {}", schedule(status));
+    let _ = writeln!(text, "  SSH devices: {}", scope(status.ssh));
+    let _ = writeln!(
+        text,
+        "  Countdown {} s, at most {} GiB per run",
+        status.delay_secs, status.max_gib
+    );
+    if let Some(last) = status.last_skip {
+        let _ = writeln!(
+            text,
+            "  Last skipped: {} ({})",
+            when(last.at),
+            skip(last.reason)
+        );
+    }
+    if let Some(running) = &status.running {
+        let kind = match running.kind {
+            JobKind::Files => "clean up",
+            JobKind::Processes => "process clean up",
+        };
+        let _ = writeln!(
+            text,
+            "  Running: {kind} {}, {}, in \"{}\"",
+            phase(running.phase),
+            trigger(running.trigger.as_ref()),
+            running.window_title
+        );
+    }
+    if status.history.is_empty() {
+        text.push_str("No automatic clean up has run yet");
+    } else {
+        text.push_str("History, newest first:");
+        for entry in &status.history {
+            let _ = write!(text, "\n  {}", record(entry));
+        }
+    }
+    text
+}

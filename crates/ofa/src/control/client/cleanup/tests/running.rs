@@ -46,3 +46,18 @@ fn stopping_a_running_unit_is_named_in_the_removing_line() {
     .0;
     assert!(text.ends_with(", now running container shop"), "{text}");
 }
+
+#[test]
+fn a_hidden_drawer_is_said_and_marked() {
+    let state = State::Closed;
+    let shown = hidden_status(&state, false).unwrap();
+    assert!(shown.json.get("hidden").is_none());
+    let hidden = hidden_status(&state, true).unwrap();
+    assert_eq!(hidden.json["hidden"], true);
+    assert!(
+        hidden
+            .text
+            .ends_with("The drawer is hidden; what it runs goes on.")
+    );
+    assert_eq!(hidden.status, shown.status);
+}

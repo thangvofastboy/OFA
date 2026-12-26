@@ -70,3 +70,32 @@ fn a_wait_must_be_a_number_within_the_bound_and_belongs_to_status() {
         assert!(parse(args).is_err(), "{args:?}");
     }
 }
+
+#[test]
+fn cleanup_auto_reads_and_takes_the_shared_options() {
+    let auto = ControlCommand::Cleanup(CleanupCommand::Auto);
+    assert_eq!(command(&["cleanup", "auto"]), auto);
+    assert_eq!(command(&["cleanup", "auto", "status"]), auto);
+    assert_eq!(
+        parse(&["cleanup", "auto", "status", "--json", "--window", "3"]).unwrap(),
+        Invocation {
+            command: auto,
+            json: true,
+            window: Some(3),
+        }
+    );
+}
+
+#[test]
+fn cleanup_auto_cannot_turn_on_run_or_wait() {
+    for args in [
+        &["cleanup", "auto", "on"][..],
+        &["cleanup", "auto", "run"],
+        &["cleanup", "auto", "enable"],
+        &["cleanup", "auto", "cancel"],
+        &["cleanup", "auto", "--wait", "5"],
+        &["cleanup", "auto", "status", "extra"],
+    ] {
+        assert!(parse(args).is_err(), "{args:?}");
+    }
+}

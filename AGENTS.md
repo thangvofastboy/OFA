@@ -131,6 +131,31 @@ agents in Herdr panes can use what only this client shows or keeps
   Custom row, into the selected Claude pane, on this computer or an SSH
   host, behind the terminal gate; the confirm names the host, the tab and
   the exact text, and commands that carry secrets stay excluded.
+- Exception (user decision 2026-12-25): automatic clean up deletes without a
+  dialog once it is turned on and confirmed (off by default). It is confirmed
+  in Settings > Clean up, or on a phone the first time that phone turns it on;
+  OFA keeps the confirmation in its state file, and any turn-off clears it, so
+  `ofa config set` and config edits do not turn it on alone (editing the state
+  file by hand is circumvention, not a supported way). It runs after a scan the
+  user started in the drawer, on the user's schedule, or when the phone asks
+  for a run now. It covers this machine and, only when the user turned SSH
+  devices on in Settings on the computer, connected SSH devices on the schedule
+  and after a drawer scan of that device; the phone never turns SSH devices on
+  and its run now covers this machine only. It deletes only what the AI pick selects among
+  `cleanup::auto::allowed` items. On this machine: project build caches outside
+  open checkouts, dev tool and app caches that start ticked, user log files the
+  scan offers, dangling Docker images and the Docker build cache, and clean
+  worktrees of merged pull requests not open in a pane. On SSH devices: only
+  the fixed dev tool cache table, dangling Docker images and the Docker build
+  cache. It never removes Docker volumes or containers, never runs anything as
+  root, through Polkit or with `sudo`, and never touches Trash, temp files,
+  snap data, system logs, or what a pane is in. This feature never stops
+  containers; junk process clean up has its own exception. Each run waits a
+  cancellable countdown, checks every item again, is kept in a bounded history
+  (`ofa cleanup auto`), and says what it did in a toast and the history, and in
+  a desktop notification when notifications are on. The phone may turn it on
+  and off, change the interval, start a run now and cancel a run, behind
+  `phone_cleanup = confirm_on_phone` and the secret.
 - Add the command to `docs/cli.md`. When an agent should reach for it
   unprompted, also add it to the skill's command table and, if it is a new
   kind of task, to the skill's `description`, which is all an agent sees

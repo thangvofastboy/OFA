@@ -220,7 +220,8 @@ impl Default for State {
 }
 
 /// What reading the file found.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum Found {
     // keep-sorted start
     /// Torn, oversized, or not this version's shape.
@@ -396,7 +397,6 @@ pub(super) fn beside(path: &Path, suffix: &str) -> PathBuf {
 }
 
 /// Reads the state as it is now. Blocking.
-#[cfg_attr(test, expect(dead_code, reason = "tests use the `_at` forms"))]
 pub(crate) fn read() -> crate::Result<Read> {
     Ok(read_at(&path()?))
 }
