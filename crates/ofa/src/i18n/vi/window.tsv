@@ -523,3 +523,9 @@ It stopped, restarted or is gone	Nó đã dừng, khởi động lại hoặc kh
 {} running containers will be stopped, not removed. Their data stays.	{} container đang chạy sẽ được dừng, không bị xoá. Dữ liệu vẫn còn.
 Stopped {} containers	Đã dừng {} container
 Stopped {} of {} containers	Đã dừng {} trên {} container
+Clean up is running in window {}	Dọn dẹp đang chạy trong cửa sổ {}
+Cleaning up {}/{}	Đang dọn dẹp {}/{}
+Scan finished: {} items, {}	Đã quét xong: {} mục, {}
+Clean up finished	Dọn dẹp xong
+Worktrees skipped: the window shows another device	Đã bỏ qua worktree: cửa sổ đang hiện thiết bị khác
+The device the scan ran on is not connected	Thiết bị đã quét không còn kết nối

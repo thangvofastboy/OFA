@@ -232,15 +232,8 @@ impl HerdrWindow {
         cx: &mut Context<Self>,
         apply: impl FnOnce(&mut OrchestratorView, &mut Context<OrchestratorView>),
     ) {
-        if !self.close_cleanup_drawer(cx) {
-            self.show_flash(
-                Flash::warning(tr(
-                    "Clean up is running a command as the administrator. Wait for it to finish.",
-                )),
-                cx,
-            );
-            return;
-        }
+        // A clean up that runs goes on hidden.
+        self.leave_cleanup_drawer(crate::window::Leave::MakeRoom, cx);
         self.close_claude_drawer(cx);
         // A popup whose tab was closed elsewhere has nothing to show; it is
         // replaced rather than blocking the button.

@@ -115,6 +115,7 @@ impl HerdrWindow {
                 })),
             );
         }
+        chips.extend(self.render_cleanup_chip(cx));
         if chips.is_empty() {
             return None;
         }
@@ -135,7 +136,7 @@ impl HerdrWindow {
 
     /// A chip selectable as `name`, with its bar selectable as `bar`. It
     /// shrinks and truncates its label before the version pill gives way.
-    fn update_chip(
+    pub(super) fn update_chip(
         &self,
         name: &'static str,
         bar: &'static str,

@@ -10,6 +10,7 @@ mod backdrop;
 pub(crate) mod claude_control;
 pub(crate) mod claude_drawer;
 mod cleanup_drawer;
+pub(crate) use cleanup_drawer::Leave;
 mod clipboard;
 mod commands;
 mod config_diagnostic;
