@@ -64,6 +64,8 @@ pub enum Error {
     #[error("The checkpoint worker stopped.")]
     CheckpointWorker,
     #[error(transparent)]
+    ClaudeCommands(#[from] crate::claude_commands::Error),
+    #[error(transparent)]
     ClaudeSession(#[from] crate::claude_session::Error),
     #[error("{source}; removing {}: {cleanup}", path.display())]
     Cleanup {

@@ -86,6 +86,7 @@ const VIETNAMESE: &[&str] = &[
     // keep-sorted start
     include_str!("i18n/vi/chrome.tsv"),
     include_str!("i18n/vi/claude.tsv"),
+    include_str!("i18n/vi/claude_commands.tsv"),
     include_str!("i18n/vi/common.tsv"),
     include_str!("i18n/vi/integrations.tsv"),
     include_str!("i18n/vi/menu.tsv"),

@@ -1,0 +1,134 @@
+# claude_commands: the /profile, /mods and /tutien catalog. English<TAB>Tiếng Việt, one label per line.
+Auto-switch	Tự đổi tài khoản
+Custom command	Lệnh tuỳ chỉnh
+Manage profiles	Quản lý profile
+Cultivation	Tu luyện
+Market	Chợ
+Fellow cultivators	Đạo hữu
+Switch account	Đổi tài khoản
+Tools	Công cụ
+Claude sessions on this machine	Các session Claude trên máy này
+Activity board	Bảng hoạt động
+AI monitor	Theo dõi AI
+Quick prompts	Prompt nhanh
+What fills the context	Context đang dùng cho gì
+Claude accounts board	Bảng tài khoản Claude
+Switch to a Claude account	Đổi sang một tài khoản Claude
+Cost, turns and time over 7 days	Chi phí, số lượt và thời gian 7 ngày
+5h and 7d use and reset times	Mức dùng 5h, 7 ngày và giờ reset
+Standup summary, copied	Tóm tắt standup, đã copy
+Replay the last turn's edits	Xem lại các sửa đổi của lượt vừa xong
+Draft commits per turn	Commit nháp theo lượt
+List file checkpoints	Danh sách checkpoint file
+Today's changelog from commits	Changelog hôm nay từ commit
+Write today's changelog to CHANGELOG.md	Ghi changelog hôm nay vào CHANGELOG.md
+Find in this conversation	Tìm trong hội thoại này
+Project TODO board	Bảng TODO của dự án
+Add a TODO	Thêm một TODO
+Project notes	Ghi chú của dự án
+Add a note	Thêm ghi chú
+Pin the last answer to notes	Ghim câu trả lời gần nhất vào ghi chú
+Project rules	Luật của dự án
+Add a project rule	Thêm luật cho dự án
+Remove a project rule	Bỏ một luật của dự án
+Clear the prompt box	Xoá nội dung ô nhập
+Draft a commit message	Soạn commit message
+Draft a pull request description	Soạn mô tả pull request
+Export the conversation to Markdown	Xuất hội thoại ra Markdown
+Set a timer (minutes)	Hẹn giờ (phút)
+Cancel the timer	Huỷ hẹn giờ
+Set a daily spending limit ($)	Đặt giới hạn chi tiêu mỗi ngày ($)
+Remove the daily spending limit	Bỏ giới hạn chi tiêu mỗi ngày
+Undo Claude's last file edit	Hoàn tác lần sửa file gần nhất của Claude
+Copy the last code block	Copy khối code cuối
+Act on the selected text	Thao tác với đoạn đang bôi đen
+A joke for today	Một câu đùa cho hôm nay
+Open terminal-polish settings	Mở cài đặt terminal-polish
+Colour theme	Bảng màu
+Open the settings page in a browser	Mở trang cài đặt trong trình duyệt
+Version and latest tag	Phiên bản và tag mới nhất
+Update terminal-polish	Cập nhật terminal-polish
+Type the rest of a /mods command	Tự gõ phần còn lại của lệnh /mods
+Switch to a profile	Đổi sang một profile
+Switch to the next profile	Đổi sang profile kế tiếp
+Switch this project to a profile	Đổi profile cho dự án này
+Switch for a while, then back	Đổi tạm, hết giờ thì đổi lại
+End the temporary switch now	Kết thúc đổi tạm ngay
+Switch back to the previous profile	Quay về profile trước đó
+List profiles and their quota	Danh sách profile kèm quota
+Show the active profile	Xem profile đang dùng
+Show 5h, 7d and per-model quota	Xem quota 5h, 7 ngày và theo model
+Forecast when quota runs out	Dự báo khi nào hết quota
+Show quota reset times	Xem giờ reset quota
+Show recent account switches	Xem các lần đổi tài khoản gần đây
+Show switches per project	Xem số lần đổi theo dự án
+Check accounts and tokens	Kiểm tra tài khoản và token
+Check each token with the server	Kiểm tra từng token với máy chủ
+Show auto-switch status	Xem trạng thái tự đổi tài khoản
+Turn auto-switch on or off	Bật hoặc tắt tự đổi tài khoản
+Set the auto-switch threshold (%)	Đặt ngưỡng tự đổi tài khoản (%)
+Return to the primary profile after a reset	Quay về profile chính khi quota reset
+Ask before each automatic switch	Hỏi trước mỗi lần tự đổi
+Set the primary profile	Đặt profile chính
+Save the current login as a new profile	Lưu đăng nhập hiện tại thành profile mới
+Rename a profile	Đổi tên profile
+Delete a profile	Xoá profile
+Leave a profile out of auto-switch	Loại profile khỏi tự đổi
+Put a profile back into auto-switch	Cho profile vào lại tự đổi
+List profiles left out of auto-switch	Danh sách profile bị loại khỏi tự đổi
+Bind a profile to this project	Gắn profile với dự án này
+Unbind this project's profile	Bỏ gắn profile của dự án này
+List profile aliases	Danh sách bí danh profile
+List profile tags	Danh sách tag profile
+Renew expired tokens	Làm mới token hết hạn
+Find duplicate profiles and dead tokens	Tìm profile trùng và token hỏng
+Remove broken profiles	Xoá profile hỏng
+Merge profiles that share one account	Gộp profile trùng tài khoản
+Open claude-swap settings	Mở cài đặt claude-swap
+Desktop notice on each switch	Thông báo desktop mỗi lần đổi
+claude-swap status line	Thanh trạng thái claude-swap
+Hide account emails	Ẩn email tài khoản
+claude-swap language	Ngôn ngữ claude-swap
+Open the claude-swap web dashboard	Mở bảng điều khiển web của claude-swap
+Open the profiles folder	Mở thư mục profile
+Print shell completion	In script tự hoàn thành cho shell
+List every /profile command	Danh sách mọi lệnh /profile
+Update claude-swap	Cập nhật claude-swap
+Type the rest of a /profile command	Tự gõ phần còn lại của lệnh /profile
+Realm, progress and penalties	Bậc, tiến độ và thiên phạt
+Leaderboards	Bảng xếp hạng
+14-day chart and weekly log	Biểu đồ 14 ngày và nhật ký tuần
+Cultivation streak and rewards	Chuỗi ngày tu luyện và mốc thưởng
+Spirit roots	Linh căn
+See today's encounter	Xem kỳ ngộ hôm nay
+Choose an encounter path	Chọn lối kỳ ngộ
+Technique tree	Cây công pháp
+Go into seclusion (days)	Bế quan (ngày)
+Leave seclusion	Xuất quan
+Join this month's secret realm	Ghi danh bí cảnh tháng này
+Read the story so far	Đọc cốt truyện đã mở
+This week's story	Truyện tu tiên tuần này
+Character card	Thẻ nhân vật
+Open the market	Mở chợ
+Treasures, pills and badges	Pháp bảo, đan dược và huy hiệu
+Buy an item	Mua một món
+Equip an item	Trang bị một món
+Craft a pill	Luyện đan
+Take a pill	Uống đan
+Team progress and events	Tiến độ team và sự kiện
+Look up a fellow cultivator	Xem một đạo hữu
+Debate a fellow cultivator	Luận đạo với đạo hữu
+Congratulate a breakthrough	Chúc mừng người vừa đột phá
+Weekly sect war	Tông chiến tuần
+Begin: story and character	Bắt đầu: câu chuyện và nhân vật
+Open the character panel	Mở panel nhân vật
+Open Tu Tien settings	Mở cài đặt Tu Tiên
+How the character is drawn	Cách vẽ nhân vật
+Character personality	Tính cách nhân vật
+Describe a custom personality	Tả một tính cách tuỳ chỉnh
+Update Tu Tien when Claude Code opens	Tự cập nhật Tu Tiên khi mở Claude Code
+Rename your character	Đổi tên nhân vật
+Open the Tu Tien mini web page	Mở mini web Tu Tiên
+List every /tutien command	Danh sách mọi lệnh /tutien
+Update Tu Tien	Cập nhật Tu Tiên
+Type the rest of a /tutien command	Tự gõ phần còn lại của lệnh /tutien
