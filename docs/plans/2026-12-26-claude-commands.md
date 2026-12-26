@@ -1,4 +1,4 @@
-Status: plan reviewed 2026-12-26 (review 2: no blocking issues; should-fix items applied)
+Status: P1 to P5 done 2026-12-26 (P1 fa5d7414, P2 afeb5302, P3a f931cc13, P3b 8695e667, P3c a7ebcfb3, P4 1b09d257, P5 docs and the AGENTS.md exception); P6 native check by the user is next
 
 # Plan: claude-swap, /mods and /tutien controls on the phone and the PC, typed into the selected tab or host (dispatch item #7)
 
@@ -146,6 +146,36 @@ Status: plan reviewed 2026-12-26 (review 2: no blocking issues; should-fix items
 | P4 | `android/.../ClaudeCommandsApi.kt` (new), `ClaudeCommandsSheet.kt` (new), `FeatureDrawer.kt`, strings | drawer groups, sheet, form, preview and confirm, `withLock` send, tests | `cd android && ./gradlew testDebugUnitTest` | Sonnet / medium | Opus |
 | P5 | `AGENTS.md`, `docs/` | exception line (below), docs note on the catalog and plugin versions | `just check-sorted` | Haiku / low | Sonnet |
 | P6 | none | native check of the PC and phone apps against a local pane and an SSH pane | manual, with screenshots | Sonnet / medium | user |
+
+## No `ofa` command (P5 decision)
+AGENTS.md asks for an `ofa` command when a feature adds something an agent could reasonably ask for. This feature adds none, for these reasons:
+- Sending a catalog command is typing text into a pane. `herdr pane send-text` already does that, and AGENTS.md forbids an `ofa` command that repeats Herdr's CLI.
+- An agent that wants a plugin's commands can read the plugin's own help. The catalog is a curated subset for people choosing from a list, not new state the app holds.
+- The rows an agent would most want (`/profile swap`, `/mods update`) are `idle_only`. The calling agent is busy while its own command runs, so typing into its own pane would always be refused. Typing into a sibling pane is an outward action that would need the app's confirm dialog. That is the palette flow the user already opens with `/profile`, `/mods` or `/tutien`.
+- `docs/cli.md` and the skill stay unchanged.
+
+## P6 native checks (user)
+Run each check against a local Claude pane and a Claude pane on an SSH host. Take screenshots.
+
+PC app:
+- [ ] Palette: typing `/profile`, `/mods` or `/tutien` brings up that group's rows (`'/profile ` lists it alone); the **Claude** filter lists all three. Rows read in Vietnamese and English.
+- [ ] A row without slots types its text into the focused Claude pane, and it appears in Claude.
+- [ ] Form: a number stepper, choice chips, profile-name chips (an unusable name is greyed out), and a one-line note. A bad value shows its error and types nothing.
+- [ ] Confirm page: plain for `confirm` rows; red for destructive rows and the Custom row. Shows the host, the tab, the exact text, and the draft warning.
+- [ ] Custom row: `delete x` asks in red; `add-token` and `api-key` are refused.
+- [ ] Rows marked "opens in the pane" (`/mods todo`, `/profile settings`) say to continue in the pane.
+- [ ] Refusals: Claude asking a question gives "waiting for an answer"; an `idle_only` row while Claude works gives "waits until Claude finishes"; a shell pane gives "not running Claude".
+- [ ] Claude drawer chips open the palette on that group for the drawer's pane, including when the window shows an SSH host.
+- [ ] A narrow window and long Vietnamese labels: no clipping in the form or the confirm page.
+
+Phone app (APK):
+- [ ] The left drawer shows the **Profile**, **Mods** and **Tu tiên** groups in distinct tints. Each opens the command sheet for the focused Claude agent.
+- [ ] Search ignores Vietnamese marks (`tu tien` finds `Tu tiên` rows).
+- [ ] The form validates like the PC. The confirm is red for destructive and Custom rows and names the host, the tab and the exact text.
+- [ ] After a send, the phone shows "Typed: …". Rows that open in the pane switch to the Terminal tab.
+- [ ] While a send runs, Back and swipe-down do not close the sheet.
+- [ ] Drop the network right after Confirm: the phone says the command may have been typed and does not resend.
+- [ ] Against an older OFA without the routes, the sheet says the computer needs an update.
 
 ## User decisions 2026-12-26
 - Custom row on the phone: allowed (user, 2026-12-26), always with the red destructive confirm showing the exact text; secret commands stay excluded.

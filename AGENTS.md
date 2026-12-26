@@ -126,6 +126,11 @@ agents in Herdr panes can use what only this client shows or keeps
   running agent task under another claude-swap profile of this computer,
   which stops its current step and resumes its conversation; its worktree
   is kept.
+- Exception (user decision 2026-12-26): the phone may confirm typing a
+  destructive claude-swap, /mods or /tutien command, from the catalog or its
+  Custom row, into the selected Claude pane, on this computer or an SSH
+  host, behind the terminal gate; the confirm names the host, the tab and
+  the exact text, and commands that carry secrets stay excluded.
 - Add the command to `docs/cli.md`. When an agent should reach for it
   unprompted, also add it to the skill's command table and, if it is a new
   kind of task, to the skill's `description`, which is all an agent sees
