@@ -266,7 +266,7 @@ pub(super) fn open_cleanup(
                 .to_owned(),
         ));
     }
-    let already_open = view.control_open_cleanup(window, cx);
+    let already_open = view.control_open_cleanup(crate::window::ScanOrigin::Phone, window, cx);
     Ok(json!({ "asked": true, "already_open": already_open }))
 }
 

@@ -539,3 +539,12 @@ A terminal pane is open in it now	Đang có một khung terminal mở trong đó
 Auto clean up	Tự dọn dẹp
 {} starts in {} s	{} bắt đầu sau {} giây
 An automatic clean up never removes this	Tự dọn dẹp không bao giờ xoá mục này
+Deleting {} AI-picked items (about {}) in {} s	Sẽ xoá {} mục AI đã chọn (khoảng {}) sau {} giây
+Review instead	Xem lại thay vì xoá
+Nothing safe to delete automatically	Không có gì an toàn để tự xoá
+Automatic clean up stopped: the config could not be loaded	Đã dừng tự dọn dẹp: không tải được cấu hình
+Automatic clean up stopped: its confirmation could not be read	Đã dừng tự dọn dẹp: không đọc được xác nhận
+Not deleting automatically: you are choosing by hand	Không tự xoá: bạn đang tự chọn
+Automatic clean up stopped: it is no longer confirmed in Settings	Đã dừng tự dọn dẹp: không còn được xác nhận trong Cài đặt
+Automatic clean up did not start: {}	Tự dọn dẹp không bắt đầu: {}
+Automatic clean up stopped: it was turned off in Settings	Đã dừng tự dọn dẹp: đã bị tắt trong Cài đặt

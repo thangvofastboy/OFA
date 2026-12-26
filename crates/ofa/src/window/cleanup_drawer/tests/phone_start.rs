@@ -313,7 +313,11 @@ fn busy_while_confirming_waiting_or_running(cx: &mut TestAppContext) {
     cx.update(|_, cx| view.update(cx, |view, cx| view.ask_cleanup_removal(cx)));
     assert!(state(&view, cx, |drawer| !drawer.confirming));
     // A rescan while one waits is refused and says so.
-    cx.update(|window, cx| view.update(cx, |view, cx| view.scan_cleanup(window, cx)));
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.scan_cleanup(ScanOrigin::User, window, cx)
+        })
+    });
     assert!(state(&view, cx, |drawer| {
         drawer.starting()
             && matches!(

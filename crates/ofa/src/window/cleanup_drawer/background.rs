@@ -11,13 +11,13 @@
 //! claims before it scans or removes, holds the claim while it runs, and
 //! hands it to the scan that follows its removal.
 use super::{
-    CleanupDrawer, Failure, HerdrWindow, Scan,
+    CleanupDrawer, Failure, HerdrWindow, Scan, ScanOrigin,
     removal::{Removal, Requester},
     rows,
 };
 use crate::{
     housekeeping::{
-        JobKind,
+        JobKind, Trigger,
         run::{self, Phase, RunClaim, Start},
     },
     i18n::{tr, trf},
@@ -90,7 +90,9 @@ impl HerdrWindow {
         let Some(drawer) = &self.cleanup_drawer else {
             return;
         };
-        if leave == Leave::Close && drawer.starting() {
+        // An automatic run after a scan is for the person looking at it:
+        // whatever puts the drawer away cancels it.
+        if drawer.starting() && (leave == Leave::Close || drawer.after_scan_pending()) {
             self.cancel_phone_cleanup(cx);
         }
         let Some(drawer) = &mut self.cleanup_drawer else {
@@ -99,6 +101,8 @@ impl HerdrWindow {
         if drawer.busy() || drawer.starting() {
             drawer.visible = false;
             drawer.confirming = false;
+            // A scan finishing unseen is no longer one the person looks at.
+            drawer.origin = ScanOrigin::Rescan;
             // The keyboard goes back to the window, not to a handle nothing draws.
             drawer.focus = None;
             return cx.notify();
@@ -124,7 +128,7 @@ impl HerdrWindow {
             return false;
         };
         if drawer.stale && !drawer.busy() && !drawer.starting() {
-            self.scan_cleanup(window, cx);
+            self.scan_cleanup(ScanOrigin::Rescan, window, cx);
             return true;
         }
         drawer.visible = true;
@@ -159,11 +163,22 @@ impl HerdrWindow {
 
     /// Claims the app's one clean up run for this window, starting at `phase`.
     pub(super) fn claim_cleanup_run(&self, phase: Phase, window: &Window) -> Option<RunClaim> {
+        self.claim_cleanup_run_by(phase, None, window)
+    }
+
+    /// [`Self::claim_cleanup_run`] for what `trigger` started; None for a
+    /// person, whose run is never recorded.
+    pub(super) fn claim_cleanup_run_by(
+        &self,
+        phase: Phase,
+        trigger: Option<Trigger>,
+        window: &Window,
+    ) -> Option<RunClaim> {
         run::claim(Start {
             host: None,
             kind: JobKind::Files,
             phase,
-            trigger: None,
+            trigger,
             window: window.window_handle().window_id(),
             window_title: super::super::lifecycle::window_title(&self.live),
         })

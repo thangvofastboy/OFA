@@ -242,11 +242,13 @@ impl HerdrWindow {
                         this.wheel = Default::default();
                         this.last_queued_options = None;
                         this.local_error = None;
+                        this.auto_cleanup_config_changed(true, cx);
                     }
                     Err(error) => {
                         tracing::warn!(%error, "Could not load GUI config; keeping current settings");
                         let message = trf("Load GUI config: {}", &[&error]);
                         this.local_error = Some(message);
+                        this.auto_cleanup_config_changed(false, cx);
                     }
                 }
                 // A config another build wrote, such as a setting this version

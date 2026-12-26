@@ -3,7 +3,7 @@
 //! the daemon one at a time, and the result. The window only follows; every
 //! check that decides whether something may go is in `cleanup`.
 use super::{
-    Canceller, CleanupDrawer, Failure, HerdrWindow, Scan,
+    Canceller, CleanupDrawer, Failure, HerdrWindow, Scan, ScanOrigin,
     bars::Eased,
     phone::{Audit, Pending},
     reasons,
@@ -13,11 +13,11 @@ use super::{
 use crate::{
     background_run::{self, Job, Slot},
     cleanup::{
-        self, Freed, FreedByGroup, Item, ItemKind, ItemRef, Outcome, PhoneRefusal, Probed, Reason,
-        Refused, RemovalStage, RemoveProgress, Requested, RunSpace, Selection, Skipped, State,
-        Target, WorkspaceJob,
+        self, Freed, FreedByGroup, Item, ItemKind, ItemRef, Outcome, PHONE_DELAY_SECS,
+        PhoneRefusal, Probed, Reason, Refused, RemovalStage, RemoveProgress, Requested, RunSpace,
+        Selection, Skipped, State, Target, WorkspaceJob, auto::AUTO_AFTER_SCAN_SECS,
     },
-    housekeeping::run::Phase,
+    housekeeping::{JobResult, Outcome as RunOutcome, Trigger, run::Phase},
     i18n::{tr, trf},
     merged_cleanup::Answer,
 };
@@ -57,11 +57,7 @@ impl Wire {
 pub(super) enum Requester {
     /// An automatic run, once its countdown ran out; nothing in it runs
     /// as the administrator.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "automatic runs start from P4.T9 on")
-    )]
-    Auto(crate::housekeeping::Trigger),
+    Auto(Trigger),
     /// The person at the computer, through the drawer's confirmation.
     Desktop,
     /// A paired phone, by its cleaned name, once its countdown ran out.
@@ -75,6 +71,22 @@ impl Requester {
             Self::Auto(_) => tr("Auto clean up").to_owned(),
             Self::Desktop => tr("Clean up").to_owned(),
             Self::Phone(device) => device.clone(),
+        }
+    }
+
+    /// What started it, which its run's record names; None for a person.
+    pub(super) fn trigger(&self) -> Option<Trigger> {
+        match self {
+            Self::Auto(trigger) => Some(trigger.clone()),
+            Self::Desktop | Self::Phone(_) => None,
+        }
+    }
+
+    /// The seconds its countdown waits.
+    pub(super) fn delay(&self) -> u64 {
+        match self {
+            Self::Auto(Trigger::AfterScan) => AUTO_AFTER_SCAN_SECS,
+            Self::Auto(_) | Self::Desktop | Self::Phone(_) => PHONE_DELAY_SECS,
         }
     }
 }
@@ -98,6 +110,8 @@ pub(super) struct Stage {
     by_group: FreedByGroup,
     /// What the first part did; workspaces are added as they are confirmed.
     freed: Freed,
+    /// What the first part removed, by label, for an automatic run's record.
+    removed: Vec<String>,
     skipped: Vec<Skipped>,
     /// The workspace the stage is on, and how many it handled.
     current: Option<String>,
@@ -368,6 +382,7 @@ impl HerdrWindow {
             _ => Canceller(Arc::new(AtomicBool::new(false))),
         };
         let flag = cancel.0.clone();
+        let removed = done.iter().map(|item| rows::label(item.target())).collect();
         // Worktrees held back at the start are told with the rest.
         let mut skipped = skipped;
         skipped.splice(0..0, std::mem::take(&mut drawer.held_back));
@@ -378,6 +393,7 @@ impl HerdrWindow {
             _cancel: cancel,
             by_group,
             freed,
+            removed,
             skipped,
             current: None,
             handled: 0,
@@ -636,10 +652,12 @@ impl HerdrWindow {
             .collect();
         let mut requested = Vec::new();
         let mut by_group = std::mem::take(&mut stage.by_group);
+        let mut removed = std::mem::take(&mut stage.removed);
         for (sent, kept) in stage.sent() {
             let label = rows::label(sent.item.target());
             match self.standing(sent, kept) {
                 Standing::Gone => {
+                    removed.push(label);
                     if let Target::Workspace(tree) = sent.item.target() {
                         // The scan's size: the daemon tells nothing of it.
                         let gone = Freed::of(ItemKind::Workspace, tree.size.map(Into::into));
@@ -653,6 +671,20 @@ impl HerdrWindow {
         }
         let mut space = None;
         if let Some(drawer) = &mut self.cleanup_drawer {
+            // An automatic run's record; a person's claim records nothing.
+            if let Some(claim) = &mut drawer.claim {
+                let outcome = if stage._cancel.0.load(Ordering::Acquire) {
+                    RunOutcome::Cancelled
+                } else {
+                    RunOutcome::Done
+                };
+                let result = JobResult::Files {
+                    freed: freed.bytes,
+                    left: skipped.len() + requested.len(),
+                    removed: removed.len(),
+                };
+                claim.settle(outcome, result, removed);
+            }
             // The worktrees are gone or given up on: read the space on a worker.
             space = drawer.run_space.finish();
             let mut summary = Summary::new(freed, RunReport::new(&by_group), skipped, requested);
@@ -679,7 +711,7 @@ impl HerdrWindow {
             self.tell_hidden_removal(window, cx);
             return cx.notify();
         }
-        self.scan_cleanup(window, cx);
+        self.scan_cleanup(ScanOrigin::Rescan, window, cx);
     }
 }
 
@@ -778,6 +810,7 @@ impl Stage {
             _cancel: Canceller(Arc::default()),
             by_group: FreedByGroup::default(),
             freed: Freed::default(),
+            removed: Vec::new(),
             skipped: Vec::new(),
             current: None,
             handled: 0,

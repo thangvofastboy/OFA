@@ -2,7 +2,7 @@
 //! Reading never scans, opens, or changes anything; opening never touches a
 //! drawer that is already open.
 use super::{
-    CleanupDrawer, Failure, HerdrWindow, Scan,
+    CleanupDrawer, Failure, HerdrWindow, Scan, ScanOrigin,
     removal::{Removal, Requester, Summary},
 };
 use crate::cleanup::{
@@ -13,19 +13,21 @@ use gpui::{Context, Window};
 use std::sync::PoisonError;
 
 impl HerdrWindow {
-    /// Opens the drawer, which scans, and tells whether one was open already.
-    /// An open drawer is left exactly as it is: showing a new one would drop
-    /// the old one's cancel handles and stop its scan or removal. A hidden
-    /// one shows again and counts as opened, not as open already.
+    /// Opens the drawer for `origin`, which scans, and tells whether one was
+    /// open already. An open drawer is left exactly as it is: showing a new
+    /// one would drop the old one's cancel handles and stop its scan or
+    /// removal. A hidden one shows again and counts as opened, not as open
+    /// already.
     pub(crate) fn control_open_cleanup(
         &mut self,
+        origin: ScanOrigin,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
         if self.shown_cleanup_drawer().is_some() {
             return true;
         }
-        self.open_cleanup_drawer(window, cx);
+        self.open_cleanup_drawer(origin, window, cx);
         false
     }
 
