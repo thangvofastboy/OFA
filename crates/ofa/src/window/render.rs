@@ -714,6 +714,9 @@ impl Render for HerdrWindow {
                         Some(crate::browser::Location::Devices) => {
                             self.render_devices_tab(slot, &tab, cx)
                         }
+                        Some(crate::browser::Location::Agents) => {
+                            self.render_agents_tab(slot, &tab, cx)
+                        }
                         _ => self.render_review_tab(slot, &tab, cx),
                     }
                 }

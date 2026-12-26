@@ -438,6 +438,10 @@ impl HerdrWindow {
                 self.open_devices_overview(window, cx);
                 return;
             }
+            Command::AgentsGrid => {
+                self.agents_grid_command(window, cx);
+                return;
+            }
             Command::AppProcesses => {
                 self.open_app_processes(window, cx);
                 return;

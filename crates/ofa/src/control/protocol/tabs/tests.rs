@@ -159,6 +159,7 @@ fn kinds_are_named_as_json_spells_them() {
         TabKind::Review,
         TabKind::Orchestrator,
         TabKind::Devices,
+        TabKind::Agents,
     ] {
         assert_eq!(
             serde_json::to_string(&kind).unwrap(),

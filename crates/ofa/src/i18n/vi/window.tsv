@@ -523,3 +523,9 @@ It stopped, restarted or is gone	Nó đã dừng, khởi động lại hoặc kh
 {} running containers will be stopped, not removed. Their data stays.	{} container đang chạy sẽ được dừng, không bị xoá. Dữ liệu vẫn còn.
 Stopped {} containers	Đã dừng {} container
 Stopped {} of {} containers	Đã dừng {} trên {} container
+Agents Grid	Lưới agent
+No agents running	Chưa có agent nào chạy
+Preview not available on this host	Máy này không xem trước được
+Waiting for output	Đang chờ output
+Pane closed	Ô đã đóng
+Preview did not answer	Xem trước không phản hồi

@@ -309,6 +309,7 @@ impl Pages {
             | Location::Code { .. }
             | Location::Orchestrator { .. }
             | Location::Devices
+            | Location::Agents
             | Location::Tasks { .. } => None,
         };
         // Only a local page, which the agent wrote, gets `herdr.send`.

@@ -47,14 +47,18 @@ Non-goals (v1): live/coloured cells, typing into tiles, previews on SSH/WSL/rela
 
 1. PC open: Ctrl+Alt+G (Linux/Windows) / Cmd+Alt+G (macOS) (checked free in
    `controls/shortcuts/*.rs`; Ctrl+Shift+G stays FindNext), View menu, palette, or `ofa grid`
-   opens or brings back an "Agents" tab in the focused workspace. Tiles: status dot, name,
+   opens or brings back an "Agents" tab in the focused workspace, unless an agent was just opened
+   from a grid (3). A Herdr custom command on the same chord is listed as shadowed. Tiles: status dot, name,
    `workspace › tab`, host when several, up to ~14 trimmed lines; blocked agents get the accent
    border.
 2. PC click: the tab remembers the selected pane and its origin (endpoint, workspace, tab id), then
    `navigate_endpoint(endpoint, Pane)`.
-3. PC back: click the Agents tab (same workspace) or press the shortcut anywhere: goes to the
-   remembered origin's workspace and `show_browser_tab(id)`; if gone, the focused workspace's tab or
-   a new one. Scroll kept by the `Page`, opened pane selected. Herdr's `travel` untouched.
+3. PC back: click the Agents tab (same workspace) or press the shortcut anywhere: the first press
+   after a tile was opened goes to the remembered origin's workspace and `show_browser_tab(id)`,
+   and the page takes the keyboard once drawn; the origin is used once, so a later press, or one
+   whose origin tab is gone, opens or focuses the focused workspace's grid. Scroll kept by the
+   `Page` (moved only when the selected tile fell out of view), opened pane selected. Herdr's
+   `travel` untouched.
 4. PC keys when the page has focus (restored after menus/popups): arrows, Enter, Home/End; Escape
    nothing special (as Devices).
 5. Phone: List/Grid toggle (persisted, default List). Tap → `openAgent`; Terminal opens once focus
@@ -259,7 +263,10 @@ workspace (intended, in help).
 
 - [ ] PC: ~8 agents, 3 workspaces + 1 SSH host; updates while working; idle not polled (debug log);
   click and return by shortcut and tab from another workspace; narrow window; long names; Vietnamese;
-  release mode. Native Windows page handling if a machine is available.
+  release mode. Native Windows page handling if a machine is available. Windows AltGr+G layouts
+  (Czech/Slovak/Hungarian): Ctrl+Alt+G must not take AltGr+G typing.
+  Fast scrollbar drag over many tiles may flash placeholder rows (only the visible rows are
+  drawn).
 - [ ] Phone: scroll, tap, Back to same scroll; background → no requests; older OFA; missing/wrong
   secret (no lockout after a minute); tablet split; zen; overlays.
 

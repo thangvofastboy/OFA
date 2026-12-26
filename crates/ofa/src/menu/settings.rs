@@ -387,6 +387,7 @@ impl HerdrWindow {
                 | Command::ToggleExplorer
                 | Command::ToggleInterface
                 | Command::DevicesOverview
+                | Command::AgentsGrid
                 | Command::AppProcesses
                 | Command::IncreaseFontSize
                 | Command::DecreaseFontSize
