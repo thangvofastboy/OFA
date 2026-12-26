@@ -41,9 +41,9 @@ pub(crate) enum Due {
     // keep-sorted start
     /// Not before the startup grace ends, at this time.
     Grace(DateTime<Utc>),
-    Now,
     /// At this time, one interval after the last attempt.
     NotYet(DateTime<Utc>),
+    Now,
     /// No interval: the schedule is off or not confirmed.
     Off,
     // keep-sorted end
