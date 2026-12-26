@@ -31,7 +31,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 
+/** How long the node stays up for a login the user opened, past the idle stop in Saver. */
+private const val LOGIN_KEEP_MS = 30 * 60_000L
+
 private fun openLogin(context: Context, url: String) {
+    // The login page hides OFA; in Saver the node would otherwise stop before the login completes.
+    Tailnet.keepAlive(LOGIN_KEEP_MS)
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 

@@ -36,17 +36,21 @@ class OfaTileService : TileService() {
             Prefs.setBubble(context, false)
             BubbleService.stop(context)
             Tile.STATE_INACTIVE
-        } else if (BubbleService.start(context)) {
-            Prefs.setBubble(context, true)
-            // A tile cannot ask for a permission; without notifications the
-            // bubble's alerts are silent, so their settings open instead.
-            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-                open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
-            }
-            Tile.STATE_ACTIVE
         } else {
-            // Refused by the system: the tile and the setting stay off.
-            Tile.STATE_INACTIVE
+            // Written before the start: the starting service reads it and would stop itself without it.
+            Prefs.setBubble(context, true)
+            if (BubbleService.start(context)) {
+                // A tile cannot ask for a permission; without notifications the
+                // bubble's alerts are silent, so their settings open instead.
+                if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                    open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                }
+                Tile.STATE_ACTIVE
+            } else {
+                // Refused by the system: the tile and the setting stay off.
+                Prefs.setBubble(context, false)
+                Tile.STATE_INACTIVE
+            }
         }
         qsTile?.state = newState
         qsTile?.updateTile()
@@ -75,6 +79,8 @@ class OfaTileService : TileService() {
         startActivityAndCollapse(intent)
     }
 
+    // The tile shows the bubble setting. In Saver with OFA hidden the dot is not drawn even when it
+    // is on (the monitor hibernates); it comes back with the monitor when OFA is opened.
     private fun updateTileState() {
         val tile = qsTile ?: return
         val enabled = Prefs.bubble(applicationContext) && Settings.canDrawOverlays(applicationContext) && !AppExit.exited(applicationContext)

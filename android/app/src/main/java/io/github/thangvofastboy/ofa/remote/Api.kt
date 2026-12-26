@@ -7,6 +7,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
@@ -689,7 +690,16 @@ class Api(val origin: String, private val token: String?) {
         paneId: String?,
         secret: String?,
         extra: Map<String, String>,
-    ) = withContext(Dispatchers.IO) {
+    ) = withContext(Dispatchers.IO) { Tailnet.use { uploadOnce(path, bytes, mime, paneId, secret, extra) } }
+
+    private fun uploadOnce(
+        path: String,
+        bytes: ByteArray,
+        mime: String,
+        paneId: String?,
+        secret: String?,
+        extra: Map<String, String>,
+    ): String {
         refuseUnusableToken()
         val target = checkPermitted()
         val connection = open(path, target, buildMap {
@@ -697,7 +707,7 @@ class Api(val origin: String, private val token: String?) {
             paneId?.let { put("X-OFA-Pane-Id", it) }
             putAll(extra)
         })
-        try {
+        return try {
             connection.setRequestProperty("Connection", "close")
             connection.requestMethod = "POST"
             connection.doOutput = true
@@ -854,6 +864,11 @@ class Api(val origin: String, private val token: String?) {
             secret?.let { put("X-OFA-Terminal-Secret", it) }
         }
         refuseUnusableToken()
+        // The feed counts as one request for as long as it stays open.
+        Tailnet.use { stream(headers) }
+    }.flowOn(Dispatchers.IO)
+
+    private suspend fun FlowCollector<Live>.stream(headers: Map<String, String>) {
         val target = checkPermitted()
         val connection = open("/api/stream", target, headers)
         // Set before the request starts, which is when the socket takes it.
@@ -885,7 +900,7 @@ class Api(val origin: String, private val token: String?) {
         } finally {
             connection.disconnect()
         }
-    }.flowOn(Dispatchers.IO)
+    }
 
     /** Reads the event stream on `connection`, handing each part to `emit`. */
     private suspend fun read(connection: HttpURLConnection, viaTailnet: Boolean, emit: suspend (Live) -> Unit) {
@@ -987,15 +1002,18 @@ class Api(val origin: String, private val token: String?) {
      */
     private suspend fun request(path: String, body: JSONObject?, headers: Map<String, String>, readMs: Int = READ_MS): JSONObject =
         withContext(Dispatchers.IO) {
-            try {
-                once(path, body, headers, blames = body != null, readMs)
-            } catch (stale: IOException) {
-                // The node already had its wait; another would pass a notification's time budget.
-                if (stale.cause is TailnetNotReady) throw stale
-                val retryableWrite = body != null && stale is NotSent
-                val retryableRead = body == null && retriesRead(stale, readMs)
-                if (!retryableWrite && !retryableRead) throw stale
-                once(path, body, headers, blames = true, readMs)
+            // One use of the node for both tries, so the idle stop never comes between them.
+            Tailnet.use {
+                try {
+                    once(path, body, headers, blames = body != null, readMs)
+                } catch (stale: IOException) {
+                    // The node already had its wait; another would pass a notification's time budget.
+                    if (stale.cause is TailnetNotReady) throw stale
+                    val retryableWrite = body != null && stale is NotSent
+                    val retryableRead = body == null && retriesRead(stale, readMs)
+                    if (!retryableWrite && !retryableRead) throw stale
+                    once(path, body, headers, blames = true, readMs)
+                }
             }
         }
 

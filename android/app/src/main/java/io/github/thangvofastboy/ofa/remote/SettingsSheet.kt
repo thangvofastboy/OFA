@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -48,6 +49,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -183,12 +185,14 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
             return
         }
         if (on) askNotifications()
+        // Written first: the starting service reads it and would stop itself without it.
+        Prefs.setBubble(context, on)
         if (on && !BubbleService.start(context)) {
+            Prefs.setBubble(context, false)
             Toast.makeText(context, R.string.bubble_failed, Toast.LENGTH_LONG).show()
             return
         }
         bubble = on
-        Prefs.setBubble(context, on)
         if (!on) BubbleService.sync(context)
     }
 
@@ -539,26 +543,56 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
             if (show(SettingsSection.Background)) {
                 Group(R.string.settings_background) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        RowIcon(SettingRow.BackgroundPollInterval)
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.background_poll_interval))
-                            Text(stringResource(R.string.background_poll_interval_hint), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                        RowIcon(SettingRow.RunMode)
+                        Text(stringResource(R.string.run_mode), Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.size(6.dp))
+                    // Stacked rows, not segments: "Performance" and "Tiết kiệm pin" do not fit a
+                    // third of a narrow phone at a large font. The chosen mode's hint shows under it.
+                    Column(Modifier.selectableGroup()) {
+                        RunMode.entries.forEach { mode ->
+                            val selected = Prefs.runMode == mode
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .selectable(selected = selected, role = Role.RadioButton) {
+                                        Prefs.setRunMode(context, mode)
+                                        BubbleService.sync(context)
+                                    }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(horizontal = 8.dp))
+                                Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                                    Text(stringResource(mode.labelRes), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                                    if (selected) {
+                                        Text(stringResource(mode.hintRes), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                                    }
+                                }
+                            }
                         }
                     }
-                    Spacer(Modifier.size(10.dp))
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                        BACKGROUND_POLL_OPTIONS.forEachIndexed { index, sec ->
-                            val label = if (sec >= 60) "${sec / 60}m" else "${sec}s"
-                            SegmentedButton(
-                                selected = Prefs.backgroundPollSec == sec,
-                                onClick = {
-                                    Prefs.setBackgroundPollSec(context, sec)
-                                    BubbleService.sync(context)
-                                },
-                                shape = SegmentedButtonDefaults.itemShape(index, BACKGROUND_POLL_OPTIONS.size),
-                                modifier = Modifier.fillMaxHeight(),
-                                contentPadding = SegmentTightPadding,
-                            ) { SegmentLabel(label) }
+                    // Balanced and Saver have fixed intervals; only Performance follows the user's choice.
+                    if (Prefs.runMode == RunMode.Performance) {
+                        Spacer(Modifier.size(14.dp))
+                        SubHeader(R.string.background_poll_interval)
+                        Spacer(Modifier.size(8.dp))
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                            val chosen = performancePollSec(Prefs.backgroundPollSec)
+                            PERFORMANCE_POLL_OPTIONS.forEachIndexed { index, sec ->
+                                val label = if (sec >= 60) "${sec / 60}m" else "${sec}s"
+                                SegmentedButton(
+                                    selected = chosen == sec,
+                                    onClick = {
+                                        Prefs.setBackgroundPollSec(context, sec)
+                                        BubbleService.sync(context)
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(index, PERFORMANCE_POLL_OPTIONS.size),
+                                    modifier = Modifier.fillMaxHeight(),
+                                    contentPadding = SegmentTightPadding,
+                                ) { SegmentLabel(label) }
+                            }
                         }
                     }
                     Spacer(Modifier.size(14.dp))

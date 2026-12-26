@@ -17,6 +17,8 @@ kotlin = "2.4.21"
 lifecycle = "2.11.1"
 scanner = "16.1.0"
 webkit = "1.18.0"
+# The version Glance already brings in, so adding it changes no resolved library.
+work = "2.7.1"
 
 [libraries]
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
@@ -36,6 +38,7 @@ lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.r
 lifecycle-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "scanner" }
 webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
+work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -4,7 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Test
+import java.io.IOException
+import java.net.ServerSocket
+import kotlinx.coroutines.Dispatchers
 import java.util.Base64
 
 class TailnetRouteTest {
@@ -101,5 +108,181 @@ class TailnetRouteTest {
         assertFalse(tailnetNotSent(viaProxy = false, status = 502, header = "1"))
         assertFalse(tailnetNotSent(viaProxy = true, status = 200, header = "1"))
         assertFalse(tailnetNotSent(viaProxy = true, status = 502, header = null))
+    }
+
+    private val sec = 1_000_000_000L
+
+    private val running = TailnetStatus(TailnetPhase.Running)
+
+    @Test
+    fun idleStopOnlyInSaverWhileHiddenAndQuiet() {
+        val last = 100 * sec
+        val due = last + IDLE_STOP_NS
+        assertTrue(idleStopDue(RunMode.Saver, visible = false, status = running, loginSinceNs = 0, inFlight = 0, lastUseNs = last, keepAliveUntilNs = 0, nowNs = due))
+        assertFalse("not before the idle delay", idleStopDue(RunMode.Saver, false, running, 0, 0, last, 0, due - 1))
+        assertFalse("the app open keeps it", idleStopDue(RunMode.Saver, true, running, 0, 0, last, 0, due))
+        for (mode in listOf(RunMode.Balanced, RunMode.Performance)) {
+            assertFalse("$mode keeps the node", idleStopDue(mode, false, running, 0, 0, last, 0, due + 1_000 * sec))
+        }
+    }
+
+    @Test
+    fun idleStopNeverFiresWhileARequestIsInFlight() {
+        assertFalse(idleStopDue(RunMode.Saver, false, running, loginSinceNs = 0, inFlight = 1, lastUseNs = 0, keepAliveUntilNs = 0, nowNs = 1_000 * sec))
+    }
+
+    @Test
+    fun anOpenLoginHoldsTheIdleStopForTenMinutes() {
+        val opened = 100 * sec
+        val held = opened + LOGIN_HOLD_NS - 1
+        val over = opened + LOGIN_HOLD_NS
+        // The login page opens in the phone's browser, so OFA counts as hidden meanwhile.
+        for (status in listOf(
+            TailnetStatus(TailnetPhase.NeedsLogin),
+            TailnetStatus(TailnetPhase.NeedsLogin, loginUrl = "https://login"),
+            TailnetStatus(TailnetPhase.Starting, loginUrl = "https://login"),
+        )) {
+            assertFalse(idleStopDue(RunMode.Saver, false, status, opened, 0, 0, 0, held))
+            assertTrue("a login nobody completes lets the node stop", idleStopDue(RunMode.Saver, false, status, opened, 0, 0, 0, over))
+        }
+        assertTrue("no login open, no hold", idleStopDue(RunMode.Saver, false, running, opened, 0, 0, 0, held))
+        assertEquals(over, idleCheckAt(0, 0, loginHeldUntilNs = over))
+    }
+
+    @Test
+    fun aRememberedNameIsNeverRefused() {
+        assertEquals(TailnetRoute.Direct, knownPeerRoute(TailnetRoute.NotReady))
+        assertEquals(TailnetRoute.Proxy, knownPeerRoute(TailnetRoute.Proxy))
+        assertEquals(TailnetRoute.Direct, knownPeerRoute(TailnetRoute.Direct))
+    }
+
+    @Test
+    fun keepAliveHoldsTheNodeUntilItEnds() {
+        val last = 100 * sec
+        val until = last + 600 * sec
+        assertFalse(idleStopDue(RunMode.Saver, false, running, 0, 0, last, until, until))
+        assertTrue(idleStopDue(RunMode.Saver, false, running, 0, 0, last, until, until + 1))
+    }
+
+    @Test
+    fun peerNamesAreRememberedNewestFirstAndBounded() {
+        assertEquals(listOf("mypc"), rememberPeer(emptyList(), "mypc", peer = true))
+        assertEquals(listOf("b", "a"), rememberPeer(listOf("a", "b"), "b", peer = true))
+        assertEquals("a name the node no longer knows is forgotten", listOf("a"), rememberPeer(listOf("a", "b"), "b", peer = false))
+        assertEquals(emptyList<String>(), rememberPeer(emptyList(), "lan-box", peer = false))
+        val full = (1..MAX_PEER_NAMES).map { "n$it" }
+        val next = rememberPeer(full, "new", peer = true)
+        assertEquals(MAX_PEER_NAMES, next.size)
+        assertEquals("new", next.first())
+        assertFalse("the oldest falls off", "n$MAX_PEER_NAMES" in next)
+    }
+
+    @Test
+    fun aHoldCountsUntilItsFirstRelease() {
+        val before = Tailnet.inFlight
+        val release = Tailnet.hold()
+        assertEquals(before + 1, Tailnet.inFlight)
+        release()
+        release()
+        assertEquals(before, Tailnet.inFlight)
+    }
+
+    @Test
+    fun anUnattachedNodeNeedsNothingForAShortName() {
+        assertFalse(Tailnet.needsNode("mypc"))
+        assertTrue(Tailnet.needsNode("100.101.102.103"))
+    }
+
+    @Test
+    fun theNextCheckWaitsForTheLaterOfIdleAndKeepAlive() {
+        val last = 100 * sec
+        assertEquals(last + IDLE_STOP_NS, idleCheckAt(last, keepAliveUntilNs = 0))
+        assertEquals(last + 600 * sec + 1, idleCheckAt(last, keepAliveUntilNs = last + 600 * sec))
+    }
+
+    @Test
+    fun aFailedRequestLowersTheInFlightCount() {
+        var now = 5 * sec
+        val use = NodeUse { now }
+        try {
+            use.use<Unit> {
+                assertEquals(1, use.inFlight)
+                now = 9 * sec
+                throw IOException("refused")
+            }
+        } catch (_: IOException) {
+        }
+        assertEquals(0, use.inFlight)
+        assertEquals("the end of a request counts as its last use", 9 * sec, use.lastUseNs)
+        assertEquals("a result passes through", 7, use.use { 7 })
+        assertEquals(0, use.inFlight)
+    }
+
+    @Test
+    fun theTailnetWrapperLowersItsCountAfterAFailure() {
+        val before = Tailnet.inFlight
+        runCatching { Tailnet.use<Unit> { throw IOException("refused") } }
+        assertEquals(before, Tailnet.inFlight)
+    }
+
+    @Test
+    fun keepAliveOnlyMovesLater() {
+        var now = 10 * sec
+        val use = NodeUse { now }
+        use.keepAlive(600_000)
+        assertEquals(610 * sec, use.keepAliveUntilNs)
+        now = 20 * sec
+        use.keepAlive(1_000)
+        assertEquals(610 * sec, use.keepAliveUntilNs)
+    }
+
+    @Test
+    fun aLanRequestWakesTheNodeExceptInSaverWhileHidden() {
+        assertFalse(lanWakes(RunMode.Saver, visible = false))
+        assertTrue(lanWakes(RunMode.Saver, visible = true))
+        for (mode in listOf(RunMode.Balanced, RunMode.Performance)) for (visible in listOf(false, true)) {
+            assertTrue(lanWakes(mode, visible))
+        }
+    }
+
+    @Test
+    fun awaitRunningReturnsOnceTheNodeRuns() = runBlocking {
+        val states = MutableStateFlow(TailnetStatus(TailnetPhase.Starting))
+        val waiting = async { awaitPhase(states, 15_000) }
+        yield()
+        states.value = TailnetStatus(TailnetPhase.Running)
+        assertTrue(waiting.await())
+    }
+
+    @Test
+    fun awaitRunningGivesUpOnALoginAFailureOrTheTimeout() = runBlocking {
+        assertFalse(awaitPhase(MutableStateFlow(TailnetStatus(TailnetPhase.NeedsLogin)), 15_000))
+        assertFalse(awaitPhase(MutableStateFlow(TailnetStatus(TailnetPhase.Stopped, failure = "no lib")), 15_000))
+        assertFalse(awaitPhase(MutableStateFlow(TailnetStatus(TailnetPhase.Starting)), 50))
+        assertTrue(awaitPhase(MutableStateFlow(TailnetStatus(TailnetPhase.Running)), 50))
+    }
+
+    @Test
+    fun anUnattachedNodeIsNeverAwaited() = runBlocking {
+        assertFalse(Tailnet.awaitRunning(15_000))
+    }
+
+    @Test
+    fun anApiRequestCountsWhileItRunsAndNotAfterItFails() = runBlocking {
+        val before = Tailnet.inFlight
+        // Accepts into the backlog and never answers: the request stays in flight until its read times out.
+        ServerSocket(0).use { silent ->
+            val api = Api("http://127.0.0.1:${silent.localPort}", "token")
+            val call = async(Dispatchers.IO) { runCatching { api.agents() } }
+            val deadline = System.nanoTime() + 5 * sec
+            while (Tailnet.inFlight == before && System.nanoTime() < deadline) Thread.sleep(5)
+            assertEquals("one request, counted once", before + 1, Tailnet.inFlight)
+            call.cancel()
+            silent.close()
+            call.join()
+        }
+        val closed = ServerSocket(0).use { it.localPort }
+        assertTrue(runCatching { Api("http://127.0.0.1:$closed", "token").agents() }.isFailure)
+        assertEquals(before, Tailnet.inFlight)
     }
 }

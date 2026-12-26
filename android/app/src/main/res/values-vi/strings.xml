@@ -269,6 +269,7 @@
     <string name="notice_too_long">Dài hơn 256 ký tự. Mở app để trả lời.</string>
     <string name="notice_unpaired">Máy tính này không còn nhận điện thoại này</string>
     <string name="notice_timed_out">Máy tính không trả lời kịp</string>
+    <string name="notice_still_sending">Vẫn đang gửi câu trả lời trước</string>
     <string name="notice_failed">Không kết nối được tới máy tính</string>
     <string name="notice_refused">Máy tính từ chối yêu cầu này</string>
     <string name="notice_unlock">Mở khoá điện thoại trước</string>
@@ -904,7 +905,13 @@
     <string name="smart_terminal_tabs_hint">Chỉ hiện tab gắn sao, đang chạy hoặc vừa xong chưa đọc trong dropdown</string>
     <string name="speech_rate">Tốc độ đọc</string>
     <string name="background_poll_interval">Chu kỳ kiểm tra nền</string>
-    <string name="background_poll_interval_hint">Tần suất kiểm tra máy tính khi app đang chạy nền</string>
+    <string name="run_mode">Chế độ chạy</string>
+    <string name="run_mode_saver">Tiết kiệm pin</string>
+    <string name="run_mode_saver_hint">Ngừng kiểm tra một phút sau khi bạn rời OFA, sau đó khoảng 15 phút kiểm tra một lần. Thông báo có thể đến trễ 15 phút hoặc hơn: khi điện thoại đang nghỉ, hoặc khi Android ít thấy OFA được dùng (có khi chỉ một lần mỗi ngày).</string>
+    <string name="run_mode_balanced">Cân bằng</string>
+    <string name="run_mode_balanced_hint">Vẫn kiểm tra nền mỗi 2 phút</string>
+    <string name="run_mode_performance">Hiệu năng</string>
+    <string name="run_mode_performance_hint">Vẫn kiểm tra nền theo chu kỳ bạn chọn</string>
     <string name="settings_reset_defaults">Đặt lại cài đặt mặc định</string>
     <string name="settings_reset_confirm_title">Đặt lại cài đặt?</string>
     <string name="settings_reset_confirm_body">Thao tác này đưa bộ lọc thông báo, Chat, Terminal, Giọng nói và Chung về mặc định. Giữ nguyên máy đã ghép nối và Khóa ứng dụng.</string>

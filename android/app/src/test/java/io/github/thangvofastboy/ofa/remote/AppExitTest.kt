@@ -9,6 +9,10 @@ class AppExitTest {
     private val bools = listOf(false, true)
     private val computers = listOf(true, false, null)
 
+    // The modes and visibility have their own matrix in RunModeTest.
+    private fun backgroundPlan(exited: Boolean, wantOverlay: Boolean, wantAlerts: Boolean, hasComputers: Boolean?) =
+        backgroundPlan(exited, wantOverlay, wantAlerts, hasComputers, RunMode.Balanced, visible = false)
+
     @Test
     fun exitedStopsWhateverTheSettings() {
         for (overlay in bools) for (alerts in bools) for (has in computers) {

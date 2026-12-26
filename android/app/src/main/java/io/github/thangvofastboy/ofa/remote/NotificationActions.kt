@@ -4,13 +4,13 @@ import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.RemoteInput
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.annotation.StringRes
 import androidx.core.net.toUri
+import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +22,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 // goAsync allows about ten seconds before the system calls the receiver stuck.
 private const val BUDGET_MS = 8_000L
+
+/** What is left of `budgetMs` counted from `startNs`: a press's budget starts at the press, not after its checks. */
+internal fun budgetLeft(budgetMs: Long, startNs: Long, nowNs: Long): Long =
+    (budgetMs - (nowNs - startNs) / 1_000_000).coerceIn(0, budgetMs)
 private const val SUCCESS_SHOWN_MS = 4_000L
 
 /** How a notification's button ended; each is one short line in place of the notice. */
@@ -50,6 +54,12 @@ enum class ActionOutcome(val success: Boolean = false, val refusesReplies: Boole
     Failed,
     /** Nothing left to act on: the computer or proposal is gone, or the app was opened. */
     Gone,
+    /** The app's Tailscale node could not carry the request, so nothing left the phone ([handOff]). */
+    NodeNotReady,
+    /** As [NodeNotReady], while the node waits for a login ([shownOutcome]). */
+    NodeLogin,
+    /** A press on a notice whose earlier press the reply job still sends; this one sends nothing. */
+    StillSending,
 }
 
 /**
@@ -114,7 +124,7 @@ internal suspend fun settle(action: NoticeAction, work: suspend () -> ActionOutc
 } catch (cancelled: CancellationException) {
     throw cancelled
 } catch (failure: Exception) {
-    outcomeOf(action, failure)
+    if (isNodeNotReady(failure)) ActionOutcome.NodeNotReady else outcomeOf(action, failure)
 }
 
 /**
@@ -125,7 +135,13 @@ internal suspend fun settle(action: NoticeAction, work: suspend () -> ActionOutc
 internal suspend fun bounded(budgetMs: Long, late: () -> ActionOutcome, work: suspend () -> ActionOutcome): ActionOutcome {
     // Not a child: a child's blocked call would hold the caller past the budget.
     val job = CoroutineScope(Dispatchers.IO).async { work() }
-    return withTimeoutOrNull(budgetMs) { job.await() } ?: late().also { job.cancel() }
+    return try {
+        withTimeoutOrNull(budgetMs) { job.await() } ?: late().also { job.cancel() }
+    } catch (cancelled: CancellationException) {
+        // Not a child, so the caller's cancellation (a stopped reply job) must reach it by hand.
+        job.cancel()
+        throw cancelled
+    }
 }
 
 /** Answers agent task `taskId`: an approval that leaves it waiting is not shown as approved. */
@@ -301,6 +317,9 @@ private fun ActionOutcome.message(): Int = when (this) {
     ActionOutcome.Unpaired -> R.string.notice_unpaired
     ActionOutcome.Refused -> R.string.notice_refused
     ActionOutcome.TimedOut -> R.string.notice_timed_out
+    ActionOutcome.NodeNotReady -> R.string.tailnet_not_ready
+    ActionOutcome.NodeLogin -> R.string.tailnet_not_ready_login
+    ActionOutcome.StillSending -> R.string.notice_still_sending
     ActionOutcome.Failed, ActionOutcome.Gone -> R.string.notice_failed
 }
 
@@ -329,21 +348,45 @@ class NotificationActions : BroadcastReceiver() {
             post(app, id, R.string.notice_unlock, timeout = false, opens = true)
             return
         }
+        if (action == NoticeAction.OPEN) {
+            // Android 12+ blocks this trampoline; notices open the app through [pendingIntent] instead.
+            val opened = runCatching { app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            showOutcome(app, id, if (opened.isSuccess) ActionOutcome.Gone else ActionOutcome.Failed)
+            return
+        }
+        val job = ReplyJob.of(intent, action, id, System.currentTimeMillis()) ?: run {
+            showOutcome(app, id, ActionOutcome.Gone)
+            return
+        }
         if (!inFlight.add(id)) return
         // The buttons go at once, so the notice cannot fire again while this runs.
         post(app, id, R.string.notice_sending, timeout = false, opens = false)
-        val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(NotificationContract.REMOTE_INPUT_REPLY)?.toString()
+        if (action == NoticeAction.REPLY && replyTooLong(job.text)) {
+            inFlight -= id
+            showOutcome(app, id, ActionOutcome.TooLong)
+            return
+        }
+        val pressedNs = System.nanoTime()
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val deadline = System.nanoTime() + BUDGET_MS * 1_000_000
-                val progress = ReplyProgress()
-                val late = { if (progress.typed) ActionOutcome.TypedNotSent else ActionOutcome.TimedOut }
-                val outcome = bounded(BUDGET_MS, late) {
-                    settle(action) { act(app, action, intent, text, progress) { (deadline - System.nanoTime()) / 1_000_000 } }
+                // The notice was drawn again while the reply job sends its earlier press: this
+                // press would be dropped by the job's uniqueness, so it says so instead.
+                if (ReplyWorker.pending(app, id)) {
+                    showOutcome(app, id, ActionOutcome.StillSending)
+                    return@launch
                 }
-                if (outcome.refusesReplies) intent.getStringExtra(NotificationContract.EXTRA_ORIGIN)?.let(ReplyRefusals::add)
-                show(app, id, outcome)
+                // A cold node takes longer than a press may run: nothing is sent now, and the reply
+                // job waits for the node, warmed here so it may be up by the time the job runs.
+                if (pressHandsOff(action, Tailnet.needsColdStart(hostOf(job.origin)), Tailnet.status.value.phase) && ReplyWorker.enqueue(app, job)) {
+                    Tailnet.refresh()
+                    return@launch
+                }
+                val outcome = perform(app, job, budgetLeft(BUDGET_MS, pressedNs, System.nanoTime()))
+                // The request never left the phone, so the job may send it once the node runs.
+                val status = Tailnet.status.value
+                if (handOff(outcome, status, Tailnet.active()) && ReplyWorker.enqueue(app, job)) return@launch
+                finish(app, job, shownOutcome(outcome, status))
             } finally {
                 inFlight -= id
                 pending.finish()
@@ -351,108 +394,117 @@ class NotificationActions : BroadcastReceiver() {
         }
     }
 
-    private suspend fun act(context: Context, action: NoticeAction, intent: Intent, text: String?, progress: ReplyProgress, timeLeft: () -> Long): ActionOutcome {
-        if (action == NoticeAction.OPEN) {
-            // Android 12+ blocks this trampoline; notices open the app through [pendingIntent] instead.
-            context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return ActionOutcome.Gone
-        }
-        val origin = intent.getStringExtra(NotificationContract.EXTRA_ORIGIN)
-        val server = Store(context).load().firstOrNull { it.origin == origin } ?: return ActionOutcome.Gone
-        val api = Api(server.origin, server.token)
-        return when (action) {
-            NoticeAction.APPROVE, NoticeAction.REJECT -> {
-                val id = intent.getLongExtra(NotificationContract.EXTRA_PROPOSAL_ID, 0)
-                if (intent.getStringExtra(NotificationContract.EXTRA_NOTICE_KIND) == NoticeKind.TASK.name) {
-                    // An agent task's approval, not a queue proposal's.
-                    decideTaskOn(action, id, { api.approveTask(it) }, { api.denyTask(it) })
-                } else {
-                    decideOn(action, id, api::decide)
-                }
-            }
-            NoticeAction.CHOOSE -> {
-                val paneId = intent.getStringExtra(NotificationContract.EXTRA_PANE_ID)
-                val fingerprint = intent.getStringExtra(NotificationContract.EXTRA_FINGERPRINT)
-                val question = decodeQuestion(intent.getStringExtra(NotificationContract.EXTRA_QUESTION_JSON))
-                val choiceNumber = intent.getIntExtra(NotificationContract.EXTRA_CHOICE_NUMBER, -1)
-                val choiceLabel = intent.getStringExtra(NotificationContract.EXTRA_CHOICE_LABEL)
-                chooseOn(paneId, fingerprint, question, choiceNumber, choiceLabel, { api.agents().agents }, timeLeft, BUDGET_MS) { q, c, words ->
-                    api.answer(paneId.orEmpty(), q, c, words, null)
-                }
-            }
-            NoticeAction.REPLY -> {
-                val paneId = intent.getStringExtra(NotificationContract.EXTRA_PANE_ID)
-                val kind = intent.getStringExtra(NotificationContract.EXTRA_NOTICE_KIND)
-                    ?.let { runCatching { NoticeKind.valueOf(it) }.getOrNull() }
-                    ?: NoticeKind.BLOCKED
-                if (kind == NoticeKind.EVENT) {
-                    sendCommandTo(paneId, text, { api.agents().agents }, timeLeft, BUDGET_MS, progress) { input ->
-                        api.typeInto(paneId.orEmpty(), input, null)
-                    }
-                } else {
-                    val fingerprint = intent.getStringExtra(NotificationContract.EXTRA_FINGERPRINT)
-                    val question = decodeQuestion(intent.getStringExtra(NotificationContract.EXTRA_QUESTION_JSON))
-                    replyOrChooseOn(
-                        paneId = paneId,
-                        fingerprint = fingerprint,
-                        question = question,
-                        text = text,
-                        agents = { api.agents().agents },
-                        timeLeft = timeLeft,
-                        budgetMs = BUDGET_MS,
-                        progress = progress,
-                        answer = { q, c, words -> api.answer(paneId.orEmpty(), q, c, words, null) },
-                        type = { input -> api.typeInto(paneId.orEmpty(), input, null) },
-                        showsMenu = {
-                            // Unknown counts as a menu, except on a computer whose OFA predates the route.
-                            try {
-                                api.question(paneId.orEmpty(), null) != null
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (failure: Exception) {
-                                !routeMissing(failure)
-                            }
-                        },
-                    )
-                }
-            }
-            NoticeAction.OPEN -> ActionOutcome.Gone
-        }
-    }
-
-    private fun show(context: Context, id: Int, outcome: ActionOutcome) {
-        if (outcome == ActionOutcome.Gone) {
-            runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(id) }
-            return
-        }
-        post(context, id, outcome.message(), timeout = outcome.success, opens = !outcome.success)
-    }
-
-    // The line names no agent or computer, so it is safe on a lock screen with the app lock on.
-    private fun post(context: Context, id: Int, @StringRes text: Int, timeout: Boolean, opens: Boolean) {
-        // A reply that finishes after Exit takes its notice away instead of putting one back.
-        if (AppExit.exited(context)) {
-            runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(id) }
-            return
-        }
-        Notifier.ensureChannels(context)
-        val builder = Notification.Builder(context, NotificationContract.CHANNEL)
-            .setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle("OFA")
-            .setContentText(context.getString(text))
-            .setOnlyAlertOnce(true)
-            .setAutoCancel(true)
-        // A failure stays until tapped or until the watcher sees its item leave.
-        if (timeout) builder.setTimeoutAfter(SUCCESS_SHOWN_MS)
-        if (opens) builder.setContentIntent(openApp(context, id))
-        val manager = context.getSystemService(NotificationManager::class.java)
-        runCatching { manager?.notify(id, builder.build()) }
-        // Exit may have set its flag and cancelled everything between the check above and this post.
-        if (AppExit.exited(context)) runCatching { manager?.cancel(id) }
-    }
-
     companion object {
         private val inFlight: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+
+        /**
+         * Runs `job` within `budgetMs`: a timeout is [ActionOutcome.TimedOut] (or TypedNotSent once
+         * the words reached the prompt), and a node that could not carry it [ActionOutcome.NodeNotReady].
+         */
+        internal suspend fun perform(context: Context, job: ReplyJob, budgetMs: Long): ActionOutcome {
+            val deadline = System.nanoTime() + budgetMs * 1_000_000
+            val progress = ReplyProgress()
+            val late = { if (progress.typed) ActionOutcome.TypedNotSent else ActionOutcome.TimedOut }
+            return bounded(budgetMs, late) {
+                settle(job.action) { act(context, job, progress, budgetMs) { (deadline - System.nanoTime()) / 1_000_000 } }
+            }
+        }
+
+        /** Shows `outcome` in place of the notice, and keeps a terminal's refusal for the watcher. */
+        internal fun finish(context: Context, job: ReplyJob, outcome: ActionOutcome) {
+            if (outcome.refusesReplies) ReplyRefusals.add(job.origin)
+            showOutcome(context, job.noticeId, outcome)
+        }
+
+        private fun hostOf(origin: String): String =
+            runCatching { URI(origin).host.orEmpty().removePrefix("[").removeSuffix("]") }.getOrDefault("")
+
+        private suspend fun act(context: Context, job: ReplyJob, progress: ReplyProgress, budgetMs: Long, timeLeft: () -> Long): ActionOutcome {
+            val server = Store(context).load().firstOrNull { it.origin == job.origin } ?: return ActionOutcome.Gone
+            val api = Api(server.origin, server.token)
+            val paneId = job.paneId
+            return when (job.action) {
+                NoticeAction.APPROVE, NoticeAction.REJECT -> {
+                    if (job.kind == NoticeKind.TASK.name) {
+                        // An agent task's approval, not a queue proposal's.
+                        decideTaskOn(job.action, job.proposalId, { api.approveTask(it) }, { api.denyTask(it) })
+                    } else {
+                        decideOn(job.action, job.proposalId, api::decide)
+                    }
+                }
+                NoticeAction.CHOOSE -> {
+                    val question = decodeQuestion(job.questionJson)
+                    chooseOn(paneId, job.fingerprint, question, job.choiceNumber, job.choiceLabel, { api.agents().agents }, timeLeft, budgetMs) { q, c, words ->
+                        api.answer(paneId.orEmpty(), q, c, words, null)
+                    }
+                }
+                NoticeAction.REPLY -> {
+                    val kind = job.kind?.let { runCatching { NoticeKind.valueOf(it) }.getOrNull() } ?: NoticeKind.BLOCKED
+                    if (kind == NoticeKind.EVENT) {
+                        sendCommandTo(paneId, job.text, { api.agents().agents }, timeLeft, budgetMs, progress) { input ->
+                            api.typeInto(paneId.orEmpty(), input, null)
+                        }
+                    } else {
+                        replyOrChooseOn(
+                            paneId = paneId,
+                            fingerprint = job.fingerprint,
+                            question = decodeQuestion(job.questionJson),
+                            text = job.text,
+                            agents = { api.agents().agents },
+                            timeLeft = timeLeft,
+                            budgetMs = budgetMs,
+                            progress = progress,
+                            answer = { q, c, words -> api.answer(paneId.orEmpty(), q, c, words, null) },
+                            type = { input -> api.typeInto(paneId.orEmpty(), input, null) },
+                            showsMenu = {
+                                // Unknown counts as a menu, except on a computer whose OFA predates the route.
+                                try {
+                                    api.question(paneId.orEmpty(), null) != null
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (failure: Exception) {
+                                    // Nothing was sent: the press goes to the reply job, not to "a menu shows".
+                                    if (isNodeNotReady(failure)) throw failure
+                                    !routeMissing(failure)
+                                }
+                            },
+                        )
+                    }
+                }
+                NoticeAction.OPEN -> ActionOutcome.Gone
+            }
+        }
+
+        private fun showOutcome(context: Context, id: Int, outcome: ActionOutcome) {
+            if (outcome == ActionOutcome.Gone) {
+                runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(id) }
+                return
+            }
+            post(context, id, outcome.message(), timeout = outcome.success, opens = !outcome.success)
+        }
+
+        // The line names no agent or computer, so it is safe on a lock screen with the app lock on.
+        private fun post(context: Context, id: Int, @StringRes text: Int, timeout: Boolean, opens: Boolean) {
+            // A reply that finishes after Exit takes its notice away instead of putting one back.
+            if (AppExit.exited(context)) {
+                runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(id) }
+                return
+            }
+            Notifier.ensureChannels(context)
+            val builder = Notification.Builder(context, NotificationContract.CHANNEL)
+                .setSmallIcon(R.drawable.ic_notify)
+                .setContentTitle("OFA")
+                .setContentText(context.getString(text))
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(true)
+            // A failure stays until tapped or until the watcher sees its item leave.
+            if (timeout) builder.setTimeoutAfter(SUCCESS_SHOWN_MS)
+            if (opens) builder.setContentIntent(openApp(context, id))
+            val manager = context.getSystemService(NotificationManager::class.java)
+            runCatching { manager?.notify(id, builder.build()) }
+            // Exit may have set its flag and cancelled everything between the check above and this post.
+            if (AppExit.exited(context)) runCatching { manager?.cancel(id) }
+        }
 
         /**
          * The PendingIntent for `notice`'s `action` button. Open goes straight to the app, since

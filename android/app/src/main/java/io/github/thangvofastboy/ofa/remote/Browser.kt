@@ -89,6 +89,8 @@ fun BrowserScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
     var ports by remember { mutableStateOf<Ports?>(null) }
     var page by remember { mutableStateOf<Pair<Int, String>?>(null) }
     var pageProxy by remember { mutableStateOf<TailnetProxy?>(null) }
+    // Keeps the node, and so the proxy the page's override names, up while the page shows.
+    var nodeHold by remember { mutableStateOf<(() -> Unit)?>(null) }
     var typed by remember { mutableStateOf("") }
     var opening by remember { mutableStateOf(false) }
     val openedTabText = stringResource(R.string.pc_browser_opened_tab)
@@ -99,15 +101,26 @@ fun BrowserScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
         if (opening) return
         opening = true
         scope.launch {
+            // Released in `finally` unless handed to the page: a cancel after the lookup must not leak it.
+            var hold: (() -> Unit)? = null
             try {
                 val url = api.share(port, secret)
-                pageProxy = withContext(Dispatchers.IO) { Tailnet.proxyFor(url.toUri().host.orEmpty().removePrefix("[").removeSuffix("]")) }
+                pageProxy = withContext(Dispatchers.IO) {
+                    Tailnet.use {
+                        Tailnet.proxyFor(url.toUri().host.orEmpty().removePrefix("[").removeSuffix("]"))
+                            ?.also { hold = Tailnet.hold() }
+                    }
+                }
+                nodeHold?.invoke()
+                nodeHold = hold
+                hold = null
                 page = port to url
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
                 say(messages.describe(failure))
             } finally {
+                hold?.invoke()
                 opening = false
             }
         }
@@ -121,11 +134,21 @@ fun BrowserScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
     fun leave() {
         val shared = page?.first
         page = null
+        nodeHold?.invoke()
+        nodeHold = null
         shared?.let(::unshare)
     }
 
     val showing by rememberUpdatedState(page)
-    DisposableEffect(Unit) { onDispose { showing?.first?.let(::unshare) } }
+    DisposableEffect(Unit) {
+        onDispose {
+            showing?.first?.let(::unshare)
+            // Read from the state itself, not a copy updated after composition: a hold set just
+            // before the screen left would otherwise be missed and keep the node up for good.
+            nodeHold?.invoke()
+            nodeHold = null
+        }
+    }
 
     LaunchedEffect(api) {
         try {
