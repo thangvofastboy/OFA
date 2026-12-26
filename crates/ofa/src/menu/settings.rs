@@ -339,6 +339,7 @@ impl HerdrWindow {
                 | Command::ReopenClosedTab
                 | Command::NewBrowserTab
                 | Command::OpenOrchestrator
+                | Command::AssignTask
                 | Command::SplitEditor
                 | Command::MoveTabPrevious
                 | Command::MoveTabNext

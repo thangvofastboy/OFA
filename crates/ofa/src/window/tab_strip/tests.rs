@@ -626,6 +626,8 @@ fn a_bottom_strip_still_reorders_by_dragging(cx: &mut TestAppContext) {
 
 /// Pills in the app interface, cells in the terminal one.
 mod app_tabs;
+/// The button that opens the empty task start dialog.
+mod assign_task;
 /// A chosen page's tab stays in view as its title comes in.
 mod group_drop;
 mod page_title;

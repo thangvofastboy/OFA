@@ -280,6 +280,10 @@ impl HerdrWindow {
                 self.open_orchestrator(window, cx);
                 return;
             }
+            Command::AssignTask => {
+                self.assign_task(window, cx);
+                return;
+            }
             Command::SplitEditor => {
                 self.split_active_group(window, cx);
                 return;
