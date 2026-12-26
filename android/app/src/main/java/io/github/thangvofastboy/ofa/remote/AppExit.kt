@@ -6,15 +6,40 @@ import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 
-/** What [BubbleService.sync] does. Exited wins over every setting. */
-internal enum class BackgroundPlan { Stop, Start, AskStore }
+/**
+ * What [BubbleService.sync] does. Exited wins over every setting. Hibernate: Saver while the
+ * app is hidden, so the monitor service does not run. It needs no pairings read, so a sticky
+ * restart or a boot in Saver ends at once instead of starting the service to ask the store.
+ */
+internal enum class BackgroundPlan { Stop, Start, AskStore, Hibernate }
 
-internal fun backgroundPlan(exited: Boolean, wantOverlay: Boolean, wantAlerts: Boolean, hasComputers: Boolean?): BackgroundPlan = when {
+internal fun backgroundPlan(
+    exited: Boolean,
+    wantOverlay: Boolean,
+    wantAlerts: Boolean,
+    hasComputers: Boolean?,
+    mode: RunMode,
+    visible: Boolean,
+): BackgroundPlan = when {
     exited || (!wantOverlay && !wantAlerts) -> BackgroundPlan.Stop
+    mode == RunMode.Saver && !visible -> BackgroundPlan.Hibernate
     hasComputers == null -> BackgroundPlan.AskStore
     hasComputers -> BackgroundPlan.Start
     else -> BackgroundPlan.Stop
 }
+
+/**
+ * Whether a starting monitor service stays up under `plan`. AskStore stays: the guards that ask
+ * know no pairings, and the service runs on as it did before run modes, also with none paired
+ * (its loop stops only when neither the bubble nor alerts are wanted).
+ */
+internal fun keepsRunning(plan: BackgroundPlan): Boolean = plan == BackgroundPlan.Start || plan == BackgroundPlan.AskStore
+
+/** What Saver's grace delay does when it ends with the app still hidden. */
+internal enum class GraceAction { Hibernate, Restart }
+
+/** A pending Tailscale login needs the app's process and node: the delay starts over instead. */
+internal fun graceAction(loginPending: Boolean): GraceAction = if (loginPending) GraceAction.Restart else GraceAction.Hibernate
 
 /**
  * Exit: ends everything the app keeps running in the background (the monitor service, the

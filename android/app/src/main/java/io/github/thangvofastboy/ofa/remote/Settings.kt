@@ -72,6 +72,10 @@ object Prefs {
     var backgroundPollSec by mutableIntStateOf(30)
         private set
 
+    /** What keeps running while the app is hidden; see [RunMode]. */
+    var runMode by mutableStateOf(RunMode.Balanced)
+        private set
+
     /** General UX preferences. */
     var defaultComputerTab by mutableStateOf(DefaultComputerTab.Overview)
         private set
@@ -158,6 +162,9 @@ object Prefs {
         mutedWorkspaces = prefs.getStringSet("muted_workspaces", emptySet())?.toSet().orEmpty()
         mutedAgents = prefs.getStringSet("muted_agents", emptySet())?.toSet().orEmpty()
         backgroundPollSec = normalizeBackgroundPollSec(prefs.getInt("background_poll_sec", 30))
+        runMode = runMode(context)
+        // Saved once, so a later pairing or poll setting does not move an existing install's mode.
+        if (RunMode.fromKey(prefs.getString("run_mode", null)) == null) prefs.edit { putString("run_mode", runMode.key) }
         defaultComputerTab = DefaultComputerTab.fromKey(prefs.getString("default_computer_tab", null))
         compactHeaders = prefs.getBoolean("compact_headers", true)
         confirmClose = prefs.getBoolean("confirm_close", true)
@@ -337,6 +344,32 @@ object Prefs {
         of(context).edit { putInt("background_poll_sec", normalized) }
     }
 
+    /**
+     * The mode read from the file, for a caller that may run before [load] (a boot, a sticky
+     * restart). Until a mode is saved, only the pairings' names are read: no Keystore work.
+     */
+    fun runMode(context: Context): RunMode {
+        val prefs = of(context)
+        val sec = normalizeBackgroundPollSec(prefs.getInt("background_poll_sec", 30))
+        return resolveRunMode(prefs.getString("run_mode", null), sec) { Store(context).loadUnopened().isNotEmpty() }
+    }
+
+    /**
+     * Resolves and saves the mode once, off the main thread (it may read the pairing store), so
+     * a [runMode] on the main thread afterwards stops at the saved key. For a start that comes
+     * before [load], such as a boot.
+     */
+    fun ensureRunMode(context: Context) {
+        val prefs = of(context)
+        if (RunMode.fromKey(prefs.getString("run_mode", null)) != null) return
+        prefs.edit { putString("run_mode", runMode(context).key) }
+    }
+
+    fun setRunMode(context: Context, mode: RunMode) {
+        runMode = mode
+        of(context).edit { putString("run_mode", mode.key) }
+    }
+
     fun askedNotify(context: Context) = of(context).getBoolean("asked_notify", false)
 
     fun markAskedNotify(context: Context) = of(context).edit { putBoolean("asked_notify", true) }
@@ -390,6 +423,7 @@ object Prefs {
         mutedAgents = emptySet()
         mutedWorkspaces = emptySet()
         backgroundPollSec = 30
+        runMode = RunMode.Balanced
         defaultComputerTab = DefaultComputerTab.Overview
         compactHeaders = true
         confirmClose = true
@@ -426,6 +460,7 @@ object Prefs {
             putStringSet("muted_agents", emptySet())
             putStringSet("muted_workspaces", emptySet())
             putInt("background_poll_sec", 30)
+            putString("run_mode", RunMode.Balanced.key)
             putString("default_computer_tab", DefaultComputerTab.Overview.key)
             putBoolean("compact_headers", true)
             putBoolean("confirm_close", true)

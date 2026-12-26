@@ -164,9 +164,9 @@ class BubbleService : Service() {
             stopSelf()
             return
         }
-        // A sticky restart after a kill while exited, or a stop that came while starting: the
-        // foreground contract is met, then it ends without setting anything up.
-        if (AppExit.exited(this) || stopWanted) {
+        // A sticky restart after a kill while exited or hibernating, or a stop that came while
+        // starting: the foreground contract is met, then it ends without setting anything up.
+        if (!keepsRunning(plan(this)) || stopWanted) {
             stopSelf()
             return
         }
@@ -189,7 +189,7 @@ class BubbleService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!enterForeground() || AppExit.exited(this) || stopWanted) {
+        if (!enterForeground() || !keepsRunning(plan(this)) || stopWanted) {
             stopWanted = false
             stopSelf()
             return START_NOT_STICKY
@@ -236,7 +236,7 @@ class BubbleService : Service() {
             }
             val bubbleWanted = Prefs.bubble(this) && Settings.canDrawOverlays(this)
             val alertsWanted = Prefs.alerts(this)
-            val bgPollMs = Prefs.backgroundPollSec * 1_000L
+            val bgPollMs = bgPollMs(Prefs.runMode, Prefs.backgroundPollSec)
             val screenOffPoll = alertsWanted && Prefs.notifyScreenOff
             if (bubbleWanted && !appVisible()) show() else if (!bubbleWanted) hide()
             if (!bubbleWanted && !alertsWanted) {
@@ -321,9 +321,6 @@ class BubbleService : Service() {
         val askedOverview: Boolean,
         val approve: Boolean?,
     )
-
-    private fun appVisible() =
-        ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
 
     /**
      * The dot shows the last-opened computer's last good poll; neutral until it has one, or once
@@ -482,18 +479,29 @@ class BubbleService : Service() {
         internal val WATCHED_PREFS = listOf(Store.PREFS, Prefs.FILE)
         private const val TAP_SLOP = 12f
 
-        /** Starts or stops this monitor according to [Prefs.alerts], [Prefs.bubble], paired computers, and [AppExit]. */
-        fun sync(context: Context, hasComputers: Boolean? = null) {
+        internal fun appVisible() =
+            ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+
+        /** The plan for the current settings, [RunMode], visibility and [AppExit]. */
+        private fun plan(context: Context, hasComputers: Boolean? = null): BackgroundPlan {
             val wantOverlay = Prefs.bubble(context) && Settings.canDrawOverlays(context)
-            when (backgroundPlan(AppExit.exited(context), wantOverlay, Prefs.alerts(context), hasComputers)) {
-                BackgroundPlan.Stop -> stop(context)
+            return backgroundPlan(AppExit.exited(context), wantOverlay, Prefs.alerts(context), hasComputers, Prefs.runMode(context), appVisible())
+        }
+
+        /**
+         * Starts or stops this monitor according to [Prefs.alerts], [Prefs.bubble], paired
+         * computers, [Prefs.runMode] with the app's visibility, and [AppExit].
+         */
+        fun sync(context: Context, hasComputers: Boolean? = null) {
+            when (plan(context, hasComputers)) {
+                BackgroundPlan.Stop, BackgroundPlan.Hibernate -> stop(context)
                 BackgroundPlan.Start -> start(context)
                 BackgroundPlan.AskStore -> CoroutineScope(Dispatchers.IO).launch {
                     val app = context.applicationContext
                     val servers = Store(app).load()
                     withContext(Dispatchers.Main) {
-                        // Exit may have come while the pairings were read.
-                        if (servers.isNotEmpty() && !AppExit.exited(app)) start(app) else stop(app)
+                        // Asked again: Exit, the settings or the visibility may have changed while the pairings were read.
+                        if (plan(app, servers.isNotEmpty()) == BackgroundPlan.Start) start(app) else stop(app)
                     }
                 }
             }

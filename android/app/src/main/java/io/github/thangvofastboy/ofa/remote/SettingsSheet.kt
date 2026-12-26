@@ -183,12 +183,14 @@ fun SettingsDialog(openChat: () -> Unit, dismiss: () -> Unit) {
             return
         }
         if (on) askNotifications()
+        // Written first: the starting service reads it and would stop itself without it.
+        Prefs.setBubble(context, on)
         if (on && !BubbleService.start(context)) {
+            Prefs.setBubble(context, false)
             Toast.makeText(context, R.string.bubble_failed, Toast.LENGTH_LONG).show()
             return
         }
         bubble = on
-        Prefs.setBubble(context, on)
         if (!on) BubbleService.sync(context)
     }
 
