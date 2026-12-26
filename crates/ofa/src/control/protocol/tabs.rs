@@ -1,5 +1,5 @@
-//! The app's own tabs: pages, code, reviews, the orchestrator, and the
-//! Devices overview, which Herdr does not know about.
+//! The app's own tabs: pages, code, reviews, the orchestrator, the Devices
+//! overview, and the agents grid, which Herdr does not know about.
 use serde::{Deserialize, Serialize};
 
 /// How long a page may take to hand back its text or picture.
@@ -57,6 +57,8 @@ pub(crate) enum TabOp {
         line: Option<u32>,
     },
     Devices,
+    /// The agents grid of the caller's workspace.
+    Grid,
     /// The orchestrator of the caller's workspace, or of the checkout at
     /// `repo`.
     Orchestrator {
@@ -81,6 +83,7 @@ impl TabOp {
             Self::Code { .. }
             | Self::Edit { .. }
             | Self::Devices
+            | Self::Grid
             | Self::Orchestrator { .. }
             | Self::Review { .. } => ARRIVE_WAIT_SECONDS,
             Self::List { .. }

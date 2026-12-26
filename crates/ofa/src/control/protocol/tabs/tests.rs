@@ -37,6 +37,7 @@ fn tab_operations_round_trip() {
             line: None,
         },
         TabOp::Devices,
+        TabOp::Grid,
         TabOp::Orchestrator {
             repo: Some("/src".into()),
         },

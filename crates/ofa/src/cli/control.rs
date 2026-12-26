@@ -95,6 +95,7 @@ pub enum ControlCommand {
     Tab(TabCommand),
     Code(CodeCommand),
     Devices,
+    Grid,
     Orchestrator(OrchestratorCommand),
     /// A run's timeline from OFA's ledger, answered here.
     Timeline {
@@ -248,6 +249,7 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "Show a file in a code tab or open it in your editor",
     ),
     ("devices", "Open the Devices overview"),
+    ("grid", "Open the agents grid"),
     (
         "orchestrator",
         "A repository's issues, pull requests, and runs",
@@ -493,6 +495,10 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "devices" => {
             tabs::open_only(args)?;
             ControlCommand::Devices
+        }
+        "grid" => {
+            tabs::open_only(args)?;
+            ControlCommand::Grid
         }
         "orchestrator" => ControlCommand::Orchestrator(tabs::orchestrator(args)?),
         // Options first, so `--repo PATH` is never taken for the run.
