@@ -172,3 +172,48 @@ fn a_reply_stays_bounded_whatever_the_history_holds() {
     assert!(wire.len() < MAX_MESSAGE / 2, "{}", wire.len());
     assert_eq!(serde_json::from_slice::<Response>(&wire).unwrap(), reply);
 }
+
+#[test]
+fn a_hand_edited_history_is_capped_as_the_writer_caps_it() {
+    let mut full = read(SCHEDULE);
+    full.state.history = (0..1000).map(|_| record(vec!["npm".into()])).collect();
+    let status = AutoStatus::new(&full, &daily(), None, at(2), LONG_AGO);
+    assert_eq!(status.history.len(), MAX_RECORDS);
+}
+
+#[test]
+fn every_name_a_reply_carries_is_bounded() {
+    let mut full = read(SCHEDULE);
+    let long = "x".repeat(100_000);
+    let mut far = record(Vec::new());
+    far.host = Some(long.clone());
+    far.trigger = Trigger::PhoneRunNow {
+        device_id: long.clone(),
+    };
+    full.state.history = vec![far];
+    let claim = run::claim(Start {
+        host: None,
+        kind: JobKind::Files,
+        phase: Phase::Scanning,
+        trigger: Some(Trigger::PhoneRunNow {
+            device_id: long.clone(),
+        }),
+        window: gpui::WindowId::from(3),
+        window_title: long,
+    })
+    .unwrap();
+    let status = AutoStatus::new(&full, &daily(), run::active(), at(2), LONG_AGO);
+    claim.pass_on();
+    let first = &status.history[0];
+    assert!(first.host.as_ref().unwrap().len() <= REPLY_ITEM_BYTES);
+    let Trigger::PhoneRunNow { device_id } = &first.trigger else {
+        panic!("{:?}", first.trigger);
+    };
+    assert!(device_id.len() <= REPLY_ITEM_BYTES);
+    let running = status.running.as_ref().unwrap();
+    assert!(running.window_title.len() <= REPLY_ITEM_BYTES);
+    let Some(Trigger::PhoneRunNow { device_id }) = &running.trigger else {
+        panic!("{:?}", running.trigger);
+    };
+    assert!(device_id.len() <= REPLY_ITEM_BYTES);
+}

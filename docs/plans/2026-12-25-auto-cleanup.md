@@ -415,6 +415,14 @@ writes nothing.
   history record carries at most 5 names of at most 300 bytes, the rest counted in `more`. The
   client prints it and exits 0. `cleanup status` now prints `hidden` (a line, and `"hidden": true`
   in `--json`); `requested_by: "auto"` was already sent.
+  Review round: names from the state file or a window (items, host, window title) are printed
+  through `printable()`; the history copied is capped at `MAX_RECORDS` per kind
+  (`State::recent_history`), and host, phone id and window title at 300 bytes, so a hand-edited
+  file cannot push a reply past the message bound; a schedule on whose interval cannot be counted
+  says so. Docs ahead of code: the phone sentences in AGENTS.md, `docs/cli.md` and the user guide
+  (turning it on from a phone, a phone's run now, cancel) describe P5.T13, and the SSH sentences
+  describe P6; until P6 the Settings SSH toggle is saved and confirmed but does nothing. No release
+  ships before P5.T13, P6 and P7.
 
 ### 8. Phone routes (`remote/cleanup.rs`, `remote/cleanup_auto.rs` new)
 All POSTs: `confirm_gate` (403 `cleanup_disabled` unless `phone_cleanup = confirm_on_phone`, so Off

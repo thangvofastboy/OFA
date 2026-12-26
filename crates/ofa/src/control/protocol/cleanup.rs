@@ -6,7 +6,7 @@ mod auto;
 
 pub(crate) use auto::{AutoStatus, NextRun, ScopeState};
 #[cfg(test)]
-pub(crate) use auto::{REPLY_ITEM_BYTES, REPLY_ITEMS};
+pub(crate) use auto::{REPLY_ITEM_BYTES, REPLY_ITEMS, Running};
 
 use crate::cleanup::State;
 use serde::{Deserialize, Serialize};

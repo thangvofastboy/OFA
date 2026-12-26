@@ -104,7 +104,7 @@ impl AutoStatus {
             after_scan: scope(active.after_scan, unconfirmed.after_scan),
             delay_secs: cleanup.auto_delay_secs,
             every_hours: cleanup.auto_every_hours,
-            history: read.state.history.iter().cloned().map(bounded).collect(),
+            history: read.state.recent_history().cloned().map(bounded).collect(),
             last_attempt: stamps.last_attempt,
             last_finished: stamps.last_finished,
             last_skip: stamps.last_skip,
@@ -114,8 +114,8 @@ impl AutoStatus {
                 id: run.id,
                 kind: run.kind,
                 phase: run.phase,
-                trigger: run.trigger,
-                window_title: run.window_title,
+                trigger: run.trigger.map(bounded_trigger),
+                window_title: clipped(run.window_title),
             }),
             schedule: scope(active.schedule, unconfirmed.schedule),
             ssh: scope(active.ssh, unconfirmed.ssh),
@@ -124,22 +124,37 @@ impl AutoStatus {
     }
 }
 
-/// `record` with at most [`REPLY_ITEMS`] names of at most
-/// [`REPLY_ITEM_BYTES`] each.
+/// `record` with at most [`REPLY_ITEMS`] names, and every name it carries
+/// (items, host, phone) of at most [`REPLY_ITEM_BYTES`].
 fn bounded(mut record: Record) -> Record {
     if record.items.len() > REPLY_ITEMS {
-        record.more += record.items.len() - REPLY_ITEMS;
+        record.more = record.more.saturating_add(record.items.len() - REPLY_ITEMS);
         record.items.truncate(REPLY_ITEMS);
     }
-    for item in &mut record.items {
-        if item.len() > REPLY_ITEM_BYTES {
-            let mut end = REPLY_ITEM_BYTES - '\u{2026}'.len_utf8();
-            while !item.is_char_boundary(end) {
-                end -= 1;
-            }
-            item.truncate(end);
-            item.push('\u{2026}');
-        }
-    }
+    record.items = record.items.into_iter().map(clipped).collect();
+    record.host = record.host.map(clipped);
+    record.trigger = bounded_trigger(record.trigger);
     record
+}
+
+fn bounded_trigger(trigger: Trigger) -> Trigger {
+    match trigger {
+        Trigger::PhoneRunNow { device_id } => Trigger::PhoneRunNow {
+            device_id: clipped(device_id),
+        },
+        trigger @ (Trigger::AfterScan | Trigger::Schedule) => trigger,
+    }
+}
+
+/// `text` cut to at most [`REPLY_ITEM_BYTES`], ending in "…" when cut.
+fn clipped(mut text: String) -> String {
+    if text.len() > REPLY_ITEM_BYTES {
+        let mut end = REPLY_ITEM_BYTES - '\u{2026}'.len_utf8();
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        text.truncate(end);
+        text.push('\u{2026}');
+    }
+    text
 }

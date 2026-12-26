@@ -126,11 +126,6 @@ agents in Herdr panes can use what only this client shows or keeps
   running agent task under another claude-swap profile of this computer,
   which stops its current step and resumes its conversation; its worktree
   is kept.
-- Exception (user decision 2026-12-26): the phone may confirm typing a
-  destructive claude-swap, /mods or /tutien command, from the catalog or its
-  Custom row, into the selected Claude pane, on this computer or an SSH
-  host, behind the terminal gate; the confirm names the host, the tab and
-  the exact text, and commands that carry secrets stay excluded.
 - Exception (user decision 2026-12-25): automatic clean up deletes without a
   dialog once it is turned on and confirmed (off by default). It is confirmed
   in Settings > Clean up, or on a phone the first time that phone turns it on;
@@ -156,6 +151,11 @@ agents in Herdr panes can use what only this client shows or keeps
   a desktop notification when notifications are on. The phone may turn it on
   and off, change the interval, start a run now and cancel a run, behind
   `phone_cleanup = confirm_on_phone` and the secret.
+- Exception (user decision 2026-12-26): the phone may confirm typing a
+  destructive claude-swap, /mods or /tutien command, from the catalog or its
+  Custom row, into the selected Claude pane, on this computer or an SSH
+  host, behind the terminal gate; the confirm names the host, the tab and
+  the exact text, and commands that carry secrets stay excluded.
 - Add the command to `docs/cli.md`. When an agent should reach for it
   unprompted, also add it to the skill's command table and, if it is a new
   kind of task, to the skill's `description`, which is all an agent sees

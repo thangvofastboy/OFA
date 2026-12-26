@@ -1,5 +1,6 @@
 //! `cleanup auto` as lines for a person: each scope, the next scheduled
 //! run, the run in progress, the last skip, and the history.
+use super::text::printable;
 use crate::{
     control::{
         client::hosts::bytes,
@@ -76,7 +77,10 @@ fn schedule(status: &AutoStatus) -> String {
             format!("every {every} hours, next at {}", when(at))
         }
         (ScopeState::On, NextRun::Now) => format!("every {every} hours, due now"),
-        (ScopeState::On, NextRun::Off) => format!("every {every} hours"),
+        // On and confirmed, yet no interval the clock can count.
+        (ScopeState::On, NextRun::Off) => {
+            format!("every {every} hours, not scheduled: the interval is out of range")
+        }
     }
 }
 
@@ -91,7 +95,7 @@ fn record(record: &Record) -> String {
         trigger(Some(&record.trigger))
     );
     if let Some(host) = &record.host {
-        let _ = write!(line, " on {host}");
+        let _ = write!(line, " on {}", printable(host));
     }
     match record.result {
         JobResult::Files {
@@ -112,7 +116,8 @@ fn record(record: &Record) -> String {
         }
     }
     if !record.items.is_empty() {
-        let _ = write!(line, " ({}", record.items.join(", "));
+        let names: Vec<String> = record.items.iter().map(|item| printable(item)).collect();
+        let _ = write!(line, " ({}", names.join(", "));
         if record.more > 0 {
             let _ = write!(line, " and {} more", record.more);
         }
@@ -161,7 +166,7 @@ pub(super) fn text(status: &AutoStatus) -> String {
             "  Running: {kind} {}, {}, in \"{}\"",
             phase(running.phase),
             trigger(running.trigger.as_ref()),
-            running.window_title
+            printable(&running.window_title)
         );
     }
     if status.history.is_empty() {

@@ -4,9 +4,10 @@ use super::*;
 use crate::control::client::cleanup::auto::text as auto_text;
 use crate::{
     config::{AutoScopes, Cleanup},
-    control::protocol::cleanup::AutoStatus,
+    control::protocol::cleanup::{AutoStatus, NextRun, Running},
     housekeeping::{
         JobKind, JobResult, Outcome, Record, Trigger,
+        run::Phase,
         state::{self, Found, Skip, SkipReason},
     },
 };
@@ -115,4 +116,40 @@ fn json_carries_the_whole_status_and_it_exits_done() {
     assert_eq!(json["last_skip"]["reason"], "on_battery");
     assert_eq!(json["history"][0]["outcome"], "done");
     assert_eq!(json["state_file"], "ok");
+}
+
+#[test]
+fn names_from_the_file_or_a_window_cannot_drive_the_terminal() {
+    let osc = "a\u{1b}]52;c;aGk=\u{7}b";
+    let mut far = removed(vec![osc.into(), "c\nd\u{202E}e".into()], 0);
+    far.host = Some("h\u{1b}[2Jost".into());
+    let mut status = status(Found::Ok, vec![far]);
+    status.running = Some(Running {
+        id: serde_json::from_value(serde_json::json!(5)).unwrap(),
+        kind: JobKind::Files,
+        phase: Phase::Scanning,
+        trigger: Some(Trigger::Schedule),
+        window_title: "t\u{1b}]0;x\u{7}".into(),
+    });
+    let text = auto_text(&status);
+    assert!(
+        !text.contains('\u{1b}') && !text.contains('\u{7}'),
+        "{text:?}"
+    );
+    assert!(!text.contains('\u{202E}'), "{text:?}");
+    assert!(text.contains("a\\u{1b}]52;c;aGk=\\u{7}b"), "{text}");
+    // The escaped newline stays on the record's line.
+    assert!(text.contains("c\\nd"), "{text}");
+}
+
+#[test]
+fn a_schedule_on_with_no_countable_interval_says_why() {
+    let mut status = status(Found::Ok, Vec::new());
+    status.every_hours = u64::MAX;
+    status.next = NextRun::Off;
+    let text = auto_text(&status);
+    assert!(
+        text.contains("not scheduled: the interval is out of range"),
+        "{text}"
+    );
 }

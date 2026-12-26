@@ -359,12 +359,25 @@ impl State {
     }
 
     fn cap_history(&mut self) {
-        let mut kept: BTreeMap<u8, usize> = BTreeMap::new();
-        self.history.retain(|record| {
-            let count = kept.entry(kind_key(record.kind)).or_default();
-            *count += 1;
-            *count <= MAX_RECORDS
-        });
+        let mut kept = within_cap();
+        self.history.retain(|record| kept(record));
+    }
+
+    /// The newest [`MAX_RECORDS`] records of each kind, as the writer keeps
+    /// them, even from a file edited by hand to hold more.
+    pub(crate) fn recent_history(&self) -> impl Iterator<Item = &Record> {
+        let mut kept = within_cap();
+        self.history.iter().filter(move |record| kept(record))
+    }
+}
+
+/// Whether each record in turn, newest first, is within its kind's cap.
+fn within_cap() -> impl FnMut(&Record) -> bool {
+    let mut kept: BTreeMap<u8, usize> = BTreeMap::new();
+    move |record| {
+        let count = kept.entry(kind_key(record.kind)).or_default();
+        *count += 1;
+        *count <= MAX_RECORDS
     }
 }
 
