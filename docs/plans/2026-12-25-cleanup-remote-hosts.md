@@ -130,6 +130,9 @@ row's base from the host's environment with the same rules as `home/dirs.rs` (`$
 rc file; such a cache is then not found, never mis-located, because the checks below still apply.
 Rows are offered only when the per-item checks pass; `busy` marks a row whose `Running` program
 runs (`ps -eo comm=` / `ps -eo args=`), which starts it unticked with the local "in use" reason.
+A `ps` that fails or lists nothing (BusyBox has no `-e`) makes every row busy, fail-safe, and the
+script says so once with a `W ps` record before the rows, so the drawer can explain why
+(`Scanned::ps_unsupported`).
 
 ### Per-item checks, run by the deleting script itself
 
@@ -147,9 +150,21 @@ For `DevCache` rows, at scan and again immediately before `rm`:
    rather than compared.
 6. The row's marker, where the table has one (pip, go, uv, composer), is still present.
 7. No `Running` program of the row runs now.
-8. It is not inside, and not an ancestor of, any open pane cwd sent as `O` (each cwd resolved with
-   `cd -P` when it exists; compared with a trailing `/`). Pane cwds are what is protected, never
-   what makes a path deletable.
+8. No open pane cwd sent as `O` is equal to it or inside it, the same rule as the local `inside`
+   (each cwd resolved with `cd -P` when it exists; compared with a trailing `/`). A cache inside a
+   pane's folder is not refused: that would refuse every cache whenever a pane sits at `~`. Pane
+   cwds are what is protected, never what makes a path deletable.
+
+**For R2.T3, from the R1.T2 review**:
+- The removal script derives each row's base again on the host, from the host's environment, and
+  compares the result with the sent path; the scanned path is never trusted as the thing to
+  delete. This matters most for `Find::Itself` rows (pip, go), where the base itself is the
+  cache: a changed `$GOCACHE` or `$PIP_CACHE_DIR` must make the item refused, not followed.
+- `rm`, `du`, `stat` and `ps` run through `command -p` or by absolute path (`/bin/rm`, ...), so a
+  shim in a user bin directory the `Host` prelude puts first on `PATH` cannot decide a deletion.
+- Limit: a command stuck in uninterruptible sleep (`D` state, typically on a hung NFS mount)
+  ignores `kill`, so neither the heartbeat's kill nor the deadline can stop it on the host; the
+  deadline only ends our side, and the run reports the item as possibly partly removed.
 
 Docker, pinned like `pin` does locally (`cleanup/remove/local.rs:391-398`): the script reads
 `docker context inspect --format '{{.Endpoints.docker.Host}}'` and `docker info --format '{{.ID}}'`
@@ -192,7 +207,7 @@ and a last `F <df avail kib>` for the before/after line.
 | Task | Files | Work | Done when | Done command | Severity | Worker | Reviewer |
 |---|---|---|---|---|---|---|---|
 | R1.T1 (Base: c7a0b4b9) | `teleport/host.rs`, `cleanup.rs`, `cleanup/remove.rs`, `cleanup/remove/{local,selection}.rs`, new `cleanup/remote.rs` (+ `Error`), `cleanup/ai_pick.rs`, `cleanup/auto.rs`, `cleanup/overview.rs`, `window/cleanup_drawer.rs`, new `window/cleanup_drawer/remote.rs`, `window/cleanup_drawer/{rows,pick,reasons,removal,revalidate,group_view}.rs`, `window/cleanup_drawer/phone/lines.rs`, `i18n/vi/window.tsv` (`RunPin` already in `cleanup/pin.rs`) | `Host::stream` pub(crate); `RunPin`; `Target::Remote` and its match arms; remover dispatch on `Origin`; `NotLocal` only for WSL/socket | dispatch tests: local remover refuses `Remote`, remote refuses others; target selection tests | `cargo test -p ofa --locked -- cleanup::tests::remote_target cleanup::tests::remove` | critical | opus high | opus high + advisor |
-| R1.T2 | new `cleanup/remote/table.rs`, `script.rs`, `parse.rs`, `scan.rs`, `cleanup/remote/tests/{table,parse,scan}.rs` | table from `HOME_GROUPS`; scan script; NUL parser; heartbeats; `uname` gate | parse and scan tests below green with a fake runner | `cargo test -p ofa --locked cleanup::remote::tests` | critical | opus high | opus high + advisor |
+| R1.T2 (Base: a7e85ab5) | new `cleanup/remote/table.rs`, `script.rs`, `parse.rs`, `scan.rs`, `cleanup/remote/tests/{table,parse,scan}.rs` | table from `HOME_GROUPS`; scan script; NUL parser; heartbeats; `uname` gate | parse and scan tests below green with a fake runner | `cargo test -p ofa --locked cleanup::remote::tests` | critical | opus high | opus high + advisor |
 | R2.T3 | new `cleanup/remote/remove.rs`, `cleanup/remote/tests/{remove,cancel}.rs` | removal script with the 8 checks, per-item results, `set -eu` guards, PIPE trap, idle limit, cancel report | remove and cancel tests green | `cargo test -p ofa --locked -- cleanup::remote::tests::remove cleanup::remote::tests::cancel` | critical | opus high | opus high + advisor |
 | R2.T4 | new `cleanup/remote/docker.rs`, `cleanup/remote/tests/docker.rs` | dangling images, build cache, pin, `image rm` without `-f` | docker tests green | `cargo test -p ofa --locked cleanup::remote::tests::docker` | high | opus medium | opus high |
 | R3.T5 | new `window/cleanup_drawer/remote.rs`, `window/cleanup_drawer/view.rs`, `rows.rs`, `i18n/vi/window.tsv`, `window/cleanup_drawer/tests/remote.rs` | remote scan/removal wiring, groups, unavailable line, host in title and dialog, `df` line | gpui tests green; screenshots | `cargo test -p ofa --locked window::cleanup_drawer::tests::remote` | high | sonnet high | opus medium |
@@ -229,7 +244,7 @@ worker and reviewer model with effort.
   holds no path.
 - `remove.rs`: each of the 8 checks failing yields its own `E` reason and the next item still runs
   (partial failure under `set -eu`); a symlink swapped in after the scan; a mount point inside the
-  path; a pane opened inside or above a cache since the scan; per-item results in order.
+  path; a pane opened inside a cache since the scan; per-item results in order.
 - `cancel.rs`: cancel mid-`rm` reports that item "may be partly removed" and the rest "not
   started"; idle timeout during `rm` with heartbeats stopped; SSH dropped mid-batch; a batch over
   `MAX_REMOTE_BATCH` split into batches, each re-pinned.

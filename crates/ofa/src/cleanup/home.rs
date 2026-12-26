@@ -34,13 +34,12 @@ use std::{
 pub(super) use {
     dirs::Dirs,
     find::{MAX_TEMP_ENTRIES, cutoff, scan_in},
-    table::TOOLCHAINS,
+    table::{Base, Find, HOME_GROUPS, Marker, Running, TOOLCHAINS},
 };
 #[cfg(all(test, target_os = "linux"))]
 pub(super) use {
     find::{TempRules, temp_entry},
     procs::{Process, processes_within, state},
-    table::{Find, HOME_GROUPS, Marker, Running},
     tree::{Limits, measure, mount_root},
 };
 
