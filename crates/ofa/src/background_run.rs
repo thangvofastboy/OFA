@@ -34,7 +34,6 @@ impl Slot {
         Self(AtomicBool::new(false))
     }
 
-    #[cfg(test)]
     pub(crate) fn is_taken(&self) -> bool {
         self.0.load(Ordering::Acquire)
     }

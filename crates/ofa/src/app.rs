@@ -463,6 +463,7 @@ pub(crate) fn run() -> std::process::ExitCode {
                 crate::company::Spend::install(cx);
                 crate::company::install_alerts(cx);
                 crate::window::system_notifications::install(cx);
+                crate::housekeeping::schedule::install(cx);
             }
             crate::config::theme_schedule::set(appearance.dark.config.theme_schedule);
             crate::config::corners::set_percent(appearance.dark.config.corner_radius);

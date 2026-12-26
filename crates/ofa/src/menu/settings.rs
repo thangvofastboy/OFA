@@ -243,6 +243,7 @@ impl HerdrWindow {
                         this.last_queued_options = None;
                         this.local_error = None;
                         this.auto_cleanup_config_changed(true, cx);
+                        crate::housekeeping::schedule::follow_config(cx);
                     }
                     Err(error) => {
                         tracing::warn!(%error, "Could not load GUI config; keeping current settings");

@@ -9,6 +9,7 @@ use crate::cleanup::{
     FailureKind, GroupFreed, ItemRef, MAX_STAYED, MountChange, RemovalStage, Removed, RunSummary,
     SpaceChange, StartedBy, State, Stayed, THIS_COMPUTER, clip,
 };
+use crate::housekeeping::schedule::Facts;
 use gpui::{Context, Window};
 use std::sync::PoisonError;
 
@@ -29,6 +30,18 @@ impl HerdrWindow {
         }
         self.open_cleanup_drawer(origin, window, cx);
         false
+    }
+
+    /// What the scheduler reads of this window: its drawer, and whether its
+    /// first endpoint is this machine's verified daemon.
+    pub(crate) fn housekeeping_facts(&self) -> Facts {
+        let drawer = self.cleanup_drawer.as_ref();
+        Facts {
+            busy: false,
+            countdown: drawer.is_some_and(CleanupDrawer::starting),
+            drawer_open: self.shown_cleanup_drawer().is_some(),
+            local_peer: self.endpoint_origin(0) == Some(crate::pull_request::Origin::Local),
+        }
     }
 
     /// The drawer's state now.

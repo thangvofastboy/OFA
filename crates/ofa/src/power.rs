@@ -13,6 +13,8 @@ use std::{
     time::Duration,
 };
 
+pub(crate) mod battery;
+
 #[cfg(test)]
 mod tests;
 

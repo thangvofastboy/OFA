@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod battery;
+
 #[test]
 fn every_profile_round_trips_through_its_code_and_key() {
     for profile in Profile::ALL {

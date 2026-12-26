@@ -50,6 +50,11 @@ use std::{
 /// One scan at a time across every window: two would walk the same disks.
 static SCAN: Slot = Slot::new();
 
+/// Whether a scan or a removal holds the slot every window shares.
+pub(crate) fn cleanup_scan_running() -> bool {
+    SCAN.is_taken()
+}
+
 /// How long the drawer takes to slide in.
 const SLIDE: Duration = Duration::from_millis(180);
 
