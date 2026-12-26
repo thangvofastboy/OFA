@@ -51,7 +51,6 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -705,34 +704,12 @@ fun TerminalTab(
                             ) {
                                 Icon(Icons.Rounded.Add, stringResource(R.string.attach), Modifier.size(20.dp), tint = termMuted)
                             }
-                            SaasMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.snippets)) },
-                                    leadingIcon = { Icon(Icons.Rounded.Bookmarks, null, tint = Palette.muted) },
-                                    onClick = { attachMenu = false; snippetsShown = true },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.take_photo)) },
-                                    leadingIcon = { Icon(Icons.Rounded.PhotoCamera, null, tint = Palette.muted) },
-                                    onClick = {
-                                        attachMenu = false
-                                        // A tablet or work profile may have no camera app.
-                                        try { cameraLauncher.launch(null) } catch (_: ActivityNotFoundException) { onSay(noApp) }
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.send_image)) },
-                                    leadingIcon = { Icon(Icons.Rounded.Image, null, tint = Palette.muted) },
-                                    onClick = { attachMenu = false; pickImage() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.send_file)) },
-                                    leadingIcon = { Icon(Icons.Rounded.Description, null, tint = Palette.muted) },
-                                    onClick = {
-                                        attachMenu = false
-                                        try { files.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { onSay(noApp) }
-                                    },
-                                )
+                            TintedMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
+                                item(R.string.snippets, Icons.Rounded.Bookmarks) { snippetsShown = true }
+                                // A tablet or work profile may have no camera app.
+                                item(R.string.take_photo, Icons.Rounded.PhotoCamera) { try { cameraLauncher.launch(null) } catch (_: ActivityNotFoundException) { onSay(noApp) } }
+                                item(R.string.send_image, Icons.Rounded.Image) { pickImage() }
+                                item(R.string.send_file, Icons.Rounded.Description) { try { files.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { onSay(noApp) } }
                             }
                         }
                         Spacer(Modifier.weight(1f))

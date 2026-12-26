@@ -763,38 +763,17 @@ fun ChatTab(
                         ) {
                             Icon(Icons.Rounded.Add, stringResource(R.string.attach), Modifier.size(20.dp), tint = Palette.muted)
                         }
-                        SaasMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(if (Prefs.voiceLoop) R.string.voice_loop_on else R.string.voice_loop)) },
-                                leadingIcon = { Icon(Icons.Rounded.GraphicEq, null, tint = if (Prefs.voiceLoop) Palette.accent else Palette.muted) },
-                                onClick = {
-                                    attachMenu = false
-                                    val next = !Prefs.voiceLoop
-                                    Prefs.setVoiceLoop(context, next)
-                                    if (next && !Prefs.readAloud) Prefs.setReadAloud(context, true)
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.snippets)) },
-                                leadingIcon = { Icon(Icons.Rounded.Bookmarks, null, tint = Palette.muted) },
-                                onClick = { attachMenu = false; snippetsOpen = true },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.send_image)) },
-                                leadingIcon = { Icon(Icons.Rounded.Image, null, tint = Palette.muted) },
-                                onClick = {
-                                    attachMenu = false
-                                    imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.send_file)) },
-                                leadingIcon = { Icon(Icons.Rounded.Description, null, tint = Palette.muted) },
-                                onClick = {
-                                    attachMenu = false
-                                    try { filePicker.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { onSay(noApp) }
-                                },
-                            )
+                        TintedMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
+                            item(R.string.voice_loop, Icons.Rounded.GraphicEq, on = Prefs.voiceLoop, text = if (Prefs.voiceLoop) R.string.voice_loop_on else R.string.voice_loop) {
+                                val next = !Prefs.voiceLoop
+                                Prefs.setVoiceLoop(context, next)
+                                if (next && !Prefs.readAloud) Prefs.setReadAloud(context, true)
+                            }
+                            item(R.string.snippets, Icons.Rounded.Bookmarks) { snippetsOpen = true }
+                            item(R.string.send_image, Icons.Rounded.Image) { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                            item(R.string.send_file, Icons.Rounded.Description) {
+                                try { filePicker.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { onSay(noApp) }
+                            }
                         }
                     }
                     Spacer(Modifier.weight(1f))

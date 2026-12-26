@@ -268,6 +268,7 @@ private fun Screens(store: Store, loaded: List<Server>, link: LinkRequest?, link
                 startCleanup = current.openCleanup,
                 startDevLoop = current.openDevLoop,
                 back = { route = Route.Hub() },
+                hub = { route = Route.Hub(it) },
                 computers = servers,
                 switchTo = { server, tab -> route = Route.Home(server, startTab = tab) },
                 wakeFound = { wake -> change({ it.waking(current.server.origin, wake) }) },

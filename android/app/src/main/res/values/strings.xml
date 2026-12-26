@@ -1038,4 +1038,13 @@
     <string name="agent_tasks_profile_changed">Now running under %1$s</string>
     <string name="agent_tasks_profile_line">Profile %1$s</string>
     <string name="agent_tasks_retry_as">Re-run as</string>
+    <string name="drawer_back">Features</string>
+    <string name="drawer_fleet_agents">Agents on all computers</string>
+    <string name="drawer_group_app">App</string>
+    <string name="drawer_group_claude">Claude</string>
+    <string name="drawer_group_dev">Dev loop</string>
+    <string name="drawer_group_system">System</string>
+    <string name="drawer_group_tools">Tools</string>
+    <string name="drawer_group_work">Work</string>
+    <string name="drawer_workspaces">Workspaces &amp; agents</string>
 </resources>

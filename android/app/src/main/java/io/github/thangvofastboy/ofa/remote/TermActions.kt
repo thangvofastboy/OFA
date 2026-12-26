@@ -2,7 +2,6 @@ package io.github.thangvofastboy.ofa.remote
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.WrapText
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -21,10 +20,6 @@ import androidx.compose.material.icons.rounded.Tab
 import androidx.compose.material.icons.rounded.VerticalAlignBottom
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import android.content.ActivityNotFoundException
@@ -38,7 +33,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
-import androidx.compose.ui.graphics.vector.ImageVector
 
 /** The header's Actions menu for the terminal tab. */
 @Composable
@@ -105,26 +99,14 @@ fun TerminalActions(
             }
         }
     }
-    @Composable
-    fun item(label: Int, icon: ImageVector, on: Boolean? = null, act: () -> Unit) {
-        DropdownMenuItem(
-            text = { Text(stringResource(label)) },
-            leadingIcon = { Icon(icon, null, tint = Palette.muted) },
-            trailingIcon = { if (on == true) Icon(Icons.Default.Check, null, tint = Palette.accent) },
-            onClick = {
-                act()
-                dismiss()
-            },
-        )
-    }
-    SaasMenu(expanded = expanded, onDismissRequest = dismiss) {
+    TintedMenu(expanded = expanded, onDismissRequest = dismiss) {
         item(R.string.new_tab_action, Icons.Rounded.Tab, act = newTab)
-        pcControl?.let { item(R.string.pc_control_title, Icons.Rounded.Computer, act = it) }
-        HorizontalDivider()
+        item(R.string.pc_control_title, Icons.Rounded.Computer, visible = pcControl != null) { pcControl?.invoke() }
+        divider()
         item(R.string.all_keys, Icons.Rounded.Keyboard, act = keys)
         item(R.string.quick_switch, Icons.Rounded.SwapHoriz, act = switcher)
         item(R.string.find, Icons.Rounded.Search, view.find) { change(view.copy(find = !view.find)) }
-        HorizontalDivider()
+        divider()
         item(R.string.fit, Icons.Rounded.FitScreen, view.fit) { change(view.copy(fit = !view.fit)) }
         item(R.string.pane_only, Icons.Rounded.CenterFocusStrong, view.paneOnly) { change(view.copy(paneOnly = !view.paneOnly)) }
         item(R.string.freeze, Icons.Rounded.PauseCircle, view.freeze) { change(view.copy(freeze = !view.freeze)) }
@@ -133,12 +115,12 @@ fun TerminalActions(
         item(R.string.wrap_lines, Icons.AutoMirrored.Rounded.WrapText, view.wrap) { change(view.copy(wrap = !view.wrap)) }
         item(R.string.nav_keys, Icons.Rounded.Navigation, view.navKeys) { change(view.copy(navKeys = !view.navKeys)) }
         item(R.string.focus, Icons.Rounded.Fullscreen, view.focus) { change(view.copy(focus = !view.focus)) }
-        HorizontalDivider()
+        divider()
         item(R.string.copy_all, Icons.Rounded.ContentCopy, act = ::copyAll)
         item(R.string.save_text, Icons.Rounded.SaveAlt, act = saver.text)
         item(R.string.save_image, Icons.Rounded.Image, act = saver.image)
         item(R.string.share_image, Icons.Rounded.Share, act = ::shareImage)
-        HorizontalDivider()
+        divider()
         // A held screen would not show the computer scrolling.
         item(R.string.scroll_top, Icons.Rounded.VerticalAlignTop) { capture.release(); toTop() }
         item(R.string.scroll_bottom, Icons.Rounded.VerticalAlignBottom) { capture.release(); toBottom() }
