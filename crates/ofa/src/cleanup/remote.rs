@@ -1,9 +1,17 @@
 //! Clean up on an SSH device: what its scan offers, and the remover that
 //! takes nothing else. v1 offers, user level only, the dev tool caches that
 //! start ticked and Docker's dangling images and build cache
-//! (`docs/plans/2026-12-25-cleanup-remote-hosts.md`). Its scan and removal
-//! scripts are still to come, so until then every item is refused, and
-//! never handed to this machine's remover instead.
+//! (`docs/plans/2026-12-25-cleanup-remote-hosts.md`). Its scan runs a
+//! read-only script there (`scan`); its removal script is still to come,
+//! so until then every item is refused, and never handed to this machine's
+//! remover instead.
+mod parse;
+mod scan;
+mod script;
+mod table;
+#[cfg(test)]
+mod tests;
+
 use super::{
     home::FileId,
     overview::Size,
@@ -12,9 +20,8 @@ use super::{
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// One thing an SSH device's scan offered.
-// Built by that scan, which comes with its script; until then only tests
-// make one.
-#[cfg_attr(not(test), allow(dead_code))]
+// The Docker items come with the Docker part of the scan.
+#[cfg_attr(not(test), expect(dead_code, reason = "wired in R3.T5"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Item {
     // keep-sorted start
@@ -52,8 +59,20 @@ impl Item {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     // keep-sorted start
+    #[error("the scan of the SSH device was cancelled")]
+    Cancelled,
+    #[error("clean up on SSH devices supports Linux hosts for now; this one says {uname:?}")]
+    NotLinux { uname: String },
+    #[error(transparent)]
+    Output(#[from] parse::Error),
+    #[error("the scan of the SSH device failed")]
+    Script(#[source] herdr_client::Error),
+    #[error("the scan of the SSH device took too long")]
+    TimedOut,
     #[error("clean up on the SSH device {host} is not available yet")]
     Unavailable { host: String },
+    #[error("a pane's folder name cannot be checked safely")]
+    UnsafePaneFolder,
     // keep-sorted end
 }
 

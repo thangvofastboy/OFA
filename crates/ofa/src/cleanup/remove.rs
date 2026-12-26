@@ -147,7 +147,7 @@ impl Item {
     }
 
     /// What an SSH device's scan offered.
-    #[cfg_attr(not(test), allow(dead_code))] // that scan comes with its script
+    #[cfg_attr(not(test), expect(dead_code, reason = "wired in R3.T5"))]
     pub(in crate::cleanup) fn remote(item: super::remote::Item) -> Self {
         Self(Target::Remote(item))
     }
