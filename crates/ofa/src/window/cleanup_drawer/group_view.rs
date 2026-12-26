@@ -1,7 +1,8 @@
 //! Draws the drawer: its panel and header, the body under it, and each
 //! group of the scan's report with its lines.
 use super::{
-    CleanupDrawer, Failure, HerdrWindow, SLIDE, Scan, ai::AiPickState, pick::Listing, rows,
+    CleanupDrawer, Failure, HerdrWindow, SLIDE, Scan, ScanOrigin, ai::AiPickState, pick::Listing,
+    rows,
 };
 use crate::{
     config::{RightBarItem, corners},
@@ -231,6 +232,21 @@ impl HerdrWindow {
                         .child(notice.failure.text()),
                 )
             })
+            .when_some(drawer.auto_note.as_ref(), |col, note| {
+                let color = if note.is_problem() {
+                    crate::menu::danger(theme)
+                } else {
+                    rgb(theme.muted)
+                };
+                col.child(
+                    div()
+                        .debug_selector(|| "cleanup-auto-note".into())
+                        .px(px(12.))
+                        .py(px(6.))
+                        .text_color(color)
+                        .child(note.text()),
+                )
+            })
             .children(self.render_cleanup_phone_refused(drawer));
         match &drawer.scan {
             Scan::Running { progress, .. } => {
@@ -264,7 +280,7 @@ impl HerdrWindow {
                                 .hover(|style| style.bg(rgb(theme.hover())))
                                 .child(tr("Scan again"))
                                 .on_click(cx.listener(|this, _, window, cx| {
-                                    this.scan_cleanup(window, cx);
+                                    this.scan_cleanup(ScanOrigin::User, window, cx);
                                 })),
                         )
                     }),
@@ -429,7 +445,7 @@ impl HerdrWindow {
                                                     ))),
                                             )
                                             .on_click(cx.listener(|this, _, window, cx| {
-                                                this.scan_cleanup(window, cx);
+                                                this.scan_cleanup(ScanOrigin::User, window, cx);
                                             })),
                                     )
                                 },

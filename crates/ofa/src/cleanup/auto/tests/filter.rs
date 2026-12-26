@@ -261,6 +261,7 @@ fn the_plan_stops_at_the_byte_and_item_caps() {
     let capped = plan(&items, &candidates, &pick(&every), bytes);
     assert_eq!(capped.bytes, 400);
     assert_eq!(capped.items.len(), 2);
+    assert_eq!(capped.ids.len(), capped.items.len());
     assert!(capped.over_cap);
 
     let one = Limits {
@@ -282,7 +283,7 @@ fn a_plan_that_would_run_a_command_as_the_administrator_is_refused() {
     let plan = AutoPlan {
         bytes: 1,
         items: found.items(),
-        over_cap: false,
+        ..AutoPlan::default()
     };
     let snapshot = crate::sidebar::layout_tests::snapshot(1);
     let refused = plan.selection(&snapshot, |_| None::<Box<PullRequest>>);
@@ -296,7 +297,7 @@ fn a_plan_never_remembers_polkit() {
     let plan = AutoPlan {
         bytes: 1,
         items: found.items(),
-        over_cap: false,
+        ..AutoPlan::default()
     };
     let snapshot = crate::sidebar::layout_tests::snapshot(1);
     let Ok(selection) = plan.selection(&snapshot, |_| None::<Box<PullRequest>>) else {

@@ -204,10 +204,6 @@ impl RunClaim {
 
     /// Queues the record of an automatic run, which then pushes nothing when
     /// dropped. A run a person started is never recorded.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "automatic runs settle in P4.T9 and P5.T11")
-    )]
     pub(crate) fn settle(&mut self, outcome: Outcome, result: JobResult, items: Vec<String>) {
         if self.settled {
             return;

@@ -144,17 +144,25 @@ fn every_way_of_opening_shows_a_hidden_drawer_again(cx: &mut TestAppContext) {
     // `ofa cleanup open` and the phone's open: opened, not open already, so
     // they keep their place.
     update(&view, cx, |view, _, cx| view.close_cleanup_drawer(cx));
-    let already_open =
-        cx.update(|window, cx| view.update(cx, |view, cx| view.control_open_cleanup(window, cx)));
+    let already_open = cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.control_open_cleanup(ScanOrigin::Control, window, cx)
+        })
+    });
     assert!(!already_open);
     assert!(shown(&view, cx));
-    let already_open =
-        cx.update(|window, cx| view.update(cx, |view, cx| view.control_open_cleanup(window, cx)));
+    let already_open = cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.control_open_cleanup(ScanOrigin::Control, window, cx)
+        })
+    });
     assert!(already_open);
 
     // Scan again on a hidden busy drawer shows it rather than replacing it.
     update(&view, cx, |view, _, cx| view.close_cleanup_drawer(cx));
-    update(&view, cx, |view, window, cx| view.scan_cleanup(window, cx));
+    update(&view, cx, |view, window, cx| {
+        view.scan_cleanup(ScanOrigin::User, window, cx)
+    });
     assert!(shown(&view, cx));
     assert!(view.read_with(cx, |view, _| matches!(
         view.cleanup_drawer.as_ref().unwrap().scan,

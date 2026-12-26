@@ -16,10 +16,13 @@ use super::{
     report::RunReport,
     rows,
 };
-use crate::cleanup::{
-    Changed, Freed, Item, PhoneRefusal, Reason, ScanRef, Skipped, Target,
-    auto::{self, MAX_AUTO_ITEMS},
-    inside, open_for,
+use crate::{
+    cleanup::{
+        Changed, Freed, Item, PhoneRefusal, Reason, ScanRef, Skipped, Target,
+        auto::{self, MAX_AUTO_ITEMS},
+        inside, open_for,
+    },
+    housekeeping::{JobResult, Outcome},
 };
 use gpui::Window;
 use std::{collections::BTreeSet, path::PathBuf};
@@ -144,7 +147,15 @@ impl HerdrWindow {
         let Some(drawer) = &mut self.cleanup_drawer else {
             return;
         };
-        drawer.claim = None;
+        // An automatic run that removed nothing still ran.
+        if let Some(mut claim) = drawer.claim.take() {
+            let result = JobResult::Files {
+                freed: 0,
+                left: skipped.len(),
+                removed: 0,
+            };
+            claim.settle(Outcome::Done, result, Vec::new());
+        }
         let stayed: Vec<(String, String)> = skipped
             .iter()
             .map(|skipped| {

@@ -26,6 +26,21 @@ fn local<'a>(
     update(&view, cx, |view, _, _| {
         crate::merged_cleanup::tests::merged_window(view);
         view.live.local_daemon_peer = true;
+        // An automatic countdown after a scan ends only while still on and
+        // still confirmed.
+        view.config.cleanup.auto_after_scan = true;
+    });
+    let mut state = crate::housekeeping::state::State::default();
+    let scopes = crate::config::AutoScopes {
+        after_scan: true,
+        ..Default::default()
+    };
+    state.grant_settings(scopes, chrono::Utc::now());
+    auto::CONSENT.with(|consent| {
+        *consent.borrow_mut() = Some(crate::housekeeping::state::Read {
+            found: crate::housekeeping::state::Found::Ok,
+            state,
+        });
     });
     open_offered(&view, slot, cx);
     (view, cx)

@@ -213,6 +213,25 @@ never into `removal.rs`, `cleanup/overview.rs` or `rows.rs` beyond small hooks.
   then `revalidate`, then `start_cleanup_from(.., Requester::Auto(AfterScan))`.
 - Closing the drawer during the countdown cancels it (it is not hidden): a user who opened the
   drawer only to look gets nothing deleted.
+  As built (P4.T9): `ScanOrigin { Control, Phone, Rescan, User }`; `Schedule` comes with P5. A
+  drawer starts as `Rescan` (deletes nothing) until its scanner says otherwise. It fires only when
+  the scan ends with the drawer shown, so a scan hidden before it finished (its origin drops to
+  `Rescan`) never fires, even when shown again. Anything that puts the countdown's drawer away
+  cancels it, another drawer or a host switch (`Leave::MakeRoom`) included, where a phone's
+  countdown is only hidden. The scan's claim is held through the pick (off the UI thread: consent
+  read, then the AI pick); the countdown then claims again in the same update with
+  `trigger: AfterScan`. The flag is checked again when the pick returns and when the countdown ends.
+  Cancel clears the AI ticks, "Review instead" keeps them; both, and closing, record `Cancelled`. A
+  run that ends records `Done` with freed, removed and left (cancelled if stopped); one whose items
+  were all skipped records `Done` with nothing removed. An empty plan (caps included) shows
+  "Nothing safe to delete automatically" and records nothing.
+  Review fixes (P4.T9): the countdown's end reads the consent record again off the UI thread and
+  deletes only while it still arms after-scan; another version's, broken or unreadable record stops
+  it with a notice. A config reload that turns the flag off, or that fails, stops the countdown at
+  once (recorded `Cancelled`). A refused countdown start says why and clears the AI's ticks. Lines
+  ticked by hand while the AI picked skip the run ("you are choosing by hand"). Known gap: a reload
+  that failed before the scan leaves the old config, flag on, in effect, and there is no cheap
+  "last reload failed" signal to check at fire time; consent is still read then.
 
 ### 5. Scheduled runs (c): neutral module `housekeeping/`
 Shared with row 18, so nothing here is shaped for files only.
@@ -556,7 +575,7 @@ Decided and applied: logs (decision 1, through `auto_only`); phone control (deci
 | P3.T6 (Base: 7118f0c9) | `config/cleanup.rs`, `config/edit.rs`, `control/client/settings/config.rs`, tests | five fields, bounds, effective-table refusal | config + CLI tests incl. whole-table value | `cargo test -p ofa --locked -- config::tests::cleanup control::tests` | high | sonnet high | opus medium |
 | P3.T7 (Base: 7118f0c9, with P3.T6 uncommitted) | new `housekeeping/state.rs`, `housekeeping/tests/{state,consent}.rs` | state file, consent stamps, `grant`, fail closed | state/consent tests | `cargo test -p ofa --locked -- housekeeping::tests::state housekeeping::tests::consent housekeeping::tests::writer` | critical | opus medium | opus high |
 | P3.T8 (Base: 0ab8a19b) | `settings_window/section.rs`, `catalog.rs`, new `pages/cleanup.rs`, `i18n/vi/settings.tsv` | page, rows, confirm and stamp on enabling, "not confirmed" line | page test; screenshots | `cargo test -p ofa --locked -- settings_window` | high | sonnet high | opus medium |
-| P4.T9 | new `cleanup_drawer/auto.rs`, `ai.rs`, `phone/view.rs` | `ScanOrigin`, fire-once (a), countdown, close cancels | auto_after_scan tests | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::auto_after_scan` | critical | opus high | opus high + advisor |
+| P4.T9 (Base: b2e95ca7) | new `cleanup_drawer/auto.rs`, `ai.rs`, `phone/view.rs` | `ScanOrigin`, fire-once (a), countdown, close cancels | auto_after_scan tests | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::auto_after_scan` | critical | opus high | opus high + advisor |
 | P5.T10 | new `housekeeping/schedule.rs`, `housekeeping/lock.rs`, `power/battery.rs`, `power/tests/battery.rs`, `housekeeping/tests/{due,lock,run}.rs` | `due`, loop, lock, pending writer, battery | due/lock/run/battery tests | `cargo test -p ofa --locked -- housekeeping::tests power::tests::battery` and `just lint-linux` and `just lint-windows` | high | opus medium | opus high |
 | P5.T11 | `app.rs`, new `cleanup_drawer/scheduled.rs`, `dispatch/hosts.rs` (`local_peer_snapshot`) | separate entry point, guards, dry-run notification, records | scheduled tests; gpui fake-clock run records history | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::scheduled` | critical | opus high | opus high + advisor |
 | P5.T12 | `control/*/cleanup*`, `docs/cli.md`, `docs/user-guide.md`, `README.md`, `skills/ofa-browser/SKILL.md`, `AGENTS.md` | `cleanup auto` status with `--window`, docs, exception text above | protocol/client tests; `git diff --check` | `cargo test -p ofa --locked -- control::tests` and `git diff --check` | high | sonnet medium | opus medium |

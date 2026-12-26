@@ -11,6 +11,7 @@ mod ai_pick;
 mod answers_kept;
 mod artifact_reasons;
 mod artifact_ticks;
+mod auto_after_scan;
 mod background;
 mod cached;
 mod claim;

@@ -39,10 +39,6 @@ pub enum Error {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Allowance {
     /// An automatic run: [`allowed`].
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "automatic runs start from P4.T9 on")
-    )]
     Auto,
     /// The drawer's and the phone's pick, which a person confirms:
     /// [`is_safe_auto`].
@@ -113,6 +109,8 @@ pub(crate) struct Limits {
 #[derive(Debug, Default)]
 pub(crate) struct AutoPlan {
     pub(crate) bytes: u64,
+    /// The scan's index of each of `items`.
+    pub(crate) ids: Vec<usize>,
     pub(crate) items: Vec<Item>,
     /// The cap left picked and allowed items out.
     pub(crate) over_cap: bool,
@@ -123,10 +121,6 @@ pub(crate) struct AutoPlan {
 /// Each picked item is checked again against [`allowed`] with its target,
 /// since the pick may come from Claude; unknown and repeated indices are
 /// dropped. The run stops adding at the first item past `limits`.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "automatic runs start from P4.T9 on")
-)]
 pub(crate) fn plan(
     items: &[Item],
     candidates: &[AiCandidate],
@@ -152,6 +146,7 @@ pub(crate) fn plan(
             break;
         }
         plan.bytes = bytes;
+        plan.ids.push(candidate.index);
         plan.items.push(item.clone());
     }
     plan

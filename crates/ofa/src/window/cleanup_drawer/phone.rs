@@ -20,7 +20,7 @@ use crate::{
         Item, Outcome, PHONE_DELAY_SECS, PhoneRefusal, PhoneRefused, PhoneRequest, PhoneView,
         RemoveProgress, ScanRef, Selection, auto::Allowance, clip,
     },
-    housekeeping::run::Phase,
+    housekeeping::{Trigger, run::Phase},
     i18n::trf,
     notifications::Notice,
 };
@@ -134,6 +134,14 @@ pub(super) struct Pending {
     pub(super) requester: Requester,
     scan: ScanRef,
     pub(super) starts_in: u64,
+}
+
+impl Pending {
+    /// Drops the waiting clean up from inside its own countdown, which is
+    /// let finish rather than dropped mid-poll.
+    pub(super) fn let_finish(self) {
+        self.countdown.detach();
+    }
 }
 
 /// Who started a run from a phone, for its report and the log.
@@ -297,7 +305,7 @@ impl HerdrWindow {
     }
 
     /// Checks every guard for the items `ids` of `scan`, then counts down
-    /// [`PHONE_DELAY_SECS`] before their removal starts, for a phone or an
+    /// the requester's delay before their removal starts, for a phone or an
     /// automatic run. Returns the delay. A phone's refusal is kept for it.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn start_cleanup_countdown(
@@ -314,7 +322,7 @@ impl HerdrWindow {
         let claimed = self
             .revalidate(scan, &ids, &requester, window)
             .and_then(|_| {
-                self.claim_cleanup_run(Phase::Countdown, window)
+                self.claim_cleanup_run_by(Phase::Countdown, requester.trigger(), window)
                     .ok_or(PhoneRefusal::Busy.into())
             });
         let claim = match claimed {
@@ -324,7 +332,8 @@ impl HerdrWindow {
                 return Err(refusal);
             }
         };
-        let countdown = self.count_down(slot, run, wire, window, cx);
+        let delay = requester.delay();
+        let countdown = self.count_down(delay, slot, run, wire, window, cx);
         let Some(drawer) = &mut self.cleanup_drawer else {
             return Err(PhoneRefusal::Changed.into());
         };
@@ -335,7 +344,7 @@ impl HerdrWindow {
             ids,
             requester: requester.clone(),
             scan,
-            starts_in: PHONE_DELAY_SECS,
+            starts_in: delay,
         }));
         match &requester {
             Requester::Phone(device) => {
@@ -349,7 +358,7 @@ impl HerdrWindow {
             Requester::Desktop => {}
         }
         cx.notify();
-        Ok(PHONE_DELAY_SECS)
+        Ok(delay)
     }
 
     /// Tells the computer a phone's clean up waits: a notice that goes to
@@ -418,6 +427,7 @@ impl HerdrWindow {
     /// Ticks the banner once a second, then starts what was asked.
     fn count_down(
         &self,
+        delay: u64,
         slot: &'static Slot,
         run: impl FnOnce(Selection, &Job<'_, Option<RemoveProgress>>) -> Outcome + Send + 'static,
         wire: Wire,
@@ -428,7 +438,7 @@ impl HerdrWindow {
         cx.spawn_in(
             window,
             async move |this: WeakEntity<Self>, cx: &mut AsyncWindowContext| {
-                for _ in 0..PHONE_DELAY_SECS {
+                for _ in 0..delay {
                     executor.timer(Duration::from_secs(1)).await;
                     let ticked = this.update(cx, |this, cx| {
                         if let Some(drawer) = &mut this.cleanup_drawer
@@ -439,6 +449,17 @@ impl HerdrWindow {
                         }
                     });
                     if ticked.is_err() {
+                        return;
+                    }
+                }
+                // An automatic run after a scan reads its consent again.
+                let Ok(recheck) = this.update(cx, |this, cx| this.recheck_after_scan(cx)) else {
+                    return;
+                };
+                if let Some(recheck) = recheck {
+                    let consent = recheck.await;
+                    let go = this.update(cx, |this, cx| this.after_scan_consented(consent, cx));
+                    if !matches!(go, Ok(true)) {
                         return;
                     }
                 }
@@ -478,6 +499,16 @@ impl HerdrWindow {
         } = pending;
         // The countdown is the caller: let it finish, never drop it mid-poll.
         countdown.detach();
+        // Turned off in Settings while it counted down: nothing goes.
+        if requester == Requester::Auto(Trigger::AfterScan) && !self.config.cleanup.auto_after_scan
+        {
+            if let Some(drawer) = &mut self.cleanup_drawer {
+                drawer.claim = None;
+                drawer.auto_note = Some(super::auto::AutoNote::TurnedOff);
+            }
+            tracing::info!("Auto clean up after a scan turned off before it started");
+            return cx.notify();
+        }
         let started = self
             .revalidate(scan, &ids, &requester, window)
             .and_then(|checked| {

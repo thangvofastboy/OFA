@@ -45,7 +45,7 @@ fn open(
     if let Err(refused) = own_session(view, caller) {
         return refused;
     }
-    let already_open = view.control_open_cleanup(window, cx);
+    let already_open = view.control_open_cleanup(crate::window::ScanOrigin::Control, window, cx);
     open_answer(already_open, view.control_cleanup_state())
 }
 

@@ -136,6 +136,18 @@ impl Listing {
         self.ticked.contains(&item)
     }
 
+    /// The ticked items' indices, in order.
+    pub(super) fn ticks(&self) -> Vec<usize> {
+        let mut ticks: Vec<usize> = self.ticked.iter().copied().collect();
+        ticks.sort_unstable();
+        ticks
+    }
+
+    /// Every item, by the index its lines name.
+    pub(super) fn items(&self) -> &[Item] {
+        &self.items
+    }
+
     /// The removable item at `index`, as a line's `item` names it.
     pub(super) fn item(&self, index: usize) -> Option<&Item> {
         self.items.get(index)

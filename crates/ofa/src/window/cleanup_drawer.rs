@@ -5,6 +5,7 @@
 //! (see `background_run`) and share one slot. Closing the drawer while they
 //! run hides it, and they go on (see `background`); Stop cancels them.
 mod ai;
+mod auto;
 mod background;
 mod cached;
 mod control;
@@ -26,7 +27,7 @@ use self::{
     pick::Listing,
     removal::{Removal, Summary},
 };
-pub(crate) use self::{background::Leave, cached::DrawerView, rows::bytes_text};
+pub(crate) use self::{auto::ScanOrigin, background::Leave, cached::DrawerView, rows::bytes_text};
 use super::{HerdrWindow, drawer_kit::bars};
 use crate::{
     background_run::{self, Job, Slot},
@@ -171,6 +172,8 @@ enum Scan {
 
 pub(crate) struct CleanupDrawer {
     ai_pick: Option<AiPickState>,
+    /// Why the automatic run after the scan did not go ahead.
+    auto_note: Option<auto::AutoNote>,
     /// The app's one clean up run, held from a scan's start until it settles
     /// and from a removal's confirmation through its worktrees.
     claim: Option<RunClaim>,
@@ -185,6 +188,9 @@ pub(crate) struct CleanupDrawer {
     held_back: Vec<cleanup::Skipped>,
     /// Why the last attempt to remove did not start.
     notice: Option<Notice>,
+    /// Who started the scan; only the person at the computer's may delete
+    /// on its own (see `auto`).
+    origin: ScanOrigin,
     /// What phones asked of this drawer; kept across scans.
     phone: phone::Phone,
     /// The device the scan ran on; every later step checks it is still that one.
@@ -216,6 +222,8 @@ pub(crate) struct CleanupDrawer {
     /// False while hidden: what it runs goes on unseen.
     visible: bool,
     _ai_task: Option<Task<()>>,
+    /// Follows the automatic run's pick; dropped with the drawer.
+    _auto_task: Option<Task<()>>,
     /// Follows the scan or the removal; dropped with the drawer.
     _task: Option<Task<()>>,
 }
@@ -224,12 +232,15 @@ impl CleanupDrawer {
     fn new(scan: Scan, task: Option<Task<()>>) -> Self {
         Self {
             ai_pick: None,
+            auto_note: None,
             claim: None,
             collapsed: HashSet::new(),
             confirming: false,
             focus: None,
             held_back: Vec::new(),
             notice: None,
+            // Whoever starts a scan says so; until then it deletes nothing.
+            origin: ScanOrigin::Rescan,
             phone: phone::Phone::default(),
             pin: None,
             polkit_installed: false,
@@ -246,6 +257,7 @@ impl CleanupDrawer {
             summary: None,
             visible: true,
             _ai_task: None,
+            _auto_task: None,
             _task: task,
         }
     }
@@ -277,24 +289,29 @@ impl HerdrWindow {
             self.close_cleanup_drawer(cx);
             return;
         }
-        self.open_cleanup_drawer(window, cx);
+        self.open_cleanup_drawer(ScanOrigin::User, window, cx);
     }
 
-    /// Opens the drawer: a hidden one shows again, else a fresh scan. Only
-    /// with none shown.
-    fn open_cleanup_drawer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Opens the drawer for `origin`: a hidden one shows again, else a
+    /// fresh scan. Only with none shown.
+    fn open_cleanup_drawer(
+        &mut self,
+        origin: ScanOrigin,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // One drawer at a time.
         self.close_claude_drawer(cx);
         self.close_orchestrator_popup(window, cx);
         if !self.reshow_cleanup_drawer(window, cx) {
-            self.scan_cleanup(window, cx);
+            self.scan_cleanup(origin, window, cx);
         }
     }
 
-    /// Scans this machine from scratch, in the drawer that is open or opens.
-    /// A drawer that runs something is never replaced: a hidden one shows
-    /// again instead.
-    fn scan_cleanup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Scans this machine from scratch for `origin`, in the drawer that is
+    /// open or opens. A drawer that runs something is never replaced: a
+    /// hidden one shows again instead.
+    fn scan_cleanup(&mut self, origin: ScanOrigin, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(drawer) = &mut self.cleanup_drawer
             && (drawer.starting() || drawer.busy())
         {
@@ -350,6 +367,7 @@ impl HerdrWindow {
             cx,
         );
         if let Some(drawer) = &mut self.cleanup_drawer {
+            drawer.origin = origin;
             drawer.scan_space = space.clone();
         }
         self.notify_when_read(space, window, cx);
@@ -469,8 +487,9 @@ impl HerdrWindow {
         if let Some(notice) = &mut drawer.notice {
             notice.scanned = true;
         }
-        // Looking at a report blocks nothing.
-        drawer.claim = None;
+        // Looking at a report blocks nothing, unless the run goes on to
+        // delete on its own.
+        let claim = drawer.claim.take();
         let (polkit_installed, scan) = match outcome {
             Ok(Ok(scanned)) => (
                 scanned.polkit_installed,
@@ -487,6 +506,7 @@ impl HerdrWindow {
         drawer.scan_id = matches!(drawer.scan, Scan::Done(_)).then(phone::next_scan_id);
         self.settle_cleanup_space();
         self.tell_hidden_scan(window, cx);
+        self.auto_after_scan(claim, window, cx);
         cx.notify();
     }
 

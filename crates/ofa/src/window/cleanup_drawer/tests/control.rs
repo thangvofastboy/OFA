@@ -12,7 +12,11 @@ fn state(view: &Entity<HerdrWindow>, cx: &mut VisualTestContext) -> State {
 }
 
 fn open(view: &Entity<HerdrWindow>, cx: &mut VisualTestContext) -> bool {
-    cx.update(|window, cx| view.update(cx, |view, cx| view.control_open_cleanup(window, cx)))
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.control_open_cleanup(ScanOrigin::Control, window, cx)
+        })
+    })
 }
 
 /// A mark the drawer in the window carries, to tell it from a new one.
