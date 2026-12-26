@@ -257,6 +257,7 @@ fn the_largest_report_fits_one_response() {
     overview.system = full(crate::cleanup::ItemKind::SnapRevision);
     let response = Response::Cleanup {
         reply: Reply::Status {
+            hidden: false,
             state: State::Report {
                 last_removal: None,
                 report: Box::new(overview),
@@ -279,4 +280,24 @@ fn the_control_protocol_says_the_cleanup_report_changed_shape() {
     // 8: the wider scan's kinds, groups, system parts and `outside_repo`.
     // Later changes raise it further, so only the floor is pinned.
     const { assert!(crate::control::protocol::PROTOCOL_VERSION >= 8) };
+}
+
+#[test]
+fn a_hidden_drawer_says_so_and_a_shown_one_sends_nothing_new() {
+    let status = |hidden| Reply::Status {
+        hidden,
+        state: State::Closed,
+    };
+    let shown = serde_json::to_value(status(false)).unwrap();
+    assert_eq!(
+        shown,
+        serde_json::json!({"kind": "status", "state": {"state": "closed"}})
+    );
+    let hidden = serde_json::to_value(status(true)).unwrap();
+    assert_eq!(hidden["hidden"], serde_json::json!(true));
+    // An app before the field sends none: read as shown.
+    assert_eq!(
+        serde_json::from_value::<Reply>(shown).unwrap(),
+        status(false)
+    );
 }

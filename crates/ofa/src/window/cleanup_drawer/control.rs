@@ -15,13 +15,14 @@ use std::sync::PoisonError;
 impl HerdrWindow {
     /// Opens the drawer, which scans, and tells whether one was open already.
     /// An open drawer is left exactly as it is: showing a new one would drop
-    /// the old one's cancel handles and stop its scan or removal.
+    /// the old one's cancel handles and stop its scan or removal. A hidden
+    /// one shows again and counts as opened, not as open already.
     pub(crate) fn control_open_cleanup(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.cleanup_drawer.is_some() {
+        if self.shown_cleanup_drawer().is_some() {
             return true;
         }
         self.open_cleanup_drawer(window, cx);
@@ -42,7 +43,7 @@ impl Failure {
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     fn kind(&self) -> FailureKind {
         match self {
-            Self::Busy => FailureKind::Busy,
+            Self::Busy | Self::Claimed(_) => FailureKind::Busy,
             Self::NotLocal => FailureKind::NotLocal,
             Self::RemovalBusy => FailureKind::RemovalBusy,
             Self::RemovalStopped => FailureKind::RemovalStopped,

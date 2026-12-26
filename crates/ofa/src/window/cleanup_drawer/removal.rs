@@ -17,6 +17,7 @@ use crate::{
         Refused, RemovalStage, RemoveProgress, Requested, RunSpace, Selection, Skipped, State,
         Target, WorkspaceJob,
     },
+    housekeeping::run::Phase,
     i18n::{tr, trf},
     merged_cleanup::Answer,
 };
@@ -179,8 +180,9 @@ impl HerdrWindow {
         };
         let failure = match refusal {
             PhoneRefusal::NotLocal => Some(Failure::NotLocal),
-            // A phone's clean up counts down, or a run goes on.
-            PhoneRefusal::Busy => Some(Failure::RemovalBusy),
+            // A phone's clean up counts down, a run goes on, or another
+            // window runs one.
+            PhoneRefusal::Busy => Some(self.busy_failure(window)),
             // `start_cleanup_removal` told why already.
             _ => None,
         };
@@ -192,9 +194,10 @@ impl HerdrWindow {
 
     /// Starts removing `items`, which a finished scan in this drawer
     /// offered, behind every guard the desktop and the phone share: no
-    /// removal waits or runs (the worktrees' stage included), the window
-    /// shows this machine's own daemon, and there is a live snapshot to
-    /// decide workspaces against. A phone's start is kept for the report.
+    /// removal waits or runs (the worktrees' stage included), the scan ran
+    /// on this machine's own daemon, which is still connected and on the
+    /// same boot to decide workspaces against, whatever the window shows
+    /// now. A phone's start is kept for the report.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn start_cleanup_from(
         &mut self,
@@ -206,7 +209,6 @@ impl HerdrWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<(), PhoneRefusal> {
-        let local = self.pr_origin() == Some(crate::pull_request::Origin::Local);
         let drawer = self.cleanup_drawer.as_ref().ok_or(PhoneRefusal::Changed)?;
         if !matches!(drawer.scan, Scan::Done(_)) {
             return Err(PhoneRefusal::Changed);
@@ -214,8 +216,19 @@ impl HerdrWindow {
         if drawer.removal.is_some() {
             return Err(PhoneRefusal::Busy);
         }
-        let Some(snapshot) = self.live.snapshot.as_deref().filter(|_| local) else {
-            return Err(PhoneRefusal::NotLocal);
+        // The device the scan ran on, still that device, whatever is shown.
+        self.run_snapshot()?;
+        // A phone's countdown claimed already; the desktop claims now.
+        let claim = match self.cleanup_drawer.as_mut().and_then(|d| d.claim.take()) {
+            Some(claim) => claim,
+            None => self
+                .claim_cleanup_run(Phase::Removing, window)
+                .ok_or(PhoneRefusal::Busy)?,
+        };
+        claim.set_phase(Phase::Removing);
+        let (items, held_back) = super::pin::hold_back(items, self.worktree_block());
+        let (Some(drawer), Ok(snapshot)) = (&self.cleanup_drawer, self.run_snapshot()) else {
+            return Err(PhoneRefusal::Changed);
         };
         let (audit, remember_polkit) = match requester {
             Requester::Desktop => (None, drawer.remember_polkit),
@@ -231,6 +244,8 @@ impl HerdrWindow {
         if drawer.removal.is_none() {
             return Err(PhoneRefusal::NotStarted);
         }
+        drawer.claim = Some(claim);
+        drawer.held_back = held_back;
         if let Some(audit) = &audit {
             tracing::info!(
                 device = %audit.device,
@@ -301,7 +316,7 @@ impl HerdrWindow {
                 if let Some(space) = space {
                     self.notify_when_read(space, window, cx);
                 }
-                return self.scan_cleanup(window, cx);
+                return self.rescan_after_removal(window, cx);
             }
         };
         let Outcome {
@@ -318,8 +333,18 @@ impl HerdrWindow {
                 _ => None,
             })
             .sum();
-        let cancel = Canceller(Arc::new(AtomicBool::new(false)));
+        // The removal's own flag goes on to the worktrees, so a Stop after
+        // its last check, before this callback, still stops them.
+        let cancel = match drawer.removal.take() {
+            Some(Removal::Running {
+                _cancel: cancel, ..
+            }) => cancel,
+            _ => Canceller(Arc::new(AtomicBool::new(false))),
+        };
         let flag = cancel.0.clone();
+        // Worktrees held back at the start are told with the rest.
+        let mut skipped = skipped;
+        skipped.splice(0..0, std::mem::take(&mut drawer.held_back));
         // The worktrees' bar starts over from empty, never back from where
         // the items' bar ended.
         drawer.progress_shown.set(Eased::default());
@@ -335,6 +360,9 @@ impl HerdrWindow {
             stopped,
             answers: Vec::new(),
         }));
+        if let Some(claim) = &drawer.claim {
+            claim.set_phase(Phase::Worktrees);
+        }
         let task = self.follow_worktrees(workspaces, flag, wire, window, cx);
         if let Some(drawer) = &mut self.cleanup_drawer {
             drawer.replace_task(task);
@@ -383,7 +411,8 @@ impl HerdrWindow {
                             let (flag, item) = (cancelled.clone(), job);
                             let probe = wire.probe;
                             let probed = executor.spawn(async move { probe(item, &flag) }).await;
-                            let Ok(sent) = this.update(cx, |this, _| (wire.send)(this, probed))
+                            let Ok(sent) =
+                                this.update(cx, |this, _| this.send_worktree(probed, wire.send))
                             else {
                                 return;
                             };
@@ -505,6 +534,24 @@ impl HerdrWindow {
         }
     }
 
+    /// Sends a probed worktree's removal while the window shows the run's
+    /// device, connected and on the scan's boot. Checked in the same update
+    /// as the send, so a switch during the probe never sends it to the
+    /// device shown now, whose pull request lookups did not decide it.
+    pub(super) fn send_worktree(
+        &mut self,
+        probed: Probed,
+        send: fn(&mut HerdrWindow, Probed) -> Result<Requested, Box<Refused>>,
+    ) -> Result<Requested, Box<Refused>> {
+        if let Some(block) = self.worktree_block() {
+            return Err(Box::new(Refused {
+                job: probed.job,
+                reason: block.reason(),
+            }));
+        }
+        send(self, probed)
+    }
+
     /// Where `requested` stands: the daemon's refusal, the daemon's "removed"
     /// with the workspace gone from the snapshot, or neither yet. Queued is
     /// not removed. `kept` is its answer as the stage copied it.
@@ -517,9 +564,7 @@ impl HerdrWindow {
         // leaving its worktree on disk: only the daemon's answer says it went.
         let removed = matches!(answer, Some(Answer::Removed));
         let gone = self
-            .live
-            .snapshot
-            .as_ref()
+            .worktree_snapshot()
             .and_then(|snapshot| cleanup::confirmed(requested, snapshot));
         if removed && gone == Some(true) {
             Standing::Gone
@@ -593,7 +638,21 @@ impl HerdrWindow {
         if let Some(space) = space {
             self.notify_when_read(space, window, cx);
         }
-        // From scratch: the old report is never patched.
+        self.rescan_after_removal(window, cx);
+    }
+
+    /// A removal settled: scan from scratch, since the old report is never
+    /// patched, with the run's claim. A hidden drawer scans nothing until
+    /// it shows again, and lets the claim go.
+    fn rescan_after_removal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(drawer) = self.cleanup_drawer.as_mut().filter(|d| !d.visible) {
+            drawer.stale = true;
+            // The list is from before the removal: no phone may remove from it.
+            drawer.scan_id = None;
+            drawer.claim = None;
+            self.tell_hidden_removal(window, cx);
+            return cx.notify();
+        }
         self.scan_cleanup(window, cx);
     }
 }
@@ -636,6 +695,16 @@ fn fraction(done: usize, total: usize) -> f32 {
 }
 
 impl Stage {
+    /// How many worktrees it handled, of how many.
+    pub(super) fn counts(&self) -> (usize, usize) {
+        (self.handled, self.total)
+    }
+
+    /// Stop: the worktrees not yet sent are skipped.
+    pub(super) fn cancel(&self) {
+        self._cancel.cancel();
+    }
+
     /// The line over the bar while worktrees are sent and awaited.
     pub(super) fn line(&self) -> (String, f32) {
         let total = self.total.max(1);
@@ -672,6 +741,11 @@ impl Stage {
 
 #[cfg(test)]
 impl Stage {
+    /// The flag Stop raises.
+    pub(super) fn flag(&self) -> Arc<AtomicBool> {
+        self._cancel.0.clone()
+    }
+
     /// A worktrees' stage that has sent nothing yet.
     pub(super) fn waiting() -> Self {
         Self {
@@ -691,7 +765,7 @@ impl Stage {
 
 impl CleanupDrawer {
     /// Whether a command runs as the administrator right now. It is never
-    /// stopped, so the drawer cannot close, which would cancel, until it ends.
+    /// stopped, so Stop is refused until it ends.
     pub(super) fn root_running(&self) -> bool {
         let Some(Removal::Running { progress, .. }) = &self.removal else {
             return false;
@@ -704,8 +778,8 @@ impl CleanupDrawer {
         )
     }
 
-    /// Asks what runs to stop, unless a command runs as the administrator,
-    /// and says whether the drawer may close. The check and the request are
+    /// Asks the removal to stop, unless a command runs as the administrator,
+    /// and says whether it was asked. The check and the request are
     /// one step under the progress lock, where the removal names a command
     /// before it checks the flag: either the command is seen here, or the
     /// flag is seen there and the command never starts.

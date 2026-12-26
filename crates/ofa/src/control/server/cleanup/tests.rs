@@ -199,13 +199,25 @@ fn a_wait_ends_on_a_final_state_a_refusal_or_the_deadline() {
         reason: FailureKind::Stopped,
     };
     let scanning = || State::Scanning { step: None };
-    assert_eq!(answer(Ok(report()), false), Some(reply(report())));
-    assert_eq!(answer(Ok(failed.clone()), false), Some(reply(failed)));
+    assert_eq!(
+        answer(Ok((report(), false)), false),
+        Some(reply(report(), false))
+    );
+    assert_eq!(
+        answer(Ok((failed.clone(), false)), false),
+        Some(reply(failed, false))
+    );
     // Still going: keep waiting, until time runs out, then say how far.
-    assert_eq!(answer(Ok(scanning()), false), None);
-    assert_eq!(answer(Ok(State::Closed), false), None);
-    assert_eq!(answer(Ok(scanning()), true), Some(reply(scanning())));
-    assert_eq!(answer(Ok(State::Closed), true), Some(reply(State::Closed)));
+    assert_eq!(answer(Ok((scanning(), false)), false), None);
+    assert_eq!(answer(Ok((State::Closed, false)), false), None);
+    assert_eq!(
+        answer(Ok((scanning(), true)), true),
+        Some(reply(scanning(), true))
+    );
+    assert_eq!(
+        answer(Ok((State::Closed, false)), true),
+        Some(reply(State::Closed, false))
+    );
     let refused = Response::error(ErrorCode::Failed, "no");
     assert_eq!(answer(Err(refused.clone()), false), Some(refused));
 }

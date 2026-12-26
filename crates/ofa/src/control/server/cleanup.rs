@@ -76,13 +76,18 @@ fn read(view: &HerdrWindow, caller: &Caller) -> Result<State, Response> {
     Ok(view.control_cleanup_state())
 }
 
+/// [`read`] and whether the drawer is hidden.
+fn look(view: &HerdrWindow, caller: &Caller) -> Result<(State, bool), Response> {
+    Ok((read(view, caller)?, view.control_cleanup_hidden()))
+}
+
 /// What a request answers with now: the state once it is final or `--wait`
 /// ran out (the caller reads an unfinished one as "not yet"), a refusal at
 /// once, else nothing, which keeps it waiting.
-fn answer(read: Result<State, Response>, out_of_time: bool) -> Option<Response> {
+fn answer(read: Result<(State, bool), Response>, out_of_time: bool) -> Option<Response> {
     match read {
         Err(refused) => Some(refused),
-        Ok(state) if state.settled() || out_of_time => Some(reply(state)),
+        Ok((state, hidden)) if state.settled() || out_of_time => Some(reply(state, hidden)),
         Ok(_) => None,
     }
 }
@@ -108,9 +113,9 @@ fn own_session(view: &HerdrWindow, caller: &Caller) -> Result<(), Response> {
     Ok(())
 }
 
-fn reply(state: State) -> Response {
+fn reply(state: State, hidden: bool) -> Response {
     Response::Cleanup {
-        reply: Reply::Status { state },
+        reply: Reply::Status { hidden, state },
     }
 }
 
@@ -129,7 +134,7 @@ fn status(
     // which replaces it.
     let look = move |cx: &mut App| {
         handle
-            .read_with(cx, |view, _| read(view, &caller))
+            .read_with(cx, |view, _| look(view, &caller))
             .unwrap_or_else(|_| Err(Response::error(ErrorCode::NoWindow, "The window closed")))
     };
     let wait = Duration::from_secs(wait_seconds);

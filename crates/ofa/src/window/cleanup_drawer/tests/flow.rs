@@ -142,7 +142,7 @@ fn the_scan_shows_its_progress_then_its_groups(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn closing_the_drawer_cancels_the_scan(cx: &mut TestAppContext) {
+fn closing_the_drawer_hides_the_scan_and_stop_cancels_it(cx: &mut TestAppContext) {
     static SLOT: Slot = Slot::new();
     let (view, cx) = drawer_window(cx);
     let (started, running) = mpsc::channel::<()>();
@@ -169,9 +169,11 @@ fn closing_the_drawer_cancels_the_scan(cx: &mut TestAppContext) {
     assert!(observed.try_recv().is_err(), "not cancelled while open");
 
     cx.update(|_, cx| view.update(cx, |view, cx| view.close_cleanup_drawer(cx)));
-    assert!(observed.recv_timeout(Duration::from_secs(10)).unwrap());
     draw(cx);
     assert!(cx.debug_bounds("cleanup-drawer").is_none());
+    assert!(observed.try_recv().is_err(), "hiding cancelled the scan");
+    cx.update(|_, cx| view.update(cx, |view, cx| view.stop_cleanup(cx)));
+    assert!(observed.recv_timeout(Duration::from_secs(10)).unwrap());
     let deadline = Instant::now() + Duration::from_secs(10);
     while SLOT.is_taken() {
         assert!(Instant::now() < deadline, "the slot was not freed");
@@ -180,7 +182,7 @@ fn closing_the_drawer_cancels_the_scan(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn clicking_outside_keeps_the_drawer_open_until_close_stops_the_scan(cx: &mut TestAppContext) {
+fn clicking_outside_keeps_the_drawer_open_and_close_hides_it(cx: &mut TestAppContext) {
     static SLOT: Slot = Slot::new();
     let (view, cx) = drawer_window(cx);
     let (seen, observed) = mpsc::channel::<bool>();
@@ -213,8 +215,10 @@ fn clicking_outside_keeps_the_drawer_open_until_close_stops_the_scan(cx: &mut Te
         panic!("no close");
     };
     cx.simulate_click(close.center(), Modifiers::default());
+    cx.update(|_, cx| assert!(view.read(cx).shown_cleanup_drawer().is_none()));
+    assert!(observed.try_recv().is_err(), "hiding cancelled the scan");
+    cx.update(|_, cx| view.update(cx, |view, cx| view.stop_cleanup(cx)));
     assert!(observed.recv_timeout(Duration::from_secs(10)).unwrap());
-    cx.update(|_, cx| assert!(view.read(cx).cleanup_drawer.is_none()));
 }
 
 #[gpui::test]
@@ -262,7 +266,7 @@ fn a_remote_session_gets_the_failure_text_and_no_scan(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn opening_an_orchestrator_drawer_stops_the_scan(cx: &mut TestAppContext) {
+fn opening_an_orchestrator_drawer_hides_the_scan(cx: &mut TestAppContext) {
     static SLOT: Slot = Slot::new();
     let (view, cx) = drawer_window(cx);
     cx.update(|_, cx| {
@@ -302,8 +306,10 @@ fn opening_an_orchestrator_drawer_stops_the_scan(cx: &mut TestAppContext) {
     });
     cx.update(|_, cx| {
         let view = view.read(cx);
-        assert!(view.cleanup_drawer.is_none());
+        assert!(view.cleanup_drawer.is_some() && view.shown_cleanup_drawer().is_none());
         assert!(view.orchestrator_popup.is_some());
     });
+    assert!(observed.try_recv().is_err(), "hiding cancelled the scan");
+    cx.update(|_, cx| view.update(cx, |view, cx| view.stop_cleanup(cx)));
     assert!(observed.recv_timeout(Duration::from_secs(10)).unwrap());
 }

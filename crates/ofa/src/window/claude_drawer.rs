@@ -25,9 +25,8 @@ use crate::{
         window_size::Window as ContextWindow,
     },
     extensions::{Place, Server},
-    i18n::tr,
     pull_request::Origin,
-    window::Flash,
+    window::Leave,
 };
 use gpui::{prelude::*, *};
 use std::{collections::VecDeque, path::PathBuf, time::Duration};
@@ -44,8 +43,6 @@ pub(crate) type Runner = fn(Place<'_>) -> Result<String, crate::extensions::Erro
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Opened {
     AlreadyOpen,
-    /// Clean up runs a command as the administrator and keeps its drawer.
-    CleanupBusy,
     /// Opened with the refusal: the window shows another computer.
     NotLocal,
     /// Opened now, reading the focused pane.
@@ -347,8 +344,8 @@ impl HerdrWindow {
         self.open_claude_drawer(window, cx);
     }
 
-    /// Opens the drawer on the focused pane, closing the Clean up drawer and
-    /// the orchestrator popup: one drawer at a time. An open drawer is left
+    /// Opens the drawer on the focused pane, putting the Clean up drawer away
+    /// and closing the orchestrator popup: one drawer at a time. An open drawer is left
     /// as it is. `ofa claude open` calls this.
     pub(crate) fn open_claude_drawer(
         &mut self,
@@ -358,15 +355,8 @@ impl HerdrWindow {
         if self.claude_drawer.is_some() {
             return Opened::AlreadyOpen;
         }
-        if !self.close_cleanup_drawer(cx) {
-            self.show_flash(
-                Flash::warning(tr(
-                    "Clean up is running a command as the administrator. Wait for it to finish.",
-                )),
-                cx,
-            );
-            return Opened::CleanupBusy;
-        }
+        // A clean up that runs goes on hidden.
+        self.leave_cleanup_drawer(Leave::MakeRoom, cx);
         self.close_orchestrator_popup(window, cx);
         let local = self.pr_origin() == Some(Origin::Local);
         let mut drawer = ClaudeDrawer::new(if local {

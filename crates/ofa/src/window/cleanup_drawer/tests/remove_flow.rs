@@ -205,7 +205,7 @@ fn the_button_and_boxes_lock_while_it_runs_then_the_result_shows(cx: &mut TestAp
 }
 
 #[gpui::test]
-fn closing_the_drawer_during_a_removal_cancels_it(cx: &mut TestAppContext) {
+fn closing_the_drawer_hides_a_removal_and_stop_cancels_it(cx: &mut TestAppContext) {
     static SLOT: Slot = Slot::new();
     static REMOVAL: Slot = Slot::new();
     let (view, cx) = drawer_window(cx);
@@ -230,6 +230,8 @@ fn closing_the_drawer_during_a_removal_cancels_it(cx: &mut TestAppContext) {
     assert!(observed.try_recv().is_err(), "not cancelled while open");
 
     cx.update(|_, cx| view.update(cx, |view, cx| view.close_cleanup_drawer(cx)));
+    assert!(observed.try_recv().is_err(), "hiding cancelled the removal");
+    cx.update(|_, cx| view.update(cx, |view, cx| view.stop_cleanup(cx)));
     assert!(observed.recv_timeout(Duration::from_secs(10)).unwrap());
     let deadline = Instant::now() + Duration::from_secs(10);
     while REMOVAL.is_taken() {

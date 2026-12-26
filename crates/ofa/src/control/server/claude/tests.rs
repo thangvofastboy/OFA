@@ -78,8 +78,3 @@ fn open_in_a_window_of_another_computer_is_refused(cx: &mut TestAppContext) {
     });
     assert_eq!(code(&response), Some(ErrorCode::Failed));
 }
-
-#[test]
-fn a_busy_clean_up_is_busy_not_unsupported() {
-    assert_eq!(code(&refused(&Refusal::CleanupBusy)), Some(ErrorCode::Busy));
-}

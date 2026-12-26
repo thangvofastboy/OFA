@@ -304,6 +304,8 @@ pub(crate) enum Reason {
     /// Cancelled before its turn.
     Cancelled,
     Changed(Changed),
+    /// The device the scan ran on is gone from the window or not connected.
+    Disconnected,
     /// A check or the removal itself failed.
     Failed(Error),
     /// The user is in that workspace now.
@@ -315,6 +317,9 @@ pub(crate) enum Reason {
     NotAuthorized,
     /// The window is not on this machine's daemon.
     NotLocal,
+    /// The window shows another device than the run's, whose worktrees
+    /// its pull request lookups do not cover.
+    OtherDevice,
     /// Another package manager held its lock; nothing was changed.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux has system groups
     PackageManagerBusy,

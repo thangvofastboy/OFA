@@ -9,8 +9,6 @@ use std::path::{Path, PathBuf};
 /// Why a request of `ofa claude` is refused before it reads anything.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum Refusal {
-    #[error("Clean up is running a command as the administrator. Wait for it to finish.")]
-    CleanupBusy,
     #[error(
         "This window shows another Herdr session than yours; `ofa window list` shows the others"
     )]
@@ -64,7 +62,6 @@ impl HerdrWindow {
             Opened::AlreadyOpen => Ok(true),
             Opened::Now => Ok(false),
             Opened::NotLocal => Err(Refusal::NotLocal),
-            Opened::CleanupBusy => Err(Refusal::CleanupBusy),
         }
     }
 }

@@ -9,7 +9,7 @@ fn press_escape(_: &Entity<HerdrWindow>, cx: &mut VisualTestContext) {
 }
 
 fn open(view: &Entity<HerdrWindow>, cx: &mut VisualTestContext) -> bool {
-    view.read_with(cx, |view, _| view.cleanup_drawer.is_some())
+    view.read_with(cx, |view, _| view.shown_cleanup_drawer().is_some())
 }
 
 #[gpui::test]
@@ -43,7 +43,7 @@ fn escape_cancels_the_confirmation_before_closing(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn escape_does_nothing_while_a_removal_runs(cx: &mut TestAppContext) {
+fn escape_hides_a_removal_that_goes_on(cx: &mut TestAppContext) {
     static SLOT: Slot = Slot::new();
     static REMOVAL: Slot = Slot::new();
     let (view, cx) = drawer_window(cx);
@@ -69,16 +69,26 @@ fn escape_does_nothing_while_a_removal_runs(cx: &mut TestAppContext) {
     }));
 
     press_escape(&view, cx);
-    assert!(open(&view, cx));
+    assert!(!open(&view, cx));
+    assert!(cx.debug_bounds("cleanup-drawer").is_none());
     assert!(view.read_with(cx, |view, _| {
         view.cleanup_drawer.as_ref().unwrap().removal.is_some()
     }));
+    // The keyboard is the window's again, not a handle nothing draws.
+    assert!(cx.update(|window, cx| view.read(cx).focus.is_focused(window)));
 
     release.send(()).unwrap();
     tick_until(cx, |cx| {
         view.read_with(cx, |view, _| {
             view.cleanup_drawer.as_ref().unwrap().removal.is_none()
         })
+    });
+    // Settled while hidden: no scan follows, and the drawer stays hidden.
+    view.read_with(cx, |view, _| {
+        let drawer = view.cleanup_drawer.as_ref().unwrap();
+        assert!(matches!(drawer.scan, Scan::Done(_)));
+        assert!(drawer.stale);
+        assert!(!drawer.visible);
     });
 }
 
