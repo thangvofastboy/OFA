@@ -55,6 +55,12 @@ fn danger_is_worked_out_from_the_words() {
         (Mods, "/mods budget off"),
         (Profile, "/profile verify"),
         (Tutien, "/tutien hinh xoa"),
+        // Prose that is kept: the rule in the system prompt, the note and
+        // TODO in their lists, the persona's lines on this machine.
+        (Mods, "/mods rule always run tests"),
+        (Mods, "/mods note check the logs"),
+        (Mods, "/mods todo write docs"),
+        (Tutien, "/tutien persona tuy-chinh calm and wise"),
     ] {
         assert_eq!(danger_of(group, text), Danger::Confirm, "{text}");
     }
@@ -70,6 +76,11 @@ fn danger_is_worked_out_from_the_words() {
         (Mods, "/mods stats"),
         (Mods, "/mods write changelog"),
         (Tutien, "/tutien status"),
+        // Searching keeps nothing; bare `note` and `todo` open their board.
+        (Mods, "/mods note"),
+        (Mods, "/mods todo"),
+        (Mods, "/mods find error"),
+        (Tutien, "/tutien persona luoi-bieng"),
         // `update` and `undo` are destructive only where that group says so.
         (Profile, "/profile undo"),
     ] {

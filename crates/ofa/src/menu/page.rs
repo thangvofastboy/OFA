@@ -25,6 +25,8 @@ pub(crate) enum Page {
     /// Asks before typing a claude-swap, /mods or /tutien command that
     /// changes or spends something into a Claude pane.
     ClaudeCommand,
+    /// Fills in a claude-swap, /mods or /tutien command's slots.
+    ClaudeForm,
     /// Go to Symbol and Go to File over the focused pane's checkout.
     CodeSearch,
     /// The sidebar's company switcher: which company agents work for.

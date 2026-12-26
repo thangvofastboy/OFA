@@ -148,3 +148,12 @@ OFA could not reach the pane	OFA không tới được pane
 The pane's connection did not take the input	Kết nối của pane không nhận chữ gõ vào
 The pane is not the one previewed (OFA's daemon restarted or the pane moved); preview the command again	Pane không còn là pane đã xem trước (daemon của OFA đã khởi động lại hoặc pane đã chuyển chỗ); hãy xem trước lệnh lần nữa
 Another command is being typed into Claude; try again in a moment	Một lệnh khác đang được gõ vào Claude; hãy thử lại sau giây lát
+The rest of the command	Phần còn lại của lệnh
+A number from {} to {}	Một số từ {} đến {}
+Profile name	Tên profile
+One line, at most {} characters	Một dòng, tối đa {} ký tự
+One word	Một từ
+Greyed names use characters a command cannot carry; rename them in claude-swap first.	Tên màu xám có ký tự mà lệnh không mang được; hãy đổi tên trong claude-swap trước.
+Words of letters, digits, dots, dashes and underscores, separated by spaces. Always confirmed before typing.	Các từ gồm chữ, số, dấu chấm, gạch ngang và gạch dưới, cách nhau bằng dấu cách. Luôn được xác nhận trước khi gõ.
+The selected host changed since this was opened; open it again	Máy đang chọn đã đổi từ lúc mở; hãy mở lại
+Your home folder was not found, so profiles are not listed; type the name.	Không tìm thấy thư mục home nên không liệt kê được profile; hãy gõ tên.

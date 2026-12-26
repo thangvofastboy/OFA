@@ -7,7 +7,7 @@ fn claude_entries() -> Vec<Entry> {
 }
 
 #[test]
-fn every_row_without_slots_is_listed_under_the_claude_filter() {
+fn every_row_is_listed_under_the_claude_filter() {
     let entries = claude_entries();
     let listed: Vec<&str> = entries
         .iter()
@@ -16,10 +16,7 @@ fn every_row_without_slots_is_listed_under_the_claude_filter() {
             _ => panic!("not a Claude row"),
         })
         .collect();
-    let expected: Vec<&str> = crate::claude_commands::all()
-        .filter(|row| row.slots.is_empty())
-        .map(|row| row.id)
-        .collect();
+    let expected: Vec<&str> = crate::claude_commands::all().map(|row| row.id).collect();
     assert_eq!(listed, expected);
     for entry in &entries {
         assert!(Filter::Claude.accepts(&entry.action));

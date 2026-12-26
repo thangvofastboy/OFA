@@ -125,12 +125,14 @@ pub(super) fn waits_for_idle(group: Group, rest: &[&str]) -> bool {
 }
 
 /// Whether `rest` starts with all the words of one of `entries`.
+/// Whether `rest` starts with one of `entries`, where `*` in an entry
+/// stands for any one word.
 fn leads_with_any(entries: &[&str], rest: &[&str]) -> bool {
     entries.iter().any(|entry| {
         let mut rest = rest.iter();
         entry.split(' ').all(|word| {
             rest.next()
-                .is_some_and(|got| got.eq_ignore_ascii_case(word))
+                .is_some_and(|got| word == "*" || got.eq_ignore_ascii_case(word))
         })
     })
 }
@@ -165,7 +167,7 @@ fn filled(row: &Row, slot: &Slot, value: &str) -> Result<String> {
 }
 
 /// Letters, digits, `.`, `_` and `-`, 1 to 64 of them.
-pub(super) fn is_word(value: &str) -> bool {
+pub(crate) fn is_word(value: &str) -> bool {
     (1..=64).contains(&value.len()) && value.bytes().all(is_word_byte)
 }
 

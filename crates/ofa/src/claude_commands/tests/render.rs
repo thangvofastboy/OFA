@@ -125,7 +125,12 @@ fn prose_is_one_plain_line_after_a_fixed_subcommand() {
     let note = rendered("mods.note_add", &["  call Lan về {text} tối nay  "]).unwrap();
     // Trimmed, and a brace in the prose is text, never another slot.
     assert_eq!(note.text, "/mods note call Lan về {text} tối nay");
-    assert_eq!(note.danger, Danger::None);
+    // A note is kept, so its text is confirmed first.
+    assert_eq!(note.danger, Danger::Confirm);
+    assert_eq!(
+        rendered("mods.find", &["error"]).unwrap().danger,
+        Danger::None
+    );
     let limit = "a".repeat(200);
     assert!(rendered("mods.todo_add", &[&limit]).is_ok());
     assert!(matches!(

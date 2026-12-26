@@ -79,7 +79,9 @@ fn words(text: &str) -> Vec<ClientPaneInputEvent> {
 fn run(view: &gpui::Entity<HerdrWindow>, row: &'static Row, cx: &mut VisualTestContext) {
     cx.update(|window, cx| {
         view.update(cx, |view, cx| {
-            let prepared = view.prepare_claude_command(row, &[], Some(PANE)).unwrap();
+            let prepared = view
+                .prepare_claude_command(row, &[], view.selected_host_id(), Some(PANE))
+                .unwrap();
             view.run_claude_command(prepared, window, cx).unwrap();
         })
     });
@@ -119,8 +121,13 @@ fn a_pane_without_claude_or_waiting_on_a_question_is_refused(cx: &mut TestAppCon
     let (view, cx, mut peer) = window(cx, AgentStatus::Blocked);
     let refused = |view: &gpui::Entity<HerdrWindow>, cx: &mut VisualTestContext| {
         view.update(cx, |view, _| {
-            view.prepare_claude_command(row("profile.list"), &[], Some(PANE))
-                .unwrap_err()
+            view.prepare_claude_command(
+                row("profile.list"),
+                &[],
+                view.selected_host_id(),
+                Some(PANE),
+            )
+            .unwrap_err()
         })
     };
     let blocked = refused(&view, cx);
@@ -145,7 +152,7 @@ fn a_pane_without_claude_or_waiting_on_a_question_is_refused(cx: &mut TestAppCon
         "{codex:?}"
     );
     let none = view.update(cx, |view, _| {
-        view.prepare_claude_command(row("profile.list"), &[], None)
+        view.prepare_claude_command(row("profile.list"), &[], view.selected_host_id(), None)
             .unwrap_err()
     });
     assert!(matches!(none, Error::NoPane), "{none:?}");
@@ -225,7 +232,7 @@ fn a_command_that_opens_on_the_computer_is_refused_for_an_ssh_host(cx: &mut Test
         .unwrap();
     // The mock daemon is an SSH host.
     let refused = view.update(cx, |view, _| {
-        view.prepare_claude_command(opens, &[], Some(PANE))
+        view.prepare_claude_command(opens, &[], view.selected_host_id(), Some(PANE))
             .unwrap_err()
     });
     assert!(matches!(refused, Error::HostDesktop), "{refused:?}");
@@ -283,7 +290,12 @@ fn a_command_while_another_is_typed_types_nothing(cx: &mut TestAppContext) {
     let busy = cx.update(|window, cx| {
         view.update(cx, |view, cx| {
             let prepared = view
-                .prepare_claude_command(row("profile.list"), &[], Some(PANE))
+                .prepare_claude_command(
+                    row("profile.list"),
+                    &[],
+                    view.selected_host_id(),
+                    Some(PANE),
+                )
                 .unwrap();
             view.run_claude_command(prepared, window, cx).unwrap_err()
         })
@@ -294,3 +306,6 @@ fn a_command_while_another_is_typed_types_nothing(cx: &mut TestAppContext) {
     run(&view, row("profile.list"), cx);
     assert_eq!(next_input(&mut peer), words("/profile list"));
 }
+
+mod form;
+mod wrap;

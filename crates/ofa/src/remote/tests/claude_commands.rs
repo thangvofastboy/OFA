@@ -321,6 +321,9 @@ fn the_catalog_leaves_out_what_only_runs_at_the_computer() {
     );
     assert_eq!(row(&catalog, "tutien.buy").unwrap()["danger"], "confirm");
     assert_eq!(row(&catalog, "profile.list").unwrap()["danger"], "none");
+    // A rule is kept in the system prompt; the bare board keeps nothing.
+    assert_eq!(row(&catalog, "mods.rule_add").unwrap()["danger"], "confirm");
+    assert_eq!(row(&catalog, "mods.todo").unwrap()["danger"], "none");
 }
 
 #[test]
@@ -533,7 +536,7 @@ fn a_bad_or_secret_command_is_refused_before_the_app_is_asked() {
 #[test]
 fn prose_is_bounded_in_characters_not_bytes() {
     let phone = phone();
-    let note = |text: String| json!({ "id": "mods.note_add", "slots": [text], "pane_id": "p0" });
+    let note = |text: String| json!({ "id": "mods.find", "slots": [text], "pane_id": "p0" });
     let (status, answer) = phone.preview(&note("ề".repeat(200)));
     assert_eq!(status, 200, "{answer}");
     let (status, answer) = phone.preview(&note("ề".repeat(201)));

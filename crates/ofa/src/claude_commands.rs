@@ -33,9 +33,9 @@ mod render;
 mod tutien;
 mod typing;
 
-pub(crate) use render::{Rendered, render};
 #[cfg(test)]
-use render::{is_word, judge};
+use render::judge;
+pub(crate) use render::{Rendered, is_word, render};
 pub(crate) use typing::{Guard as TypingGuard, TypingLock};
 
 pub(crate) type Result<T, E = Error> = std::result::Result<T, E>;
@@ -357,13 +357,15 @@ impl Row {
             .collect()
     }
 
-    /// How the row is confirmed, read from its fixed words; a Custom row is
-    /// always destructive. [`render::Rendered::danger`] is the one that counts.
+    /// How the row is confirmed, read from its words, where a slot fills an
+    /// entry's `*`; a Custom row is always destructive.
+    /// [`render::Rendered::danger`] is the one that counts.
     pub(crate) fn danger(&self) -> Danger {
         if self.is_custom() {
             return Danger::Destructive;
         }
-        render::danger_of(self.group, &self.fixed_words())
+        let words: Vec<_> = self.template.split(' ').skip(1).collect();
+        render::danger_of(self.group, &words)
     }
 
     /// Whether the row is PC-local, so the phone's catalog leaves it out. A

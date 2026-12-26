@@ -16,7 +16,11 @@ use crate::{
 };
 use gpui::*;
 
+mod form;
+mod form_render;
 mod render;
+
+pub(crate) use form::Form;
 
 /// Why a command was not typed.
 #[derive(Debug, thiserror::Error)]
@@ -26,6 +30,8 @@ pub(crate) enum Error {
     Busy,
     #[error(transparent)]
     Command(#[from] claude_commands::Error),
+    #[error("The selected host changed since this was opened; open it again")]
+    HostChanged,
     #[error(
         "This command opens something on the computer running Claude, so it runs only in this computer's panes"
     )]
@@ -77,16 +83,27 @@ pub(crate) struct Question {
 }
 
 impl HerdrWindow {
+    /// The selected host's id, which a command's pane was read from.
+    pub(crate) fn selected_host_id(&self) -> &str {
+        &self.endpoints[self.selected_endpoint].id
+    }
+
     /// `row` with `values` in its slots, checked against `pane` on the
     /// selected host.
     pub(crate) fn prepare_claude_command(
         &self,
         row: &Row,
         values: &[&str],
+        host: &str,
         pane: Option<&str>,
     ) -> Result<Prepared, Error> {
         let rendered = claude_commands::render(row, values)?;
         let endpoint = &self.endpoints[self.selected_endpoint];
+        // `pane` was read from `host`'s snapshot: on another host the same
+        // id can be another agent.
+        if endpoint.id != host {
+            return Err(Error::HostChanged);
+        }
         if rendered.host_desktop && endpoint.connection.target.is_remote() {
             return Err(Error::HostDesktop);
         }

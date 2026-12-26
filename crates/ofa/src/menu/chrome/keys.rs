@@ -140,6 +140,10 @@ impl HerdrWindow {
             self.host_menu_key(event, window, cx);
             return;
         }
+        if self.menu.page == Some(Page::ClaudeForm) {
+            self.claude_form_key(event, window, cx);
+            return;
+        }
         if matches!(self.menu.page, Some(Page::Tab | Page::RenameTab)) {
             self.tab_menu_key(event, window, cx);
             return;

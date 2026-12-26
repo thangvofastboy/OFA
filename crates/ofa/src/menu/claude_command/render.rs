@@ -55,7 +55,10 @@ impl HerdrWindow {
                         })
                         .px(px(10.))
                         .py(px(6.))
-                        .overflow_hidden()
+                        // A Custom word can be 200 characters with no space:
+                        // it wraps mid-word, so all of it shows.
+                        .min_w_0()
+                        .whitespace_normal()
                         .text_font(&self.config.terminal)
                         .child(prepared.rendered.text.clone()),
                 ),

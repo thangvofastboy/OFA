@@ -74,13 +74,19 @@ const THEMES: &[&str] = &[
 ];
 
 pub(super) const WORDS: Words = Words {
+    // `rule` adds its text to the system prompt; `note` and `todo` keep
+    // theirs: each shows the text before it is kept. Bare `note` and `todo`
+    // only open their board.
     confirm: &[
         // keep-sorted start
         "branchlock",
         "budget off",
         "guard",
         "handoff",
+        "note *",
+        "rule",
         "secrets",
+        "todo *",
         "unrule",
         // keep-sorted end
     ],

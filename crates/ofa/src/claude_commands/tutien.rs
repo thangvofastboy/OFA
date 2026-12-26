@@ -63,7 +63,15 @@ const PERSONAS: &[&str] = &[
 ];
 
 pub(super) const WORDS: Words = Words {
-    confirm: &["hinh", "luyen-dan", "mua", "uong-dan"],
+    // `persona tuy-chinh` sends its text to a model and keeps the lines it
+    // writes, so the text shows first.
+    confirm: &[
+        "hinh",
+        "luyen-dan",
+        "mua",
+        "persona tuy-chinh *",
+        "uong-dan",
+    ],
     destructive: &[
         // keep-sorted start
         "ban huy",
