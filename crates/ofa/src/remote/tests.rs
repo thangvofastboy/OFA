@@ -7,6 +7,8 @@ mod antigravity_chat;
 mod api;
 mod assets;
 mod chat;
+mod claude_commands;
+mod claude_steps;
 mod cleanup_ask;
 mod click;
 mod config;

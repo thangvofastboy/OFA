@@ -115,6 +115,10 @@ impl HerdrWindow {
             }
             return;
         }
+        if let Action::Claude(row) = action {
+            self.activate_claude_row(row, window, cx);
+            return;
+        }
         let result = (|| {
             if !self.input_ready() {
                 return Err(Error::PaletteConnectionNotReady);
@@ -140,7 +144,8 @@ impl HerdrWindow {
                 | Action::NewProject(_)
                 | Action::Saved(_)
                 | Action::SaveText(_)
-                | Action::Note { .. } => unreachable!(),
+                | Action::Note { .. }
+                | Action::Claude(_) => unreachable!(),
             }
         })();
         match result {

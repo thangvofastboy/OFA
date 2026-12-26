@@ -76,4 +76,25 @@ class FeatureDrawerTest {
     fun noGroupSharesAnIconWithItsEntries() {
         DrawerGroupKind.entries.forEach { kind -> assertFalse(kind.name, kind.entries.any { it.icon == kind.icon }) }
     }
+
+    @Test
+    fun eachPluginHasItsOwnGroupLeadingToItsCommands() {
+        val groups = drawerGroups(nothing)
+        listOf(
+            DrawerGroupKind.ClaudeProfile to "profile",
+            DrawerGroupKind.ClaudeMods to "mods",
+            DrawerGroupKind.ClaudeTutien to "tutien",
+        ).forEach { (kind, plugin) ->
+            assertEquals(listOf(plugin), groups.single { it.kind == kind }.entries.map { it.commands })
+        }
+        // Their titles are in the set whose tints stay distinct, which their entries wear.
+        val titles = DrawerTitleLabels.map { "label_$it" }
+        val tints = IconTint.distinct(titles)
+        val plugins = listOf(DrawerGroupKind.ClaudeProfile, DrawerGroupKind.ClaudeMods, DrawerGroupKind.ClaudeTutien)
+        assertEquals(3, plugins.map { tints.getValue("label_${it.title}") }.toSet().size)
+        assertEquals(titles.size, tints.values.toSet().size)
+        assertTrue(plugins.flatMap { it.entries }.none { it.label in DrawerEntryLabels })
+        // Not inside the Claude group, which keeps the profiles card alone.
+        assertTrue(DrawerGroupKind.Claude.entries.all { it.commands == null })
+    }
 }

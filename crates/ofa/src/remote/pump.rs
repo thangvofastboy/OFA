@@ -11,7 +11,7 @@ pub(super) mod peek;
 pub(super) use ops::{Answer, Op};
 
 use super::{
-    api::{Api, Backend, Failure, Image},
+    api::{Api, Backend, ClaudeAnswer, ClaudeCall, ClaudeFailure, Failure, Image},
     chat::{self, ChatFeed},
     cleanup,
     config::{self, Settings},
@@ -284,6 +284,13 @@ impl Backend for AppBackend {
         match self.call(Op::Peek(entries.to_vec()))? {
             Answer::Peek(resolved) => Ok(resolved),
             _ => Err(Failure::Unavailable),
+        }
+    }
+
+    fn claude(&self, call: ClaudeCall) -> Result<ClaudeAnswer, ClaudeFailure> {
+        match self.call(Op::Claude(call))? {
+            Answer::Claude(answer) => answer,
+            _ => Err(Failure::Unavailable.into()),
         }
     }
 
@@ -680,7 +687,11 @@ fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<R
     let address = settings.address();
     let listener = http::bind(address)?;
     let (jobs, calls) = mpsc::sync_channel::<Job>(QUEUE);
-    let api = Arc::new(Api::new(settings, store, Arc::new(AppBackend::new(jobs))));
+    let typing = cx
+        .default_global::<crate::claude_commands::TypingLock>()
+        .clone();
+    let api =
+        Arc::new(Api::new(settings, store, Arc::new(AppBackend::new(jobs))).sharing_typing(typing));
     let answering = api.clone();
     let handler = Handler::new(move |request| answering.reply(request, Instant::now(), unix_now()))
         .admitting(move |request| api.admit(request, Instant::now()));

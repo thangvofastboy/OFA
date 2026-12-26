@@ -7,6 +7,7 @@ mod agent_message;
 mod app_processes;
 mod checkpoints;
 mod chrome;
+pub(crate) mod claude_command;
 mod colors;
 mod devices;
 mod discord_link;

@@ -15,6 +15,7 @@ use read::Resolved;
 mod activity;
 mod apply;
 mod ask;
+mod commands;
 mod mcp;
 mod open;
 mod rows;

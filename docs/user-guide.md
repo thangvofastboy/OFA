@@ -254,6 +254,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - 🔔 **Cảnh Báo Chuông Terminal & Thông Báo Đẩy**: Khi terminal kích hoạt mã chuông Bell (`\x07`) hoặc khi Agent chạy xong bài test, điện thoại sẽ tự động phát rung và gửi Web Notification.
 - 🔒 **Khóa Ứng Dụng Sinh Trắc Học & Mã PIN (App Lock)**: Khóa màn hình terminal bằng Touch ID, Face ID (WebAuthn) hoặc mã PIN 4 chữ số bí mật để bảo vệ mã nguồn khi bạn rời khỏi điện thoại.
 - 🎙️ **Micro Nhập Lệnh Giọng Nói**: Đọc câu lệnh trực tiếp từ điện thoại vào terminal máy tính.
+- 🧩 **Lệnh claude-swap, /mods, /tutien**: menu bên trái của app Android có nhóm Profile, Mods và Tu tiên để gõ lệnh plugin vào agent Claude đang focus, có xác nhận đỏ cho lệnh nguy hiểm (xem 6.9).
 - 📐 **Terminal vừa khít màn hình điện thoại**: tab Terminal gắn vào pane đang focus với số cột và dòng vừa màn hình điện thoại, chữ cỡ cố định, giống app SSH. Trong lúc điện thoại xem, Herdr thu pane đó trên máy tính về đúng kích thước này, nên chữ tự xuống dòng theo điện thoại. Khi điện thoại rời tab Terminal, khóa màn hình hoặc đóng trang khoảng 10 giây, pane trở lại kích thước trên máy tính. Xoay ngang thì lưới đổi theo. Đổi pane focus trên máy tính thì điện thoại theo pane mới. Mỗi lúc chỉ một điện thoại xem được kiểu này; hai điện thoại cùng mở sẽ tranh nhau. Cửa sổ OFA nối tới máy khác qua SSH hoặc WSL vẫn dùng cách cũ: vẽ lưới của máy tính và co chữ cho vừa (nút icon **Gọn**).
 - 🎨 **Giao diện SaaS trên điện thoại**: menu, hộp thoại, bảng trượt và trang Cài đặt dùng chung một kiểu (nền nổi, viền mảnh, bo 16px). Nút **Hành động** trên header app Android và nút **Gọn**, Sáng/Tối/Tự động trên PWA chỉ còn icon; giữ ngón tay hoặc rê chuột lên để xem tên. Trình duyệt và Thay đổi nằm trong menu ⋮. Trên tab Terminal của app Android, mỗi chip agent ghi tên tab trước tên agent (cần OFA desktop cùng bản); model, effort, advisor và context gom vào một icon, bấm vào mới hiện chi tiết và lệnh đổi model/advisor.
 
@@ -310,6 +311,18 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - **Kết nối**: server MCP từ cấu hình user, project và local. Trạng thái thật (`claude mcp list`) chỉ chạy khi bạn bấm **Refresh**, mỗi lần một lượt, vì lệnh này có thể khởi động server của dự án.
 - **Thay đổi**: pull request của nhánh (từ bộ nhớ đệm PR của OFA), nút mở PR và mở review.
 - Chỉ dùng cho phiên Herdr local; cửa sổ SSH thì ngăn báo đang hiện máy khác và không đọc gì.
+- **Lệnh**: ba nút `/profile`, `/mods`, `/tutien` mở bảng lệnh trên nhóm đó cho ô ngăn đang hiện (xem 6.9). Nút này có cả khi cửa sổ đang hiện máy SSH.
+
+### 6.9. Lệnh claude-swap, /mods và /tutien
+
+- Gõ `/profile`, `/mods` hoặc `/tutien` vào bảng lệnh (hoặc chọn bộ lọc **Claude**) để tìm các lệnh của plugin đó; nút trong ngăn Claude session mở đúng một nhóm. Lệnh được gõ vào **ô Claude đang focus**, trên máy này hay máy SSH đang chọn, và hiện ngay trong Claude.
+- Lệnh có chỗ trống (số, tên profile, một dòng ghi chú) mở một form; giá trị sai thì form báo và không gõ gì. Tên profile của máy này hiện thành nút; tên có ký tự lệnh không mang được thì bị làm mờ.
+- Lệnh thay đổi hay tiêu một thứ (mua đồ tu tiên, thêm luật, ghi chú, TODO) hỏi trước; lệnh xoá, thay thế hay cập nhật hỏi bằng hộp xác nhận đỏ. Hộp ghi máy, tab và **đúng chữ sẽ gõ**, và nhắc rằng chữ chưa gửi trong ô nhập của Claude sẽ đi cùng.
+- Mục **Lệnh tuỳ chỉnh** của mỗi nhóm cho bạn gõ phần còn lại của lệnh (ví dụ `delete x`). Chỉ nhận từ gồm chữ cái, chữ số, `.`, `-`, `_`, và luôn hỏi bằng hộp đỏ. Lệnh mang token hay bí mật (`/profile add-token`, `api-key`, `login`…) không bao giờ được gõ.
+- Lệnh ghi "mở trong pane" mở một bảng chọn trong Claude; làm tiếp trong pane đó.
+- Danh mục được lấy từ claude-swap 0.13.1, terminal-polish 0.28.0 (`/mods`) và tutien 0.3.7. Máy SSH thiếu plugin hoặc chạy bản khác thì Claude báo lệnh không tồn tại.
+- OFA không gõ khi Claude đang hỏi (permission, câu hỏi). Lệnh đổi tài khoản hay cập nhật bị từ chối khi Claude đang chạy; chờ Claude xong lượt rồi gửi lại.
+- Trên app Android: menu bên trái có ba nhóm **Profile**, **Mods**, **Tu tiên**. Mỗi nhóm mở bảng lệnh có tìm kiếm, form và hộp xác nhận như trên máy tính, gõ vào agent Claude đang focus. Nếu mạng mất sau khi gửi, app báo "Lệnh có thể đã được gõ" và không tự gửi lại.
 
 ---
 

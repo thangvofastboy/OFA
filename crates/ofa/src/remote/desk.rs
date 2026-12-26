@@ -18,6 +18,11 @@ use herdr_client::protocol::ClientShellSnapshot;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
+mod claude;
+
+pub(crate) use claude::claude;
+pub(crate) use claude::step as claude_step;
+
 /// Safe, non-destructive commands a phone may run on the computer's window:
 /// navigation, splits, tabs, layout toggles, panels, and display settings.
 /// Destructive actions (`close_*`, `remove_worktree`, `detach`, `quit`) stay off.
