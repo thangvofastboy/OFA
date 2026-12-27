@@ -22,6 +22,8 @@ mod remove_fake;
 #[cfg(target_os = "linux")]
 mod remove_input;
 #[cfg(target_os = "linux")]
+mod remove_rm;
+#[cfg(target_os = "linux")]
 mod remove_script;
 mod scan;
 #[cfg(target_os = "linux")]

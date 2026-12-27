@@ -224,7 +224,8 @@ prints `W input` and removes nothing; it prints `W root` as root and `W tools` w
 device's environment. Records: `S <n>`, heartbeats, `X <n>` right before `rm` runs, `E <n> <done|gone|changed|replaced|partly|in_use|open|mount|link|moved|name|home|owner|writable|marker|endpoint|failed> <kib freed>`
 (`endpoint`: the Docker pin no longer holds; `replaced`: another folder at the path than the scanned
 dev and inode; `partly`: `rm` failed or hit its budget; `failed` before `rm` ran; `owner` also for
-a parent another user owns, `writable` for a parent others can write without the sticky bit), and
+a parent another user owns, `writable` for a parent without the sticky bit that others can write, or that a group other
+than the user's primary group (`id -g`) can write; umask 002 makes the user's own group writable), and
 a last `F <df avail kib>` for the before/after line. Once a record or a
 heartbeat cannot be written the script exits, so a cancel or a connection the device sees close
 stops it before the next item (a link that dies silently stops it only when a write fails). The
@@ -232,6 +233,24 @@ result parser keeps every `E` it read; the item whose `X` it read becomes "may b
 and the rest "unconfirmed, scan again", while a `W` refusal and batches never sent stay "not started".
 `running_now` drops `ps` lines holding the scripts' first line, `self_mark=ofa-cleanup-script`,
 because the script text, passed as a shell argument, names every row's programs.
+
+The trusted `rm` is GNU rm only: `/usr/bin/rm` or `/bin/rm` when `--version` says GNU coreutils,
+else `/usr/bin/gnurm` (Ubuntu's name for GNU rm when `rm` is diverted to uutils), else `W tools`;
+uutils `rm` accepts `--one-file-system` without honouring it. The parent's owner and mode are
+checked inside the `rm` step, on `.` after `cd -P`/`pwd -P`, so they apply to the pinned folder.
+That step's end maps `3` to `replaced`, `4` (a check failed before `rm`) and `141` to `failed`, and
+anything else, a signal during `rm` included, to `partly`.
+
+Known limit, accepted in review: when the user's primary group is shared (for example `users`
+with umask 002), another member can write the cache's parent, and a millisecond race between the
+dev/inode `stat` and `rm` remains. Future hardening: `mv` the cache into a fresh private
+(0700) folder in the same parent, check it there, and `rm` it from inside that folder.
+
+**R3.T5 brief (from the R2.T3 review):** pass `removal::Trigger` derived from the run's origin
+(the automatic clean up's schedule, its after-scan run and the phone's run now give
+`Trigger::Automatic`; a removal the user confirmed in the drawer gives `Trigger::User`), never a
+literal at the call site. Add a test that the scheduled, after-scan and phone paths reach
+`remote::removal::remove` chunked by `AUTO_REMOTE_BATCH`.
 
 ## Window, phone and CLI
 

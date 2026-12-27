@@ -29,7 +29,16 @@ tool_path() {
   return 1
 }
 tools_ok=1
-rm_cmd=$(tool_path rm) || tools_ok=0
+# Only GNU rm is known to keep --one-file-system; uutils accepts it and
+# ignores it. Ubuntu keeps GNU rm as gnurm when rm is diverted to uutils.
+rm_candidates='/usr/bin/rm /bin/rm /usr/bin/gnurm'
+rm_cmd=
+for _rm in $rm_candidates; do
+  [ -x "$_rm" ] && [ ! -d "$_rm" ] || continue
+  _version=$(with_budget 30 "$_rm" --version 2>/dev/null) || _version=
+  case $_version in *'GNU coreutils'*) rm_cmd=$_rm; break ;; esac
+done
+[ -n "$rm_cmd" ] || tools_ok=0
 stat_cmd=$(tool_path stat) || tools_ok=0
 ps_cmd=$(tool_path ps) || tools_ok=0
 id_cmd=$(tool_path id) || tools_ok=0
@@ -50,6 +59,9 @@ emit U "$uname_s"
 [ "$tools_ok" = 1 ] || { emit W tools; exit 0; }
 uid=$("$id_cmd" -u 2>/dev/null) || uid=
 case $uid in '' | *[!0-9]* | 0) emit W root; exit 0 ;; esac
+gid=$("$id_cmd" -g 2>/dev/null) || gid=
+# Unknown, no group counts as the user's own.
+case $gid in '' | *[!0-9]*) gid=none ;; esac
 # An rm without --one-file-system (BusyBox) would fail every item; say so
 # once. Nothing can exist under /proc/self to be removed.
 with_budget 30 "$rm_cmd" -rf --one-file-system -- "/proc/self/.ofa-probe-$$" >/dev/null 2>&1 || { emit W tools; exit 0; }
@@ -162,30 +174,39 @@ remove_dev() {
   if is_open "$r"; then emit E "$n" open 0; return 0; fi
   parent=${r%/*} name=${r##*/}
   [ -n "$parent" ] && [ -n "$name" ] || { emit E "$n" failed 0; return 0; }
-  # Someone else who can write the parent could swap the folder under rm.
-  pmode=$("$stat_cmd" -c '%u %a' -- "$parent" 2>/dev/null) || { emit E "$n" failed 0; return 0; }
-  set -f
-  # shellcheck disable=SC2086
-  set -- $pmode
-  set +f
-  [ $# -eq 2 ] && digits "$1" && digits "$2" || { emit E "$n" failed 0; return 0; }
-  [ "$1" = "$uid" ] || { emit E "$n" owner 0; return 0; }
-  if [ $((0$2 & 022)) -ne 0 ] && [ $((0$2 & 01000)) -eq 0 ]; then emit E "$n" writable 0; return 0; fi
   rc=0
   (
     cd -P -- "$parent" 2>/dev/null || exit 4
     [ "$(pwd -P)" = "$parent" ] || exit 3
+    # Someone else who can write the folder rm runs in could swap the
+    # cache under it: anyone, or a group other than the user's own (a
+    # umask of 002 makes that one writable everywhere), unless the sticky
+    # bit is set. Checked on `.`, the folder now pinned, not on the path.
+    pmode=$("$stat_cmd" -c '%u %g %a' -- . 2>/dev/null) || exit 4
+    set -f
+    # shellcheck disable=SC2086
+    set -- $pmode
+    set +f
+    [ $# -eq 3 ] && digits "$1" && digits "$2" && digits "$3" || exit 4
+    [ "$1" = "$uid" ] || exit 6
+    if [ $((0$3 & 01000)) -eq 0 ]; then
+      [ $((0$3 & 02)) -eq 0 ] || exit 7
+      [ $((0$3 & 020)) -eq 0 ] || [ "$2" = "$gid" ] || exit 7
+    fi
     [ -d "./$name" ] && [ ! -L "./$name" ] || exit 3
     now=$("$stat_cmd" -c '%d %i' -- "./$name" 2>/dev/null) || exit 4
     [ "$now" = "$sdev $sino" ] || exit 3
     emit X "$n"
     with_budget "$rm_budget" "$rm_cmd" -rf --one-file-system -- "./$name" >/dev/null 2>&1 || exit 5
   ) || rc=$?
+  # Anything else, a signal during rm included, may have removed part.
   case $rc in
     0) emit E "$n" done "$kib" ;;
     3) emit E "$n" replaced 0 ;;
-    5) emit E "$n" partly 0 ;;
-    *) emit E "$n" failed 0 ;;
+    4 | 141) emit E "$n" failed 0 ;;
+    6) emit E "$n" owner 0 ;;
+    7) emit E "$n" writable 0 ;;
+    *) emit E "$n" partly 0 ;;
   esac
 }
 "#;
