@@ -512,6 +512,9 @@
     <string name="cleanup_computer_only">Xác nhận trên máy tính</string>
     <string name="cleanup_done">Xong. Đã giải phóng:</string>
     <string name="cleanup_skipped">Không xoá</string>
+    <string name="cleanup_unconfirmed">Có thể đã bị xoá</string>
+    <string name="cleanup_on_device">Đã quét trên thiết bị SSH %1$s. Xem ở đây; việc dọn rác của nó được xác nhận trên máy tính.</string>
+    <string name="cleanup_ssh_device_refused">Hãy xác nhận dọn rác trên thiết bị SSH tại máy tính.</string>
     <string name="cleanup_space">%1$s: trống %2$s trước, %3$s sau</string>
     <string name="cleanup_not_allowed">Máy tính từ chối các mục này. Hãy xem lại.</string>
     <string name="cleanup_busy">Đã có một lần dọn dẹp đang chờ, đang chạy hoặc đang được xác nhận trên máy tính.</string>

@@ -54,13 +54,16 @@ with_budget() {
 }
 "#;
 
-/// The files naming the device, the first readable one with a valid id
-/// winning: the machine id, then this boot's id. Tests replace this line.
-pub(super) const ID_FILES: &str = "id_files='/etc/machine-id /proc/sys/kernel/random/boot_id'\n";
+/// The files naming the device: its machine id, and this boot's id, which
+/// tells apart cloned machines sharing a machine id. Tests replace this.
+pub(super) const ID_FILES: &str =
+    "machine_id_file=/etc/machine-id\nboot_id_file=/proc/sys/kernel/random/boot_id\n";
 
-/// `read_device_id`, which sets `$device_id` to the device's own id, or to
-/// nothing when no file of `$id_files` holds 32 lowercase hex digits or a
-/// 36-character UUID. Only the shell reads, so no tool is trusted for it.
+/// `read_device_id`, which sets `$device_id` to `machine:boot` when both
+/// files hold a valid id, else to the one that does, else to nothing. An
+/// id is 32 lowercase hex digits or a 36-character UUID; `valid_device_id`
+/// takes what `read_device_id` can give. Only the shell reads, so no tool
+/// is trusted for it.
 pub(super) const DEVICE_ID: &str = r#"valid_id() {
   case ${#1} in
     32) case $1 in *[!0-9a-f]*) return 1 ;; esac ;;
@@ -68,16 +71,26 @@ pub(super) const DEVICE_ID: &str = r#"valid_id() {
     *) return 1 ;;
   esac
 }
+valid_device_id() {
+  case $1 in
+    *:*) valid_id "${1%%:*}" && valid_id "${1#*:}" ;;
+    *) valid_id "$1" ;;
+  esac
+}
+read_id_file() {
+  _read_id=
+  { IFS= read -r _read_id <"$1"; } 2>/dev/null || :
+  valid_id "$_read_id" || _read_id=
+}
 read_device_id() {
-  device_id=
-  for _id_file in $id_files; do
-    _id=
-    { IFS= read -r _id <"$_id_file"; } 2>/dev/null || :
-    if valid_id "$_id"; then
-      device_id=$_id
-      return 0
-    fi
-  done
+  read_id_file "$machine_id_file"
+  _machine=$_read_id
+  read_id_file "$boot_id_file"
+  if [ -n "$_machine" ] && [ -n "$_read_id" ]; then
+    device_id=$_machine:$_read_id
+  else
+    device_id=$_machine$_read_id
+  fi
 }
 "#;
 

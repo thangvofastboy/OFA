@@ -54,6 +54,10 @@ pub(crate) enum Reply {
         /// this field sends none.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         hidden: bool,
+        /// The SSH device the drawer's scan ran on; absent for this machine
+        /// and from an app before this field.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        host: Option<String>,
         state: State,
     },
 }

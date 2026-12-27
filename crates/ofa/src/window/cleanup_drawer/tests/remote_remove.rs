@@ -326,6 +326,16 @@ fn a_busy_cache_is_only_listed_and_the_dialog_names_exactly_what_is_sent(cx: &mu
         let all: Vec<usize> = (0..listing.items().len()).collect();
         listing.apply_ticks(&all);
         let picked = listing.chosen().len();
+        // A toggle of each unticked item ticks no busy one either.
+        listing.apply_ticks(&[]);
+        for &item in &all {
+            listing.toggle(item);
+        }
+        assert_eq!(
+            listing.chosen().len(),
+            picked,
+            "a toggle never ticks a busy cache"
+        );
         listing.apply_ticks(&before);
         picked
     });
@@ -342,7 +352,7 @@ fn a_busy_cache_is_only_listed_and_the_dialog_names_exactly_what_is_sent(cx: &mu
 }
 
 #[gpui::test]
-fn a_scan_that_named_no_device_removes_nothing(cx: &mut TestAppContext) {
+fn a_device_that_named_no_id_is_only_listed(cx: &mut TestAppContext) {
     let (view, cx) = ssh_window(cx);
     // `offered` without its `N` record.
     let answer: Vec<u8> = {
@@ -355,20 +365,31 @@ fn a_scan_that_named_no_device_removes_nothing(cx: &mut TestAppContext) {
         [&with_id[..at], &with_id[at + id.len()..]].concat()
     };
     scan_device(&view, cx, &NO_ID_SLOT, Sent::default(), answer);
-    let sent = Sent::default();
-    confirm(&view, cx, &NO_ID_SLOT, sent.clone(), removes_all_but_yarn);
-    assert!(
-        sent.lock().unwrap().is_empty(),
-        "nothing reached the device"
-    );
-    view.read_with(cx, |view, _| {
-        let summary = view.cleanup_drawer.as_ref().unwrap().summary.as_ref().unwrap();
-        let device = tr(
-            "The SSH device is not the one the scan ran on, or could not say which it is; nothing was removed. Scan again.",
+    update(&view, cx, |view, _, cx| {
+        view.toggle_cleanup_group_ticks(rows::Kind::DevCaches, cx);
+        view.toggle_cleanup_group_ticks(rows::Kind::Docker, cx);
+        let drawer = view.cleanup_drawer.as_mut().unwrap();
+        let Scan::Done(listing) = &mut drawer.scan else {
+            panic!("listed");
+        };
+        // An AI pick naming every item ticks none either.
+        let every: Vec<usize> = (0..listing.items().len()).collect();
+        assert!(!every.is_empty());
+        listing.apply_ticks(&every);
+        assert!(listing.chosen().is_empty(), "nothing can be ticked");
+        // Nor by ticking each item on its own.
+        for item in every {
+            listing.toggle(item);
+        }
+        assert!(listing.chosen().is_empty(), "a toggle ticks none either");
+        let lines: Vec<&rows::Line> = listing.groups.iter().flat_map(|g| &g.lines).collect();
+        assert!(!lines.is_empty());
+        assert!(lines.iter().all(|line| line.item.is_none()), "{lines:?}");
+        let note = tr("This device cannot be identified, so removal is unavailable.");
+        assert_eq!(
+            listing.groups[0].notes.first().map(String::as_str),
+            Some(note)
         );
-        assert_eq!(summary.skipped.len(), 3);
-        assert!(summary.skipped.iter().all(|(_, why)| why == device), "{:?}", summary.skipped);
-        assert_eq!(summary.freed.bytes, 0);
     });
 }
 

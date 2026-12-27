@@ -28,6 +28,8 @@ fn pin() -> DockerPin {
 fn only_32_hex_digits_or_a_uuid_name_a_device() {
     assert!(DeviceId::parse(TEST_ID).is_some());
     assert!(DeviceId::parse("01234567-89ab-cdef-0123-456789abcdef").is_some());
+    let both = format!("{TEST_ID}:01234567-89ab-cdef-0123-456789abcdef");
+    assert!(DeviceId::parse(&both).is_some());
     for bad in [
         "",
         "0123",
@@ -36,6 +38,10 @@ fn only_32_hex_digits_or_a_uuid_name_a_device() {
         "0123456789abcdef0123456789abcdeg",
         "0123456789abcdef-0123456789abcde",
         "01234567 89ab-cdef-0123-456789abcdef",
+        &format!("{TEST_ID}:"),
+        &format!(":{TEST_ID}"),
+        &format!("{TEST_ID}:{TEST_ID}:{TEST_ID}"),
+        &format!("{TEST_ID}:not-an-id"),
     ] {
         assert!(DeviceId::parse(bad).is_none(), "{bad:?}");
     }

@@ -257,11 +257,56 @@ fn the_largest_report_fits_one_response() {
     };
     overview.home = full(crate::cleanup::ItemKind::TempEntry);
     overview.system = full(crate::cleanup::ItemKind::SnapRevision);
+    // The last removal's summary at its bounds: unconfirmed and stayed
+    // items share one cap.
+    let stayed = |count| {
+        (0..count)
+            .map(|_| crate::cleanup::Stayed {
+                name: name.clone(),
+                reason: name.clone(),
+            })
+            .collect()
+    };
+    let removed = Removed {
+        at_least: true,
+        freed: crate::cleanup::Size {
+            bytes: u64::MAX,
+            exact: false,
+        },
+        pending: usize::MAX,
+        report: Some(crate::cleanup::RunSummary {
+            // One entry per group.
+            freed: crate::cleanup::FreedGroup::all()
+                .map(|group| crate::cleanup::GroupFreed {
+                    group,
+                    size: crate::cleanup::Size {
+                        bytes: u64::MAX,
+                        exact: false,
+                    },
+                })
+                .collect(),
+            more_skipped: usize::MAX,
+            more_unconfirmed: usize::MAX,
+            skipped: stayed(crate::cleanup::MAX_STAYED - crate::cleanup::MAX_STAYED / 2),
+            // One disk per path a clean up reads the space of, at most.
+            space: (0..crate::disks::cleanup_paths().len().max(4))
+                .map(|_| crate::cleanup::SpaceChange {
+                    after: u64::MAX,
+                    before: u64::MAX,
+                    mount: name.clone(),
+                })
+                .collect(),
+            unconfirmed: stayed(crate::cleanup::MAX_STAYED / 2),
+        }),
+        skipped: usize::MAX,
+        up_to: false,
+    };
     let response = Response::Cleanup {
         reply: Reply::Status {
             hidden: false,
+            host: Some(name.clone()),
             state: State::Report {
-                last_removal: None,
+                last_removal: Some(Box::new(removed)),
                 report: Box::new(overview),
             },
         },
@@ -288,6 +333,7 @@ fn the_control_protocol_says_the_cleanup_report_changed_shape() {
 fn a_hidden_drawer_says_so_and_a_shown_one_sends_nothing_new() {
     let status = |hidden| Reply::Status {
         hidden,
+        host: None,
         state: State::Closed,
     };
     let shown = serde_json::to_value(status(false)).unwrap();
@@ -302,4 +348,33 @@ fn a_hidden_drawer_says_so_and_a_shown_one_sends_nothing_new() {
         serde_json::from_value::<Reply>(shown).unwrap(),
         status(false)
     );
+}
+
+#[test]
+fn a_status_names_the_ssh_device_scanned_and_an_older_reply_reads_as_this_machine() {
+    let on = |host: Option<&str>| Reply::Status {
+        hidden: false,
+        host: host.map(str::to_owned),
+        state: State::Closed,
+    };
+    let device = serde_json::to_value(on(Some("user@b"))).unwrap();
+    assert_eq!(device["host"], serde_json::json!("user@b"));
+    assert_eq!(
+        serde_json::from_value::<Reply>(device).unwrap(),
+        on(Some("user@b"))
+    );
+    // This machine sends no field, and an app before it sends none either.
+    let local = serde_json::to_value(on(None)).unwrap();
+    assert!(local.get("host").is_none(), "{local}");
+    assert_eq!(serde_json::from_value::<Reply>(local).unwrap(), on(None));
+}
+
+#[test]
+fn a_run_summary_from_an_older_app_has_no_unconfirmed_items() {
+    let old = serde_json::json!({"freed": [], "more_skipped": 0, "skipped": [], "space": []});
+    let summary: crate::cleanup::RunSummary = serde_json::from_value(old.clone()).unwrap();
+    assert!(summary.unconfirmed.is_empty());
+    assert_eq!(summary.more_unconfirmed, 0);
+    // And a summary without them sends nothing new.
+    assert_eq!(serde_json::to_value(&summary).unwrap(), old);
 }

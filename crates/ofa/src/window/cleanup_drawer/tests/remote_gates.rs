@@ -94,10 +94,16 @@ fn a_phone_never_removes_on_an_ssh_device(cx: &mut TestAppContext) {
         };
         view.phone_cleanup_remove_with(request, &PHONE_SLOT, reached(&flag), Wire::LIVE, window, cx)
     });
-    assert!(
-        matches!(refused, Err(PhoneRefusal::NotLocal)),
-        "{refused:?}"
+    // Its own words: the person at the computer confirms it.
+    let Err(refusal) = refused else {
+        panic!("refused");
+    };
+    assert!(matches!(refusal, PhoneRefusal::SshDevice), "{refusal:?}");
+    assert_eq!(
+        refusal.to_string(),
+        "Confirm a clean up on an SSH device at the computer"
     );
+    assert_eq!(refusal.code(), "ssh_device");
     assert!(nothing_waits(&view, cx));
     assert!(!flag.load(Ordering::SeqCst));
 }
@@ -166,9 +172,14 @@ fn a_start_for_anyone_but_the_person_is_refused(cx: &mut TestAppContext) {
                 cx,
             )
         });
+        let phone = matches!(requester, Requester::Phone(_));
         assert!(
-            matches!(refused, Err(PhoneRefusal::NotLocal)),
-            "{requester:?}"
+            match refused {
+                Err(PhoneRefusal::SshDevice) => phone,
+                Err(PhoneRefusal::NotLocal) => !phone,
+                _ => false,
+            },
+            "{requester:?}: {refused:?}"
         );
         assert!(nothing_waits(&view, cx), "{requester:?}");
     }

@@ -50,15 +50,24 @@ fn test_id() -> DeviceId {
     DeviceId::parse(TEST_ID).unwrap()
 }
 
-/// The id line making a sandboxed script read `TEST_ID` from a file under
-/// `dir` instead of this machine's own.
+/// The id lines making a sandboxed script read `TEST_ID` as its machine
+/// id from a file under `dir`, with no boot id, instead of this machine's.
 #[cfg(target_os = "linux")]
 fn test_id_files(dir: &std::path::Path) -> String {
     let file = dir.join("machine-id");
     std::fs::write(&file, format!("{TEST_ID}\n")).unwrap();
+    id_files(&file, &dir.join("no-boot-id"))
+}
+
+/// The id lines reading the machine id from `machine` and the boot id from
+/// `boot`.
+#[cfg(target_os = "linux")]
+fn id_files(machine: &std::path::Path, boot: &std::path::Path) -> String {
+    let quote = |path: &std::path::Path| herdr_client::shell_quote(&path.to_string_lossy());
     format!(
-        "id_files={}\n",
-        herdr_client::shell_quote(&file.to_string_lossy())
+        "machine_id_file={}\nboot_id_file={}\n",
+        quote(machine),
+        quote(boot)
     )
 }
 

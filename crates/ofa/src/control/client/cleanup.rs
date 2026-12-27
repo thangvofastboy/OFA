@@ -33,8 +33,13 @@ pub(super) fn cleanup(command: CleanupCommand, context: &Context) -> crate::Resu
             reply: Reply::Opened { already_open },
         } => opened(already_open),
         Response::Cleanup {
-            reply: Reply::Status { hidden, state },
-        } => hidden_status(&state, hidden),
+            reply:
+                Reply::Status {
+                    hidden,
+                    host,
+                    state,
+                },
+        } => shown_status(&state, hidden, host.as_deref()),
         response => Err(unexpected(response)),
     }
 }
@@ -56,10 +61,17 @@ fn auto_status(status: &AutoStatus) -> crate::Result<Output> {
     Output::data(auto::text(status), status)
 }
 
-/// [`status`], saying when the drawer is hidden while its run goes on:
-/// `"hidden": true` beside the state, which an older app never sends.
-fn hidden_status(state: &State, hidden: bool) -> crate::Result<Output> {
+/// [`status`], naming the SSH device the scan ran on (`"host"` beside the
+/// state, absent for this machine) and saying when the drawer is hidden
+/// while its run goes on (`"hidden": true`). An older app sends neither.
+fn shown_status(state: &State, hidden: bool, host: Option<&str>) -> crate::Result<Output> {
     let mut output = status(state)?;
+    if let Some(host) = host {
+        output.text = text::on_device(state, host);
+        if let serde_json::Value::Object(fields) = &mut output.json {
+            fields.insert("host".into(), host.into());
+        }
+    }
     if hidden {
         output
             .text

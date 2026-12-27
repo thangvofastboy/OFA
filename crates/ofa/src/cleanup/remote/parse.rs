@@ -56,25 +56,35 @@ impl Why {
     }
 }
 
-/// The id an SSH device names itself by, from its machine id or else its
-/// boot id: 32 lowercase hex digits, or a 36-character UUID. A removal
-/// carries the scan's, and the device refuses it unless the id is its own.
+/// The id an SSH device names itself by: `machine:boot` from its machine
+/// id and this boot's id, or the one of them it has. Each is 32 lowercase
+/// hex digits or a 36-character UUID. A removal carries the scan's, and the
+/// device refuses it unless the id is its own now: another device, a clone
+/// sharing the machine id, or a reboot since the scan removes nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct DeviceId(String);
 
 impl DeviceId {
     pub(crate) fn parse(text: &str) -> Option<Self> {
-        let hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
-        let valid = match text.len() {
-            32 => text.chars().all(hex),
-            36 => text.chars().all(|c| hex(c) || c == '-'),
-            _ => false,
+        let valid = match text.split_once(':') {
+            Some((machine, boot)) => part(machine) && part(boot),
+            None => part(text),
         };
         valid.then(|| Self(text.to_owned()))
     }
 
     pub(crate) fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+/// One id: 32 lowercase hex digits, or 36 of them and dashes.
+fn part(text: &str) -> bool {
+    let hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
+    match text.len() {
+        32 => text.chars().all(hex),
+        36 => text.chars().all(|c| hex(c) || c == '-'),
+        _ => false,
     }
 }
 

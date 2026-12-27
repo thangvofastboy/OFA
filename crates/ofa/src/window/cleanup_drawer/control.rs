@@ -10,6 +10,7 @@ use crate::cleanup::{
     SpaceChange, StartedBy, State, Stayed, THIS_COMPUTER, clip,
 };
 use crate::housekeeping::schedule::Facts;
+use crate::pull_request::Origin;
 use gpui::{Context, Window};
 use std::sync::PoisonError;
 
@@ -40,7 +41,17 @@ impl HerdrWindow {
             busy: false,
             countdown: drawer.is_some_and(CleanupDrawer::starting),
             drawer_open: self.shown_cleanup_drawer().is_some(),
-            local_peer: self.endpoint_origin(0) == Some(crate::pull_request::Origin::Local),
+            local_peer: self.endpoint_origin(0) == Some(Origin::Local),
+        }
+    }
+
+    /// The SSH target of the device the drawer's scan ran on, clipped; None
+    /// for this machine or without a drawer. Read from the drawer's pin, not
+    /// from the endpoint the window shows now.
+    pub(crate) fn control_cleanup_host(&self) -> Option<String> {
+        match &self.cleanup_drawer.as_ref()?.pin.as_ref()?.origin {
+            Origin::Ssh(target) => Some(clip(target)),
+            Origin::Local => None,
         }
     }
 
@@ -99,6 +110,8 @@ impl Summary {
 
     /// What the run did, bounded, as the phone and the command line read it.
     pub(super) fn run_summary(&self, changes: Option<Vec<MountChange>>) -> RunSummary {
+        // Unconfirmed items first: the one cap bounds both lists.
+        let stayed_room = MAX_STAYED.saturating_sub(self.unconfirmed.len());
         RunSummary {
             freed: self
                 .by_group
@@ -111,16 +124,9 @@ impl Summary {
                     },
                 })
                 .collect(),
-            more_skipped: self.stayed.len().saturating_sub(MAX_STAYED),
-            skipped: self
-                .stayed
-                .iter()
-                .take(MAX_STAYED)
-                .map(|(name, reason)| Stayed {
-                    name: clip(name),
-                    reason: clip(reason),
-                })
-                .collect(),
+            more_skipped: self.stayed.len().saturating_sub(stayed_room),
+            more_unconfirmed: self.unconfirmed.len().saturating_sub(MAX_STAYED),
+            skipped: stayed(&self.stayed, stayed_room),
             space: changes
                 .unwrap_or_default()
                 .iter()
@@ -130,8 +136,21 @@ impl Summary {
                     mount: clip(&change.mount.mount_point.display().to_string()),
                 })
                 .collect(),
+            unconfirmed: stayed(&self.unconfirmed, MAX_STAYED),
         }
     }
+}
+
+/// The first `room` of `items`, clipped.
+fn stayed(items: &[(String, String)], room: usize) -> Vec<Stayed> {
+    items
+        .iter()
+        .take(room)
+        .map(|(name, reason)| Stayed {
+            name: clip(name),
+            reason: clip(reason),
+        })
+        .collect()
 }
 
 impl CleanupDrawer {
@@ -203,6 +222,17 @@ impl HerdrWindow {
             Scan::Done(Box::new(super::pick::Listing::new(report, open))),
             None,
         ));
+    }
+
+    /// Pins the drawer to `origin`, as a scan of that endpoint does.
+    pub(crate) fn seed_cleanup_pin(&mut self, origin: Origin) {
+        if let Some(drawer) = &mut self.cleanup_drawer {
+            drawer.pin = Some(crate::cleanup::RunPin {
+                boot_id: "boot".into(),
+                endpoint_id: "endpoint".into(),
+                origin,
+            });
+        }
     }
 
     pub(crate) fn seed_cleanup_failed(&mut self) {

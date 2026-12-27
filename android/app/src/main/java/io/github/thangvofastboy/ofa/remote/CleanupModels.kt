@@ -48,6 +48,9 @@ data class CleanupReport(
     /** Skipped items past the ones listed. */
     val moreSkipped: Int,
     val space: List<CleanupSpace>,
+    /** Items an SSH device may already have removed: neither removed nor left. */
+    val unconfirmed: List<CleanupSkipped> = emptyList(),
+    val moreUnconfirmed: Int = 0,
 )
 
 /** The drawer's phase, as `cleanup status` says it. A phase this app does not know is [Other], never a guess. */
@@ -76,13 +79,18 @@ data class CleanupView(
     val refused: CleanupRefused?,
     /** Automatic clean up, when the computer's OFA sends it. */
     val auto: CleanupAuto? = null,
+    /** The SSH device the computer scanned; null for the computer itself. */
+    val host: String? = null,
 )
+
+/** Only a scan of the computer itself is removed from the phone: an SSH device's is confirmed at the computer. */
+internal fun cleanupMayRemove(view: CleanupView?): Boolean = view != null && view.host == null
 
 /** `202` of a removal: the computer waits `startsIn` seconds, which the person there may cancel in. */
 data class CleanupStarted(val startsIn: Int)
 
 /** Why a cleanup call did not go through, in the words the screen needs. */
-enum class CleanupRefusal { Outdated, Disabled, NeedsSecret, NoSecretSet, NotLocal, BadRequest, NotAllowed, Changed, Busy, NothingPending, TooSoon, Failed }
+enum class CleanupRefusal { Outdated, Disabled, NeedsSecret, NoSecretSet, NotLocal, SshDevice, BadRequest, NotAllowed, Changed, Busy, NothingPending, TooSoon, Failed }
 
 internal fun JSONObject.toCleanupSize(): CleanupSize? =
     if (has("bytes")) CleanupSize(optLong("bytes"), optBoolean("exact", true)) else null
@@ -118,6 +126,8 @@ internal fun JSONObject.toCleanupReport() = CleanupReport(
     skipped = objects("skipped").map { CleanupSkipped(it.text("name") ?: "", it.text("reason") ?: "") },
     moreSkipped = optInt("more_skipped"),
     space = objects("space").map { CleanupSpace(it.text("mount") ?: "", it.optLong("before"), it.optLong("after")) },
+    unconfirmed = objects("unconfirmed").map { CleanupSkipped(it.text("name") ?: "", it.text("reason") ?: "") },
+    moreUnconfirmed = optInt("more_unconfirmed"),
 )
 
 internal fun JSONObject.toCleanupView(): CleanupView {
@@ -144,6 +154,7 @@ internal fun JSONObject.toCleanupView(): CleanupView {
             CleanupRefused(it.text("at") ?: "", code, it.text("device") ?: "", it.text("message") ?: "")
         },
         auto = optJSONObject("auto")?.toCleanupAuto(),
+        host = text("host"),
     )
 }
 
@@ -168,6 +179,7 @@ internal fun cleanupRefusal(error: Throwable): CleanupRefusal = when {
     // A computer reached over a local network with no secret set: typing one here cannot help.
     error.status == 403 && error.code == "terminal_network" -> CleanupRefusal.NoSecretSet
     error.status == 403 && error.code == "not_allowed" -> CleanupRefusal.NotAllowed
+    error.status == 403 && error.code == "ssh_device" -> CleanupRefusal.SshDevice
     error.status == 400 && error.code == "bad_request" -> CleanupRefusal.BadRequest
     error.status == 409 && error.code == "not_local" -> CleanupRefusal.NotLocal
     error.status == 409 && error.code == "changed" -> CleanupRefusal.Changed

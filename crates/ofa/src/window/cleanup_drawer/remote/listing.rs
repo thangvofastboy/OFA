@@ -49,6 +49,9 @@ impl Device {
         let items = remote_offered(items);
         let mut groups = vec![dev_caches(&items, ps_unsupported, &refused)];
         groups.push(docker_group(&items, docker_skipped));
+        if device_id.is_none() {
+            unidentified(&mut groups);
+        }
         let overview = Overview::of_device(&host, items.is_empty());
         let shown = Shown {
             device_id,
@@ -134,6 +137,22 @@ fn line(index: usize, item: &Item, found: &RemoteItem) -> Line {
         // listed: what the dialog names is exactly what goes to the device.
         item: (!busy).then_some(index),
         lock: false,
+    }
+}
+
+/// A device that could not say which it is cannot be pinned, so its
+/// removal refuses before sending: its lines are only listed.
+fn unidentified(groups: &mut [Group]) {
+    for group in groups.iter_mut() {
+        for line in &mut group.lines {
+            line.item = None;
+        }
+    }
+    if let Some(group) = groups.first_mut() {
+        group.notes.insert(
+            0,
+            tr("This device cannot be identified, so removal is unavailable.").to_owned(),
+        );
     }
 }
 

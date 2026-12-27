@@ -269,7 +269,7 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
         if (loading || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            val showStickyBar = stage == CleanupStage.Review && refusal == null
+            val showStickyBar = stage == CleanupStage.Review && refusal == null && cleanupMayRemove(current)
             LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = readablePadding(
@@ -402,7 +402,9 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
     }
 
     val scan = current?.scan
-    if (confirming && current != null && scan != null) {
+    // A rescan of an SSH device while the dialog is open: nothing to confirm here.
+    LaunchedEffect(current?.host) { if (!cleanupMayRemove(current)) confirming = false }
+    if (confirming && cleanupMayRemove(current) && current != null && scan != null) {
         val total = cleanupTotal(picked)
         val groups = picked.map { it.group }.distinct()
         AlertDialog(
@@ -542,11 +544,15 @@ private fun LazyListScope.reviewItems(
 ) {
     val byGroup = view.lines.groupBy { it.group }
     val groups = byGroup.keys + view.more.keys.filter { it !in byGroup }
+    val host = view.host
+    val mayRemove = cleanupMayRemove(view)
+    // An SSH device's scan is only read here: no ticks, AI pick or removal.
+    if (host != null) item(key = "device") { Note(stringResource(R.string.cleanup_on_device, host)) }
     if (groups.isEmpty()) {
         item(key = "empty") { Note(stringResource(R.string.cleanup_nothing)) }
         return
     }
-    item(key = "hero") {
+    if (mayRemove) item(key = "hero") {
         CleanupHeroCard(
             view = view,
             picked = picked,
@@ -564,12 +570,12 @@ private fun LazyListScope.reviewItems(
                 group = group,
                 lines = byGroup[group].orEmpty(),
                 moreCount = view.more[group] ?: 0,
-                ticks = ticks,
+                ticks = if (mayRemove) ticks else CleanupTicks(emptySet()),
                 aiPickedIds = aiPickedIds,
                 expanded = group !in collapsed,
                 onToggleExpand = { onToggleExpand(group) },
-                onToggleGroup = { onToggleGroup(group) },
-                onToggleLine = toggle,
+                onToggleGroup = { if (mayRemove) onToggleGroup(group) },
+                onToggleLine = { if (mayRemove) toggle(it) },
             )
         }
     }
@@ -586,6 +592,7 @@ private fun refusalText(why: CleanupRefusal, detail: String?): String = when (wh
     CleanupRefusal.Disabled -> stringResource(R.string.cleanup_phone_off)
     CleanupRefusal.NoSecretSet -> stringResource(R.string.cleanup_no_secret_set)
     CleanupRefusal.NotLocal -> stringResource(R.string.cleanup_refused)
+    CleanupRefusal.SshDevice -> stringResource(R.string.cleanup_ssh_device_refused)
     CleanupRefusal.BadRequest, CleanupRefusal.NotAllowed -> stringResource(R.string.cleanup_not_allowed)
     CleanupRefusal.Changed -> stringResource(R.string.cleanup_changed)
     CleanupRefusal.Busy -> stringResource(R.string.cleanup_busy)

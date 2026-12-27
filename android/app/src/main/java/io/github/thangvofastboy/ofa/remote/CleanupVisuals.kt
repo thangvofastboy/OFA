@@ -505,6 +505,13 @@ internal fun CleanupReportCards(report: CleanupReport, onAgain: () -> Unit) {
                 }
             }
         }
+        if (report.unconfirmed.isNotEmpty()) {
+            Text(stringResource(R.string.cleanup_unconfirmed).uppercase(), style = MaterialTheme.typography.labelSmall, color = Palette.muted, modifier = Modifier.padding(top = 4.dp))
+            report.unconfirmed.forEach { Text("${it.name}: ${it.reason}", style = MaterialTheme.typography.bodySmall, color = Palette.muted) }
+            if (report.moreUnconfirmed > 0) {
+                Text(pluralStringResource(R.plurals.cleanup_more, report.moreUnconfirmed, report.moreUnconfirmed), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+            }
+        }
         if (report.skipped.isNotEmpty()) {
             Text(stringResource(R.string.cleanup_skipped).uppercase(), style = MaterialTheme.typography.labelSmall, color = Palette.muted, modifier = Modifier.padding(top = 4.dp))
             report.skipped.forEach { Text("${it.name}: ${it.reason}", style = MaterialTheme.typography.bodySmall, color = Palette.muted) }

@@ -60,6 +60,16 @@ pub(super) fn device_trigger(requester: &Requester) -> Option<RemoteTrigger> {
     }
 }
 
+/// Why `requester`, whom [`device_trigger`] turns away, may not remove on
+/// an SSH device: a phone is told to confirm it at the computer (user
+/// decision 2026-12-26), an automatic run that it is not this machine.
+pub(super) fn device_refusal(requester: &Requester) -> PhoneRefusal {
+    match requester {
+        Requester::Phone(_) => PhoneRefusal::SshDevice,
+        Requester::Auto(_) | Requester::Desktop => PhoneRefusal::NotLocal,
+    }
+}
+
 impl HerdrWindow {
     /// The folders the panes of every connected endpoint reached through
     /// the SSH target `target` are in: that device's, whichever Herdr
@@ -119,7 +129,7 @@ impl HerdrWindow {
         else {
             return Ok(None);
         };
-        let trigger = device_trigger(requester).ok_or(PhoneRefusal::NotLocal)?;
+        let trigger = device_trigger(requester).ok_or_else(|| device_refusal(requester))?;
         let shown = drawer.listing().and_then(|listing| listing.device());
         let shown = shown.ok_or(PhoneRefusal::Changed)?;
         // Still the scan's endpoint and boot, connected.

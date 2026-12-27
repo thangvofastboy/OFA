@@ -122,7 +122,7 @@ while IFS= read -r line; do
       ;;
     'N '*)
       [ -z "$want_id" ] || refuse_input
-      valid_id "${line#N }" || refuse_input
+      valid_device_id "${line#N }" || refuse_input
       want_id=${line#N }
       ;;
     'D '* | 'M '* | 'C '*)

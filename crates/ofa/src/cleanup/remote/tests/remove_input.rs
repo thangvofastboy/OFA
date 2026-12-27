@@ -75,11 +75,8 @@ fn a_request_it_does_not_expect_removes_nothing() {
         "M 1\n".to_owned(),
         "C \n".to_owned(),
         "P \n".to_owned(),
-        // A second id, or one that is not an id.
+        // A second id.
         format!("N {TEST_ID}\n"),
-        "N 0123\n".to_owned(),
-        format!("N {}\n", TEST_ID.to_uppercase()),
-        "N \n".to_owned(),
         // Anything after the closing line.
         format!("Z\n{second}"),
     ];
@@ -89,6 +86,33 @@ fn a_request_it_does_not_expect_removes_nothing() {
         assert!(answer.starts.is_empty(), "{line:?}");
         assert!(yarn.join("sub/blob").exists(), "{line:?}");
     }
+    // An id that is not one, as the request's only id line.
+    let ids = [
+        "0123".to_owned(),
+        TEST_ID.to_uppercase(),
+        String::new(),
+        // A machine and boot id pair with a part missing, or a third.
+        format!("{TEST_ID}:"),
+        format!(":{TEST_ID}"),
+        format!("{TEST_ID}:{TEST_ID}:{TEST_ID}"),
+        format!("{TEST_ID}:0123"),
+    ];
+    for id in ids {
+        let input = format!("{first}N {id}\nZ\n");
+        let answer = run_raw(&sandbox, &input, &Options::default());
+        assert_eq!(answer.warning.as_deref(), Some("input"), "{id:?}");
+        assert!(answer.starts.is_empty(), "{id:?}");
+        assert!(yarn.join("sub/blob").exists(), "{id:?}");
+    }
+    // A whole pair is read as an id, and is not this device's.
+    let pair = format!("{TEST_ID}:{TEST_ID}");
+    let answer = run_raw(
+        &sandbox,
+        &format!("{first}N {pair}\nZ\n"),
+        &Options::default(),
+    );
+    assert_eq!(answer.warning.as_deref(), Some("device"), "{answer:?}");
+    assert!(yarn.join("sub/blob").exists());
     // 257 items are one too many; 256 are taken.
     let many: String = (1..=256).map(|n| format!("C {n} 1\n")).collect();
     let answer = run(&sandbox, &format!("{first}{many}"), &Options::default());

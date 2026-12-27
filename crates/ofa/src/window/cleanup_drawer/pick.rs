@@ -186,9 +186,27 @@ impl Listing {
     }
 
     pub(super) fn toggle(&mut self, item: usize) {
-        if !self.ticked.remove(&item) {
+        if !self.ticked.remove(&item) && self.may_tick(item) {
             self.ticked.insert(item);
         }
+    }
+
+    /// Whether `item` may be ticked at all. An SSH device's busy cache, and
+    /// every item of a device that could not say which it is, is only
+    /// listed: its removal refuses it before sending, so nothing ticks it
+    /// into the dialog.
+    fn may_tick(&self, item: usize) -> bool {
+        let unidentified = self
+            .remote
+            .as_ref()
+            .is_some_and(|shown| shown.device_id.is_none());
+        self.items
+            .get(item)
+            .is_some_and(|found| match found.target() {
+                Target::Remote(RemoteItem::DevCache { busy: true, .. }) => false,
+                Target::Remote(_) => !unidentified,
+                _ => true,
+            })
     }
 
     /// The removable items of `kind`'s group.
@@ -373,19 +391,10 @@ impl Listing {
     }
 
     pub(super) fn apply_ticks(&mut self, indices: &[usize]) {
-        // An SSH device's busy cache is only listed: its removal refuses it
-        // before sending, so a pick never ticks it into the dialog.
         let next: HashSet<usize> = indices
             .iter()
             .copied()
-            .filter(|&idx| {
-                self.items.get(idx).is_some_and(|item| {
-                    !matches!(
-                        item.target(),
-                        Target::Remote(RemoteItem::DevCache { busy: true, .. })
-                    )
-                })
-            })
+            .filter(|&idx| self.may_tick(idx))
             .collect();
         self.ticked = next;
     }

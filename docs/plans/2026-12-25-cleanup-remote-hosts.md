@@ -270,6 +270,23 @@ Amended after the R3.T5 review (coordinator, 2026-12-27):
   are parsed by the removal's own sink, and forwarding them needs a progress callback through
   `remove_with`, `run_batch` and the parser; until then the drawer shows a generic "Removing…".
 
+Amended after the R3.T5 round-2 review (coordinator, 2026-12-27):
+
+- The device id is `machine:boot`, from `/etc/machine-id` and
+  `/proc/sys/kernel/random/boot_id`, or the one of them that holds a valid id. Cloned machines
+  that share a machine id still differ by their boot id. A reboot between the scan and the
+  removal changes it, so that removal refuses (`W device`) and the user scans again.
+- A scan that named no id lists its lines without tick boxes, under "This device cannot be
+  identified, so removal is unavailable.", and an AI pick ticks none of them.
+- Limit: the id pins that the scan and the removal ran on the same device. It does not prove
+  that this is the device the Herdr session's endpoint shows: both scripts run over the same
+  `ssh` target, and nothing ties that target to the session's machine beyond the user's SSH
+  config. Folders that panes have open are matched by the endpoint's SSH target text, so the
+  same device reached under another alias or by its IP is not matched, and its pane folders
+  are not sent as open. Clones are not always told apart either: containers on one Docker host
+  share its boot id, and images can carry the same machine id or none, so two such devices may
+  name themselves alike.
+
 ## Window, phone and CLI
 
 - `scan_cleanup` builds a remote scan when `pr_origin()` is `Origin::Ssh(_)`, the endpoint is
@@ -299,7 +316,7 @@ Amended after the R3.T5 review (coordinator, 2026-12-27):
 | R2.T3 (Base: e07ec121) | new `cleanup/remote/removal.rs`, `cleanup/remote/removal/{script,parse}.rs`, `cleanup/remote/tests/{removal,remove_fake,remove_input,remove_script}.rs` | removal script with the 8 checks, per-item results, `set -eu` guards, PIPE trap, idle limit, cancel report | remove and cancel tests green | `cargo test -p ofa --locked cleanup::remote::tests` | critical | opus high | opus high + advisor |
 | R2.T4 (Base: 0d4d1835) | new `cleanup/remote/docker.rs`, `cleanup/remote/tests/docker.rs` | dangling images, build cache, pin, `image rm` without `-f` | docker tests green | `cargo test -p ofa --locked cleanup::remote::tests::docker` | high | opus medium | opus high |
 | R3.T5 (Base: 2d452ce0) | new `window/cleanup_drawer/remote.rs`, `window/cleanup_drawer/view.rs`, `rows.rs`, `i18n/vi/window.tsv`, `window/cleanup_drawer/tests/remote.rs` | remote scan/removal wiring, groups, unavailable line, host in title and dialog, `df` line | gpui tests green; screenshots | `cargo test -p ofa --locked window::cleanup_drawer::tests::remote` | high | sonnet high | opus medium |
-| R3.T6 | `remote/cleanup.rs`, `window/cleanup_drawer/phone.rs`, `control/*/cleanup*`, docs above, `remote/tests/*`, `control/tests/*` | `host` field; phone refuses remote remove; docs | protocol/remote tests; `git diff --check` | `cargo test -p ofa --locked -- remote::tests control::tests` and `git diff --check` | normal | sonnet medium | opus medium |
+| R3.T6 (Base: 385eca60) | `remote/cleanup.rs`, `window/cleanup_drawer/phone.rs`, `control/*/cleanup*`, docs above, `remote/tests/*`, `control/tests/*` | `host` field; phone refuses remote remove; docs | protocol/remote tests; `git diff --check` | `cargo test -p ofa --locked -- remote::tests control::tests` and `git diff --check` | normal | sonnet medium | opus medium |
 
 Order: R1.T1, then R1.T2 ∥ R2.T4, then R2.T3, then R3. `window/cleanup_drawer.rs` is about 600
 lines since the auto-cleanup plan's P0.T0 moved group rendering out; new drawer code still goes in

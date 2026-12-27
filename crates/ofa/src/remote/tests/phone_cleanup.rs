@@ -133,6 +133,8 @@ fn confirm_on_phone_reads_the_drawer_and_never_opens_it() {
     assert_eq!(status, 200);
     assert_eq!(body["setting"], "confirm_on_phone");
     assert_eq!(body["scan"], json!({ "id": 4, "window": "9" }));
+    // The SSH device the drawer scanned reaches the phone as it is.
+    assert_eq!(body["host"], "user@b");
     // The phase only: a report's whole scan stays on the computer.
     assert_eq!(body["state"], json!({ "state": "report" }));
     assert_eq!(phone.calls(), ["cleanup_view"]);
@@ -317,6 +319,7 @@ fn each_refusal_becomes_the_status_and_code_the_phone_reads() {
         (PhoneRefusal::Empty, 400, "bad_request"),
         (PhoneRefusal::NotLocal, 409, "not_local"),
         (PhoneRefusal::NotStarted, 409, "busy"),
+        (PhoneRefusal::SshDevice, 403, "ssh_device"),
         (PhoneRefusal::TooMany(301), 400, "bad_request"),
         (PhoneRefusal::Unknown(7), 403, "not_allowed"),
         (PhoneRefusal::Workspace("w".repeat(500)), 403, "not_allowed"),

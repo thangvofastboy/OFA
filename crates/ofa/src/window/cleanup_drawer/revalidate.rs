@@ -86,7 +86,7 @@ impl HerdrWindow {
         }
         // Only the person at the computer removes on an SSH device.
         if drawer.device_label().is_some() && super::remote::device_trigger(requester).is_none() {
-            return Err(PhoneRefusal::NotLocal.into());
+            return Err(super::remote::device_refusal(requester).into());
         }
         let picked = match requester {
             // Only the lines a phone may tick.
