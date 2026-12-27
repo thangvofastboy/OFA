@@ -16,12 +16,17 @@ use std::fmt::Write as _;
 
 /// How often a slow command says it is still running.
 pub(super) const HEARTBEAT_SECS: u32 = 2;
+/// The first line of both scripts. The script reaches the device as a
+/// shell's argument, so `ps` lists it, row programs and all; `running_now`
+/// drops every listed line that holds this, so neither a script nor another
+/// run of it counts as a program of a row.
+pub(super) const SELF_MARK: &str = "self_mark=ofa-cleanup-script\n";
 
 /// `emit`, `with_heartbeat`, and `with_budget seconds cmd...`, which also
 /// stops `cmd` once it has run for about `seconds` (whole heartbeats), so a
 /// hung program ends instead of keeping the run alive with heartbeats.
 pub(super) const HEARTBEAT: &str = r#"exec 3>&1
-emit() { for f do printf '%s\0' "$f"; done; }
+emit() { for f do printf '%s\0' "$f" || exit 141; done; }
 with_heartbeat() { with_budget 0 "$@"; }
 with_budget() {
   _limit=$1
@@ -49,8 +54,10 @@ with_budget() {
 }
 "#;
 
-/// What every row needs, before the rows themselves.
-const COMMON: &str = r#"uname_s=$(uname -s 2>/dev/null) || uname_s=
+/// The scan's prologue: the system gate, free space, the pane folders on
+/// stdin, and one `ps` listing.
+const COMMON: &str = r#"mountinfo=/proc/self/mountinfo
+uname_s=$(uname -s 2>/dev/null) || uname_s=
 emit U "$uname_s"
 [ "$uname_s" = Linux ] || exit 0
 case ${HOME:-} in /*) ;; *) exit 0 ;; esac
@@ -73,7 +80,13 @@ if [ "$ps_ok" = 1 ]; then
   [ -n "$ps_args" ] || ps_ok=0
 fi
 [ "$ps_ok" = 1 ] || emit W ps
-abs() { case ${1:-} in /*) printf '%s' "$1" ;; *) printf '%s' "$2" ;; esac; }
+"#;
+
+/// What both scripts check a dev tool cache with: the bases derived from
+/// the host's own environment, the programs that use a row, its markers,
+/// the open pane folders and the mount table. The caller fills `$open`,
+/// `$ps_ok`, `$ps_comm`, `$ps_args` and `$mountinfo`.
+pub(super) const CHECKS: &str = r#"abs() { case ${1:-} in /*) printf '%s' "$1" ;; *) printf '%s' "$2" ;; esac; }
 cache=$(abs "${XDG_CACHE_HOME:-}" "$HOME/.cache")
 cargo=$(abs "${CARGO_HOME:-}" "$HOME/.cargo")
 go=$(abs "${GOCACHE:-}" "$cache/go-build")
@@ -83,15 +96,16 @@ pip=$(abs "${PIP_CACHE_DIR:-}" "$cache/pip")
 # A program of the row runs now; when ps failed, every row counts as busy.
 running_now() {
   [ "$ps_ok" = 1 ] || return 0
+  _others=$(printf '%s\n' "$ps_args" | grep -Fv -- "$self_mark") || _others=
   for spec in $1; do
     case $spec in
       p:*)
         want=${spec#p:}
         printf '%s\n' "$ps_comm" | grep -Fqx -- "$want" && return 0
-        printf '%s\n' "$ps_args" | awk -v w="$want" '{ for (i = 1; i <= NF; i++) { n = $i; sub(/.*\//, "", n); if (n == w) { f = 1; exit } } } END { exit !f }' && return 0
+        printf '%s\n' "$_others" | awk -v w="$want" '{ for (i = 1; i <= NF; i++) { n = $i; sub(/.*\//, "", n); if (n == w) { f = 1; exit } } } END { exit !f }' && return 0
         ;;
       c:*)
-        printf '%s\n' "$ps_args" | grep -Fq -- "${spec#c:}" && return 0
+        printf '%s\n' "$_others" | grep -Fq -- "${spec#c:}" && return 0
         ;;
     esac
   done
@@ -119,10 +133,13 @@ is_open() (
 )
 # 0 when $1 is a mount point or holds one, 1 when not, else unknown.
 mounted() {
-  [ -r /proc/self/mountinfo ] || return 2
-  awk -v p="$1" '$5 == p || index($5, p "/") == 1 { f = 1 } END { exit !f }' /proc/self/mountinfo
+  [ -r "$mountinfo" ] || return 2
+  awk -v p="$1" '$5 == p || index($5, p "/") == 1 { f = 1 } END { exit !f }' "$mountinfo"
 }
-# Runs with errexit off (`|| :`): every check reports its own refusal.
+"#;
+
+/// One row of the scan.
+const SCAN_ROW: &str = r#"# Runs with errexit off (`|| :`): every check reports its own refusal.
 scan_row() {
   n=$1 base=$2 suffix=$3 mkind=$4 markers=$5 running=$6
   case $base in /*) ;; *) return 0 ;; esac
@@ -153,37 +170,44 @@ scan_row() {
 }
 "#;
 
+/// What the script needs of `row`: its base variable, quoted suffix, marker
+/// kind, quoted markers and quoted programs. `None` for a row whose base
+/// the script cannot derive.
+pub(super) fn row_args(row: &Row) -> Option<String> {
+    let base = base_var(row.base)?;
+    let (kind, markers) = match row.marker {
+        Marker::All(names) => ("all", names.join(" ")),
+        Marker::Any(names) => ("any", names.join(" ")),
+        Marker::None => ("none", String::new()),
+    };
+    let running = row
+        .running
+        .iter()
+        .map(|running| match running {
+            Running::Contains(word) => format!("c:{word}"),
+            Running::Program(word) => format!("p:{word}"),
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    Some(format!(
+        "\"${base}\" {} {kind} {} {}",
+        shell_quote(row.suffix),
+        shell_quote(&markers),
+        shell_quote(&running),
+    ))
+}
+
 /// The scan script for `rows`, heartbeats every `heartbeat_secs`.
 pub(super) fn scan_body(rows: &[Row], heartbeat_secs: u32) -> String {
     let mut body = format!(
-        "heartbeat={heartbeat_secs}\nimage_cap={}\n{HEARTBEAT}{COMMON}",
+        "{SELF_MARK}heartbeat={heartbeat_secs}\nimage_cap={}\n{HEARTBEAT}{COMMON}{CHECKS}{SCAN_ROW}",
         docker::MAX_REMOTE_IMAGES
     );
     for (index, row) in rows.iter().enumerate() {
-        let Some(base) = base_var(row.base) else {
+        let Some(args) = row_args(row) else {
             continue;
         };
-        let (kind, markers) = match row.marker {
-            Marker::All(names) => ("all", names.join(" ")),
-            Marker::Any(names) => ("any", names.join(" ")),
-            Marker::None => ("none", String::new()),
-        };
-        let running = row
-            .running
-            .iter()
-            .map(|running| match running {
-                Running::Contains(word) => format!("c:{word}"),
-                Running::Program(word) => format!("p:{word}"),
-            })
-            .collect::<Vec<_>>()
-            .join(" ");
-        let _ = writeln!(
-            body,
-            "scan_row {index} \"${base}\" {} {kind} {} {} || :",
-            shell_quote(row.suffix),
-            shell_quote(&markers),
-            shell_quote(&running),
-        );
+        let _ = writeln!(body, "scan_row {index} {args} || :");
     }
     body.push_str(docker::ENDPOINT);
     body.push_str(docker::SCAN);

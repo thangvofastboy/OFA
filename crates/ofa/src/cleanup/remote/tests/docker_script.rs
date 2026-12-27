@@ -174,13 +174,17 @@ fn a_hung_daemon_is_down_and_leaves_the_dev_caches() {
     let sandbox = Sandbox::new();
     fs::create_dir_all(sandbox.home.join(".cache/yarn")).unwrap();
     let host = sandbox.rootless();
+    assert!(!docker_mod::ENDPOINT.contains("${docker_budget"));
+    assert!(!docker_mod::ENDPOINT.contains("${docker_change_budget"));
     sandbox.fake(&Fake {
         context: &host,
         hang: " info ",
         ..Fake::default()
     });
     let started = std::time::Instant::now();
-    let (_, parsed) = sandbox.scan("docker_budget=2\n", 200);
+    // The budget is fixed in the script; the device's environment cannot
+    // stretch it.
+    let parsed = sandbox.scan_budget(2);
     assert!(
         started.elapsed() < Duration::from_secs(15),
         "{:?}",

@@ -177,11 +177,7 @@ impl<'a> Parser<'a> {
     }
 
     fn end_field(&mut self) -> Result<(), Error> {
-        let bytes = std::mem::take(&mut self.field);
-        let text = String::from_utf8(bytes).map_err(|_| Error::NotUtf8)?;
-        if text.chars().any(|c| c.is_control() || invisible(c)) {
-            return Err(Error::ControlByte);
-        }
+        let text = field_text(std::mem::take(&mut self.field))?;
         self.record.push(text);
         let wanted = match self.record[0].as_str() {
             "H" => 1,
@@ -332,6 +328,15 @@ impl io::Write for Parser<'_> {
 /// A Unicode format character (general category Cf: bidirectional
 /// controls, zero-width marks and the like), or a line or paragraph
 /// separator. Each can make a path shown in the drawer read as another.
+/// One field the device sent: UTF-8 with no control or format character.
+pub(super) fn field_text(bytes: Vec<u8>) -> Result<String, Error> {
+    let text = String::from_utf8(bytes).map_err(|_| Error::NotUtf8)?;
+    if text.chars().any(|c| c.is_control() || invisible(c)) {
+        return Err(Error::ControlByte);
+    }
+    Ok(text)
+}
+
 fn invisible(c: char) -> bool {
     matches!(
         c,
@@ -360,7 +365,7 @@ fn invisible(c: char) -> bool {
 }
 
 /// A plain decimal number: digits only, no sign, within `u64`.
-fn number(field: &str) -> Result<u64, Error> {
+pub(super) fn number(field: &str) -> Result<u64, Error> {
     if field.is_empty() || !field.bytes().all(|b| b.is_ascii_digit()) {
         return Err(Error::BadNumber);
     }

@@ -169,8 +169,8 @@ fn local_socket(host: &str) -> bool {
 /// to one; anything else may be forwarded from another machine. Every
 /// docker call runs under a budget (`docker_budget` seconds for a query,
 /// `docker_change_budget` for a removal), so a hung daemon ends the call.
-pub(super) const ENDPOINT: &str = r#"docker_budget=${docker_budget:-30}
-docker_change_budget=${docker_change_budget:-900}
+pub(super) const ENDPOINT: &str = r#"docker_budget=30
+docker_change_budget=900
 docker_query() { with_budget "$docker_budget" docker "$@"; }
 docker_endpoint() {
   case ${DOCKER_HOST:-} in
@@ -241,7 +241,6 @@ pub(super) const SCAN: &str = r#"docker_scan() (
 /// n kib` prunes without `--all` and with an empty `DOCKER_CONFIG`, so a
 /// buildx `builder` alias cannot send it to another builder. Each prints
 /// one `E` record: `done` with the KiB freed, or why not.
-#[cfg_attr(not(test), expect(dead_code, reason = "wired in R2.T3"))]
 pub(super) const REMOVE: &str = r#"pinned_host=
 pinned_listed=0
 pinned_dangling=

@@ -174,11 +174,29 @@ esac"#,
         image_cap: usize,
         idle: Duration,
     ) -> (Vec<u8>, parse_mod::Parsed) {
+        self.scan_edited(env, image_cap, idle, |body| body)
+    }
+
+    /// [`Sandbox::scan_idle`] with Docker's query budget at `secs`.
+    pub(super) fn scan_budget(&self, secs: u32) -> parse_mod::Parsed {
+        let (_, parsed) = self.scan_edited("", 200, Duration::from_secs(10), |body| {
+            body.replace("docker_budget=30\n", &format!("docker_budget={secs}\n"))
+        });
+        parsed
+    }
+
+    fn scan_edited(
+        &self,
+        env: &str,
+        image_cap: usize,
+        idle: Duration,
+        edit: impl FnOnce(String) -> String,
+    ) -> (Vec<u8>, parse_mod::Parsed) {
         let rows = table_mod::rows();
-        let body = script_mod::scan_body(&rows, 1).replace(
+        let body = edit(script_mod::scan_body(&rows, 1).replace(
             &format!("image_cap={}\n", docker_mod::MAX_REMOTE_IMAGES),
             &format!("image_cap={image_cap}\n"),
-        );
+        ));
         let mut raw = Vec::new();
         run_bounded(&(self.prefix(env) + &body), &[], &mut raw, idle);
         let mut parser = Parser::new(&rows, 1024 * 1024);

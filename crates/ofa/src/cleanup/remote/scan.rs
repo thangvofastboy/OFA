@@ -92,29 +92,7 @@ pub(super) fn scan_with(
         output: MAX_OUTPUT as u64,
         idle: IDLE,
     };
-    let stop = AtomicBool::new(cancelled.load(Ordering::Relaxed));
-    let timed_out = AtomicBool::new(false);
-    let done = AtomicBool::new(false);
-    let ran = thread::scope(|scope| {
-        // Stops the script on the caller's cancel or at the deadline,
-        // which heartbeats would otherwise put off forever.
-        scope.spawn(|| {
-            let started = Instant::now();
-            while !done.load(Ordering::Relaxed) {
-                if cancelled.load(Ordering::Relaxed) {
-                    stop.store(true, Ordering::Relaxed);
-                } else if started.elapsed() >= deadline {
-                    timed_out.store(true, Ordering::Relaxed);
-                    stop.store(true, Ordering::Relaxed);
-                }
-                thread::sleep(Duration::from_millis(20));
-            }
-        });
-        // Set on drop so the watchdog also ends when the runner panics;
-        // otherwise the scope would wait on it forever.
-        let _done = SetOnDrop(&done);
-        run(&body, &input, &mut parser, limits, &stop)
-    });
+    let (ran, timed_out) = watched(run, &body, &input, &mut parser, limits, deadline, cancelled);
     if let Err(error) = ran {
         // The parser stopping the script says why better than the broken pipe.
         if parser.failed() {
@@ -123,7 +101,7 @@ pub(super) fn scan_with(
                 .err()
                 .map_or(Error::Script(error), Error::Output));
         }
-        if timed_out.load(Ordering::Relaxed) {
+        if timed_out {
             return Err(Error::TimedOut);
         }
         if cancelled.load(Ordering::Relaxed) {
@@ -151,10 +129,46 @@ pub(super) fn scan_with(
     })
 }
 
+/// Runs `body` through `run`, stopped on the caller's cancel or at
+/// `deadline`, which heartbeats would otherwise put off forever; what the
+/// runner returned and whether the deadline stopped it.
+pub(super) fn watched(
+    run: &mut Runner<'_>,
+    body: &str,
+    input: &[u8],
+    sink: &mut (dyn Write + Send),
+    limits: ScriptLimits,
+    deadline: Duration,
+    cancelled: &AtomicBool,
+) -> (herdr_client::Result<u64>, bool) {
+    let stop = AtomicBool::new(cancelled.load(Ordering::Relaxed));
+    let timed_out = AtomicBool::new(false);
+    let done = AtomicBool::new(false);
+    let ran = thread::scope(|scope| {
+        scope.spawn(|| {
+            let started = Instant::now();
+            while !done.load(Ordering::Relaxed) {
+                if cancelled.load(Ordering::Relaxed) {
+                    stop.store(true, Ordering::Relaxed);
+                } else if started.elapsed() >= deadline {
+                    timed_out.store(true, Ordering::Relaxed);
+                    stop.store(true, Ordering::Relaxed);
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+        });
+        // Set on drop so the watchdog also ends when the runner panics;
+        // otherwise the scope would wait on it forever.
+        let _done = SetOnDrop(&done);
+        run(body, input, sink, limits, &stop)
+    });
+    (ran, timed_out.load(Ordering::Relaxed))
+}
+
 /// The script's stdin: one `O <folder>` line per open pane. A folder that
 /// is not absolute or holds a control character could not be compared
 /// safely, so it refuses the whole run.
-fn pane_input(open: &[impl AsRef<str>]) -> Result<Vec<u8>, Error> {
+pub(super) fn pane_input(open: &[impl AsRef<str>]) -> Result<Vec<u8>, Error> {
     if open.len() > MAX_PANE_FOLDERS {
         return Err(Error::UnsafePaneFolder);
     }

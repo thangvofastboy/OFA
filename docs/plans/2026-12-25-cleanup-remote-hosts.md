@@ -206,13 +206,32 @@ As built in R2.T4 (`cleanup/remote/docker.rs`):
   `docker_down`; a rootless socket without `XDG_RUNTIME_DIR` to prove it is `docker_elsewhere`.
   Digest-only images are offered as on this machine.
 
-### Removal (`cleanup/remote/remove.rs`)
+### Removal (`cleanup/remote/removal.rs`)
 
 stdin: `O <cwd>` lines, `P <docker host> <daemon id>` when Docker items are ticked, then
-`D <n> <row> <dev> <ino> <path>`, `M <n> <image id>`, `C <n>` (build cache), at most
-`MAX_REMOTE_BATCH = 256` items; a larger selection (an auto plan may hold up to 300 items) is split
-into batches of 256, each with its own pin and checks. Records: `S <n>`, heartbeats, `E <n> <done|gone|changed|in_use|open|mount|endpoint|failed> <kib freed>` (`endpoint`: the Docker pin no longer holds),
-and a last `F <df avail kib>` for the before/after line.
+`D <n> <row> <dev> <ino> <kib> <path>`, `M <n> <kib> <image id>`, `C <n> <kib>` (build cache;
+each line carries the scan's KiB, which `done` echoes for a dev cache), then a closing `Z`; at
+most `MAX_REMOTE_BATCH = 256` items for a run the user confirmed and `AUTO_REMOTE_BATCH = 16` for
+an automatic run (`removal::Trigger`). A larger selection is split into batches, each with its
+own pin, checks and SSH connection. The small automatic batch bounds what a link that dies
+silently lets the device remove unheard: the device notices only when a write fails, while the
+local side notices within the 20 s idle limit (the SSH policy already sets
+`ServerAliveInterval=15`, `ServerAliveCountMax=6`) and starts no further batch. The script reads
+and checks the whole request first: any line it does not expect, or a request without its `Z`,
+prints `W input` and removes nothing; it prints `W root` as root and `W tools` when `rm`, `stat`,
+`ps`, `id`, `df`, `awk` or `grep` is not in `/usr/bin` or `/bin`, or `rm` lacks
+`--one-file-system` (BusyBox). Docker's budgets are fixed in the script, never read from the
+device's environment. Records: `S <n>`, heartbeats, `X <n>` right before `rm` runs, `E <n> <done|gone|changed|replaced|partly|in_use|open|mount|link|moved|name|home|owner|writable|marker|endpoint|failed> <kib freed>`
+(`endpoint`: the Docker pin no longer holds; `replaced`: another folder at the path than the scanned
+dev and inode; `partly`: `rm` failed or hit its budget; `failed` before `rm` ran; `owner` also for
+a parent another user owns, `writable` for a parent others can write without the sticky bit), and
+a last `F <df avail kib>` for the before/after line. Once a record or a
+heartbeat cannot be written the script exits, so a cancel or a connection the device sees close
+stops it before the next item (a link that dies silently stops it only when a write fails). The
+result parser keeps every `E` it read; the item whose `X` it read becomes "may be partly removed"
+and the rest "unconfirmed, scan again", while a `W` refusal and batches never sent stay "not started".
+`running_now` drops `ps` lines holding the scripts' first line, `self_mark=ofa-cleanup-script`,
+because the script text, passed as a shell argument, names every row's programs.
 
 ## Window, phone and CLI
 
@@ -240,7 +259,7 @@ and a last `F <df avail kib>` for the before/after line.
 |---|---|---|---|---|---|---|---|
 | R1.T1 (Base: c7a0b4b9) | `teleport/host.rs`, `cleanup.rs`, `cleanup/remove.rs`, `cleanup/remove/{local,selection}.rs`, new `cleanup/remote.rs` (+ `Error`), `cleanup/ai_pick.rs`, `cleanup/auto.rs`, `cleanup/overview.rs`, `window/cleanup_drawer.rs`, new `window/cleanup_drawer/remote.rs`, `window/cleanup_drawer/{rows,pick,reasons,removal,revalidate,group_view}.rs`, `window/cleanup_drawer/phone/lines.rs`, `i18n/vi/window.tsv` (`RunPin` already in `cleanup/pin.rs`) | `Host::stream` pub(crate); `RunPin`; `Target::Remote` and its match arms; remover dispatch on `Origin`; `NotLocal` only for WSL/socket | dispatch tests: local remover refuses `Remote`, remote refuses others; target selection tests | `cargo test -p ofa --locked -- cleanup::tests::remote_target cleanup::tests::remove` | critical | opus high | opus high + advisor |
 | R1.T2 (Base: a7e85ab5) | new `cleanup/remote/table.rs`, `script.rs`, `parse.rs`, `scan.rs`, `cleanup/remote/tests/{table,parse,scan}.rs` | table from `HOME_GROUPS`; scan script; NUL parser; heartbeats; `uname` gate | parse and scan tests below green with a fake runner | `cargo test -p ofa --locked cleanup::remote::tests` | critical | opus high | opus high + advisor |
-| R2.T3 | new `cleanup/remote/remove.rs`, `cleanup/remote/tests/{remove,cancel}.rs` | removal script with the 8 checks, per-item results, `set -eu` guards, PIPE trap, idle limit, cancel report | remove and cancel tests green | `cargo test -p ofa --locked -- cleanup::remote::tests::remove cleanup::remote::tests::cancel` | critical | opus high | opus high + advisor |
+| R2.T3 (Base: e07ec121) | new `cleanup/remote/removal.rs`, `cleanup/remote/removal/{script,parse}.rs`, `cleanup/remote/tests/{removal,remove_fake,remove_input,remove_script}.rs` | removal script with the 8 checks, per-item results, `set -eu` guards, PIPE trap, idle limit, cancel report | remove and cancel tests green | `cargo test -p ofa --locked cleanup::remote::tests` | critical | opus high | opus high + advisor |
 | R2.T4 (Base: 0d4d1835) | new `cleanup/remote/docker.rs`, `cleanup/remote/tests/docker.rs` | dangling images, build cache, pin, `image rm` without `-f` | docker tests green | `cargo test -p ofa --locked cleanup::remote::tests::docker` | high | opus medium | opus high |
 | R3.T5 | new `window/cleanup_drawer/remote.rs`, `window/cleanup_drawer/view.rs`, `rows.rs`, `i18n/vi/window.tsv`, `window/cleanup_drawer/tests/remote.rs` | remote scan/removal wiring, groups, unavailable line, host in title and dialog, `df` line | gpui tests green; screenshots | `cargo test -p ofa --locked window::cleanup_drawer::tests::remote` | high | sonnet high | opus medium |
 | R3.T6 | `remote/cleanup.rs`, `window/cleanup_drawer/phone.rs`, `control/*/cleanup*`, docs above, `remote/tests/*`, `control/tests/*` | `host` field; phone refuses remote remove; docs | protocol/remote tests; `git diff --check` | `cargo test -p ofa --locked -- remote::tests control::tests` and `git diff --check` | normal | sonnet medium | opus medium |

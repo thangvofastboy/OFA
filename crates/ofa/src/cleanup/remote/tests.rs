@@ -2,8 +2,8 @@
 use super::*;
 // The test files below share these modules' names.
 use super::{
-    Item as RemoteItem, docker as docker_mod, parse as parse_mod, scan as scan_mod,
-    script as script_mod, table as table_mod,
+    Item as RemoteItem, docker as docker_mod, parse as parse_mod, removal as removal_mod,
+    scan as scan_mod, script as script_mod, table as table_mod,
 };
 
 mod docker;
@@ -14,6 +14,15 @@ mod docker_remove;
 #[cfg(target_os = "linux")]
 mod docker_script;
 mod parse;
+mod removal;
+#[cfg(target_os = "linux")]
+mod remove_cancel;
+#[cfg(target_os = "linux")]
+mod remove_fake;
+#[cfg(target_os = "linux")]
+mod remove_input;
+#[cfg(target_os = "linux")]
+mod remove_script;
 mod scan;
 #[cfg(target_os = "linux")]
 mod script;

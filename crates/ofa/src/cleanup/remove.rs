@@ -93,6 +93,8 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    #[error(transparent)]
+    Remote(#[from] super::remote::Failure),
     #[cfg(target_os = "linux")]
     #[error(transparent)]
     Stop(#[from] stop::Error),
