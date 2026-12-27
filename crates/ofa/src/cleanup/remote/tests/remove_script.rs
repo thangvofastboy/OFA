@@ -325,10 +325,10 @@ fn without_its_trusted_tools_it_removes_nothing() {
     let sandbox = Sandbox::new();
     let path = yarn(&sandbox);
     let options = Options {
-        tools: Some(
-            removal_mod::script::TOOLS
-                .replace("rm_cmd=$(tool_path rm)", "rm_cmd=$(tool_path no-such-rm)"),
-        ),
+        tools: Some(removal_mod::script::TOOLS.replace(
+            "stat_cmd=$(tool_path stat)",
+            "stat_cmd=$(tool_path no-such-stat)",
+        )),
         ..Options::default()
     };
     let answer = run(&sandbox, &dev_line(0, "yarn", &path), &options);
@@ -445,20 +445,59 @@ fn this_machine_s_ps_does_not_see_the_script_as_a_program() {
 }
 
 /// Anyone else who can write the folder holding the cache could swap it
-/// under `rm`; a sticky folder stops that.
+/// under `rm`; a sticky folder stops that. The user's own group writing
+/// it is the normal umask 002 case, so that is allowed.
 #[test]
 fn a_cache_in_a_folder_others_can_write_is_refused() {
     use std::os::unix::fs::PermissionsExt;
     let sandbox = Sandbox::new();
-    let path = yarn(&sandbox);
-    let parent = path.parent().unwrap().to_owned();
-    for (mode, word) in [(0o777, "writable"), (0o775, "writable"), (0o1777, "done")] {
+    let parent = sandbox.home.join(".cache");
+    for (mode, word) in [(0o775, "done"), (0o777, "writable"), (0o1777, "done")] {
+        let path = yarn(&sandbox);
         fs::set_permissions(&parent, fs::Permissions::from_mode(mode)).unwrap();
         let answer = run(&sandbox, &dev_line(0, "yarn", &path), &Options::default());
         assert_eq!(answer.words(), [word], "{mode:o}");
+        assert_eq!(path.exists(), word != "done", "{mode:o}");
     }
-    fs::set_permissions(&parent, fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(!path.exists());
+}
+
+/// A `stat` that reports the folder holding the cache as owned by the user
+/// with `group` and `mode`; the rest goes to the real one.
+fn stat_parent(sandbox: &Sandbox, owner: &str, group: &str, mode: &str) -> Options<'static> {
+    let stat = ["/usr/bin/stat", "/bin/stat"]
+        .into_iter()
+        .find(|candidate| Path::new(candidate).exists())
+        .unwrap();
+    tool(
+        &sandbox.root,
+        "parent-stat",
+        &format!(
+            "case \"$*\" in *'%u %g %a'*) echo \"{owner} {group} {mode}\" ;; *) exec {stat} \"$@\" ;; esac"
+        ),
+    );
+    let tools = removal_mod::script::TOOLS.to_owned()
+        + &format!(
+            "stat_cmd={}\n",
+            shell_quote(&sandbox.root.join("parent-stat").to_string_lossy())
+        );
+    Options {
+        tools: Some(tools),
+        ..Options::default()
+    }
+}
+
+/// Another group writing the folder holding the cache is refused, unless
+/// the folder is sticky.
+#[test]
+fn a_cache_in_a_folder_another_group_can_write_is_refused() {
+    let sandbox = Sandbox::new();
+    for (mode, word) in [("775", "writable"), ("1775", "done")] {
+        let path = yarn(&sandbox);
+        let options = stat_parent(&sandbox, "$(id -u)", "999999", mode);
+        let answer = run(&sandbox, &dev_line(0, "yarn", &path), &options);
+        assert_eq!(answer.words(), [word], "{mode}");
+        assert_eq!(path.exists(), word != "done", "{mode}");
+    }
 }
 
 /// A folder holding the cache that another user owns: a `stat` that says
@@ -467,24 +506,7 @@ fn a_cache_in_a_folder_others_can_write_is_refused() {
 fn a_cache_in_a_folder_another_user_owns_is_refused() {
     let sandbox = Sandbox::new();
     let path = yarn(&sandbox);
-    let stat = ["/usr/bin/stat", "/bin/stat"]
-        .into_iter()
-        .find(|candidate| Path::new(candidate).exists())
-        .unwrap();
-    tool(
-        &sandbox.root,
-        "other-stat",
-        &format!("case \"$*\" in *'%u %a'*) echo '0 755' ;; *) exec {stat} \"$@\" ;; esac"),
-    );
-    let tools = removal_mod::script::TOOLS.to_owned()
-        + &format!(
-            "stat_cmd={}\n",
-            shell_quote(&sandbox.root.join("other-stat").to_string_lossy())
-        );
-    let options = Options {
-        tools: Some(tools),
-        ..Options::default()
-    };
+    let options = stat_parent(&sandbox, "0", "0", "755");
     let answer = run(&sandbox, &dev_line(0, "yarn", &path), &options);
     assert_eq!(answer.words(), ["owner"]);
     assert!(path.join("sub/blob").exists());
