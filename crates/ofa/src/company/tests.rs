@@ -18,6 +18,7 @@ mod team_templates;
 mod templates;
 mod tuning;
 mod tuning_edit;
+mod watch_pace;
 
 /// A company file using every table, with comments an edit must keep.
 pub(super) const FULL: &str = r#"# The shop's agents.

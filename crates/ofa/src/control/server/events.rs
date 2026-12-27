@@ -1,7 +1,9 @@
 //! `events` and `wait`. Events are found by comparing, every tick, what the
 //! app shows with what it showed the tick before, so no feature has to
 //! report them: windows, the app's tabs, kept notes, worktree notes, and
-//! host status. The log is bounded; a slow reader misses the oldest.
+//! host status. The log is bounded; a slow reader misses the oldest. Nothing
+//! is compared until the first `events` call of the run, which most runs
+//! never make.
 use super::{Watches, main_windows, socket, window_for};
 use crate::{
     browser::Store,
@@ -178,10 +180,13 @@ fn compare(log: &mut Log, before: &Seen, now: &Seen) {
     }
 }
 
-/// Logs what changed since the last tick.
+/// Logs what changed since the last tick, once a reader has asked for events.
 pub(super) fn record(cx: &mut App) {
+    if !cx.has_global::<Log>() {
+        return;
+    }
     let now = look(cx);
-    let mut log = std::mem::take(cx.default_global::<Log>());
+    let mut log = std::mem::take(cx.global_mut::<Log>());
     // The first look is the baseline, not a burst of "opened" events.
     if let Some(before) = log.seen.take()
         && before != now
@@ -190,6 +195,15 @@ pub(super) fn record(cx: &mut App) {
     }
     log.seen = Some(now);
     *cx.global_mut::<Log>() = log;
+}
+
+/// Starts the log on the first `events` call: what the app shows now is the
+/// baseline later ticks compare with.
+fn begin(cx: &mut App) {
+    if !cx.has_global::<Log>() {
+        cx.set_global(Log::default());
+        record(cx);
+    }
 }
 
 fn condition_holds(
@@ -223,7 +237,8 @@ pub(super) fn serve(
             wait_seconds,
             kinds,
         } => {
-            let now = cx.try_global::<Log>().map_or(0, |log| log.seq);
+            begin(cx);
+            let now = cx.global::<Log>().seq;
             let after = start(after, instance, now);
             watches.add(
                 incoming,

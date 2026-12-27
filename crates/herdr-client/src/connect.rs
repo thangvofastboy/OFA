@@ -6,7 +6,7 @@ use crate::{
     discovery::session_socket,
     event::{ClientEvent, deliver},
     handle::{Client, ClientHandle, HandleInner},
-    limits::{COMMAND_CAPACITY, EVENT_CAPACITY},
+    limits::{COMMAND_CAPACITY, EVENT_CAPACITY, IDLE_WAIT},
     options::{ConnectOptions, validate_options},
     queue,
     session::{Signals, run_connection},
@@ -125,6 +125,7 @@ pub fn connect_with_connector<T: Into<Transport>>(
                     Signals {
                         stop: &worker_stop,
                         liveness: &worker_liveness,
+                        idle: IDLE_WAIT,
                     },
                 )
                 // The child guard is dropped before delivering a disconnect event.

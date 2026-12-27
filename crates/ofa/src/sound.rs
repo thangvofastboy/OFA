@@ -204,9 +204,48 @@ struct Job {
     queued: Instant,
 }
 
+/// The worker's queue. Sending wakes the worker, which sleeps until it has
+/// something to do: a job, a reload, or the stop.
+struct Jobs {
+    sender: mpsc::SyncSender<Job>,
+    worker: Option<std::thread::Thread>,
+}
+
+impl Jobs {
+    /// Whether the job was queued; a full queue drops it.
+    fn try_send(&self, job: Job) -> bool {
+        let sent = self.sender.try_send(job).is_ok();
+        self.wake();
+        sent
+    }
+
+    #[cfg(test)]
+    fn send(&self, job: Job) -> Result<(), mpsc::SendError<()>> {
+        let sent = self.sender.send(job).map_err(|_| mpsc::SendError(()));
+        self.wake();
+        sent
+    }
+
+    fn wake(&self) {
+        if let Some(worker) = &self.worker {
+            worker.unpark();
+        }
+    }
+}
+
+#[cfg(test)]
+impl From<mpsc::SyncSender<Job>> for Jobs {
+    fn from(sender: mpsc::SyncSender<Job>) -> Self {
+        Self {
+            sender,
+            worker: None,
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Service {
-    sender: Option<mpsc::SyncSender<Job>>,
+    sender: Option<Jobs>,
     settings: Arc<Mutex<Option<Arc<Settings>>>>,
     reload: Arc<AtomicBool>,
     stop: Arc<AtomicBool>,
@@ -217,6 +256,13 @@ pub(crate) struct Service {
 impl Service {
     pub(crate) fn reload(&self) {
         self.reload.store(true, Ordering::Release);
+        self.wake();
+    }
+
+    fn wake(&self) {
+        if let Some(jobs) = &self.sender {
+            jobs.wake();
+        }
     }
 
     /// Plays every later sound, previews included, at `percent` of its own
@@ -266,10 +312,12 @@ impl Service {
                 let mut recent = Recent::default();
                 reload.store(true, Ordering::Release);
                 while !stop.load(Ordering::Acquire) {
-                    let job = match receiver.recv_timeout(Duration::from_millis(50)) {
+                    // An unpark before the park is kept, so nothing sent
+                    // between the look and the park is missed.
+                    let job = match receiver.try_recv() {
                         Ok(job) => Some(job),
-                        Err(mpsc::RecvTimeoutError::Timeout) => None,
-                        Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                        Err(mpsc::TryRecvError::Empty) => None,
+                        Err(mpsc::TryRecvError::Disconnected) => break,
                     };
                     if reload.swap(false, Ordering::AcqRel) {
                         match load() {
@@ -283,6 +331,7 @@ impl Service {
                         }
                     }
                     let Some(job) = job else {
+                        std::thread::park();
                         continue;
                     };
                     if job.cancel.load(Ordering::Acquire)
@@ -321,7 +370,12 @@ impl Service {
                 }
             });
         match result {
-            Ok(_) => service.sender = Some(sender),
+            Ok(worker) => {
+                service.sender = Some(Jobs {
+                    sender,
+                    worker: Some(worker.thread().clone()),
+                });
+            }
             Err(error) => tracing::warn!(%error, "Could not start sound worker"),
         }
         service
@@ -343,14 +397,12 @@ impl Service {
 
     fn request(&self, request: PlaybackRequest) -> bool {
         self.sender.as_ref().is_some_and(|sender| {
-            sender
-                .try_send(Job {
-                    request,
-                    cancel: self.stop.clone(),
-                    connection_cancel: self.stop.clone(),
-                    queued: Instant::now(),
-                })
-                .is_ok()
+            sender.try_send(Job {
+                request,
+                cancel: self.stop.clone(),
+                connection_cancel: self.stop.clone(),
+                queued: Instant::now(),
+            })
         })
     }
 
@@ -429,5 +481,6 @@ impl Service {
 impl Drop for Service {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
+        self.wake();
     }
 }

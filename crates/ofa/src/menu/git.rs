@@ -505,7 +505,7 @@ impl HerdrWindow {
                         .items_center()
                         .gap(px(8.))
                         .text_color(rgb(theme.muted))
-                        .child(
+                        .child(crate::motion::repeating(
                             svg()
                                 .path("icons/refresh.svg")
                                 .size(px(12.))
@@ -513,17 +513,15 @@ impl HerdrWindow {
                                 .text_color(rgb(crate::icons::tint_for(
                                     "icons/refresh.svg",
                                     theme.muted,
-                                )))
-                                .with_animation(
-                                    "git-menu-pr-loading",
-                                    Animation::new(std::time::Duration::from_secs(1)).repeat(),
-                                    |icon, delta| {
-                                        icon.with_transformation(Transformation::rotate(
-                                            percentage(delta),
-                                        ))
-                                    },
-                                ),
-                        )
+                                ))),
+                            crate::power::effects(),
+                            "git-menu-pr-loading",
+                            std::time::Duration::from_secs(1),
+                            0.,
+                            |icon, delta| {
+                                icon.with_transformation(Transformation::rotate(percentage(delta)))
+                            },
+                        ))
                         .child(tr("Loading pull request...")),
                 );
             }

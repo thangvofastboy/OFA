@@ -97,14 +97,14 @@ fn backend(answer: impl FnOnce(Job) + Send + 'static) -> AppBackend {
             answer(job);
         }
     });
-    AppBackend::new(jobs)
+    AppBackend::new(jobs, async_channel::bounded(1).0)
 }
 
 #[test]
 fn reading_aloud_says_busy_or_unanswered_rather_than_not_here() {
     let (jobs, calls) = mpsc::sync_channel::<Job>(1);
     drop(calls);
-    let busy = AppBackend::new(jobs);
+    let busy = AppBackend::new(jobs, async_channel::bounded(1).0);
     assert!(matches!(busy.last_reply("p1"), Err(Failure::Busy)));
 
     let unanswered = backend(drop);

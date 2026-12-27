@@ -21,6 +21,13 @@ use std::{
 const SCROLL_TICK: Duration = Duration::from_millis(16);
 const SCROLL_FOR: Duration = Duration::from_millis(2000);
 
+/// Unchanged terminal samples in a row after which the feed samples only
+/// every `CALM_FACTOR`-th tick: a still screen costs the UI thread a job each
+/// sample, while new output after a quiet spell may wait a little longer.
+/// The phone's own input is still noticed on the next tick.
+const CALM_AFTER: u32 = 5;
+const CALM_FACTOR: u32 = 4;
+
 /// Feeds open at once; each holds a connection thread.
 pub(super) const MAX_STREAMS: usize = 12;
 
@@ -30,7 +37,9 @@ Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\
 /// How often the feed samples, and how long it lasts. Tests shorten them.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Timing {
-    /// Between samples of the terminal, so a change reaches the phone within it.
+    /// Between samples of the terminal, so a change reaches the phone within
+    /// it; once the screen has been still, a few ticks pass between samples
+    /// until it changes or the phone acts ([`Calm`]).
     pub(super) tick: Duration,
     /// Between samples of the overview, queue and agents, which change slower.
     pub(super) slow_every: Duration,
@@ -134,6 +143,7 @@ pub(super) fn run_with(
     let mut last_health: Option<String> = None;
     let mut last_notice_seq: Option<u64> = None;
     let mut revision: Option<String> = None;
+    let mut calm = Calm::default();
     loop {
         // A phone that left (a tab switch reopens the feed) frees its place
         // now, not at the next heartbeat, so quick switching never finds the
@@ -166,15 +176,23 @@ pub(super) fn run_with(
                 }
             }
         }
-        if let Terminal::On { pane_only } = &terminal {
+        let input = api.last_input();
+        if let Terminal::On { pane_only } = &terminal
+            && calm.due(input)
+        {
             match api.backend().screen(revision.as_deref(), *pane_only) {
                 Ok(Some(next)) => {
                     screen.down = false;
+                    calm.changed();
                     revision = Some(next.revision.clone());
                     send(out, "screen", &screen_body(&next).to_string())?;
                 }
-                Ok(None) => screen.down = false,
+                Ok(None) => {
+                    screen.down = false;
+                    calm.unchanged();
+                }
                 Err(_) => {
+                    calm.changed();
                     revision = None;
                     unavailable(out, &mut screen)?;
                 }
@@ -206,6 +224,46 @@ pub(super) fn loop_wait(
     match terminal {
         Terminal::On { .. } => pause(timing.tick, scrolled, now),
         Terminal::Off | Terminal::Refused(_) => timing.slow_every.min(Duration::from_millis(500)),
+    }
+}
+
+/// How long the terminal has looked the same, so a still screen is sampled
+/// less often until it changes or the phone acts.
+#[derive(Debug, Default)]
+pub(super) struct Calm {
+    unchanged: u32,
+    /// Ticks passed without a sample since the last one, while calm.
+    skipped: u32,
+    input: Option<Instant>,
+}
+
+impl Calm {
+    pub(super) fn changed(&mut self) {
+        self.unchanged = 0;
+        self.skipped = 0;
+    }
+
+    pub(super) fn unchanged(&mut self) {
+        self.unchanged = self.unchanged.saturating_add(1);
+    }
+
+    /// Whether this tick samples the screen: every tick until it has stayed
+    /// the same for a while, then every `CALM_FACTOR`-th, and every tick
+    /// again from the first one after the phone types, taps or scrolls.
+    pub(super) fn due(&mut self, input: Option<Instant>) -> bool {
+        if input != self.input {
+            self.input = input;
+            self.changed();
+        }
+        if self.unchanged < CALM_AFTER {
+            return true;
+        }
+        self.skipped += 1;
+        if self.skipped < CALM_FACTOR {
+            return false;
+        }
+        self.skipped = 0;
+        true
     }
 }
 

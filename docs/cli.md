@@ -277,7 +277,8 @@ gaining focus; the app's tabs opening and closing; notes kept for a pane;
 worktree notes changing; and host status changes. Each event has a sequence
 number; pass back the `INSTANCE:SEQ` cursor a call prints with `--after` to
 get only newer events. A cursor from an earlier run of the app gets every
-event the new run has kept, so a restart never hides events.
+event the new run has kept. A run keeps events from its first `events` call
+on, so what happened before any caller asked is not recorded.
 
 ```sh
 ofa events --follow --kind tab_closed

@@ -214,7 +214,7 @@ fn worker_reloads_asynchronously_and_keeps_last_valid_config() {
             Path::new("/local/config.toml"),
         ))
         .unwrap();
-    service.reload.store(true, Ordering::Release);
+    service.reload();
     wait_loaded(2);
     send("reloaded");
     assert_eq!(
@@ -224,7 +224,7 @@ fn worker_reloads_asynchronously_and_keeps_last_valid_config() {
     loads
         .send(Err(Error::Sound(crate::sound::Error::ConfigSize)))
         .unwrap();
-    service.reload.store(true, Ordering::Release);
+    service.reload();
     wait_loaded(3);
     send("retained");
     assert_eq!(

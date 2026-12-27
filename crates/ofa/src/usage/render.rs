@@ -106,17 +106,18 @@ impl HerdrWindow {
                         .cursor_pointer()
                         .hover(|s| s.bg(rgb(theme.active)))
                         .child(if busy {
-                            refresh
-                                .with_animation(
-                                    "usage-refreshing",
-                                    Animation::new(Duration::from_secs(1)).repeat(),
-                                    |icon, delta| {
-                                        icon.with_transformation(Transformation::rotate(
-                                            percentage(delta),
-                                        ))
-                                    },
-                                )
-                                .into_any_element()
+                            crate::motion::repeating(
+                                refresh,
+                                crate::power::effects(),
+                                "usage-refreshing",
+                                Duration::from_secs(1),
+                                0.,
+                                |icon, delta| {
+                                    icon.with_transformation(Transformation::rotate(percentage(
+                                        delta,
+                                    )))
+                                },
+                            )
                         } else {
                             refresh.into_any_element()
                         })

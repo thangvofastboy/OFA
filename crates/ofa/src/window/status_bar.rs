@@ -263,17 +263,18 @@ impl HerdrWindow {
 
     fn connection_dot(&self) -> AnyElement {
         if matches!(self.live.status, ConnectionStatus::StartingDaemon) {
-            div()
-                .size(px(8.))
-                .flex_none()
-                .rounded_full()
-                .bg(rgb(self.theme.ink(self.theme.palette[3])))
-                .with_animation(
-                    "daemon-starting-loader",
-                    Animation::new(Duration::from_secs(1)).repeat(),
-                    |dot, delta| dot.opacity(0.3 + 0.7 * (delta * std::f32::consts::PI).sin()),
-                )
-                .into_any_element()
+            crate::motion::repeating(
+                div()
+                    .size(px(8.))
+                    .flex_none()
+                    .rounded_full()
+                    .bg(rgb(self.theme.ink(self.theme.palette[3]))),
+                crate::power::effects(),
+                "daemon-starting-loader",
+                Duration::from_secs(1),
+                0.5,
+                |dot, delta| dot.opacity(0.3 + 0.7 * (delta * std::f32::consts::PI).sin()),
+            )
         } else {
             div()
                 .size(px(6.))

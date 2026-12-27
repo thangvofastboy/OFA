@@ -8,8 +8,8 @@ use crate::{
     frame::FrameReader,
     handle::Command,
     limits::{
-        COMMAND_TIMEOUT, LIVENESS_TIMEOUT, MAX_RESPONSE_BYTES, PING_TIMEOUT, POLL, SLOW_REQUEST,
-        TIMEOUT,
+        COMMAND_TIMEOUT, LIVENESS_TIMEOUT, MAX_RESPONSE_BYTES, PING_AFTER, PING_TIMEOUT, POLL,
+        SLOW_REQUEST, TIMEOUT,
     },
     method::Method,
     options::ConnectOptions,
@@ -99,13 +99,17 @@ impl Health {
             tracing::warn!(category = "health_check", "client timeout");
             return Err(Error::HealthTimeout);
         }
-        if self.ping.is_none()
-            && now.saturating_duration_since(self.received) >= Duration::from_secs(5)
-        {
+        if self.ping.is_none() && now.saturating_duration_since(self.received) >= PING_AFTER {
             self.ping = Some((now, now + PING_TIMEOUT));
             return Ok(true);
         }
         Ok(false)
+    }
+
+    /// When `tick` next has something to do: fail the outstanding ping, or
+    /// send one once the link has been quiet for `PING_AFTER`.
+    pub(crate) fn deadline(&self) -> Instant {
+        self.ping.map_or(self.received + PING_AFTER, |(_, due)| due)
     }
 }
 
@@ -154,6 +158,24 @@ impl Session {
         Ok(())
     }
 
+    /// How long an idle worker may wait: until the earliest deadline it must
+    /// notice (the handshake, the in-flight request, the health check), and
+    /// never past `cap`. Commands, a stop, a liveness request and inbound bytes
+    /// end the wait sooner by waking it. Windows ignores the wait and keeps
+    /// polling through the pipe's receive timeout (see `queue::windows`).
+    pub(crate) fn idle_wait(&self, now: Instant, cap: Duration) -> Duration {
+        let handshake = self.snapshot.is_none().then(|| self.started + TIMEOUT);
+        let request = self.pending.as_ref().map(|p| p.started + COMMAND_TIMEOUT);
+        let health = self.health.as_ref().map(Health::deadline);
+        [handshake, request, health]
+            .into_iter()
+            .flatten()
+            .min()
+            .map_or(cap, |deadline| {
+                deadline.saturating_duration_since(now).min(cap)
+            })
+    }
+
     pub(crate) fn rejection_reason(&self, command: &Command) -> Option<Error> {
         if self
             .snapshot
@@ -189,6 +211,9 @@ pub(crate) struct Signals<'a> {
     pub(crate) stop: &'a AtomicBool,
     /// Asks an SSH link for an immediate health probe.
     pub(crate) liveness: &'a AtomicBool,
+    /// The longest an idle worker sleeps; see `IDLE_WAIT`. Tests lengthen it
+    /// to prove a wake, not this bound, ended a wait.
+    pub(crate) idle: Duration,
 }
 
 pub(crate) fn run_connection(
@@ -200,7 +225,11 @@ pub(crate) fn run_connection(
     tx: &Sender<ClientEvent>,
     signals: Signals<'_>,
 ) -> Result<()> {
-    let Signals { stop, liveness } = signals;
+    let Signals {
+        stop,
+        liveness,
+        idle,
+    } = signals;
     stream.set_read_timeout(Some(POLL))?;
     stream.set_write_timeout(Some(Duration::from_secs(1)))?;
     let hello = EndpointClientHello {
@@ -341,11 +370,12 @@ pub(crate) fn run_connection(
             }
         }
         // Commands left behind by the batch bound must not wait out a poll;
-        // ones fenced by a request, an image, or a partial frame do.
-        let timeout = if queued.is_none() && reader.progressed.is_none() && !commands.is_empty() {
-            Duration::ZERO
-        } else {
-            POLL
+        // ones fenced by a request, an image, or a partial frame do. With none
+        // of those, the worker sleeps until a deadline or a wake.
+        let timeout = match (queued.is_none(), reader.progressed.is_none()) {
+            (true, true) if !commands.is_empty() => Duration::ZERO,
+            (true, true) => session.idle_wait(Instant::now(), idle),
+            _ => POLL,
         };
         if !commands.wait(&stream, timeout)? {
             continue;

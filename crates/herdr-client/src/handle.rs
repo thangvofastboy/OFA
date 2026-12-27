@@ -41,6 +41,8 @@ pub(crate) struct HandleInner {
 impl Drop for HandleInner {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
+        // An idle worker may sleep until its next deadline; end that now.
+        self.commands.wake();
     }
 }
 pub(crate) struct Command {
