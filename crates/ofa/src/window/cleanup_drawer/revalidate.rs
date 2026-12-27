@@ -84,6 +84,10 @@ impl HerdrWindow {
         if drawer.removal.is_some() || drawer.confirming {
             return Err(PhoneRefusal::Busy.into());
         }
+        // Only the person at the computer removes on an SSH device.
+        if drawer.device_label().is_some() && super::remote::device_trigger(requester).is_none() {
+            return Err(PhoneRefusal::NotLocal.into());
+        }
         let picked = match requester {
             // Only the lines a phone may tick.
             Requester::Phone(_) => lines::picked(listing, ids)?,

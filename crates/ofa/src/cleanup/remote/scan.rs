@@ -27,7 +27,7 @@ const MAX_PANE_FOLDERS: usize = 1024;
 /// Runs a script on the device: its text, its stdin, where its stdout
 /// goes, its bounds, and the flag that stops it. Production passes
 /// `Host::stream`; tests stand in for the host.
-pub(super) type Runner<'a> = dyn FnMut(
+pub(crate) type Runner<'a> = dyn FnMut(
         &str,
         &[u8],
         &mut (dyn Write + Send),
@@ -37,9 +37,10 @@ pub(super) type Runner<'a> = dyn FnMut(
     + 'a;
 
 /// What an SSH device offered.
-#[cfg_attr(not(test), expect(dead_code, reason = "wired in R3.T5"))]
 #[derive(Debug, Default)]
 pub(crate) struct Scanned {
+    /// The id the device names itself by; a removal without one is refused.
+    pub(crate) device_id: Option<super::parse::DeviceId>,
     /// The daemon its Docker items were found on, which removal pins.
     pub(crate) docker: Option<super::docker::DockerPin>,
     /// Why it has no Docker part although `docker` is installed.
@@ -62,12 +63,18 @@ pub(crate) struct Refused {
 
 /// Scans the SSH device `host`, with the folders of its open panes in
 /// `open`. Blocking for up to [`DEADLINE`]: run it on a thread of its own.
-#[expect(dead_code, reason = "wired in R3.T5")]
 pub(crate) fn scan(
     host: &crate::teleport::Host,
     open: &[impl AsRef<str>],
     cancelled: &AtomicBool,
 ) -> Result<Scanned, Error> {
+    // No test reaches a real SSH device.
+    #[cfg(test)]
+    if let Some(target) = host.ssh_target() {
+        return Err(Error::Unavailable {
+            host: target.to_owned(),
+        });
+    }
     let mut runner =
         |body: &str,
          input: &[u8],
@@ -78,7 +85,7 @@ pub(crate) fn scan(
 }
 
 /// [`scan`] through `run`, stopped after `deadline`.
-pub(super) fn scan_with(
+pub(crate) fn scan_with(
     run: &mut Runner<'_>,
     open: &[impl AsRef<str>],
     deadline: Duration,
@@ -116,6 +123,7 @@ pub(super) fn scan_with(
         });
     }
     Ok(Scanned {
+        device_id: parsed.device_id,
         docker: parsed.docker,
         docker_skipped: parsed.docker_skipped,
         free_kib: parsed.free_kib,

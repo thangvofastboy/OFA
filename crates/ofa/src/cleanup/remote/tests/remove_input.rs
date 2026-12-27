@@ -75,6 +75,11 @@ fn a_request_it_does_not_expect_removes_nothing() {
         "M 1\n".to_owned(),
         "C \n".to_owned(),
         "P \n".to_owned(),
+        // A second id, or one that is not an id.
+        format!("N {TEST_ID}\n"),
+        "N 0123\n".to_owned(),
+        format!("N {}\n", TEST_ID.to_uppercase()),
+        "N \n".to_owned(),
         // Anything after the closing line.
         format!("Z\n{second}"),
     ];
@@ -221,7 +226,8 @@ fn nothing_more_is_removed_once_the_reader_is_gone() {
             tools: Some(tools),
             ..Options::default()
         };
-        let input = dev_line(0, "yarn", &yarn) + &dev_line(1, "npm", &npm) + "Z\n";
+        let input =
+            dev_line(0, "yarn", &yarn) + &dev_line(1, "npm", &npm) + &format!("N {TEST_ID}\nZ\n");
         hang_up_after_first_start(&sandbox, &input, &options, ignore_pipe);
         assert!(npm.join("sub/blob").exists(), "ignore_pipe {ignore_pipe}");
         assert!(canary_kept(&yarn));
@@ -241,23 +247,20 @@ fn the_runner_reads_what_the_script_prints() {
         .to_string_lossy()
         .into_owned()];
     let mut runner = local_runner(&sandbox, "");
-    let removal = removal_mod::remove_with(
+    let removal = remove_with(
         &mut runner,
         &open,
-        None,
+        Pins {
+            device_id: Some(&test_id()),
+            docker: None,
+        },
         &items,
-        removal_mod::Trigger::User,
+        Trigger::User,
         Duration::from_secs(60),
         &AtomicBool::new(false),
     );
     assert!(removal.stopped.is_none(), "{:?}", removal.stopped);
-    assert_eq!(
-        removal.results,
-        [
-            removal_mod::Removed::Done { kib: 4 },
-            removal_mod::Removed::Open
-        ]
-    );
+    assert_eq!(removal.results, [Removed::Done { kib: 4 }, Removed::Open]);
     assert!(removal.free_kib.is_some());
     assert!(!yarn.exists() && npm.join("sub/blob").exists());
 }

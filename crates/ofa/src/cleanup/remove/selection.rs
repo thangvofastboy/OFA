@@ -54,6 +54,9 @@ pub(crate) struct Selection {
     pub(super) items: Vec<Item>,
     /// The device its scan ran on, which decides the remover.
     origin: Origin,
+    /// What the SSH device's remover needs; without it that remover
+    /// removes nothing.
+    remote: Option<crate::cleanup::remote::Run>,
     pub(super) remember_polkit: bool,
     pub(super) skipped: Vec<Skipped>,
     pub(super) workspaces: Vec<WorkspaceJob>,
@@ -66,6 +69,7 @@ impl Default for Selection {
         Self {
             items: Vec::new(),
             origin: Origin::Local,
+            remote: None,
             remember_polkit: false,
             skipped: Vec::new(),
             workspaces: Vec::new(),
@@ -87,6 +91,16 @@ impl Selection {
 
     pub(crate) fn origin(&self) -> &Origin {
         &self.origin
+    }
+
+    /// What a removal on the SSH device its scan ran on needs.
+    pub(crate) fn with_remote(mut self, run: crate::cleanup::remote::Run) -> Self {
+        self.remote = Some(run);
+        self
+    }
+
+    pub(in crate::cleanup) fn take_remote(&mut self) -> Option<crate::cleanup::remote::Run> {
+        self.remote.take()
     }
 
     /// Its items and what it skipped already, with each workspace worktree

@@ -190,6 +190,21 @@ impl RunSpace {
         }
     }
 
+    /// A run on another device, whose space after it is set by
+    /// [`Self::set_after`]: no read of this machine's disks ever starts.
+    pub(crate) fn begin_elsewhere(scan: &Snapshot) -> Self {
+        Self {
+            after_started: true,
+            ..Self::begin(scan)
+        }
+    }
+
+    /// The space after a run on another device, as that device told it.
+    pub(crate) fn set_after(&mut self, after: Snapshot) {
+        self.after_started = true;
+        self.after = after;
+    }
+
     /// Starts reading the space after the run, once; the snapshot to watch
     /// when this call started it.
     pub(crate) fn finish(&mut self) -> Option<Snapshot> {

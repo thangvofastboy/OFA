@@ -296,9 +296,13 @@ impl HerdrWindow {
             .shadow(crate::popup_style::shadow())
             .child(
                 div()
+                    .debug_selector(|| "cleanup-confirm-title".into())
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(tr("Delete the selected items?")),
+                    .child(super::remote::confirm_title(listing)),
             )
+            .when(listing.device().is_some(), |card| {
+                card.child(self.render_cleanup_device_chosen(listing))
+            })
             .children(listing.chosen_counts().into_iter().map(|(kind, count)| {
                 div().flex().justify_between().child(kind.title()).child(
                     div()

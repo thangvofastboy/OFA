@@ -165,6 +165,7 @@ impl Summary {
             skipped,
             stayed,
             stopped: 0,
+            unconfirmed: Vec::new(),
         }
     }
 
@@ -299,6 +300,22 @@ impl HerdrWindow {
                     ))
             }))
             .child(self.render_cleanup_space(report.space.as_ref(), !summary.requested.is_empty()))
+            .when(!summary.unconfirmed.is_empty(), |col| {
+                col.child(
+                    div()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(tr("May already be gone")),
+                )
+                .children(summary.unconfirmed.iter().map(|(label, reason)| {
+                    div()
+                        .debug_selector(|| "cleanup-unconfirmed".into())
+                        .flex()
+                        .flex_col()
+                        .child(div().truncate().child(label.clone()))
+                        .child(div().text_xs().text_color(muted).child(reason.clone()))
+                }))
+            })
             .when(!summary.stayed.is_empty(), |col| {
                 col.child(div().text_xs().text_color(muted).child(tr("Not removed")))
                     .children(summary.stayed.iter().map(|(label, reason)| {

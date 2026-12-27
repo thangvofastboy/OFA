@@ -6,6 +6,9 @@ use super::{
     scan as scan_mod, script as script_mod, table as table_mod,
 };
 
+mod device_id;
+#[cfg(target_os = "linux")]
+mod device_script;
 mod docker;
 #[cfg(target_os = "linux")]
 mod docker_fake;
@@ -38,6 +41,25 @@ fn record(fields: &[&str]) -> Vec<u8> {
         bytes.push(0);
     }
     bytes
+}
+
+/// The id the fake and sandboxed devices name themselves by.
+const TEST_ID: &str = "0123456789abcdef0123456789abcdef";
+
+fn test_id() -> DeviceId {
+    DeviceId::parse(TEST_ID).unwrap()
+}
+
+/// The id line making a sandboxed script read `TEST_ID` from a file under
+/// `dir` instead of this machine's own.
+#[cfg(target_os = "linux")]
+fn test_id_files(dir: &std::path::Path) -> String {
+    let file = dir.join("machine-id");
+    std::fs::write(&file, format!("{TEST_ID}\n")).unwrap();
+    format!(
+        "id_files={}\n",
+        herdr_client::shell_quote(&file.to_string_lossy())
+    )
 }
 
 /// Records joined in order.

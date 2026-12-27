@@ -43,7 +43,17 @@ pub(crate) use phone::{
     PhoneView, ScanRef,
 };
 pub(crate) use pin::{Drift, RunPin};
-pub(crate) use remote::{Error as RemoteError, Item as RemoteItem};
+pub(crate) use remote::{
+    DeviceId as RemoteDeviceId, DockerPin, DockerSkipped, Error as RemoteError,
+    Failure as RemoteFailure, Item as RemoteItem, Refused as RemoteRefused, Run as RemoteRun,
+    Scanned as RemoteScanned, Trigger as RemoteTrigger, Why as RemoteWhy,
+    offered as remote_offered, scan as scan_remote,
+};
+#[cfg(test)]
+pub(crate) use remote::{
+    Removed as RemoteRemoved, remove_through as remove_remote_through,
+    scan_with as scan_remote_with,
+};
 #[cfg(target_os = "linux")]
 pub(crate) use remove::StopError;
 pub(crate) use remove::{
@@ -77,6 +87,14 @@ pub(crate) mod fixtures {
     /// An item an SSH device's scan could offer.
     pub(crate) fn remote_item(item: super::RemoteItem) -> super::Item {
         super::Item::remote(item)
+    }
+
+    /// The remote table's row `name`: its number and its folder's suffix.
+    pub(crate) fn remote_row(name: &str) -> (usize, &'static str) {
+        let Some(row) = super::remote::row_of(name) else {
+            panic!("no remote row {name}");
+        };
+        row
     }
 }
 

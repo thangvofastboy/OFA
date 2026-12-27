@@ -77,6 +77,12 @@ struct Scanned {
     report: Report,
 }
 
+/// What a finished scan found: this machine's report or an SSH device's.
+enum Found {
+    Device(Box<remote::Device>),
+    Local(Box<Scanned>),
+}
+
 /// Why there is nothing to show.
 #[derive(Debug)]
 enum Failure {
@@ -328,6 +334,44 @@ impl HerdrWindow {
     /// open or opens. A drawer that runs something is never replaced: a
     /// hidden one shows again instead.
     fn scan_cleanup(&mut self, origin: ScanOrigin, window: &mut Window, cx: &mut Context<Self>) {
+        self.scan_cleanup_with(origin, &SCAN, cleanup::scan_remote, window, cx);
+    }
+
+    /// The endpoint a scan for `origin` covers: a rescan stays on the
+    /// device the drawer's list came from, even when another is shown now;
+    /// any other scan covers the one shown.
+    fn cleanup_scan_index(&self, origin: ScanOrigin) -> usize {
+        let pinned = self
+            .cleanup_drawer
+            .as_ref()
+            .and_then(|drawer| drawer.pin.as_ref())
+            .and_then(|pin| {
+                self.endpoints
+                    .iter()
+                    .position(|endpoint| endpoint.id == pin.endpoint_id)
+            });
+        match (origin, pinned) {
+            (ScanOrigin::Rescan, Some(index)) => index,
+            _ => self.selected_endpoint,
+        }
+    }
+
+    /// [`Self::scan_cleanup`] under `slot`, an SSH device scanned through
+    /// `scan_device`, so a test stands in for the device.
+    fn scan_cleanup_with(
+        &mut self,
+        origin: ScanOrigin,
+        slot: &'static Slot,
+        scan_device: impl FnOnce(
+            &crate::teleport::Host,
+            &[String],
+            &AtomicBool,
+        ) -> Result<cleanup::RemoteScanned, cleanup::RemoteError>
+        + Send
+        + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(drawer) = &mut self.cleanup_drawer
             && (drawer.starting() || drawer.busy())
         {
@@ -340,16 +384,28 @@ impl HerdrWindow {
             }
             return cx.notify();
         }
-        let snapshot = match self.cleanup_scan_target() {
-            Ok(snapshot) => snapshot,
+        let index = self.cleanup_scan_index(origin);
+        let snapshot = match self.cleanup_scan_target(index) {
+            Ok(remote::ScanTarget::Local(snapshot)) => snapshot,
+            Ok(remote::ScanTarget::Device(target)) => {
+                // Its space comes with its scan; this machine's disks are not read.
+                let job = remote::device_job(target, scan_device);
+                self.start_found_scan_at(slot, job, index, window, cx);
+                if let Some(drawer) = &mut self.cleanup_drawer {
+                    drawer.origin = origin;
+                }
+                return;
+            }
             Err(failure) => {
                 return self.show_cleanup_drawer(CleanupDrawer::failed(failure), window, cx);
             }
         };
         let job = self.scan_job(snapshot, Vec::new());
+        let job =
+            move |run: &Job<'_, Option<Step>>| job(run).map(|found| Found::Local(Box::new(found)));
         // Beside the scan, never in it: a hung mount must not stall Clean up.
         let space = Snapshot::start();
-        self.start_cleanup_scan(&SCAN, job, window, cx);
+        self.start_found_scan_at(slot, job, index, window, cx);
         if let Some(drawer) = &mut self.cleanup_drawer {
             drawer.origin = origin;
             drawer.scan_space = space.clone();
@@ -426,10 +482,26 @@ impl HerdrWindow {
 
     /// Opens the drawer on `job`, run under `slot`, and follows it. The
     /// claim of the removal before it carries over; else the scan claims.
+    #[cfg(test)]
     fn start_cleanup_scan(
         &mut self,
         slot: &'static Slot,
         job: impl FnOnce(&Job<'_, Option<Step>>) -> cleanup::Result<Scanned> + Send + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let job =
+            move |run: &Job<'_, Option<Step>>| job(run).map(|found| Found::Local(Box::new(found)));
+        let index = self.selected_endpoint;
+        self.start_found_scan_at(slot, job, index, window, cx);
+    }
+
+    /// Starts `job`, a scan of endpoint `index`, pinned to that endpoint.
+    fn start_found_scan_at(
+        &mut self,
+        slot: &'static Slot,
+        job: impl FnOnce(&Job<'_, Option<Step>>) -> cleanup::Result<Found> + Send + 'static,
+        index: usize,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -440,7 +512,7 @@ impl HerdrWindow {
             let failed = CleanupDrawer::failed(background::claimed());
             return self.show_cleanup_drawer(failed, window, cx);
         };
-        let pin = self.cleanup_pin();
+        let pin = self.cleanup_pin_at(index);
         let drawer = self.scan_drawer(slot, job, claim, pin, window, cx);
         self.show_cleanup_drawer(drawer, window, cx);
     }
@@ -450,7 +522,7 @@ impl HerdrWindow {
     fn scan_drawer(
         &mut self,
         slot: &'static Slot,
-        job: impl FnOnce(&Job<'_, Option<Step>>) -> cleanup::Result<Scanned> + Send + 'static,
+        job: impl FnOnce(&Job<'_, Option<Step>>) -> cleanup::Result<Found> + Send + 'static,
         claim: RunClaim,
         pin: Option<cleanup::RunPin>,
         window: &mut Window,
@@ -519,7 +591,7 @@ impl HerdrWindow {
 
     fn finish_cleanup_scan(
         &mut self,
-        outcome: Result<cleanup::Result<Scanned>, background_run::Error>,
+        outcome: Result<cleanup::Result<Found>, background_run::Error>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -533,10 +605,14 @@ impl HerdrWindow {
         // delete on its own.
         let claim = drawer.claim.take();
         let (polkit_installed, scan) = match outcome {
-            Ok(Ok(scanned)) => (
+            Ok(Ok(Found::Local(scanned))) => (
                 scanned.polkit_installed,
                 Scan::Done(Box::new(Listing::new(&scanned.report, &scanned.open))),
             ),
+            Ok(Ok(Found::Device(device))) => {
+                drawer.scan_space = Snapshot::ready(device.mounts());
+                (false, Scan::Done(Box::new(device.listing())))
+            }
             Ok(Err(error)) => (false, Scan::Failed(Failure::Scan(error))),
             Err(error) => (false, Scan::Failed(error.into())),
         };

@@ -343,6 +343,24 @@ pub(crate) struct Overview {
 }
 
 impl Overview {
+    /// An SSH device's scan, whose lines the command line does not list
+    /// yet: only whether it offered anything, and that Docker was the
+    /// device's.
+    pub(crate) fn of_device(host: &str, nothing_to_clean: bool) -> Self {
+        Self {
+            caches: Group::default(),
+            docker: DockerGroup {
+                availability: Availability::Remote { host: clip(host) },
+                group: Group::new(Vec::new(), None, false),
+            },
+            home: Group::default(),
+            nothing_to_clean,
+            system: Group::default(),
+            system_notes: Vec::new(),
+            worktrees: Group::default(),
+        }
+    }
+
     /// `open` holds the directories panes are in, as the drawer's lines use.
     pub(crate) fn new(report: &Report, open: &[PathBuf]) -> Self {
         Self {

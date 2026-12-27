@@ -109,6 +109,9 @@ pub(crate) struct Outcome {
     /// What `done` freed per group, as measured.
     pub(crate) by_group: FreedByGroup,
     pub(crate) done: Vec<Item>,
+    /// The free KiB in an SSH device's home folder after the run, when its
+    /// `df` told; never set for this machine.
+    pub(crate) free_kib: Option<u64>,
     /// What `done` freed; workspace worktrees are never counted here.
     pub(crate) freed: Freed,
     pub(crate) skipped: Vec<Skipped>,

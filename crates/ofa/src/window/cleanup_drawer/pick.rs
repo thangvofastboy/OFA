@@ -16,6 +16,8 @@ pub(super) struct Listing {
     /// itself is not.
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     overview: Overview,
+    /// The SSH device it lists, None for this machine.
+    remote: Option<super::remote::Shown>,
     ticked: HashSet<usize>,
 }
 
@@ -117,6 +119,16 @@ impl Listing {
         let items = report.items();
         let overview = Overview::new(report, open);
         let groups = rows::groups_of(report, open, &items, &overview.system_notes);
+        Self::of(groups, items, overview, None)
+    }
+
+    /// `groups` over `items`, as drawn, each line ticked by default or not.
+    pub(super) fn of(
+        groups: Vec<rows::Group>,
+        items: Vec<Item>,
+        overview: Overview,
+        remote: Option<super::remote::Shown>,
+    ) -> Self {
         let ticked = groups
             .iter()
             .flat_map(|group| &group.lines)
@@ -129,8 +141,14 @@ impl Listing {
             groups,
             items,
             overview,
+            remote,
             ticked,
         }
+    }
+
+    /// The SSH device its scan ran on, None for this machine.
+    pub(super) fn device(&self) -> Option<&super::remote::Shown> {
+        self.remote.as_ref()
     }
 
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
@@ -355,10 +373,19 @@ impl Listing {
     }
 
     pub(super) fn apply_ticks(&mut self, indices: &[usize]) {
+        // An SSH device's busy cache is only listed: its removal refuses it
+        // before sending, so a pick never ticks it into the dialog.
         let next: HashSet<usize> = indices
             .iter()
             .copied()
-            .filter(|&idx| idx < self.items.len())
+            .filter(|&idx| {
+                self.items.get(idx).is_some_and(|item| {
+                    !matches!(
+                        item.target(),
+                        Target::Remote(RemoteItem::DevCache { busy: true, .. })
+                    )
+                })
+            })
             .collect();
         self.ticked = next;
     }

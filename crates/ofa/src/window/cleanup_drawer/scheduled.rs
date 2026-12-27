@@ -183,6 +183,9 @@ impl HerdrWindow {
         let claim = self
             .claim_cleanup_run_by(Phase::Scanning, Some(trigger), window)
             .ok_or(Refused::Busy)?;
+        let job = move |run: &Job<'_, Option<Step>>| {
+            job(run).map(|found| super::Found::Local(Box::new(found)))
+        };
         let mut drawer = self.scan_drawer(slot, job, claim, Some(pin), window, cx);
         if !drawer.busy() {
             // The scan could not start; its claim, dropped, records that.

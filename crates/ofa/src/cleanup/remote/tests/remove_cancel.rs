@@ -36,9 +36,12 @@ fn a_cancel_keeps_the_answers_and_leaves_the_rest() {
         remove_with(
             &mut runner,
             &[] as &[&str],
-            None,
+            Pins {
+                device_id: Some(&test_id()),
+                docker: None,
+            },
             &[yarn_item, npm_item],
-            removal_mod::Trigger::User,
+            Trigger::User,
             Duration::from_secs(60),
             &cancelled,
         )
@@ -63,9 +66,12 @@ fn the_deadline_keeps_what_was_removed() {
     let removal = remove_with(
         &mut runner,
         &[] as &[&str],
-        None,
+        Pins {
+            device_id: Some(&test_id()),
+            docker: None,
+        },
         &[npm_item, yarn_item],
-        removal_mod::Trigger::User,
+        Trigger::User,
         Duration::from_secs(1),
         &AtomicBool::new(false),
     );

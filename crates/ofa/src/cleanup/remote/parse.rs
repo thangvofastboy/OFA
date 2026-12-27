@@ -56,9 +56,33 @@ impl Why {
     }
 }
 
+/// The id an SSH device names itself by, from its machine id or else its
+/// boot id: 32 lowercase hex digits, or a 36-character UUID. A removal
+/// carries the scan's, and the device refuses it unless the id is its own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct DeviceId(String);
+
+impl DeviceId {
+    pub(crate) fn parse(text: &str) -> Option<Self> {
+        let hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
+        let valid = match text.len() {
+            32 => text.chars().all(hex),
+            36 => text.chars().all(|c| hex(c) || c == '-'),
+            _ => false,
+        };
+        valid.then(|| Self(text.to_owned()))
+    }
+
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     // keep-sorted start
+    #[error("the SSH device sent an id of its own that is neither 32 hex digits nor a UUID")]
+    BadDeviceId,
     #[error("the SSH device named a Docker endpoint or daemon that cannot be its own")]
     BadDockerPin,
     #[error("the SSH device sent a flag that is neither 0 nor 1")]
@@ -103,6 +127,8 @@ pub enum Error {
 /// What one scan found.
 #[derive(Debug, Default)]
 pub(super) struct Parsed {
+    /// The id the device names itself by, when it has one.
+    pub(super) device_id: Option<DeviceId>,
     /// The daemon its Docker items were found on.
     pub(super) docker: Option<DockerPin>,
     /// Why it has no Docker part, when `docker` is there but unusable.
@@ -181,7 +207,7 @@ impl<'a> Parser<'a> {
         self.record.push(text);
         let wanted = match self.record[0].as_str() {
             "H" => 1,
-            "B" | "F" | "S" | "U" | "W" => 2,
+            "B" | "F" | "N" | "S" | "U" | "W" => 2,
             "E" | "I" | "P" => 3,
             "R" => 7,
             _ => return Err(Error::UnknownTag),
@@ -211,6 +237,14 @@ impl<'a> Parser<'a> {
                 }
                 self.uname_seen = true;
                 self.parsed.uname = record[1].clone();
+            }
+            'N' => {
+                // Right after the system, once.
+                if self.parsed.device_id.is_some() || self.free_seen {
+                    return Err(Error::Unexpected(tag));
+                }
+                let id = DeviceId::parse(&record[1]).ok_or(Error::BadDeviceId)?;
+                self.parsed.device_id = Some(id);
             }
             'F' => {
                 if self.free_seen {

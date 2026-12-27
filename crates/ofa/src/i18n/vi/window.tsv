@@ -418,7 +418,47 @@ You are in that workspace now	Bạn đang ở trong workspace đó
 Switch to this machine's local session	Hãy chuyển sang phiên cục bộ của máy này
 Removing this is not supported here	Chưa hỗ trợ xoá mục này ở đây
 Found on another device; not removed here	Tìm thấy trên thiết bị khác; không xoá ở đây
-Clean up on the SSH device {} is not available yet. Switch to this machine's local session.	Dọn rác trên thiết bị SSH {} chưa có. Hãy chuyển sang phiên cục bộ của máy này.
+It is the home folder now, or holds it	Giờ nó là thư mục home, hoặc chứa thư mục home
+Its name now holds a character that cannot be checked safely	Tên của nó giờ có ký tự không kiểm tra an toàn được
+Another folder stands at its path now	Giờ có một thư mục khác ở đường dẫn của nó
+Another user can write the folder that holds it	Người dùng khác có thể ghi vào thư mục chứa nó
+The SSH device could not remove it	Thiết bị SSH không xoá được nó
+The SSH device is not the one the scan ran on, or could not say which it is; nothing was removed. Scan again.	Thiết bị SSH không phải thiết bị đã quét, hoặc không cho biết nó là thiết bị nào; không có gì bị xoá. Hãy quét lại.
+The SSH device is not the one the scan ran on, or could not say which it is. Scan again.	Thiết bị SSH không phải thiết bị đã quét, hoặc không cho biết nó là thiết bị nào. Hãy quét lại.
+The SSH device refused the request; nothing was removed	Thiết bị SSH từ chối yêu cầu; không có gì bị xoá
+The SSH device did not get to it	Thiết bị SSH chưa tới lượt nó
+A pane's folder name cannot be checked safely	Tên thư mục của một pane không kiểm tra an toàn được
+It may be partly removed: the SSH device stopped during it	Có thể nó đã bị xoá một phần: thiết bị SSH dừng giữa chừng
+The SSH device logs in as root; clean up never runs as root	Thiết bị SSH đăng nhập bằng root; dọn rác không bao giờ chạy bằng root
+The SSH device lacks GNU rm, stat, ps, id, df, awk or grep in /usr/bin or /bin	Thiết bị SSH thiếu GNU rm, stat, ps, id, df, awk hoặc grep trong /usr/bin hay /bin
+The SSH device stopped before saying what became of it: it may already be gone. Scan again to see.	Thiết bị SSH dừng trước khi báo kết quả: có thể nó đã bị xoá. Hãy quét lại để xem.
+{} free in the home folder on {}	Còn trống {} trong thư mục home trên {}
+Not available on SSH devices yet: worktrees, project build caches, logs, Trash, temp files, app and IDE caches, system items.	Chưa có trên thiết bị SSH: worktree, cache build của dự án, log, Thùng rác, tệp tạm, cache ứng dụng và IDE, mục hệ thống.
+a check could not run	một bước kiểm tra không chạy được
+it is the home folder or holds it	nó là thư mục home hoặc chứa thư mục home
+the file that marks it as the tool's cache is missing	thiếu tệp đánh dấu nó là cache của công cụ
+something is mounted at or in it	có thứ được mount tại hoặc bên trong nó
+its name holds a character that cannot be checked safely	tên của nó có ký tự không kiểm tra an toàn được
+a terminal pane is open in it	có pane terminal đang mở trong nó
+another user owns it	nó thuộc về người dùng khác
+it, or a folder on the way to it, is a link	nó, hoặc một thư mục trên đường dẫn tới nó, là liên kết
+A program that uses it is running	Một chương trình dùng nó đang chạy
+This device's ps cannot list programs, so every cache counts as in use and cannot be ticked.	ps của thiết bị này không liệt kê được chương trình, nên mọi cache được coi là đang dùng và không thể tích chọn.
+Not offered: {} ({})	Không đề xuất: {} ({})
+Docker on this device is not running or does not answer.	Docker trên thiết bị này không chạy hoặc không phản hồi.
+Docker on this device talks to another machine's daemon, so it is left alone.	Docker trên thiết bị này nối tới daemon của máy khác, nên được để yên.
+Delete {} items on {}?	Xoá {} mục trên {}?
+Clean up on {}	Dọn rác trên {}
+The scan was stopped.	Đã dừng quét.
+Clean up on SSH devices supports Linux hosts for now.	Dọn rác trên thiết bị SSH hiện chỉ hỗ trợ máy Linux.
+The SSH device's answer could not be read. Scan again.	Không đọc được phản hồi của thiết bị SSH. Hãy quét lại.
+The SSH device refused the request; nothing was changed.	Thiết bị SSH từ chối yêu cầu; không có gì thay đổi.
+This SSH device logs in as root. Clean up never runs as root; log in as your own user.	Thiết bị SSH này đăng nhập bằng root. Dọn rác không bao giờ chạy bằng root; hãy đăng nhập bằng người dùng của bạn.
+The SSH device took too long to answer. Scan again.	Thiết bị SSH phản hồi quá lâu. Hãy quét lại.
+The SSH device lacks GNU rm, stat, ps, id, df, awk or grep in /usr/bin or /bin, so nothing there is offered.	Thiết bị SSH thiếu GNU rm, stat, ps, id, df, awk hoặc grep trong /usr/bin hay /bin, nên không đề xuất gì ở đó.
+The SSH device {} is not connected. Connect to it, then scan again.	Thiết bị SSH {} chưa kết nối. Hãy kết nối rồi quét lại.
+A pane's folder name on the SSH device cannot be checked safely, so nothing was scanned.	Tên thư mục của một pane trên thiết bị SSH không kiểm tra an toàn được, nên không quét gì.
+May already be gone	Có thể đã bị xoá
 Herdr refused: {}	Herdr từ chối: {}
 It is now installed by hand	Gói này giờ được cài thủ công
 Another package needs it again	Một gói khác lại cần nó

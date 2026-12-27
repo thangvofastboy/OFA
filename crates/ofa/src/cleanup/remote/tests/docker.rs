@@ -250,7 +250,7 @@ fn the_scan_keeps_the_daemon_its_images_were_found_on() {
                 .map_err(herdr_client::Error::ScriptOutput)?;
             Ok(output.len() as u64)
         };
-    let scanned = scan_mod::scan_with(
+    let scanned = scan_with(
         &mut runner,
         &[] as &[&str],
         Duration::from_secs(30),

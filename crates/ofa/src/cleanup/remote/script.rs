@@ -54,12 +54,41 @@ with_budget() {
 }
 "#;
 
-/// The scan's prologue: the system gate, free space, the pane folders on
-/// stdin, and one `ps` listing.
+/// The files naming the device, the first readable one with a valid id
+/// winning: the machine id, then this boot's id. Tests replace this line.
+pub(super) const ID_FILES: &str = "id_files='/etc/machine-id /proc/sys/kernel/random/boot_id'\n";
+
+/// `read_device_id`, which sets `$device_id` to the device's own id, or to
+/// nothing when no file of `$id_files` holds 32 lowercase hex digits or a
+/// 36-character UUID. Only the shell reads, so no tool is trusted for it.
+pub(super) const DEVICE_ID: &str = r#"valid_id() {
+  case ${#1} in
+    32) case $1 in *[!0-9a-f]*) return 1 ;; esac ;;
+    36) case $1 in *[!0-9a-f-]*) return 1 ;; esac ;;
+    *) return 1 ;;
+  esac
+}
+read_device_id() {
+  device_id=
+  for _id_file in $id_files; do
+    _id=
+    { IFS= read -r _id <"$_id_file"; } 2>/dev/null || :
+    if valid_id "$_id"; then
+      device_id=$_id
+      return 0
+    fi
+  done
+}
+"#;
+
+/// The scan's prologue: the system gate, the device's id, free space, the
+/// pane folders on stdin, and one `ps` listing.
 const COMMON: &str = r#"mountinfo=/proc/self/mountinfo
 uname_s=$(uname -s 2>/dev/null) || uname_s=
 emit U "$uname_s"
 [ "$uname_s" = Linux ] || exit 0
+read_device_id
+[ -z "$device_id" ] || emit N "$device_id"
 case ${HOME:-} in /*) ;; *) exit 0 ;; esac
 home=$(cd -P -- "$HOME" 2>/dev/null && pwd -P) || exit 0
 free=$(with_heartbeat df -Pk -- "$home" 2>/dev/null | awk 'NR == 2 { print $4 }') || free=
@@ -200,7 +229,7 @@ pub(super) fn row_args(row: &Row) -> Option<String> {
 /// The scan script for `rows`, heartbeats every `heartbeat_secs`.
 pub(super) fn scan_body(rows: &[Row], heartbeat_secs: u32) -> String {
     let mut body = format!(
-        "{SELF_MARK}heartbeat={heartbeat_secs}\nimage_cap={}\n{HEARTBEAT}{COMMON}{CHECKS}{SCAN_ROW}",
+        "{SELF_MARK}heartbeat={heartbeat_secs}\nimage_cap={}\n{HEARTBEAT}{ID_FILES}{DEVICE_ID}{COMMON}{CHECKS}{SCAN_ROW}",
         docker::MAX_REMOTE_IMAGES
     );
     for (index, row) in rows.iter().enumerate() {

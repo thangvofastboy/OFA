@@ -15,6 +15,7 @@ fn outcome() -> Outcome {
     Outcome {
         by_group: Default::default(),
         done: items[1..3].to_vec(),
+        free_kib: None,
         freed: Freed {
             at_least: true,
             bytes: 3 << 20,

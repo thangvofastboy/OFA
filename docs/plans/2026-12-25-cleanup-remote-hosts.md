@@ -249,8 +249,26 @@ dev/inode `stat` and `rm` remains. Future hardening: `mv` the cache into a fresh
 **R3.T5 brief (from the R2.T3 review):** pass `removal::Trigger` derived from the run's origin
 (the automatic clean up's schedule, its after-scan run and the phone's run now give
 `Trigger::Automatic`; a removal the user confirmed in the drawer gives `Trigger::User`), never a
-literal at the call site. Add a test that the scheduled, after-scan and phone paths reach
-`remote::removal::remove` chunked by `AUTO_REMOTE_BATCH`.
+literal at the call site. Amended in R3.T5 (coordinator, 2026-12-27): until the auto-cleanup
+plan's P6, no automatic, scheduled or phone path may reach the remote remover at all; the
+derivation gives no trigger for them and three gates (after-scan, revalidate, start) refuse, each
+tested. The test that those paths are chunked by `AUTO_REMOTE_BATCH` moves to P6.
+
+Amended after the R3.T5 review (coordinator, 2026-12-27):
+
+- The run also pins the device the script runs on. The scan emits `N <id>` from
+  `/etc/machine-id`, else `/proc/sys/kernel/random/boot_id` (32 lowercase hex digits or a
+  36-character UUID, checked by both sides). The removal request carries it as `N <id>` before
+  `Z`; the removal script reads its own id and answers `W device` on a mismatch or when it has
+  none, before deleting anything. A scan that named no id sends no removal at all.
+- A busy cache is listed without a tick box, since the removal refuses it before sending: the
+  confirm dialog lists exactly the request's `D`/`M`/`C` lines.
+- The pane folders sent are those of every connected endpoint with the same SSH target, and a
+  rescan (after a removal, or of a stale hidden drawer) scans the pinned endpoint, not the one
+  shown now.
+- Deferred: per-item progress during a removal on an SSH device. The batch's `S`/`E` records
+  are parsed by the removal's own sink, and forwarding them needs a progress callback through
+  `remove_with`, `run_batch` and the parser; until then the drawer shows a generic "Removing…".
 
 ## Window, phone and CLI
 
@@ -280,7 +298,7 @@ literal at the call site. Add a test that the scheduled, after-scan and phone pa
 | R1.T2 (Base: a7e85ab5) | new `cleanup/remote/table.rs`, `script.rs`, `parse.rs`, `scan.rs`, `cleanup/remote/tests/{table,parse,scan}.rs` | table from `HOME_GROUPS`; scan script; NUL parser; heartbeats; `uname` gate | parse and scan tests below green with a fake runner | `cargo test -p ofa --locked cleanup::remote::tests` | critical | opus high | opus high + advisor |
 | R2.T3 (Base: e07ec121) | new `cleanup/remote/removal.rs`, `cleanup/remote/removal/{script,parse}.rs`, `cleanup/remote/tests/{removal,remove_fake,remove_input,remove_script}.rs` | removal script with the 8 checks, per-item results, `set -eu` guards, PIPE trap, idle limit, cancel report | remove and cancel tests green | `cargo test -p ofa --locked cleanup::remote::tests` | critical | opus high | opus high + advisor |
 | R2.T4 (Base: 0d4d1835) | new `cleanup/remote/docker.rs`, `cleanup/remote/tests/docker.rs` | dangling images, build cache, pin, `image rm` without `-f` | docker tests green | `cargo test -p ofa --locked cleanup::remote::tests::docker` | high | opus medium | opus high |
-| R3.T5 | new `window/cleanup_drawer/remote.rs`, `window/cleanup_drawer/view.rs`, `rows.rs`, `i18n/vi/window.tsv`, `window/cleanup_drawer/tests/remote.rs` | remote scan/removal wiring, groups, unavailable line, host in title and dialog, `df` line | gpui tests green; screenshots | `cargo test -p ofa --locked window::cleanup_drawer::tests::remote` | high | sonnet high | opus medium |
+| R3.T5 (Base: 2d452ce0) | new `window/cleanup_drawer/remote.rs`, `window/cleanup_drawer/view.rs`, `rows.rs`, `i18n/vi/window.tsv`, `window/cleanup_drawer/tests/remote.rs` | remote scan/removal wiring, groups, unavailable line, host in title and dialog, `df` line | gpui tests green; screenshots | `cargo test -p ofa --locked window::cleanup_drawer::tests::remote` | high | sonnet high | opus medium |
 | R3.T6 | `remote/cleanup.rs`, `window/cleanup_drawer/phone.rs`, `control/*/cleanup*`, docs above, `remote/tests/*`, `control/tests/*` | `host` field; phone refuses remote remove; docs | protocol/remote tests; `git diff --check` | `cargo test -p ofa --locked -- remote::tests control::tests` and `git diff --check` | normal | sonnet medium | opus medium |
 
 Order: R1.T1, then R1.T2 ∥ R2.T4, then R2.T3, then R3. `window/cleanup_drawer.rs` is about 600

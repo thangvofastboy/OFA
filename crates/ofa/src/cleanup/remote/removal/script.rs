@@ -13,7 +13,7 @@
 //! write fails.
 use super::super::{
     docker,
-    script::{CHECKS, HEARTBEAT, SELF_MARK, row_args},
+    script::{CHECKS, DEVICE_ID, HEARTBEAT, ID_FILES, SELF_MARK, row_args},
     table::Row,
 };
 use std::fmt::Write as _;
@@ -94,6 +94,7 @@ check_item() {
 open=
 pin_host=
 pin_daemon=
+want_id=
 items=
 count=0
 last=
@@ -119,6 +120,11 @@ while IFS= read -r line; do
       pin_host=$1
       pin_daemon=$2
       ;;
+    'N '*)
+      [ -z "$want_id" ] || refuse_input
+      valid_id "${line#N }" || refuse_input
+      want_id=${line#N }
+      ;;
     'D '* | 'M '* | 'C '*)
       case $line in *[[:cntrl:]]* | *\\*) refuse_input ;; esac
       set -f
@@ -136,6 +142,11 @@ while IFS= read -r line; do
   esac
 done
 [ "$ended" = 1 ] || refuse_input
+[ -n "$want_id" ] || refuse_input
+# The device the scan ran on, and no other: a host name now pointing
+# elsewhere, or a reinstalled device, removes nothing.
+read_device_id
+[ -n "$device_id" ] && [ "$device_id" = "$want_id" ] || { emit W device; exit 0; }
 "#;
 
 /// One dev tool cache: every check again, then `rm` from its verified
@@ -255,7 +266,7 @@ pub(in crate::cleanup::remote) fn removal_body(rows: &[Row], heartbeat_secs: u32
     }
     table.push_str("    *) return 1 ;;\n  esac\n}\n");
     format!(
-        "{SELF_MARK}heartbeat={heartbeat_secs}\n{HEARTBEAT}{TOOLS}{GATES}set_row() {{ base=$1 suffix=$2 mkind=$3 markers=$4 running=$5; }}\n{CHECKS}{table}{READER}{REMOVE_DEV}{}{}{BATCH}",
+        "{SELF_MARK}heartbeat={heartbeat_secs}\n{HEARTBEAT}{TOOLS}{GATES}set_row() {{ base=$1 suffix=$2 mkind=$3 markers=$4 running=$5; }}\n{CHECKS}{table}{ID_FILES}{DEVICE_ID}{READER}{REMOVE_DEV}{}{}{BATCH}",
         docker::ENDPOINT,
         docker::REMOVE,
     )
