@@ -6,7 +6,8 @@ use crate::{
     frame::FrameReader,
     handle::HandleInner,
     limits::{
-        COMMAND_CAPACITY, COMMAND_TIMEOUT, EVENT_CAPACITY, MAX_RESPONSE_BYTES, POLL, TIMEOUT,
+        COMMAND_CAPACITY, COMMAND_TIMEOUT, EVENT_CAPACITY, IDLE_WAIT, MAX_RESPONSE_BYTES, POLL,
+        TIMEOUT,
     },
     method::Method,
     options::validate_options,
@@ -34,6 +35,7 @@ mod health;
 mod host_theme_order;
 mod host_themes;
 mod idle_deadlines;
+mod idle_wait;
 mod liveness;
 mod session_state;
 mod surface_encoding;
@@ -122,6 +124,15 @@ fn test_client_mode(
     active: bool,
     remote: bool,
 ) -> (Client, Stream, thread::JoinHandle<Result<()>>) {
+    test_client_idle(active, remote, IDLE_WAIT)
+}
+
+/// A client whose idle worker sleeps at most `idle` between looks.
+fn test_client_idle(
+    active: bool,
+    remote: bool,
+    idle: Duration,
+) -> (Client, Stream, thread::JoinHandle<Result<()>>) {
     let (stream, server) = Stream::pair().unwrap();
     let (commands, rx) = queue::channel(COMMAND_CAPACITY).unwrap();
     let (tx, events) = bounded(EVENT_CAPACITY);
@@ -140,6 +151,7 @@ fn test_client_mode(
             Signals {
                 stop: &worker_stop,
                 liveness: &worker_liveness,
+                idle,
             },
         )
     });

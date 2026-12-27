@@ -52,15 +52,11 @@ use std::{
 
 /// Calls waiting for the UI thread; more are refused as busy.
 const QUEUE: usize = 16;
-/// Calls answered per tick.
+/// Calls answered in one go on the UI thread.
 const PER_TICK: usize = 8;
-const TICK: Duration = Duration::from_millis(100);
-/// The tick while a phone is asking, and how long after its last call that
-/// lasts: long enough to answer a burst (typing, a scroll) within a frame,
-/// short enough that the live feed's call each second does not keep the UI
-/// thread waking a hundred times a second.
-const BUSY_TICK: Duration = Duration::from_millis(10);
-const BUSY_FOR: Duration = Duration::from_millis(300);
+/// The pause between full batches, so a frame can draw while a burst of calls
+/// (typing, a scroll) is answered. An idle pump waits for a call, not a timer.
+const BATCH_GAP: Duration = Duration::from_millis(4);
 const ANSWER_WITHIN: Duration = Duration::from_secs(5);
 /// How much longer the HTTP thread waits than a job's deadline, so a job the
 /// UI thread started in time still has its answer heard.
@@ -116,15 +112,19 @@ impl Global for Remote {}
 /// Asks the UI thread through the channel.
 pub(super) struct AppBackend {
     jobs: SyncSender<Job>,
+    /// Tells the pump a call is queued. One pending wake stands for every call
+    /// queued before the pump drains, and dropping it with `jobs` ends the pump.
+    wake: async_channel::Sender<()>,
     /// claude-swap's profiles and the agents', as last read: the live feed
     /// asks every second, and these are files and Herdr API calls.
     profiles: Arc<std::sync::Mutex<phone_profiles::Cache>>,
 }
 
 impl AppBackend {
-    pub(super) fn new(jobs: SyncSender<Job>) -> Self {
+    pub(super) fn new(jobs: SyncSender<Job>, wake: async_channel::Sender<()>) -> Self {
         Self {
             jobs,
+            wake,
             profiles: Arc::default(),
         }
     }
@@ -147,6 +147,8 @@ impl AppBackend {
                 deadline,
             })
             .map_err(|_| Failure::Busy)?;
+        // Full: a wake is already pending. Closed: the caller's wait says unavailable.
+        let _ = self.wake.try_send(());
         Ok(wait)
     }
 
@@ -773,11 +775,12 @@ fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<R
     let address = settings.address();
     let listener = http::bind(address)?;
     let (jobs, calls) = mpsc::sync_channel::<Job>(QUEUE);
+    let (wake, woken) = async_channel::bounded(1);
     let typing = cx
         .default_global::<crate::claude_commands::TypingLock>()
         .clone();
-    let api =
-        Arc::new(Api::new(settings, store, Arc::new(AppBackend::new(jobs))).sharing_typing(typing));
+    let backend = Arc::new(AppBackend::new(jobs, wake));
+    let api = Arc::new(Api::new(settings, store, backend).sharing_typing(typing));
     let answering = api.clone();
     let handler = Handler::new(move |request| answering.reply(request, Instant::now(), unix_now()))
         .admitting(move |request| api.admit(request, Instant::now()));
@@ -803,7 +806,7 @@ fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<R
     })
     .detach();
     tracing::info!(%address, "Remote control listening");
-    pump(calls, cx);
+    pump(calls, woken, cx);
     Ok(Running {
         address,
         stop,
@@ -811,21 +814,24 @@ fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<R
     })
 }
 
-fn pump(calls: Receiver<Job>, cx: &mut App) {
+/// Answers calls on the UI thread as they are queued. It sleeps until a call
+/// wakes it, so an idle phone, or none, costs the UI thread nothing.
+pub(super) fn pump(calls: Receiver<Job>, woken: async_channel::Receiver<()>, cx: &mut App) {
     let timer = cx.background_executor().clone();
     cx.spawn(async move |cx| {
-        let mut last_job: Option<Instant> = None;
+        let mut backlog = false;
         loop {
-            // A phone in use asks several times a second (the live feed's
-            // terminal); answering within a frame then matters more than the
-            // wakeups, which stop once it has been quiet for a moment.
-            let busy = last_job.is_some_and(|at| at.elapsed() < BUSY_FOR);
-            timer.timer(if busy { BUSY_TICK } else { TICK }).await;
+            if backlog {
+                // A full batch may leave calls whose wake it already took.
+                timer.timer(BATCH_GAP).await;
+            } else if woken.recv().await.is_err() {
+                // The backend, and every caller with it, is gone.
+                break;
+            }
             // Once the listener has stopped, its sender is gone and so is our work.
             match cx.update(|cx| drain(&calls, cx)) {
                 None => break,
-                Some(0) => {}
-                Some(_) => last_job = Some(Instant::now()),
+                Some(answered) => backlog = answered == PER_TICK,
             }
         }
     })

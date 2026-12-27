@@ -6,6 +6,13 @@ use std::time::Duration;
 pub(crate) const COMMAND_CAPACITY: usize = 64;
 pub(crate) const EVENT_CAPACITY: usize = 8;
 pub(crate) const POLL: Duration = Duration::from_millis(10);
+/// The longest an idle connection worker sleeps before it looks again. It
+/// wakes sooner for its next deadline, a queued command, a stop or inbound
+/// bytes; this only bounds a missed wake. Unix only: on Windows the named pipe
+/// has no wake to poll beside it, so the worker still polls every `POLL`.
+pub(crate) const IDLE_WAIT: Duration = Duration::from_millis(500);
+/// How long a link may stay quiet before the worker pings it.
+pub(crate) const PING_AFTER: Duration = Duration::from_secs(5);
 pub(crate) const TIMEOUT: Duration = Duration::from_secs(20);
 /// How long a quiet SSH link may leave a health ping unanswered.
 pub(crate) const PING_TIMEOUT: Duration = Duration::from_secs(25);

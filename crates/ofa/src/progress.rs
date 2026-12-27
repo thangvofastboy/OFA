@@ -22,29 +22,30 @@ pub(crate) fn bar(name: &'static str, progress: Progress, accent: Hsla, track: H
         .h_full()
         .rounded_full()
         .bg(accent);
+    let effects = crate::power::effects();
     let fill = match progress {
         Progress::Fraction(fraction) => fill.w(relative(fraction.clamp(0., 1.))).into_any_element(),
-        Progress::Working(fraction) => fill
-            .w(relative(fraction.clamp(0., 1.)))
-            .with_animation(
-                ElementId::Name(format!("{name}-pulse").into()),
-                Animation::new(Duration::from_millis(1600)).repeat(),
-                |fill, delta| fill.opacity(0.7 + 0.3 * (delta * std::f32::consts::TAU).cos()),
-            )
-            .into_any_element(),
-        Progress::Busy => fill
-            .absolute()
-            .w(relative(0.3))
-            .with_animation(
-                ElementId::Name(format!("{name}-busy").into()),
-                Animation::new(Duration::from_secs(2)).repeat(),
-                |fill, delta| {
-                    fill.left(relative(
-                        0.35 * (1. - (delta * std::f32::consts::TAU).cos()),
-                    ))
-                },
-            )
-            .into_any_element(),
+        // At rest: fully lit, and the busy segment in the middle.
+        Progress::Working(fraction) => crate::motion::repeating(
+            fill.w(relative(fraction.clamp(0., 1.))),
+            effects,
+            ElementId::Name(format!("{name}-pulse").into()),
+            Duration::from_millis(1600),
+            0.,
+            |fill, delta| fill.opacity(0.7 + 0.3 * (delta * std::f32::consts::TAU).cos()),
+        ),
+        Progress::Busy => crate::motion::repeating(
+            fill.absolute().w(relative(0.3)),
+            effects,
+            ElementId::Name(format!("{name}-busy").into()),
+            Duration::from_secs(2),
+            0.25,
+            |fill, delta| {
+                fill.left(relative(
+                    0.35 * (1. - (delta * std::f32::consts::TAU).cos()),
+                ))
+            },
+        ),
     };
     div()
         .debug_selector(move || name.into())

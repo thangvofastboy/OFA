@@ -301,17 +301,14 @@ pub(super) fn removing_dot(selector: &'static str, theme: &Theme) -> Div {
         .debug_selector(move || selector.into())
         .size(px(STATUS_WIDTH))
         .flex_none()
-        .child(
-            div()
-                .size_full()
-                .rounded_full()
-                .bg(rgb(theme.primary()))
-                .with_animation(
-                    SharedString::from(format!("{selector}-pulse")),
-                    Animation::new(std::time::Duration::from_secs(1)).repeat(),
-                    |dot, delta| dot.opacity(0.3 + 0.7 * (delta * std::f32::consts::PI).sin()),
-                ),
-        )
+        .child(crate::motion::repeating(
+            div().size_full().rounded_full().bg(rgb(theme.primary())),
+            crate::power::effects(),
+            SharedString::from(format!("{selector}-pulse")),
+            std::time::Duration::from_secs(1),
+            0.5,
+            |dot, delta| dot.opacity(0.3 + 0.7 * (delta * std::f32::consts::PI).sin()),
+        ))
 }
 
 #[allow(clippy::too_many_arguments)]

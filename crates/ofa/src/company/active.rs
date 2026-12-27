@@ -19,6 +19,13 @@ const STATE_FILE: &str = "company.json";
 const MAX_STATE_FILE: u64 = 4 * 1024;
 const POLL: Duration = Duration::from_secs(1);
 
+/// Between looks at the company files: [`POLL`], stretched by power saver.
+/// Not by the windows being behind: autopilot and alerts follow the policy
+/// these files hold while no window is in front.
+pub(super) fn watch_wait(profile: crate::power::Profile) -> Duration {
+    profile.scale(POLL)
+}
+
 /// The saved choice. `None` or an unknown slug is the implicit company.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 pub(crate) struct Saved {
@@ -167,7 +174,8 @@ impl Companies {
         cx.spawn(async move |cx| {
             let mut watch = watch::Watch::<u64>::default();
             loop {
-                cx.background_executor().timer(POLL).await;
+                let wait = watch_wait(crate::power::profile());
+                cx.background_executor().timer(wait).await;
                 let sampled = paths.clone();
                 let sample = cx
                     .background_executor()

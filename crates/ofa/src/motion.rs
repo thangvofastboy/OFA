@@ -66,9 +66,32 @@ impl Toggle {
     }
 }
 
+/// A loader's repeating animation, or, when `effects` is off (power saver),
+/// its frame at `rest` drawn once, so nothing redraws every frame. Pick a
+/// `rest` at which the element is fully visible.
+pub(crate) fn repeating<E: gpui::IntoElement + 'static>(
+    element: E,
+    effects: bool,
+    id: impl Into<gpui::ElementId>,
+    period: Duration,
+    rest: f32,
+    animate: impl Fn(E, f32) -> E + 'static,
+) -> gpui::AnyElement {
+    use gpui::{AnimationExt as _, IntoElement as _};
+    if effects {
+        element
+            .with_animation(id, gpui::Animation::new(period).repeat(), animate)
+            .into_any_element()
+    } else {
+        animate(element, rest).into_any_element()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    mod repeating;
 
     #[test]
     fn progress_eases_out_and_ends() {

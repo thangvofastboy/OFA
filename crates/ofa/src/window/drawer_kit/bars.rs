@@ -140,13 +140,17 @@ pub(in crate::window) fn eased(
 /// The dot that beats beside the row being worked on: a drawer's one
 /// repeating animation while it works.
 pub(in crate::window) fn pulse(name: &'static str, color: Hsla) -> impl IntoElement {
-    div()
-        .debug_selector(move || name.into())
-        .flex_none()
-        .size(px(8.))
-        .rounded_full()
-        .bg(color)
-        .with_animation(name, Animation::new(PULSE).repeat(), |dot, delta| {
-            dot.opacity(0.65 + 0.35 * (delta * std::f32::consts::TAU).cos())
-        })
+    crate::motion::repeating(
+        div()
+            .debug_selector(move || name.into())
+            .flex_none()
+            .size(px(8.))
+            .rounded_full()
+            .bg(color),
+        crate::power::effects(),
+        name,
+        PULSE,
+        0.,
+        |dot, delta| dot.opacity(0.65 + 0.35 * (delta * std::f32::consts::TAU).cos()),
+    )
 }

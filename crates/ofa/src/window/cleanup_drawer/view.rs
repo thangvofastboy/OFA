@@ -32,19 +32,20 @@ impl HerdrWindow {
                     .gap(px(8.))
                     .child(
                         div().debug_selector(|| "cleanup-spinner".into()).child(
-                            svg()
-                                .path(spinner)
-                                .size(px(14.))
-                                .text_color(rgb(crate::icons::tint_for(spinner, theme.subtext())))
-                                .with_animation(
-                                    "cleanup-spinner",
-                                    Animation::new(Duration::from_secs(1)).repeat(),
-                                    |icon, delta| {
-                                        icon.with_transformation(Transformation::rotate(
-                                            percentage(delta),
-                                        ))
-                                    },
-                                ),
+                            crate::motion::repeating(
+                                svg().path(spinner).size(px(14.)).text_color(rgb(
+                                    crate::icons::tint_for(spinner, theme.subtext()),
+                                )),
+                                crate::power::effects(),
+                                "cleanup-spinner",
+                                Duration::from_secs(1),
+                                0.,
+                                |icon, delta| {
+                                    icon.with_transformation(Transformation::rotate(percentage(
+                                        delta,
+                                    )))
+                                },
+                            ),
                         ),
                     )
                     .child(

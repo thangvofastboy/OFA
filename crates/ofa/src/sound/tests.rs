@@ -309,7 +309,7 @@ fn disconnect_boot_and_detach_cancel_pending_and_queued_generations() {
 fn service_nonblocking_queue_bound_reload_and_move_once() {
     let (sender, receiver) = mpsc::sync_channel(1);
     let service = Service {
-        sender: Some(sender),
+        sender: Some(sender.into()),
         settings: Arc::new(Mutex::new(Some(Arc::new(Settings::default())))),
         reload: Default::default(),
         stop: Default::default(),
@@ -384,7 +384,7 @@ fn preview_uses_builtin_on_worker_despite_notification_mute() {
 fn preview_queue_is_bounded_and_uses_service_cancellation() {
     let (sender, receiver) = mpsc::sync_channel(1);
     let service = Service {
-        sender: Some(sender),
+        sender: Some(sender.into()),
         settings: Default::default(),
         reload: Default::default(),
         stop: Default::default(),
@@ -474,6 +474,7 @@ fn worker_drops_cancelled_and_expired_jobs_without_playing_them() {
     ));
 }
 
+mod idle;
 #[cfg(unix)]
 mod play;
 mod repeats;
