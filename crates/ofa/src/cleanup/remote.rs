@@ -7,6 +7,7 @@
 //! remover instead.
 mod docker;
 mod parse;
+mod removal;
 mod scan;
 mod script;
 mod table;
@@ -18,6 +19,7 @@ use super::{
     overview::Size,
     remove::{Message, Outcome, Reason, Selection, Skipped, Target},
 };
+pub(crate) use removal::Failure;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// One thing an SSH device's scan offered.
@@ -58,16 +60,22 @@ impl Item {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     // keep-sorted start
-    #[error("the scan of the SSH device was cancelled")]
+    #[error("the SSH device stopped when cancelled")]
     Cancelled,
     #[error("clean up on SSH devices supports Linux hosts for now; this one says {uname:?}")]
     NotLinux { uname: String },
     #[error(transparent)]
     Output(#[from] parse::Error),
-    #[error("the scan of the SSH device failed")]
+    #[error("the SSH device refused the removal request")]
+    RefusedRequest,
+    #[error("clean up on an SSH device never runs as root")]
+    Root,
+    #[error("the SSH device could not finish")]
     Script(#[source] herdr_client::Error),
-    #[error("the scan of the SSH device took too long")]
+    #[error("the SSH device took too long")]
     TimedOut,
+    #[error("the SSH device lacks rm, stat, ps, id, df, awk or grep in /usr/bin or /bin")]
+    Tools,
     #[error("clean up on the SSH device {host} is not available yet")]
     Unavailable { host: String },
     #[error("a pane's folder name cannot be checked safely")]
