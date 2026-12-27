@@ -333,6 +333,9 @@ object Prefs {
         of(context).edit { putBoolean("notify_quick_actions", on) }
     }
 
+    /** Whether the computers are checked with the screen off (alerts and that switch); read from the file, so it holds before [load]. */
+    fun screenOffPolls(context: Context): Boolean = alerts(context) && of(context).getBoolean("notify_screen_off", true)
+
     fun setNotifyScreenOff(context: Context, on: Boolean) {
         notifyScreenOff = on
         of(context).edit { putBoolean("notify_screen_off", on) }

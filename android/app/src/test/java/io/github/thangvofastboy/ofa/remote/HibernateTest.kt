@@ -57,6 +57,10 @@ class HibernateTest {
         assertFalse("already on screen", postedActionable(setOf(blocked), setOf(blocked)))
         assertFalse(postedActionable(emptySet(), setOf(event, ended)))
         assertFalse(postedActionable(setOf(blocked), emptySet()))
+        assertTrue(keepsForAnswer(RunMode.Balanced, emptySet(), setOf(blocked)))
+        assertFalse(keepsForAnswer(RunMode.Balanced, setOf(blocked), setOf(blocked)))
+        assertFalse(keepsForAnswer(RunMode.Performance, emptySet(), setOf(blocked)))
+        assertFalse("the Saver job keeps its own", keepsForAnswer(RunMode.Saver, emptySet(), setOf(blocked)))
     }
 
     @Test

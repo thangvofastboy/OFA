@@ -51,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -104,11 +105,12 @@ fun OverviewTab(
     /** Wakes the computer while it cannot be reached; null when it has no way to be woken. */
     wakeBar: (@Composable () -> Unit)? = null,
     retry: (() -> Unit)? = null,
-    liveHealth: HealthReading? = null,
+    // A provider, so a new sample recomposes only the health card.
+    liveHealth: () -> HealthReading? = { null },
     hiddenTabs: Set<ComputerTab> = Prefs.hiddenTabs,
 ) {
-    val polledHealth = rememberHealth(api, online = offline == null && liveHealth == null)
-    val health = liveHealth ?: polledHealth
+    val hasLiveHealth by remember(liveHealth) { derivedStateOf { liveHealth() != null } }
+    val polledHealth = rememberHealth(api, online = offline == null && !hasLiveHealth)
     val pickOnPhone = overview?.phoneCleanup == CleanupSetting.ConfirmOnPhone
     // The ask, which leaves the picking to the computer, only where the phone may not pick.
     val cleanup = rememberCleanupAsk(api, overview?.cleanupRequest == true && !pickOnPhone)
@@ -215,7 +217,11 @@ fun OverviewTab(
                             onOpenFullReport = { actions.openDevLoop(DevLoopSection.Reports) },
                         )
                     }
-                    OverviewCard.Health -> health?.let { item(key = "card_health") { HealthCard(it, offline != null, cleanup, onOpenCleanup = actions.openCleanup) } }
+                    OverviewCard.Health -> if (hasLiveHealth || polledHealth != null) {
+                        item(key = "card_health") {
+                            (liveHealth() ?: polledHealth)?.let { HealthCard(it, offline != null, cleanup, onOpenCleanup = actions.openCleanup) }
+                        }
+                    }
                     OverviewCard.PullRequest -> pullRequest?.let { item(key = "card_pr") { PullRequestCard(it, offline != null, api, secret) } }
                     OverviewCard.QuickActions -> item(key = "card_actions") {
                         Row(

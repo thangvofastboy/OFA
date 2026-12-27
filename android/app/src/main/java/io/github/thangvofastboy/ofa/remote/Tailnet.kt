@@ -2,12 +2,17 @@ package io.github.thangvofastboy.ofa.remote
 
 import android.annotation.SuppressLint
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.os.Build
+import android.os.PowerManager
 import android.os.Process
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -122,7 +127,7 @@ internal class PeerLookups(private val hitTtlNs: Long, private val missTtlNs: Lo
     }
 }
 
-/** How long the node stays up in Saver after the last request ended, with the app hidden. */
+/** How long the node stays up after the last request ended, once [idleStops] holds. */
 internal const val IDLE_STOP_NS = 45_000_000_000L
 
 /**
@@ -137,8 +142,23 @@ internal const val LOGIN_HOLD_NS = 600_000_000_000L
 internal fun loginOpen(status: TailnetStatus): Boolean = status.phase == TailnetPhase.NeedsLogin || status.loginUrl != null
 
 /**
- * Whether the idle timer stops the node now: only in Saver with the app hidden, no request in
- * flight, [IDLE_STOP_NS] after the last one ended, past any [Tailnet.keepAlive], and not within
+ * Whether an idle node is stopped at all: with the app hidden, in Saver always and in Balanced only
+ * while the screen is off and nothing checks the computers then (`screenOffPolls`, which would
+ * start a cold node on every check). Performance keeps the node.
+ */
+internal fun idleStops(mode: RunMode, visible: Boolean, screenOn: Boolean, screenOffPolls: Boolean): Boolean = !visible && when (mode) {
+    RunMode.Saver -> true
+    RunMode.Balanced -> !screenOn && !screenOffPolls
+    RunMode.Performance -> false
+}
+
+/** When the node last counted as busy: its last request, or in Balanced the screen going off if later. */
+internal fun idleSince(mode: RunMode, lastUseNs: Long, screenOffSinceNs: Long): Long =
+    if (mode == RunMode.Balanced) maxOf(lastUseNs, screenOffSinceNs) else lastUseNs
+
+/**
+ * Whether the idle timer stops the node now: only where [idleStops], no request in
+ * flight, [IDLE_STOP_NS] after [idleSince], past any [Tailnet.keepAlive], and not within
  * [LOGIN_HOLD_NS] of a login opening (`loginSinceNs`): its page opens in the phone's browser,
  * which hides OFA, and a stop would drop the login URL the user is completing.
  */
@@ -151,9 +171,12 @@ internal fun idleStopDue(
     lastUseNs: Long,
     keepAliveUntilNs: Long,
     nowNs: Long,
+    screenOn: Boolean = true,
+    screenOffPolls: Boolean = false,
+    screenOffSinceNs: Long = 0,
 ): Boolean =
-    mode == RunMode.Saver && !visible && !(loginOpen(status) && nowNs - loginSinceNs < LOGIN_HOLD_NS) &&
-        inFlight == 0 && nowNs - lastUseNs >= IDLE_STOP_NS && nowNs > keepAliveUntilNs
+    idleStops(mode, visible, screenOn, screenOffPolls) && !(loginOpen(status) && nowNs - loginSinceNs < LOGIN_HOLD_NS) &&
+        inFlight == 0 && nowNs - idleSince(mode, lastUseNs, screenOffSinceNs) >= IDLE_STOP_NS && nowNs > keepAliveUntilNs
 
 /**
  * The route for a name remembered as a peer ([Tailnet.needsNode]) that took the tailnet path:
@@ -178,8 +201,16 @@ internal fun rememberPeer(names: List<String>, host: String, peer: Boolean): Lis
 internal fun idleCheckAt(lastUseNs: Long, keepAliveUntilNs: Long, loginHeldUntilNs: Long = 0): Long =
     maxOf(lastUseNs + IDLE_STOP_NS, keepAliveUntilNs + 1, loginHeldUntilNs)
 
-/** Whether a LAN or Internet request starts the node for later; Saver keeps a hidden app's node off. */
-internal fun lanWakes(mode: RunMode, visible: Boolean): Boolean = mode != RunMode.Saver || visible
+/** Whether a LAN or Internet request starts the node for later; not where [idleStops] would stop it again. */
+internal fun lanWakes(mode: RunMode, visible: Boolean, screenOn: Boolean = true, screenOffPolls: Boolean = false): Boolean =
+    !idleStops(mode, visible, screenOn, screenOffPolls)
+
+/**
+ * Whether a name remembered as a tailnet peer waits for the node: only where a LAN request no longer
+ * wakes it, or in Balanced while an idle stop has left it cold.
+ */
+internal fun waitsAsKnownPeer(mode: RunMode, tailnetHost: Boolean, lanWakes: Boolean, idleStopped: Boolean, remembered: () -> Boolean): Boolean =
+    !tailnetHost && (!lanWakes || (idleStopped && mode == RunMode.Balanced)) && remembered()
 
 /**
  * Waits up to `timeoutMs` for the node to run. Gives up at once when it no longer comes up by
@@ -281,12 +312,17 @@ object Tailnet {
     private val worker = Executors.newSingleThreadExecutor()
     private val peers = PeerLookups(PEER_HIT_TTL_NS, PEER_MISS_TTL_NS)
     internal val nodeUse = NodeUse(System::nanoTime)
-    // Runs the one pending idle check; it never wakes the phone, only a process already awake.
+    // Runs the one pending idle check; it never wakes the phone, only a process already awake, so
+    // in deep Doze the stop comes late on purpose (no AlarmManager).
     private val idleTimer = ScheduledThreadPoolExecutor(1) { Thread(it, "tailnet-idle").apply { isDaemon = true } }
         .apply { removeOnCancelPolicy = true }
     private var idleCheck: ScheduledFuture<*>? = null
     // When the open login began (monotonic); meaningful only while [loginOpen].
     @Volatile private var loginSinceNs = 0L
+    @Volatile private var screenOffSinceNs = 0L
+    /** A Balanced idle stop left the node cold and it has not run since ([waitsAsKnownPeer]). */
+    @Volatile private var idleStopped = false
+    private var screen: BroadcastReceiver? = null
 
     private val epochs = AtomicLong()
 
@@ -327,10 +363,11 @@ object Tailnet {
 
     /**
      * Whether a request to `host` would wait for the node, as [route] decides: the mode is on and
-     * the host is a tailnet host, or a remembered peer name in Saver while hidden.
+     * the host is a tailnet host, or a remembered peer name where a LAN request no longer wakes
+     * the node or an idle stop left it not yet running.
      */
     fun needsColdStart(host: String): Boolean =
-        active() && (onTailnet(host) || (!lanWakes(runMode(), visible()) && needsNode(host)))
+        active() && (onTailnet(host) || knownPeerWaits(host))
 
     /**
      * Where a connection to `host` goes. A tailnet host (an address in Tailscale's ranges, a
@@ -341,13 +378,13 @@ object Tailnet {
     fun route(host: String): TailnetRoute {
         if (!active()) return TailnetRoute.Direct
         nodeUse.touch()
-        // A remembered name waits for a cold node only where a LAN request no longer wakes it
-        // (Saver, hidden); everywhere else it goes exactly as any LAN name.
-        val known = !onTailnet(host) && !lanWakes(runMode(), visible()) && needsNode(host)
+        // A remembered name waits for a cold node only in [waitsAsKnownPeer]'s cases; everywhere
+        // else it goes exactly as any LAN name.
+        val known = knownPeerWaits(host)
         if (!onTailnet(host) && !known) {
             // A LAN or Internet request never waits for the node; it only wakes it for later,
-            // except in Saver with the app hidden, where a LAN-only fleet never starts it.
-            if (!started && lanWakes(runMode(), visible())) refresh()
+            // except where [idleStops], so a LAN-only fleet never starts it there.
+            if (!started && wakesOnLan()) refresh()
             return if (runningPeer(host)) TailnetRoute.Proxy else TailnetRoute.Direct
         }
         ensureStarted()
@@ -481,10 +518,11 @@ object Tailnet {
      * on a keep-alive, when the node starts, and by whoever hides the app.
      */
     fun scheduleIdleStop() {
-        // Only Saver with the app hidden ever stops for idleness; other modes keep no timer at all.
-        if (!started || runMode() != RunMode.Saver || visible()) return
+        // No timer where the node is never stopped for idleness ([idleStops]).
+        val mode = runMode()
+        if (!started || !idleStops(mode, visible(), screenOn(), screenOffPolls())) return
         val loginHeld = if (loginOpen(state.value)) loginSinceNs + LOGIN_HOLD_NS else 0
-        val delayNs = (idleCheckAt(nodeUse.lastUseNs, nodeUse.keepAliveUntilNs, loginHeld) - System.nanoTime()).coerceAtLeast(0)
+        val delayNs = (idleCheckAt(idleSince(mode, nodeUse.lastUseNs, screenOffSinceNs), nodeUse.keepAliveUntilNs, loginHeld) - System.nanoTime()).coerceAtLeast(0)
         synchronized(idleTimer) {
             idleCheck?.cancel(false)
             idleCheck = runCatching { idleTimer.schedule({ worker.execute(::stopIfIdle) }, delayNs, TimeUnit.NANOSECONDS) }.getOrNull()
@@ -495,8 +533,14 @@ object Tailnet {
         if (!started) return
         // Read under the lock with the count, so a request or a login starting meanwhile is seen.
         val stopped = nodeUse.runIfIdle({
-            idleStopDue(runMode(), visible(), state.value, loginSinceNs, it.inFlight, it.lastUseNs, it.keepAliveUntilNs, System.nanoTime())
-        }, ::stop)
+            idleStopDue(
+                runMode(), visible(), state.value, loginSinceNs, it.inFlight, it.lastUseNs, it.keepAliveUntilNs, System.nanoTime(),
+                screenOn(), screenOffPolls(), screenOffSinceNs,
+            )
+        }, {
+            idleStopped = runMode() == RunMode.Balanced
+            stop()
+        })
         if (stopped) return
         // Not due yet (the delay, a keep-alive, a login hold): looked at again when it could be.
         // A request in flight schedules its own check as it ends; another mode or the app open
@@ -510,8 +554,30 @@ object Tailnet {
     private fun visible(): Boolean =
         runCatching { ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }.getOrDefault(true)
 
+    private fun screenOn(): Boolean =
+        runCatching { app?.getSystemService(PowerManager::class.java)?.isInteractive }.getOrNull() ?: true
+
+    // May run on the main thread: only the first read of the settings file there loads it, then it is cached.
+    private fun screenOffPolls(): Boolean = app?.let { Prefs.screenOffPolls(it) } ?: true
+
+    // The screen and the settings are read only where they decide: Balanced with the app hidden.
+    private fun wakesOnLan(): Boolean {
+        if (visible()) return true
+        val mode = runMode()
+        val balanced = mode == RunMode.Balanced
+        return lanWakes(mode, false, !balanced || screenOn(), balanced && screenOffPolls())
+    }
+
+    private fun knownPeerWaits(host: String): Boolean =
+        waitsAsKnownPeer(runMode(), onTailnet(host), wakesOnLan(), idleStopped) { needsNode(host) }
+
     /** [ensureStarted] off the caller's thread, for Settings. */
     fun refresh() = worker.execute { ensureStarted() }
+
+    /** Warms the node up on the app's return after a Balanced idle stop, before the first request. */
+    fun warmAfterIdleStop() {
+        if (idleStopped) refresh()
+    }
 
     /** Starts the node if the mode is on, it was logged in once, and it is not running. */
     fun ensureStarted() {
@@ -587,6 +653,7 @@ object Tailnet {
             newEpoch()
             started = true
             watchNetwork(context)
+            watchScreen(context)
             scheduleIdleStop()
         } catch (failure: Throwable) {
             // Not only Go's errors: a library that will not load throws an Error, and the mode must
@@ -611,6 +678,20 @@ object Tailnet {
         val context = app ?: return
         network?.let { callback -> runCatching { context.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback) } }
         network = null
+        screen?.let { receiver -> runCatching { context.unregisterReceiver(receiver) } }
+        screen = null
+    }
+
+    /** Balanced looks at the idle stop when the screen goes off; an app already hidden has no other trigger. */
+    private fun watchScreen(context: Context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                screenOffSinceNs = System.nanoTime()
+                scheduleIdleStop()
+            }
+        }
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        if (runCatching { ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED) }.isSuccess) screen = receiver
     }
 
     /** Android tells the app about a new network at once; the node would only notice in ten minutes. */
@@ -663,6 +744,7 @@ object Tailnet {
     private fun running() {
         val context = app ?: return
         askedLogin = false
+        idleStopped = false
         prefs(context).edit {
             putBoolean(LOGGED_IN, true)
             putBoolean(NOTICED, false)

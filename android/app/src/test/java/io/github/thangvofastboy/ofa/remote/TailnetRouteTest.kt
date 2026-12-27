@@ -285,4 +285,48 @@ class TailnetRouteTest {
         assertTrue(runCatching { Api("http://127.0.0.1:$closed", "token").agents() }.isFailure)
         assertEquals(before, Tailnet.inFlight)
     }
+
+    @Test
+    fun balancedStopsOnlyWithTheScreenOffAndNothingCheckingThen() {
+        assertTrue(idleStops(RunMode.Balanced, visible = false, screenOn = false, screenOffPolls = false))
+        assertFalse(idleStops(RunMode.Balanced, visible = false, screenOn = true, screenOffPolls = false))
+        assertFalse(idleStops(RunMode.Balanced, visible = false, screenOn = false, screenOffPolls = true))
+        assertFalse(idleStops(RunMode.Balanced, visible = true, screenOn = false, screenOffPolls = false))
+        for (screenOn in listOf(true, false)) {
+            for (polls in listOf(true, false)) {
+                assertFalse(idleStops(RunMode.Performance, false, screenOn, polls))
+                assertTrue(idleStops(RunMode.Saver, false, screenOn, polls))
+                assertFalse(idleStops(RunMode.Saver, true, screenOn, polls))
+            }
+        }
+        assertFalse("a LAN request does not restart it", lanWakes(RunMode.Balanced, false, screenOn = false, screenOffPolls = false))
+        assertTrue(lanWakes(RunMode.Balanced, false, screenOn = false, screenOffPolls = true))
+    }
+
+    @Test
+    fun balancedCountsTheIdleDelayFromTheScreenGoingOff() {
+        val running = TailnetStatus(TailnetPhase.Running)
+        val off = 500_000_000_000L
+        fun due(mode: RunMode, now: Long) = idleStopDue(
+            mode, false, running, 0, 0, lastUseNs = 1, keepAliveUntilNs = 0, nowNs = now,
+            screenOn = false, screenOffPolls = false, screenOffSinceNs = off,
+        )
+        assertFalse(due(RunMode.Balanced, off + IDLE_STOP_NS - 1))
+        assertTrue(due(RunMode.Balanced, off + IDLE_STOP_NS))
+        assertFalse("Performance keeps the node", due(RunMode.Performance, off + 1_000 * IDLE_STOP_NS))
+        assertTrue("Saver counts from the last request", due(RunMode.Saver, off))
+        assertEquals(off, idleSince(RunMode.Balanced, lastUseNs = 1, screenOffSinceNs = off))
+        assertEquals(1L, idleSince(RunMode.Saver, lastUseNs = 1, screenOffSinceNs = off))
+    }
+
+    @Test
+    fun aRememberedPeerWaitsOnlyWhereTheNodeIsLeftCold() {
+        assertFalse(waitsAsKnownPeer(RunMode.Balanced, tailnetHost = false, lanWakes = true, idleStopped = false) { true })
+        assertTrue(waitsAsKnownPeer(RunMode.Balanced, tailnetHost = false, lanWakes = false, idleStopped = false) { true })
+        assertTrue("after a Balanced stop", waitsAsKnownPeer(RunMode.Balanced, tailnetHost = false, lanWakes = true, idleStopped = true) { true })
+        assertFalse(waitsAsKnownPeer(RunMode.Balanced, tailnetHost = false, lanWakes = false, idleStopped = true) { false })
+        assertFalse(waitsAsKnownPeer(RunMode.Balanced, tailnetHost = true, lanWakes = false, idleStopped = true) { true })
+        assertFalse("a Balanced stop does not count in Saver", waitsAsKnownPeer(RunMode.Saver, tailnetHost = false, lanWakes = true, idleStopped = true) { true })
+        assertFalse("a Balanced stop does not count in Performance", waitsAsKnownPeer(RunMode.Performance, tailnetHost = false, lanWakes = true, idleStopped = true) { true })
+    }
 }

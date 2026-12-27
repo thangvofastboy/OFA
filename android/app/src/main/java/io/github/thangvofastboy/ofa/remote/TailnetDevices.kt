@@ -58,7 +58,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
-private const val DEVICES_POLL_MS = 3_000L
+private const val DEVICES_POLL_MS = 10_000L
 
 // A cancelled read keeps blocking in Go until its timeout: the next one, from this sheet or a reopened one, waits for it.
 private val reading = Mutex()
