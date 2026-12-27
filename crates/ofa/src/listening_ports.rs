@@ -33,6 +33,7 @@ use std::{
 };
 #[cfg(all(test, unix))]
 pub(crate) use tunnel::Tunnel;
+pub(crate) use tunnel::TunnelError;
 pub(crate) use tunnel::{Key, Tunnels};
 
 /// Ports open and close at human pace; `lsof` is not free on a busy machine.

@@ -105,3 +105,5 @@ fn client_schema_presentation_remains_redacted() -> anyhow::Result<()> {
     );
     Ok(())
 }
+
+mod nested_families;

@@ -10,6 +10,7 @@
 use super::{
     Api, Failure, Instant, Method, PoisonError, Request, Response, Value, bounded_id, error,
     failure_response, json_response, optional_host_id, parse_body,
+    route_spec::{PreLogin, RouteSpec},
 };
 use crate::{
     agent_notes::SUBMIT_DELAY,
@@ -22,6 +23,13 @@ use std::{collections::VecDeque, sync::Mutex, time::Duration};
 const CATALOG_PATH: &str = "/api/claude/commands";
 const PREVIEW_PATH: &str = "/api/claude/commands/preview";
 const SEND_PATH: &str = "/api/claude/commands/send";
+/// The catalog is a read; a preview reads the pane and a send types into it,
+/// so both wait for login and an approved device.
+pub(super) const ROUTES: &[RouteSpec] = &[
+    RouteSpec::get(CATALOG_PATH).before_login(PreLogin::Allow),
+    RouteSpec::post(PREVIEW_PATH),
+    RouteSpec::post(SEND_PATH),
+];
 /// Previews kept at once; a new one past this drops the oldest.
 const MAX_PENDING: usize = 32;
 /// How long a preview's token may be sent.

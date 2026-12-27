@@ -9,7 +9,7 @@
 //! Per-worktree `refs/worktree/` would be tidier, but `git gc` run from
 //! another worktree does not keep their objects, so it could delete them.
 
-use super::{Checkout, Checkpoint, Diff};
+use super::{Checkout, Checkpoint, CheckpointError, Diff};
 use crate::{Error, Result};
 use herdr_client::shell_quote;
 
@@ -200,7 +200,7 @@ pub(super) fn parse_capture(output: &str) -> Result<Option<String>> {
     line.strip_prefix("created ")
         .filter(|id| valid_id(id))
         .map(|id| Some(id.to_owned()))
-        .ok_or(Error::CheckpointOutput)
+        .ok_or_else(|| CheckpointError::Output.into())
 }
 
 /// Checkpoints newest first.
@@ -219,7 +219,7 @@ pub(super) fn parse_list(output: &str) -> Result<Vec<Checkpoint>> {
         let (Some(id), [files, additions, deletions], Some(created)) =
             (id, stats.as_slice(), created)
         else {
-            return Err(Error::CheckpointOutput);
+            return Err(CheckpointError::Output.into());
         };
         let label = lines.next().unwrap_or_default().to_owned();
         let branch = lines
@@ -251,15 +251,15 @@ pub(crate) fn valid_id(id: &str) -> bool {
 pub(super) fn classify(error: herdr_client::Error) -> Error {
     if let herdr_client::Error::ScriptExit { status, .. } = &error {
         match status.code() {
-            Some(EXIT_NO_CHECKOUT) => return Error::CheckpointCheckout,
-            Some(EXIT_UNBORN) => return Error::CheckpointUnborn,
-            Some(EXIT_MISSING) => return Error::CheckpointMissing,
-            Some(EXIT_BRANCH) => return Error::CheckpointBranch,
-            Some(EXIT_BUSY) => return Error::CheckpointBusy,
+            Some(EXIT_NO_CHECKOUT) => return CheckpointError::Checkout.into(),
+            Some(EXIT_UNBORN) => return CheckpointError::Unborn.into(),
+            Some(EXIT_MISSING) => return CheckpointError::Missing.into(),
+            Some(EXIT_BRANCH) => return CheckpointError::Branch.into(),
+            Some(EXIT_BUSY) => return CheckpointError::Busy.into(),
             _ => {}
         }
     }
-    Error::CheckpointScript(error)
+    CheckpointError::Script(error).into()
 }
 
 #[cfg(test)]

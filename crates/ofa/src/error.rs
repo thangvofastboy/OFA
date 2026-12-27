@@ -45,24 +45,8 @@ pub enum Error {
     Caret(#[from] crate::caret::Error),
     #[error(transparent)]
     CheckLog(#[from] crate::github::check_log::Error),
-    #[error("That checkpoint was taken on another branch. Check that branch out to restore it.")]
-    CheckpointBranch,
-    #[error("A merge, rebase, cherry-pick, or revert is in progress. Finish or abort it first.")]
-    CheckpointBusy,
-    #[error("No checkout of this branch was found on its host.")]
-    CheckpointCheckout,
-    #[error("That checkpoint no longer exists.")]
-    CheckpointMissing,
-    #[error("Checkpoint output was not understood.")]
-    CheckpointOutput,
-    #[error("Checkpoint Git commands failed")]
-    CheckpointScript(#[source] herdr_client::Error),
-    #[error("Could not start the checkpoint worker")]
-    CheckpointThread(#[source] io::Error),
-    #[error("This checkout has no commit yet, so it has no checkpoints.")]
-    CheckpointUnborn,
-    #[error("The checkpoint worker stopped.")]
-    CheckpointWorker,
+    #[error(transparent)]
+    Checkpoint(#[from] crate::checkpoint::CheckpointError),
     #[error(transparent)]
     ClaudeCommands(#[from] crate::claude_commands::Error),
     #[error(transparent)]
@@ -707,22 +691,8 @@ pub enum Error {
     PrMissingWorktree,
     #[error(transparent)]
     Process(#[from] crate::process::Error),
-    #[error("Herdr's answer about the pane's process was not understood.")]
-    ProcessesAnswer(#[source] serde_json::Error),
-    #[error("Still ending the last processes. Try again in a moment.")]
-    ProcessesBusy,
-    #[error("The herdr executable's path is not valid UTF-8.")]
-    ProcessesExecutable,
-    #[error("Herdr did not name a process for this pane.")]
-    ProcessesNoRoot,
-    #[error("Could not ask Herdr which process the pane runs.")]
-    ProcessesQuery(#[source] herdr_client::Error),
-    #[error("The pane's process has exited.")]
-    ProcessesRootExited,
-    #[error("The process list stopped updating. Reopen it to try again.")]
-    ProcessesStopped,
-    #[error("Could not start watching the pane's processes.")]
-    ProcessesWorker(#[source] io::Error),
+    #[error(transparent)]
+    Processes(#[from] crate::processes::ProcessesError),
     #[error("PR lookup supports GitHub.com origins only.")]
     PrOrigin,
     #[error("Could not {operation} for Git PR lookup.")]
@@ -890,14 +860,8 @@ pub enum Error {
     TooManyKeystrokes(&'static str),
     #[error("pane_keys must list at most {0} keystrokes")]
     TooManyPaneKeys(usize),
-    #[error("SSH ended before the tunnel opened ({0}).")]
-    TunnelExited(std::process::ExitStatus),
-    #[error("No free local port for an SSH tunnel.")]
-    TunnelPort(#[source] io::Error),
-    #[error("Could not start ssh for a tunnel.")]
-    TunnelStart(#[source] io::Error),
-    #[error("The SSH tunnel did not open in time.")]
-    TunnelTimeout,
+    #[error(transparent)]
+    Tunnel(#[from] crate::listening_ports::TunnelError),
     #[error("OFA has no setting {}; config-gpui.toml lists every setting", .0.join(", "))]
     UnknownConfigKeys(Vec<String>),
     #[error("keybindings.{0} is not a command; see the keybindings list in config-gpui.toml")]

@@ -257,7 +257,7 @@ impl HerdrWindow {
             processes
                 .watch
                 .as_ref()
-                .ok_or(crate::Error::ProcessesStopped)?
+                .ok_or(crate::processes::ProcessesError::Stopped)?
                 .kill(processes.chosen.iter().copied().collect())
         });
         match sent {

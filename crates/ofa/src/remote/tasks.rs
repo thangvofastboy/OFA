@@ -42,6 +42,7 @@ pub(super) use run::{changes, edit, keep_profiles, profile_names, start_target, 
 use super::{
     api::{
         Api, Failure, MAX_MESSAGE, bounded_id, error, failure_response, json_response, parse_body,
+        route_spec::{PreLogin, RouteSpec},
     },
     http::{Method, Request, Response},
 };
@@ -183,6 +184,25 @@ impl From<Failure> for Error {
         Self::App(failure)
     }
 }
+
+/// Every task route. Reads answer any device and before login; every act
+/// waits for login and an approved device.
+pub(super) const ROUTES: &[RouteSpec] = &[
+    RouteSpec::get("/api/tasks").before_login(PreLogin::Allow),
+    RouteSpec::post("/api/tasks"),
+    RouteSpec::get("/api/tasks/{id}").before_login(PreLogin::Allow),
+    RouteSpec::get("/api/tasks/{id}/changes").before_login(PreLogin::Allow),
+    RouteSpec::post("/api/tasks/{id}/approve"),
+    RouteSpec::post("/api/tasks/{id}/cancel"),
+    RouteSpec::post("/api/tasks/{id}/deny"),
+    RouteSpec::post("/api/tasks/{id}/limits"),
+    RouteSpec::post("/api/tasks/{id}/message"),
+    RouteSpec::post("/api/tasks/{id}/pause"),
+    RouteSpec::post("/api/tasks/{id}/profile"),
+    RouteSpec::post("/api/tasks/{id}/resume"),
+    RouteSpec::post("/api/tasks/{id}/retry"),
+    RouteSpec::post("/api/tasks/{id}/tidy"),
+];
 
 /// Answers a request under `/api/tasks`, or `None` for any other path.
 pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Response> {

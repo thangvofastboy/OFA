@@ -17,18 +17,22 @@
 //! the HTTP worker thread; the UI thread only handles non-blocking in-memory
 //! state and keystroke queuing.
 
+mod app;
 pub(in crate::remote) mod pc;
 mod read;
 pub(in crate::remote) mod sub_agents;
 
 use super::{
-    api::{Api, Failure, error, failure_response, json_response, parse_body},
+    api::{
+        Api, Failure, error, failure_response, json_response, parse_body,
+        route_spec::{PreLogin::Allow, RouteSpec},
+    },
     http::{Request, Response},
     screen,
     terminal::Input,
 };
 use crate::{
-    caffeine::{Cup, Mode},
+    caffeine::Mode,
     pull_request::{Input as PrInput, Outcome as CheckOutcome, State as PrState, workspace_input},
     review::{Anchor, ReviewNote, Side, review_prompt},
     security::{Alerts, Last},
@@ -44,7 +48,6 @@ use std::{
 use uuid::Uuid;
 
 const MAX_DIFF_BYTES: usize = 128 * 1024;
-const MAX_CLIPBOARD_BYTES: usize = 64 * 1024;
 const MAX_REVIEW_NOTES: usize = 50;
 const MAX_REVIEW_COMMENT: usize = 2000;
 const MAX_SECURITY_ALERTS: usize = 100;
@@ -185,61 +188,57 @@ pub(super) enum Answer {
     Scrollback(screen::ScrollbackPending),
 }
 
+/// Every dev-loop route, the app's own (`app::call`) first. Reads answer any
+/// device and before login; writes wait for login and an approved device,
+/// except terminal scrollback, which is terminal typing's.
+pub(super) const ROUTES: &[RouteSpec] = &[
+    RouteSpec::get("/api/app/state").before_login(Allow),
+    RouteSpec::post("/api/app/theme"),
+    RouteSpec::post("/api/app/bell"),
+    RouteSpec::post("/api/app/focus"),
+    RouteSpec::post("/api/app/browser/open"),
+    RouteSpec::post("/api/tabs/close"),
+    RouteSpec::post("/api/tabs/duplicate"),
+    RouteSpec::post("/api/agents/close"),
+    RouteSpec::post("/api/agents/duplicate"),
+    RouteSpec::get("/api/caffeine").before_login(Allow),
+    RouteSpec::post("/api/caffeine"),
+    RouteSpec::get("/api/claude/activity").before_login(Allow),
+    RouteSpec::post("/api/claude/activity").before_login(Allow),
+    RouteSpec::post("/api/claude/sub_agents").before_login(Allow),
+    RouteSpec::get("/api/clipboard").before_login(Allow),
+    RouteSpec::post("/api/clipboard"),
+    RouteSpec::get("/api/cost").before_login(Allow),
+    RouteSpec::post("/api/cost/refresh").before_login(Allow),
+    RouteSpec::get("/api/checkpoints").before_login(Allow),
+    RouteSpec::post("/api/checkpoints"),
+    RouteSpec::post("/api/checkpoints/diff").before_login(Allow),
+    RouteSpec::get("/api/pr/stack").before_login(Allow),
+    RouteSpec::get("/api/notebook").before_login(Allow),
+    RouteSpec::post("/api/notebook"),
+    RouteSpec::post("/api/notebook/toggle"),
+    RouteSpec::post("/api/notebook/delete"),
+    RouteSpec::get("/api/lessons").before_login(Allow),
+    RouteSpec::post("/api/lessons"),
+    RouteSpec::get("/api/security").before_login(Allow),
+    RouteSpec::get("/api/gates").before_login(Allow),
+    RouteSpec::post("/api/review/feedback"),
+    RouteSpec::post("/api/terminal/scrollback")
+        .any_device()
+        .before_login(Allow),
+];
+
 /// Routes a `/api/...` request if it belongs to Phase-3 dev-loop features.
 /// Returns `None` for any unknown path so `api.rs` falls through to `404`.
 pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Response> {
+    match app::call(api, request, now) {
+        Ok(Some(call)) => return Some(answer(api, call)),
+        Ok(None) => {}
+        Err(refused) => return Some(refused),
+    }
     let is_get = request.method == super::http::Method::Get;
     let path = request.path.as_str();
     let call = match (path, is_get) {
-        ("/api/app/state", true) => Call::AppState,
-        ("/api/app/state", false) => return Some(error(405, "method", "Use GET")),
-        ("/api/app/theme", false) => {
-            if let Err(denied) = api.secret_gate(request, now) {
-                return Some(denied);
-            }
-            let raw = parse_body(request)
-                .and_then(|b| b.get("theme").and_then(Value::as_str).map(str::to_owned));
-            let Some(name) = raw.as_deref().and_then(|v| pc::validate_theme_name(v).ok()) else {
-                return Some(error(
-                    400,
-                    "bad_request",
-                    "Send {\"theme\"} with a valid printable theme name",
-                ));
-            };
-            Call::AppTheme(name)
-        }
-        ("/api/app/theme", true)
-        | ("/api/app/bell", true)
-        | ("/api/app/focus", true)
-        | ("/api/app/browser/open", true) => {
-            return Some(error(405, "method", "Use POST"));
-        }
-        ("/api/app/bell", false) => {
-            if let Err(denied) = api.secret_gate(request, now) {
-                return Some(denied);
-            }
-            Call::AppBell
-        }
-        ("/api/app/focus", false) => {
-            if let Err(denied) = api.secret_gate(request, now) {
-                return Some(denied);
-            }
-            Call::AppFocus
-        }
-        ("/api/app/browser/open", false) => {
-            if let Err(denied) = api.terminal_gate(request, now) {
-                return Some(denied);
-            }
-            let raw = parse_body(request)
-                .and_then(|b| b.get("url").and_then(Value::as_str).map(str::to_owned))
-                .filter(|s| !s.trim().is_empty());
-            if let Some(ref url) = raw
-                && let Err(msg) = pc::validate_browser_url(url)
-            {
-                return Some(error(400, "bad_request", msg));
-            }
-            Call::AppBrowserOpen(raw)
-        }
         ("/api/tabs/close", false) | ("/api/tabs/duplicate", false) => {
             if let Err(denied) = api.terminal_gate(request, now) {
                 return Some(denied);
@@ -268,15 +267,6 @@ pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Respon
                 Call::DuplicateAgent { host, pane_id }
             }
         }
-        ("/api/caffeine", true) => Call::CaffeineGet,
-        ("/api/caffeine", false) => {
-            if let Err(denied) = api.secret_gate(request, now) {
-                return Some(denied);
-            }
-            let mode = parse_body(request)
-                .and_then(|b| b.get("mode").and_then(Value::as_str).map(str::to_owned));
-            Call::CaffeineSet(mode)
-        }
         ("/api/claude/activity", true) => {
             if let Err(denied) = api.secret_gate(request, now) {
                 return Some(denied);
@@ -300,25 +290,6 @@ pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Respon
                 return Some(error(400, "bad_request", "Send {\"panes\": [..]}"));
             };
             Call::ClaudeSubAgents { panes }
-        }
-        ("/api/clipboard", true) => {
-            if let Err(denied) = api.secret_gate(request, now) {
-                return Some(denied);
-            }
-            Call::ClipboardGet
-        }
-        ("/api/clipboard", false) => {
-            if let Err(denied) = api.secret_gate(request, now) {
-                return Some(denied);
-            }
-            let Some(text) = parse_body(request)
-                .and_then(|b| b.get("text").and_then(Value::as_str).map(str::to_owned))
-            else {
-                return Some(error(400, "bad_request", "Send {\"text\"}"));
-            };
-            // The text is bounded by the body cap, `http::MAX_BODY` (8 KiB):
-            // a larger request is refused with 413 before it reaches here.
-            Call::ClipboardSet(text)
         }
         ("/api/cost", true) => Call::Cost { refresh: false },
         ("/api/cost/refresh", false) => Call::Cost { refresh: true },
@@ -506,11 +477,14 @@ pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Respon
         ) => return Some(error(405, "method", "Use POST")),
         _ => return None,
     };
+    Some(answer(api, call))
+}
 
-    Some(match api.backend().devloop(call) {
+fn answer(api: &Api, call: Call) -> Response {
+    match api.backend().devloop(call) {
         Ok(value) => json_response(200, &value),
         Err(failure) => failure_response(failure),
-    })
+    }
 }
 
 fn parse_target_id(request: &Request, field: &str) -> Result<(String, Option<String>), Response> {
@@ -587,39 +561,11 @@ pub(super) fn run_ui(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::AppFocus => pc::focus_window(cx).map(Answer::Json),
         Op::AppSnapshot => pc::snapshot(cx).map(|s| Answer::AppSnapshot(Box::new(s))),
         Op::Attachable => Ok(Answer::Attachable(screen::attachable(cx))),
-        Op::CaffeineGet => Ok(Answer::Json(caffeine_json(crate::caffeine::cup(cx)))),
-        Op::CaffeineSet(mode) => {
-            crate::caffeine::set_mode(cx, mode, |err, _| {
-                tracing::warn!(%err, "Phone caffeine request failed");
-            });
-            Ok(Answer::Json(caffeine_json(crate::caffeine::cup(cx))))
-        }
+        Op::CaffeineGet => Ok(app::caffeine(cx)),
+        Op::CaffeineSet(mode) => Ok(app::set_caffeine(cx, mode)),
         Op::CheckoutInfo => Ok(checkout_info(cx)),
-        Op::ClipboardGet => {
-            let raw = cx
-                .read_from_clipboard()
-                .and_then(|item| item.text())
-                .unwrap_or_default();
-            let truncated = raw.len() > MAX_CLIPBOARD_BYTES;
-            let text = if truncated {
-                let mut end = MAX_CLIPBOARD_BYTES;
-                while end > 0 && !raw.is_char_boundary(end) {
-                    end -= 1;
-                }
-                raw[..end].to_owned()
-            } else {
-                raw
-            };
-            Ok(Answer::Json(json!({
-                "text": text,
-                "truncated": truncated,
-            })))
-        }
-        Op::ClipboardSet(text) => {
-            let bytes = text.len();
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
-            Ok(Answer::Json(json!({ "ok": true, "bytes": bytes })))
-        }
+        Op::ClipboardGet => Ok(app::clipboard(cx)),
+        Op::ClipboardSet(text) => Ok(app::set_clipboard(cx, text)),
         Op::CloseAgent { host, pane_id } => {
             super::desk::close_pane_on(cx, &pane_id, host.as_deref()).map(Answer::Json)
         }
@@ -657,18 +603,6 @@ pub(super) fn execute(
     ui_call: &dyn Fn(Op) -> Result<Answer, Failure>,
 ) -> Result<Value, Failure> {
     match call {
-        Call::AppBell => expect_json(ui_call(Op::AppBell)?),
-        Call::AppBrowserOpen(raw) => {
-            let url = match raw {
-                Some(raw) => Some(
-                    pc::validate_browser_url(&raw)
-                        .map_err(|msg| Failure::Refused(msg.to_owned()))?,
-                ),
-                None => None,
-            };
-            expect_json(ui_call(Op::AppBrowserOpen(url))?)
-        }
-        Call::AppFocus => expect_json(ui_call(Op::AppFocus)?),
         Call::CloseAgent { host, pane_id } => {
             expect_json(ui_call(Op::CloseAgent { host, pane_id })?)
         }
@@ -678,30 +612,6 @@ pub(super) fn execute(
         }
         Call::DuplicateTab { host, tab_id } => {
             expect_json(ui_call(Op::DuplicateTab { host, tab_id })?)
-        }
-        Call::AppState => {
-            let Answer::AppSnapshot(snap) = ui_call(Op::AppSnapshot)? else {
-                return Err(Failure::Unavailable);
-            };
-            Ok(pc::state_json(*snap))
-        }
-        Call::AppTheme(name) => {
-            let Answer::AppSnapshot(snap) = ui_call(Op::AppSnapshot)? else {
-                return Err(Failure::Unavailable);
-            };
-            pc::apply_theme(snap.config, &name)
-        }
-        Call::CaffeineGet => expect_json(ui_call(Op::CaffeineGet)?),
-        Call::CaffeineSet(mode) => {
-            let parsed = match mode.as_deref() {
-                None | Some("off") => None,
-                Some("indefinite" | "on") => Some(Mode::Indefinite),
-                Some("until_agents_finish" | "agents") => Some(Mode::UntilAgentsFinish),
-                Some(other) => {
-                    return Err(Failure::Refused(format!("Unknown caffeine mode: {other}")));
-                }
-            };
-            expect_json(ui_call(Op::CaffeineSet(parsed))?)
         }
         Call::PrStack => expect_json(ui_call(Op::PrStack)?),
         Call::TerminalScrollback { before_row, lines } => {
@@ -720,8 +630,6 @@ pub(super) fn execute(
                 } => wait_scrollback(inbox, &request_id, &pane_id, start_row, end_row),
             }
         }
-        Call::ClipboardGet => expect_json(ui_call(Op::ClipboardGet)?),
-        Call::ClipboardSet(text) => expect_json(ui_call(Op::ClipboardSet(text))?),
         Call::SecurityAlerts => expect_json(ui_call(Op::SecurityAlerts)?),
         Call::ReviewFeedback { notes } => {
             let Answer::CheckoutInfo { checkout, .. } = ui_call(Op::CheckoutInfo)? else {
@@ -757,7 +665,7 @@ pub(super) fn execute(
             let prompt = review_prompt(checkout_label, &built);
             expect_json(ui_call(Op::SendReviewFeedback(prompt))?)
         }
-        other => read::execute(other, ui_call),
+        other => app::execute(other, ui_call),
     }
 }
 
@@ -829,16 +737,6 @@ fn wait_scrollback(
         "has_more": false,
         "lines": [],
     }))
-}
-
-fn caffeine_json(cup: Cup) -> Value {
-    let state = match cup {
-        Cup::Off => "off",
-        Cup::Pending => "pending",
-        Cup::On(Mode::Indefinite) => "indefinite",
-        Cup::On(Mode::UntilAgentsFinish) => "until_agents_finish",
-    };
-    json!({ "state": state })
 }
 
 fn checkout_info(cx: &App) -> Answer {

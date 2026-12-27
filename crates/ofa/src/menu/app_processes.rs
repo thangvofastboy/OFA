@@ -276,7 +276,7 @@ impl HerdrWindow {
         let sent = processes
             .watch
             .as_ref()
-            .ok_or(crate::Error::ProcessesStopped)
+            .ok_or(crate::processes::ProcessesError::Stopped.into())
             .and_then(|watch| watch.kill(victims));
         match sent {
             Ok(()) => processes.ending = true,
