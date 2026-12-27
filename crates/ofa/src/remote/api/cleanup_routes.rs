@@ -4,20 +4,25 @@
 use super::{
     super::{cleanup, cleanup_auto},
     Api, Device, Request, Response, error,
+    route_spec::{PreLogin, RouteSpec},
 };
 use std::time::Instant;
 
-/// Every path [`Api::cleanup_route`] answers.
-pub(super) const PATHS: [&str; 9] = [
-    "/api/cleanup",
-    "/api/cleanup/ai-pick",
-    "/api/cleanup/ask",
-    "/api/cleanup/auto",
-    "/api/cleanup/auto/cancel",
-    "/api/cleanup/auto/run",
-    "/api/cleanup/cancel",
-    "/api/cleanup/open",
-    "/api/cleanup/remove",
+/// Every route [`Api::cleanup_route`] answers. Each acts under a phone
+/// exception or opens the computer's drawer, so it waits for login and an
+/// approved device; only the drawer's view is a read.
+pub(super) const ROUTES: &[RouteSpec] = &[
+    // keep-sorted start
+    RouteSpec::get("/api/cleanup").before_login(PreLogin::Allow),
+    RouteSpec::post("/api/cleanup/ai-pick"),
+    RouteSpec::post("/api/cleanup/ask"),
+    RouteSpec::post("/api/cleanup/auto"),
+    RouteSpec::post("/api/cleanup/auto/cancel"),
+    RouteSpec::post("/api/cleanup/auto/run"),
+    RouteSpec::post("/api/cleanup/cancel"),
+    RouteSpec::post("/api/cleanup/open"),
+    RouteSpec::post("/api/cleanup/remove"),
+    // keep-sorted end
 ];
 
 impl Api {

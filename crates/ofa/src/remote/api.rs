@@ -12,13 +12,19 @@ mod claude_commands;
 mod cleanup_routes;
 mod favorite;
 mod gate;
+mod host;
 mod pane;
 mod pr_log;
 mod pr_merge;
 mod prompt;
+pub(in crate::remote) mod route_spec;
+pub(in crate::remote) mod router;
 mod transfer;
 
 pub(crate) use claude_commands::{ClaudeAnswer, ClaudeCall, ClaudeFailure, ClaudePane, Typed};
+#[cfg(test)]
+pub(super) use host::host_allowed;
+use host::host_refused;
 pub(super) use pane::{herdr_pane_id, optional_host_id};
 pub(crate) use transfer::{Image, ImageKind};
 
@@ -325,6 +331,8 @@ pub(crate) struct Api {
     /// When the phone last scrolled, typed or tapped the terminal; the live
     /// feed samples faster after it, so the echo shows without the idle tick.
     recent_input: Mutex<Option<Instant>>,
+    /// The route tables requests are dispatched from; tests take a row out.
+    routes: &'static [router::Table],
     settings: Settings,
     store: Arc<Store>,
     streams: Arc<AtomicUsize>,
@@ -376,11 +384,6 @@ fn write_headers(request: &Request) -> Result<(), Response> {
     Ok(())
 }
 
-/// The refusal for a `Host` this server does not serve.
-fn host_refused() -> Response {
-    error(403, "host", "This address is not one OFA serves")
-}
-
 /// The terminal's JSON, as the phone reads it, with `unchanged` false.
 pub(super) fn screen_body(screen: &Screen) -> Value {
     json!({
@@ -393,40 +396,6 @@ pub(super) fn screen_body(screen: &Screen) -> Value {
         "scroll_offset": screen.scroll_offset,
         "scroll_max": screen.scroll_max,
     })
-}
-
-/// Whether the `Host` header names this server by an address or name it
-/// accepts, on the port it listens on.
-pub(super) fn host_allowed(settings: &Settings, host: &str) -> bool {
-    let (name, port) = if let Some(rest) = host.strip_prefix('[') {
-        let Some((inside, after)) = rest.split_once(']') else {
-            return false;
-        };
-        (inside, after.strip_prefix(':'))
-    } else {
-        match host.split_once(':') {
-            Some((name, port)) if !port.contains(':') => (name, Some(port)),
-            Some(_) => return false,
-            None => (host, None),
-        }
-    };
-    let port_ok = match port {
-        Some(port) => port.parse::<u16>().is_ok_and(|port| port == settings.port),
-        None => settings.port == 80,
-    };
-    if !port_ok {
-        return false;
-    }
-    match name.parse::<IpAddr>() {
-        Ok(ip) => permitted(ip),
-        Err(_) => {
-            name.eq_ignore_ascii_case("localhost")
-                || settings
-                    .allowed_hosts
-                    .iter()
-                    .any(|allowed| allowed.eq_ignore_ascii_case(name))
-        }
-    }
 }
 
 impl Api {
@@ -455,6 +424,7 @@ impl Api {
             peeks: crate::agent_peek::Cache::default(),
             processes: processes::Processes::local(),
             recent_input: Mutex::new(None),
+            routes: router::TABLES,
             settings,
             store,
             streams: Arc::new(AtomicUsize::new(0)),
@@ -485,6 +455,13 @@ impl Api {
         self
     }
 
+    /// Replaces the route tables, so a test can leave a row out.
+    #[cfg(test)]
+    pub(super) fn with_routes(mut self, routes: &'static [router::Table]) -> Self {
+        self.routes = routes;
+        self
+    }
+
     /// Replaces the sampler behind `/api/processes` for tests.
     #[cfg(test)]
     pub(super) fn with_processes(mut self, processes: processes::Processes) -> Self {
@@ -499,12 +476,6 @@ impl Api {
 
     pub(super) fn health_read(&self, now: Instant) -> Option<Value> {
         self.health.read(now)
-    }
-
-    fn host_permitted(&self, request: &Request) -> bool {
-        request
-            .header("host")
-            .is_some_and(|host| host_allowed(&self.settings, host))
     }
 
     /// The paired phone behind the request's token. A missing or unknown token
@@ -596,6 +567,12 @@ impl Api {
             return Err(host_refused());
         }
         let device = self.authenticate(request, now)?;
+        if !matches!(
+            router::lookup(self.routes, STREAM_PATH, Method::Get),
+            router::Lookup::Found { .. }
+        ) {
+            return Err(router::not_found());
+        }
         let Some(slot) = Slot::take(&self.streams) else {
             return Err(error(503, "busy", "Too many live views are open"));
         };
@@ -654,145 +631,8 @@ impl Api {
             };
         }
         match self.authenticate(request, now) {
-            Ok(device) => self.authorized(request, &device, now),
+            Ok(device) => self.route(request, &device, now),
             Err(response) => response,
-        }
-    }
-
-    fn authorized(&self, request: &Request, device: &Device, now: Instant) -> Response {
-        let get = request.method == Method::Get;
-        if let Some(pane) = request
-            .path
-            .strip_prefix("/api/agents/")
-            .and_then(|rest| rest.strip_suffix("/prompt"))
-        {
-            return self.prompt(request, pane, now);
-        }
-        if let Some(pane) = request
-            .path
-            .strip_prefix("/api/agents/")
-            .and_then(|rest| rest.strip_suffix("/last-reply"))
-        {
-            return self.last_reply(request, pane, now);
-        }
-        if let Some(pane) = request
-            .path
-            .strip_prefix("/api/agents/")
-            .and_then(|rest| rest.strip_suffix("/chat"))
-        {
-            return self.agent_chat(request, pane, now);
-        }
-        if let Some(index) = request.path.strip_prefix("/api/pr/log/") {
-            return self.pr_log(request, index, now);
-        }
-        let result = match (request.path.as_str(), get) {
-            ("/api/overview", true) => self.overview_for(&device.name),
-            ("/api/queue", true) => self.backend.queue(),
-            ("/api/health", true) => {
-                return match self.health.read(now) {
-                    Some(reading) => json_response(200, &reading),
-                    None => error(503, "unavailable", "This computer's load could not be read"),
-                };
-            }
-            ("/api/processes", true) => {
-                return match self.processes.read(now) {
-                    Some(reading) => json_response(200, &reading),
-                    None => error(
-                        503,
-                        "unavailable",
-                        "This computer's processes could not be read",
-                    ),
-                };
-            }
-            ("/api/agents", true) => self.backend.agents(),
-            ("/api/notifications", true) => {
-                super::tasks::scan(self.settings.allow_terminal);
-                Ok(super::notices::snapshot())
-            }
-            ("/api/agents/favorite", false) => return self.favorite(request),
-            ("/api/pr", true) => return self.pr_overview(),
-            ("/api/pr/merge", false) => return self.pr_merge(request, device),
-            ("/api/wake-info", true) => Ok(json!({ "wake": self.wake_info() })),
-            ("/api/stop", false) => self.backend.stop(),
-            (path, get) if cleanup_routes::PATHS.contains(&path) => {
-                return self.cleanup_route(path, get, request, device, now);
-            }
-            ("/api/decide", false) => return self.decide(request),
-            ("/api/terminal", true) => return self.screen(request, now),
-            ("/api/terminal/input", false) => return self.type_in(request, now),
-            ("/api/terminal/focus", false) => return self.focus(request, now),
-            ("/api/command", false) => return self.create(request, now),
-            ("/api/tabs/rename", false) => return self.rename_tab(request, now),
-            (IMAGE_PATH, false) => return self.image(request, now),
-            (FILE_PATH, false) => return self.file(request, now),
-            ("/api/ports", true) => return self.ports(request, device, now),
-            ("/api/changes", true) => {
-                if let Err(response) = self.terminal_gate(request, now) {
-                    return response;
-                }
-                self.backend.changes()
-            }
-            ("/api/share", false) => return self.share(request, device, now, true),
-            ("/api/unshare", false) => return self.share(request, device, now, false),
-            ("/api/terminal/scroll", false) => return self.scroll(request, now),
-            ("/api/terminal/click", false) => return self.click(request, now),
-            ("/api/usage/refresh", false) => self.backend.refresh_usage(),
-            ("/api/profile", false) => return self.switch_profile(request),
-            ("/api/unpair", false) => {
-                self.store.revoke(&device.id);
-                self.shares.forget_unpaired();
-                let saved = self.store.save();
-                return json_response(200, &json!({ "unpaired": true, "saved": saved.is_ok() }));
-            }
-            (
-                "/api/overview" | "/api/queue" | "/api/agents" | "/api/notifications"
-                | "/api/terminal" | "/api/changes" | "/api/health" | "/api/processes" | "/api/pr"
-                | "/api/wake-info",
-                false,
-            ) => {
-                return error(405, "method", "Use GET");
-            }
-            (
-                "/api/stop"
-                | "/api/agents/favorite"
-                | "/api/decide"
-                | "/api/pr/merge"
-                | "/api/unpair"
-                | "/api/terminal/input"
-                | "/api/terminal/focus"
-                | "/api/terminal/scroll"
-                | "/api/terminal/click"
-                | "/api/usage/refresh"
-                | "/api/profile"
-                | "/api/command"
-                | "/api/tabs/rename"
-                | "/api/share"
-                | "/api/unshare"
-                | IMAGE_PATH
-                | FILE_PATH,
-                true,
-            ) => {
-                return error(405, "method", "Use POST");
-            }
-            _ => {
-                if let Some(response) = self.claude_commands(request, now) {
-                    return response;
-                }
-                if let Some(response) = super::tasks::route(self, request, now) {
-                    return response;
-                }
-                if let Some(response) = super::devloop::route(self, request, now) {
-                    return response;
-                }
-                if let Some(response) = super::peek::route(self, request, now) {
-                    return response;
-                }
-                return error(404, "not_found", "Not found");
-            }
-        };
-        match result {
-            Ok(value) => json_response(200, &value),
-            Err(failure) => failure_response(failure),
         }
     }
 

@@ -133,14 +133,23 @@ fn every_route() -> Vec<(Method, &'static str, Option<String>)> {
         .collect()
 }
 
+/// The refusal `path` gets from a gate answering `status` and `error`: a path
+/// with no row in the route table is refused before any gate, as not found.
+fn refused_as(path: &str, status: u16, error: &str) -> (u16, Value) {
+    if matches!(path, "/api/tasks/7/zzz" | "/api/tasks/7/approve/x") {
+        return (404, json!("not_found"));
+    }
+    (status, json!(error))
+}
+
 #[test]
 fn every_task_route_is_refused_with_the_terminal_off() {
     let phone = Phone::off();
     for (method, path, body) in every_route() {
         let (status, answer) = phone.send(method, path, body.as_deref());
         assert_eq!(
-            (status, &answer["error"]),
-            (403, &json!("terminal_disabled")),
+            (status, answer["error"].clone()),
+            refused_as(path, 403, "terminal_disabled"),
             "{method:?} {path}"
         );
     }
@@ -174,8 +183,8 @@ fn a_set_secret_key_is_needed_on_every_task_route() {
     for (method, path, body) in every_route() {
         let (status, answer) = phone.send(method, path, body.as_deref());
         assert_eq!(
-            (status, &answer["error"]),
-            (403, &json!("terminal_secret")),
+            (status, answer["error"].clone()),
+            refused_as(path, 403, "terminal_secret"),
             "{method:?} {path}"
         );
     }

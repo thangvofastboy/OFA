@@ -32,6 +32,31 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
+/// Why a checkpoint could not be listed, taken, compared or restored.
+#[derive(Debug, thiserror::Error)]
+pub enum CheckpointError {
+    // keep-sorted start
+    #[error("That checkpoint was taken on another branch. Check that branch out to restore it.")]
+    Branch,
+    #[error("A merge, rebase, cherry-pick, or revert is in progress. Finish or abort it first.")]
+    Busy,
+    #[error("No checkout of this branch was found on its host.")]
+    Checkout,
+    #[error("That checkpoint no longer exists.")]
+    Missing,
+    #[error("Checkpoint output was not understood.")]
+    Output,
+    #[error("Checkpoint Git commands failed")]
+    Script(#[source] herdr_client::Error),
+    #[error("Could not start the checkpoint worker")]
+    Thread(#[source] std::io::Error),
+    #[error("This checkout has no commit yet, so it has no checkpoints.")]
+    Unborn,
+    #[error("The checkpoint worker stopped.")]
+    Worker,
+    // keep-sorted end
+}
+
 /// Checkpoints kept per checkout unless `checkpoint_limit` says otherwise;
 /// older ones are deleted as new ones arrive.
 pub(crate) const KEEP: usize = 50;
@@ -218,7 +243,7 @@ fn spawn() -> Result<Worker> {
                 }
             }
         })
-        .map_err(Error::CheckpointThread)?;
+        .map_err(CheckpointError::Thread)?;
     Ok(Worker { requests, results })
 }
 
@@ -522,7 +547,7 @@ impl Checkpoints {
                     Err(mpsc::TryRecvError::Disconnected) => {
                         lane.worker = None;
                         answers.extend(lane.running.take().map(|job| {
-                            let answer = job.request.failed(Error::CheckpointWorker);
+                            let answer = job.request.failed(CheckpointError::Worker.into());
                             (job, answer)
                         }));
                     }

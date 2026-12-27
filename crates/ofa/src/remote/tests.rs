@@ -43,6 +43,7 @@ mod pump_jobs;
 mod pump_wake;
 mod qr;
 mod report;
+mod router_policy;
 mod run_now_lock;
 mod share;
 mod share_owner;

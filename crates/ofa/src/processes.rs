@@ -15,7 +15,7 @@ mod tree;
 #[cfg(test)]
 mod tests;
 
-use crate::{Error, Result};
+use crate::Result;
 use herdr_client::{ConnectTarget, ScriptHost, ScriptLimits, run_script, shell_quote};
 use std::{
     collections::HashMap,
@@ -30,6 +30,29 @@ use std::{
 };
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, Signal, System, UpdateKind};
 pub(crate) use tree::{Entry, Identity, Listing, Refusal, Row};
+
+/// Why a process list could not be read or a kill sent.
+#[derive(Debug, thiserror::Error)]
+pub enum ProcessesError {
+    // keep-sorted start
+    #[error("Herdr's answer about the pane's process was not understood.")]
+    Answer(#[source] serde_json::Error),
+    #[error("Still ending the last processes. Try again in a moment.")]
+    Busy,
+    #[error("The herdr executable's path is not valid UTF-8.")]
+    Executable,
+    #[error("Herdr did not name a process for this pane.")]
+    NoRoot,
+    #[error("Could not ask Herdr which process the pane runs.")]
+    Query(#[source] herdr_client::Error),
+    #[error("The pane's process has exited.")]
+    RootExited,
+    #[error("The process list stopped updating. Reopen it to try again.")]
+    Stopped,
+    #[error("Could not start watching the pane's processes.")]
+    Worker(#[source] std::io::Error),
+    // keep-sorted end
+}
 
 const INTERVAL: Duration = Duration::from_secs(2);
 /// A failed lookup is tried again after this long.
@@ -75,7 +98,7 @@ impl Daemon {
 
     /// The script asking this daemon about `pane`'s process.
     fn script(&self, executable: &Path, pane: &str) -> Result<String> {
-        let executable = executable.to_str().ok_or(Error::ProcessesExecutable)?;
+        let executable = executable.to_str().ok_or(ProcessesError::Executable)?;
         let session = match self {
             Self::Default => String::new(),
             Self::Session(name) => format!(" --session {}", shell_quote(name)),
@@ -103,12 +126,12 @@ impl Daemon {
             QUERY_LIMITS,
             cancelled,
         )
-        .map_err(Error::ProcessesQuery)?;
+        .map_err(ProcessesError::Query)?;
         serde_json::from_slice::<crate::teleport::Envelope<crate::teleport::ProcessInfoResult>>(
             &output,
         )
         .map(|envelope| envelope.result.process_info)
-        .map_err(Error::ProcessesAnswer)
+        .map_err(|source| ProcessesError::Answer(source).into())
     }
 }
 
@@ -128,7 +151,7 @@ impl Root {
         match self {
             Self::Pane { daemon, pane } => {
                 let info = daemon.process_info(pane, cancelled)?;
-                let root = info.shell_pid.ok_or(Error::ProcessesNoRoot)?;
+                let root = info.shell_pid.ok_or(ProcessesError::NoRoot)?;
                 Ok((root, info.foreground_pids()))
             }
             Self::App => Ok((std::process::id(), Vec::new())),
@@ -216,7 +239,7 @@ impl Watch {
         thread::Builder::new()
             .name(root.thread_name().into())
             .spawn(move || run(&root, &received, &sender, &shared))
-            .map_err(Error::ProcessesWorker)?;
+            .map_err(ProcessesError::Worker)?;
         Ok(Self {
             commands,
             updates,
@@ -230,8 +253,8 @@ impl Watch {
         self.commands
             .try_send(Command::Kill(victims))
             .map_err(|error| match error {
-                mpsc::TrySendError::Full(_) => Error::ProcessesBusy,
-                mpsc::TrySendError::Disconnected(_) => Error::ProcessesStopped,
+                mpsc::TrySendError::Full(_) => ProcessesError::Busy.into(),
+                mpsc::TrySendError::Disconnected(_) => ProcessesError::Stopped.into(),
             })
     }
 
@@ -240,7 +263,7 @@ impl Watch {
         match self.updates.try_recv() {
             Ok(update) => Ok(Some(update)),
             Err(mpsc::TryRecvError::Empty) => Ok(None),
-            Err(mpsc::TryRecvError::Disconnected) => Err(Error::ProcessesStopped),
+            Err(mpsc::TryRecvError::Disconnected) => Err(ProcessesError::Stopped.into()),
         }
     }
 
@@ -271,7 +294,7 @@ fn run(
         Ok(system) => system,
         Err(error) => {
             // The list shows why; a closed list has nothing left to tell.
-            let _ = updates.send(Update::Listing(Err(Error::SystemInfo(error))));
+            let _ = updates.send(Update::Listing(Err(crate::Error::SystemInfo(error))));
             return;
         }
     };
@@ -347,7 +370,8 @@ fn sample(
             cpu: measured.then(|| process.cpu_usage().max(0.)),
             memory: process.memory(),
         });
-    tree::listing(entries, root, &foreground, ROW_LIMIT).ok_or(Error::ProcessesRootExited)
+    tree::listing(entries, root, &foreground, ROW_LIMIT)
+        .ok_or_else(|| ProcessesError::RootExited.into())
 }
 
 /// Records that `identity` is listed now, given how often the last listing

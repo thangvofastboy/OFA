@@ -5,6 +5,7 @@ mod scripts;
 mod tests;
 
 use super::{Context, Output, unexpected};
+use crate::checkpoint::CheckpointError;
 use crate::{
     cli::control::{FanOut, NotesCommand, Script},
     control::{
@@ -22,11 +23,12 @@ use std::fmt::Write as _;
 /// the message with its causes, and the exit status the refusal deserves.
 fn rejected(error: crate::Error) -> crate::Error {
     let code = match &error {
-        crate::Error::CheckpointMissing => ErrorCode::NotFound,
+        crate::Error::Checkpoint(CheckpointError::Missing) => ErrorCode::NotFound,
         crate::Error::NotInCheckout
         | crate::Error::DetachedHead
-        | crate::Error::CheckpointCheckout
-        | crate::Error::CheckpointUnborn => ErrorCode::InvalidRequest,
+        | crate::Error::Checkpoint(CheckpointError::Checkout | CheckpointError::Unborn) => {
+            ErrorCode::InvalidRequest
+        }
         _ => ErrorCode::Failed,
     };
     crate::Error::ControlRejected {

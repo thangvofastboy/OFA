@@ -5,7 +5,10 @@
 //! every phone. A screen is as private as the terminal, so the route stands
 //! behind the same gate.
 use super::{
-    api::{Api, Failure, error, failure_response, herdr_pane_id, json_response, optional_host_id},
+    api::{
+        Api, Failure, error, failure_response, herdr_pane_id, json_response, optional_host_id,
+        route_spec::{PreLogin, RouteSpec},
+    },
     http::{Method, Request, Response},
 };
 use crate::agent_peek::{self, Cache, Key, Peek, Reason};
@@ -16,6 +19,8 @@ use std::{
 };
 
 pub(super) const PATH: &str = "/api/agents/peek";
+/// A read, so it answers before login; a POST, so approved devices only.
+pub(super) const ROUTES: &[RouteSpec] = &[RouteSpec::post(PATH).before_login(PreLogin::Allow)];
 pub(super) const MAX_PANES: usize = 12;
 /// How long one request may spend reading; panes left over are `deferred`.
 pub(super) const DEADLINE: Duration = Duration::from_millis(2_500);
