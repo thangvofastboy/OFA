@@ -10,6 +10,8 @@ use std::io;
 /// Why the device refused the whole batch before it removed anything.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Refusal {
+    /// It is not the device the scan ran on, or has no id to say so.
+    Device,
     /// It read a request line it did not expect.
     Input,
     /// It would have run as root.
@@ -153,6 +155,7 @@ impl<'a> Parser<'a> {
                     return Err(Error::Unexpected(tag));
                 }
                 self.refusal = Some(match record[1].as_str() {
+                    "device" => Refusal::Device,
                     "input" => Refusal::Input,
                     "root" => Refusal::Root,
                     "tools" => Refusal::Tools,

@@ -50,6 +50,7 @@ pub(super) fn body(sandbox: &Sandbox, options: &Options) -> String {
         tools.push_str(&quiet_ps(sandbox));
     }
     body = body.replace(removal_mod::script::TOOLS, &tools);
+    body = body.replace(script_mod::ID_FILES, &test_id_files(&sandbox.root));
     if let Some(mountinfo) = options.mountinfo {
         body = body.replace(
             "mountinfo=/proc/self/mountinfo\n",
@@ -101,8 +102,12 @@ pub(super) fn local_runner<'a>(
 + 'a {
     let prefix = sandbox.prefix("");
     let tools = format!("{}{}{tools}", removal_mod::script::TOOLS, quiet_ps(sandbox));
+    let id_files = test_id_files(&sandbox.root);
     move |body, input, output, limits, stop| {
-        let script = prefix.clone() + &body.replace(removal_mod::script::TOOLS, &tools);
+        let script = prefix.clone()
+            + &body
+                .replace(removal_mod::script::TOOLS, &tools)
+                .replace(script_mod::ID_FILES, &id_files);
         herdr_client::run_script(
             herdr_client::ScriptHost::Local,
             &script,
@@ -132,9 +137,10 @@ pub(super) fn item(path: &Path, row: &'static str, kib: u64) -> RemoteItem {
     }
 }
 
-/// Runs the removal with the item lines in `input` and the closing `Z`.
+/// Runs the removal with the item lines in `input`, the device's id and
+/// the closing `Z`.
 pub(super) fn run(sandbox: &Sandbox, input: &str, options: &Options) -> Answer {
-    run_raw(sandbox, &format!("{input}Z\n"), options)
+    run_raw(sandbox, &format!("{input}N {TEST_ID}\nZ\n"), options)
 }
 
 /// Runs the removal with `input` as its whole stdin.

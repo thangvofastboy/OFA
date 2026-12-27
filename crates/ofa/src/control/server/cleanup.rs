@@ -79,18 +79,30 @@ fn read(view: &HerdrWindow, caller: &Caller) -> Result<State, Response> {
     Ok(view.control_cleanup_state())
 }
 
-/// [`read`] and whether the drawer is hidden.
-fn look(view: &HerdrWindow, caller: &Caller) -> Result<(State, bool), Response> {
-    Ok((read(view, caller)?, view.control_cleanup_hidden()))
+/// What a status reply holds besides the state.
+#[derive(Debug)]
+struct Shown {
+    hidden: bool,
+    host: Option<String>,
+}
+
+/// [`read`], whether the drawer is hidden, and the device it scanned.
+fn look(view: &HerdrWindow, caller: &Caller) -> Result<(State, Shown), Response> {
+    let state = read(view, caller)?;
+    let shown = Shown {
+        hidden: view.control_cleanup_hidden(),
+        host: view.control_cleanup_host(),
+    };
+    Ok((state, shown))
 }
 
 /// What a request answers with now: the state once it is final or `--wait`
 /// ran out (the caller reads an unfinished one as "not yet"), a refusal at
 /// once, else nothing, which keeps it waiting.
-fn answer(read: Result<(State, bool), Response>, out_of_time: bool) -> Option<Response> {
+fn answer(read: Result<(State, Shown), Response>, out_of_time: bool) -> Option<Response> {
     match read {
         Err(refused) => Some(refused),
-        Ok((state, hidden)) if state.settled() || out_of_time => Some(reply(state, hidden)),
+        Ok((state, shown)) if state.settled() || out_of_time => Some(reply(state, shown)),
         Ok(_) => None,
     }
 }
@@ -116,9 +128,13 @@ fn own_session(view: &HerdrWindow, caller: &Caller) -> Result<(), Response> {
     Ok(())
 }
 
-fn reply(state: State, hidden: bool) -> Response {
+fn reply(state: State, Shown { hidden, host }: Shown) -> Response {
     Response::Cleanup {
-        reply: Reply::Status { hidden, state },
+        reply: Reply::Status {
+            hidden,
+            host,
+            state,
+        },
     }
 }
 

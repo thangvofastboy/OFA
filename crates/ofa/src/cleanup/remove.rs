@@ -149,7 +149,6 @@ impl Item {
     }
 
     /// What an SSH device's scan offered.
-    #[cfg_attr(not(test), expect(dead_code, reason = "wired in R3.T5"))]
     pub(in crate::cleanup) fn remote(item: super::remote::Item) -> Self {
         Self(Target::Remote(item))
     }
@@ -258,6 +257,8 @@ pub enum Changed {
     GitKeeps,
     /// It is no longer there.
     Gone,
+    /// An SSH device's cache is the home folder now, or holds it.
+    Home,
     /// It is in use now: a toolchain became the default or an override.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux removes home entries
     InUse,
@@ -276,6 +277,8 @@ pub enum Changed {
     /// Its path now resolves elsewhere, or out of its checkout.
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     Moved,
+    /// An SSH device's cache name now holds a character its checks refuse.
+    Name,
     /// The image is tagged or the volume is used again.
     NoLongerDangling,
     /// A running container stopped, restarted, or is gone.
@@ -300,6 +303,8 @@ pub enum Changed {
     Owner,
     /// `git worktree prune` would now drop something else.
     Prune,
+    /// Another folder than the one scanned stands at its path.
+    Replaced,
     /// The package belongs to the running kernel, or that is unknown.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // only Linux has system groups
     RunningKernel,
@@ -317,6 +322,8 @@ pub enum Changed {
     TooMany,
     /// The workspace's checkout, branch, or merged pull request changed.
     Workspace,
+    /// Another user can write the folder holding it.
+    Writable,
     // keep-sorted end
 }
 

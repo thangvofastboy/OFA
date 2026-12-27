@@ -150,6 +150,7 @@ impl Backend for Stub {
         self.answer(
             "cleanup_view",
             json!({
+                "host": "user@b",
                 "lines": [],
                 "scan": { "id": 4, "window": "9" },
                 "state": { "state": "report", "report": { "caches": {} }, "last_removal": null },

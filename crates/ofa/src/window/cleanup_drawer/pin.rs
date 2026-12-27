@@ -5,10 +5,7 @@
 //! while the window shows that device, since the pull request lookups that
 //! decide them are the shown device's.
 use super::HerdrWindow;
-use crate::{
-    cleanup::{Drift, Item, PhoneRefusal, Reason, RunPin, Skipped, Target},
-    pull_request::Origin,
-};
+use crate::cleanup::{Drift, Item, PhoneRefusal, Reason, RunPin, Skipped, Target};
 use herdr_client::protocol::ClientShellSnapshot;
 
 /// Why worktrees may not be sent now.
@@ -34,17 +31,14 @@ impl Block {
 }
 
 impl HerdrWindow {
-    /// The pin of the shown device, for a scan that starts now; None unless
-    /// it is connected and this machine's verified local daemon, the only
-    /// device a clean up removes on so far.
-    pub(super) fn cleanup_pin(&self) -> Option<RunPin> {
-        let index = self.selected_endpoint;
+    /// The pin of endpoint `index`, for a scan that starts now: that
+    /// endpoint and its boot; None unless it is connected and either this
+    /// machine's verified local daemon or an SSH device.
+    pub(super) fn cleanup_pin_at(&self, index: usize) -> Option<RunPin> {
         Some(RunPin {
             boot_id: self.endpoint_snapshot(index)?.boot_id.clone(),
             endpoint_id: self.endpoints.get(index)?.id.clone(),
-            origin: self
-                .endpoint_origin(index)
-                .filter(|origin| *origin == Origin::Local)?,
+            origin: self.endpoint_origin(index)?,
         })
     }
 

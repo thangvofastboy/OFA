@@ -239,6 +239,7 @@ impl HerdrWindow {
         let state = self.control_cleanup_state();
         let Some(drawer) = &self.cleanup_drawer else {
             return PhoneView {
+                host: None,
                 lines: Vec::new(),
                 more: Default::default(),
                 refused: None,
@@ -250,6 +251,7 @@ impl HerdrWindow {
         let listing = drawer.listing();
         let (lines, more) = listing.map(lines::offered).unwrap_or_default();
         PhoneView {
+            host: self.control_cleanup_host(),
             lines,
             more,
             refused: drawer.phone.latest().cloned(),

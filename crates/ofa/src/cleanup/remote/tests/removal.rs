@@ -72,7 +72,10 @@ fn remove_by(
     let removal = remove_with(
         &mut runner,
         &["/home/u/src"],
-        docker,
+        Pins {
+            device_id: Some(&test_id()),
+            docker,
+        },
         items,
         trigger,
         Duration::from_secs(60),
@@ -118,7 +121,7 @@ fn the_request_names_each_item_once_and_the_pin_only_for_docker() {
     assert_eq!(
         seen.inputs,
         [format!(
-            "O /home/u/src\nP {} {}\nD 0 {yarn} 7 9 12 /home/u/.cache/yarn\nM 1 5 {}\nC 2 3\nZ\n",
+            "O /home/u/src\nP {} {}\nD 0 {yarn} 7 9 12 /home/u/.cache/yarn\nM 1 5 {}\nC 2 3\nN {TEST_ID}\nZ\n",
             pin.host,
             pin.daemon,
             match &items[1] {
@@ -418,10 +421,10 @@ fn every_word_maps_to_the_drawer_s_reasons() {
     };
     assert_eq!(changed(Removed::Link), Some(Changed::Link));
     assert_eq!(changed(Removed::Open), Some(Changed::Opened));
-    assert_eq!(changed(Removed::InUse), Some(Changed::InUse));
+    assert_eq!(changed(Removed::InUse), Some(Changed::NoLongerUnused));
     assert_eq!(changed(Removed::Mount), Some(Changed::Mounted));
     assert_eq!(changed(Removed::Marker), Some(Changed::MarkerGone));
-    assert_eq!(changed(Removed::Replaced), Some(Changed::Moved));
+    assert_eq!(changed(Removed::Replaced), Some(Changed::Replaced));
     assert_eq!(changed(Removed::Endpoint), Some(Changed::Endpoint));
     for removed in [
         Removed::Failed,

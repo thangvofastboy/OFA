@@ -16,6 +16,8 @@ pub(super) struct Listing {
     /// itself is not.
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     overview: Overview,
+    /// The SSH device it lists, None for this machine.
+    remote: Option<super::remote::Shown>,
     ticked: HashSet<usize>,
 }
 
@@ -117,6 +119,16 @@ impl Listing {
         let items = report.items();
         let overview = Overview::new(report, open);
         let groups = rows::groups_of(report, open, &items, &overview.system_notes);
+        Self::of(groups, items, overview, None)
+    }
+
+    /// `groups` over `items`, as drawn, each line ticked by default or not.
+    pub(super) fn of(
+        groups: Vec<rows::Group>,
+        items: Vec<Item>,
+        overview: Overview,
+        remote: Option<super::remote::Shown>,
+    ) -> Self {
         let ticked = groups
             .iter()
             .flat_map(|group| &group.lines)
@@ -129,8 +141,14 @@ impl Listing {
             groups,
             items,
             overview,
+            remote,
             ticked,
         }
+    }
+
+    /// The SSH device its scan ran on, None for this machine.
+    pub(super) fn device(&self) -> Option<&super::remote::Shown> {
+        self.remote.as_ref()
     }
 
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
@@ -168,9 +186,27 @@ impl Listing {
     }
 
     pub(super) fn toggle(&mut self, item: usize) {
-        if !self.ticked.remove(&item) {
+        if !self.ticked.remove(&item) && self.may_tick(item) {
             self.ticked.insert(item);
         }
+    }
+
+    /// Whether `item` may be ticked at all. An SSH device's busy cache, and
+    /// every item of a device that could not say which it is, is only
+    /// listed: its removal refuses it before sending, so nothing ticks it
+    /// into the dialog.
+    fn may_tick(&self, item: usize) -> bool {
+        let unidentified = self
+            .remote
+            .as_ref()
+            .is_some_and(|shown| shown.device_id.is_none());
+        self.items
+            .get(item)
+            .is_some_and(|found| match found.target() {
+                Target::Remote(RemoteItem::DevCache { busy: true, .. }) => false,
+                Target::Remote(_) => !unidentified,
+                _ => true,
+            })
     }
 
     /// The removable items of `kind`'s group.
@@ -358,7 +394,7 @@ impl Listing {
         let next: HashSet<usize> = indices
             .iter()
             .copied()
-            .filter(|&idx| idx < self.items.len())
+            .filter(|&idx| self.may_tick(idx))
             .collect();
         self.ticked = next;
     }

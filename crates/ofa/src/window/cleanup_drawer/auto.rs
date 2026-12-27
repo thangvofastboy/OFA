@@ -234,6 +234,10 @@ impl HerdrWindow {
         let Some(drawer) = &mut self.cleanup_drawer else {
             return;
         };
+        // Automatic clean up on SSH devices waits for the auto plan's P6.
+        if drawer.device_label().is_some() {
+            return;
+        }
         let trigger = match drawer.origin {
             ScanOrigin::User => Trigger::AfterScan,
             // A scheduled scan, or a phone's run now, which scans the same

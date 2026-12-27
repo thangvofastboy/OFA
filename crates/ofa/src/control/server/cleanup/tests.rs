@@ -12,6 +12,7 @@ use std::sync::{
 };
 
 mod auto;
+mod host;
 mod open_failed;
 
 /// The layout fixture, as the local daemon's own session when `local`.
@@ -21,6 +22,10 @@ fn window(local: bool, cx: &mut TestAppContext) -> (Entity<HerdrWindow>, &mut Vi
         view.live.local_daemon_peer = local;
         view
     })
+}
+
+fn shown(hidden: bool) -> Shown {
+    Shown { hidden, host: None }
 }
 
 fn caller() -> Caller {
@@ -201,23 +206,23 @@ fn a_wait_ends_on_a_final_state_a_refusal_or_the_deadline() {
     };
     let scanning = || State::Scanning { step: None };
     assert_eq!(
-        answer(Ok((report(), false)), false),
-        Some(reply(report(), false))
+        answer(Ok((report(), shown(false))), false),
+        Some(reply(report(), shown(false)))
     );
     assert_eq!(
-        answer(Ok((failed.clone(), false)), false),
-        Some(reply(failed, false))
+        answer(Ok((failed.clone(), shown(false))), false),
+        Some(reply(failed, shown(false)))
     );
     // Still going: keep waiting, until time runs out, then say how far.
-    assert_eq!(answer(Ok((scanning(), false)), false), None);
-    assert_eq!(answer(Ok((State::Closed, false)), false), None);
+    assert_eq!(answer(Ok((scanning(), shown(false))), false), None);
+    assert_eq!(answer(Ok((State::Closed, shown(false))), false), None);
     assert_eq!(
-        answer(Ok((scanning(), true)), true),
-        Some(reply(scanning(), true))
+        answer(Ok((scanning(), shown(true))), true),
+        Some(reply(scanning(), shown(true)))
     );
     assert_eq!(
-        answer(Ok((State::Closed, false)), true),
-        Some(reply(State::Closed, false))
+        answer(Ok((State::Closed, shown(false))), true),
+        Some(reply(State::Closed, shown(false)))
     );
     let refused = Response::error(ErrorCode::Failed, "no");
     assert_eq!(answer(Err(refused.clone()), false), Some(refused));

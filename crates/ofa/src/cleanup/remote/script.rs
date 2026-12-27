@@ -54,12 +54,54 @@ with_budget() {
 }
 "#;
 
-/// The scan's prologue: the system gate, free space, the pane folders on
-/// stdin, and one `ps` listing.
+/// The files naming the device: its machine id, and this boot's id, which
+/// tells apart cloned machines sharing a machine id. Tests replace this.
+pub(super) const ID_FILES: &str =
+    "machine_id_file=/etc/machine-id\nboot_id_file=/proc/sys/kernel/random/boot_id\n";
+
+/// `read_device_id`, which sets `$device_id` to `machine:boot` when both
+/// files hold a valid id, else to the one that does, else to nothing. An
+/// id is 32 lowercase hex digits or a 36-character UUID; `valid_device_id`
+/// takes what `read_device_id` can give. Only the shell reads, so no tool
+/// is trusted for it.
+pub(super) const DEVICE_ID: &str = r#"valid_id() {
+  case ${#1} in
+    32) case $1 in *[!0-9a-f]*) return 1 ;; esac ;;
+    36) case $1 in *[!0-9a-f-]*) return 1 ;; esac ;;
+    *) return 1 ;;
+  esac
+}
+valid_device_id() {
+  case $1 in
+    *:*) valid_id "${1%%:*}" && valid_id "${1#*:}" ;;
+    *) valid_id "$1" ;;
+  esac
+}
+read_id_file() {
+  _read_id=
+  { IFS= read -r _read_id <"$1"; } 2>/dev/null || :
+  valid_id "$_read_id" || _read_id=
+}
+read_device_id() {
+  read_id_file "$machine_id_file"
+  _machine=$_read_id
+  read_id_file "$boot_id_file"
+  if [ -n "$_machine" ] && [ -n "$_read_id" ]; then
+    device_id=$_machine:$_read_id
+  else
+    device_id=$_machine$_read_id
+  fi
+}
+"#;
+
+/// The scan's prologue: the system gate, the device's id, free space, the
+/// pane folders on stdin, and one `ps` listing.
 const COMMON: &str = r#"mountinfo=/proc/self/mountinfo
 uname_s=$(uname -s 2>/dev/null) || uname_s=
 emit U "$uname_s"
 [ "$uname_s" = Linux ] || exit 0
+read_device_id
+[ -z "$device_id" ] || emit N "$device_id"
 case ${HOME:-} in /*) ;; *) exit 0 ;; esac
 home=$(cd -P -- "$HOME" 2>/dev/null && pwd -P) || exit 0
 free=$(with_heartbeat df -Pk -- "$home" 2>/dev/null | awk 'NR == 2 { print $4 }') || free=
@@ -200,7 +242,7 @@ pub(super) fn row_args(row: &Row) -> Option<String> {
 /// The scan script for `rows`, heartbeats every `heartbeat_secs`.
 pub(super) fn scan_body(rows: &[Row], heartbeat_secs: u32) -> String {
     let mut body = format!(
-        "{SELF_MARK}heartbeat={heartbeat_secs}\nimage_cap={}\n{HEARTBEAT}{COMMON}{CHECKS}{SCAN_ROW}",
+        "{SELF_MARK}heartbeat={heartbeat_secs}\nimage_cap={}\n{HEARTBEAT}{ID_FILES}{DEVICE_ID}{COMMON}{CHECKS}{SCAN_ROW}",
         docker::MAX_REMOTE_IMAGES
     );
     for (index, row) in rows.iter().enumerate() {

@@ -14,8 +14,8 @@ use crate::{
     background_run::{self, Job, Slot},
     cleanup::{
         self, Freed, FreedByGroup, Item, ItemKind, ItemRef, Outcome, PHONE_DELAY_SECS,
-        PhoneRefusal, Probed, Reason, Refused, RemovalStage, RemoveProgress, Requested, RunSpace,
-        Selection, Skipped, State, Target, WorkspaceJob, auto::AUTO_AFTER_SCAN_SECS,
+        PhoneRefusal, Probed, Reason, Refused, RemovalStage, RemoveProgress, Requested, Selection,
+        Skipped, State, Target, WorkspaceJob, auto::AUTO_AFTER_SCAN_SECS,
     },
     housekeeping::{JobResult, Outcome as RunOutcome, Trigger, run::Phase},
     i18n::{tr, trf},
@@ -149,6 +149,8 @@ pub(super) struct Summary {
     pub(super) stayed: Vec<(String, String)>,
     /// Running containers stopped.
     pub(super) stopped: usize,
+    /// Items an SSH device may or may not have removed, with why.
+    pub(super) unconfirmed: Vec<(String, String)>,
 }
 
 /// Where a requested worktree stands in the daemon's answers.
@@ -254,8 +256,10 @@ impl HerdrWindow {
         if drawer.removal.is_some() {
             return Err(PhoneRefusal::Busy);
         }
-        // The device the scan ran on, still that device, whatever is shown.
+        // The device the scan ran on, still that device, whatever is shown;
+        // on an SSH device only the person at the computer removes.
         self.run_snapshot()?;
+        let device = self.device_run(&requester)?;
         // A phone's countdown claimed already; the desktop claims now.
         let claim = match self.cleanup_drawer.as_mut().and_then(|d| d.claim.take()) {
             Some(claim) => claim,
@@ -289,6 +293,10 @@ impl HerdrWindow {
         let selection = Selection::new(items, snapshot, |input| cache.get(input))
             .with_remember_polkit(remember_polkit)
             .with_origin(origin);
+        let selection = match device {
+            Some(run) => selection.with_remote(run),
+            None => selection,
+        };
         self.start_cleanup_removal(slot, selection, run, wire, window, cx);
         let Some(drawer) = &mut self.cleanup_drawer else {
             return Err(PhoneRefusal::NotStarted);
@@ -337,7 +345,7 @@ impl HerdrWindow {
                     });
                 drawer.replace_task(task);
                 drawer.progress_shown.set(Eased::default());
-                drawer.run_space = RunSpace::begin(&drawer.scan_space);
+                drawer.run_space = drawer.begin_space();
                 drawer.removal = Some(Removal::Running {
                     progress,
                     _cancel: cancel,
@@ -374,10 +382,12 @@ impl HerdrWindow {
         let Outcome {
             by_group,
             done,
+            free_kib,
             freed,
             skipped,
             workspaces,
         } = outcome;
+        drawer.end_device_space(free_kib);
         let stopped = done
             .iter()
             .filter_map(|item| match item.target() {
@@ -652,16 +662,8 @@ impl HerdrWindow {
             return;
         };
         let mut freed = stage.freed;
-        let mut skipped: Vec<(String, String)> = stage
-            .skipped
-            .iter()
-            .map(|skipped| {
-                (
-                    rows::label(skipped.item.target()),
-                    reasons::text(&skipped.reason),
-                )
-            })
-            .collect();
+        // What an SSH device may have removed is neither removed nor left.
+        let (mut skipped, unconfirmed) = super::remote::split_unconfirmed(&stage.skipped);
         let mut requested = Vec::new();
         let mut by_group = std::mem::take(&mut stage.by_group);
         let mut removed = std::mem::take(&mut stage.removed);
@@ -703,8 +705,11 @@ impl HerdrWindow {
             summary.audit = drawer.phone.audit.take();
             summary.by_group = by_group;
             summary.stopped = stage.stopped;
+            summary.unconfirmed = unconfirmed;
             drawer.summary = Some(summary);
         }
+        // An SSH device's space came with its run: no read to wait for.
+        self.settle_cleanup_space();
         if let Some(space) = space {
             self.notify_when_read(space, window, cx);
         }

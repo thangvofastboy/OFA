@@ -9,6 +9,7 @@ pub(super) mod script;
 use super::{
     Error, Item,
     docker::{self, DockerPin},
+    parse::DeviceId,
     scan::{IDLE, MAX_OUTPUT, Runner, pane_input, watched},
     table,
 };
@@ -28,10 +29,15 @@ pub(super) const AUTO_REMOTE_BATCH: usize = 16;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Trigger {
     /// The automatic clean up, with nobody watching.
-    #[cfg_attr(not(test), expect(dead_code, reason = "wired in R3.T5"))]
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "automatic clean up on SSH devices waits for the auto plan's P6"
+        )
+    )]
     Automatic,
     /// The user, who confirmed it in the drawer.
-    #[cfg_attr(not(test), expect(dead_code, reason = "wired in R3.T5"))]
     User,
 }
 
@@ -117,9 +123,8 @@ impl Removed {
         })
     }
 
-    /// The KiB it freed, or why it was not removed, in the words the
-    /// drawer already reports a local item with.
-    #[cfg_attr(not(test), expect(dead_code, reason = "wired in R3.T5"))]
+    /// The KiB it freed, or why it was not removed, each in words true of
+    /// an SSH device's item.
     pub(crate) fn reason(self) -> Result<u64, Reason> {
         let changed = |changed| Err(Reason::Changed(changed));
         match self {
@@ -127,13 +132,18 @@ impl Removed {
             Self::Changed => changed(Changed::NoLongerDangling),
             Self::Endpoint => changed(Changed::Endpoint),
             Self::Gone => changed(Changed::Gone),
-            Self::Home | Self::Moved | Self::Name | Self::Replaced => changed(Changed::Moved),
-            Self::InUse => changed(Changed::InUse),
+            Self::Home => changed(Changed::Home),
+            Self::Moved => changed(Changed::Moved),
+            Self::Name => changed(Changed::Name),
+            Self::Replaced => changed(Changed::Replaced),
+            // A program of its row runs, or a container uses the image.
+            Self::InUse => changed(Changed::NoLongerUnused),
             Self::Link => changed(Changed::Link),
             Self::Marker => changed(Changed::MarkerGone),
             Self::Mount => changed(Changed::Mounted),
             Self::Open => changed(Changed::Opened),
-            Self::Owner | Self::Writable => changed(Changed::Owner),
+            Self::Owner => changed(Changed::Owner),
+            Self::Writable => changed(Changed::Writable),
             Self::Failed => Err(Reason::Failed(Failure::Failed.into())),
             Self::NotStarted => Err(Reason::Failed(Failure::NotStarted.into())),
             Self::Partly => Err(Reason::Failed(Failure::Partly.into())),
@@ -146,15 +156,34 @@ impl Removed {
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     // keep-sorted start
+    #[error("the SSH device is not the one the scan ran on; nothing was removed")]
+    Device,
     #[error("the SSH device could not remove it")]
     Failed,
+    #[error("the SSH device refused the removal request")]
+    Input,
     #[error("the SSH device did not get to it")]
     NotStarted,
+    #[error("a pane's folder name cannot be checked safely")]
+    PaneFolder,
     #[error("the SSH device may have removed part of it before it stopped")]
     Partly,
-    #[error("the SSH device stopped before saying whether it removed it; scan again")]
+    #[error("clean up on an SSH device never runs as root")]
+    Root,
+    #[error("the SSH device lacks a tool the removal needs")]
+    Tools,
+    #[error("the SSH device stopped before saying whether it removed it; it may already be gone")]
     Unconfirmed,
     // keep-sorted end
+}
+
+/// What a removal holds the SSH device to: the id the scan's device named
+/// itself by, without which nothing is sent, and the Docker daemon the scan
+/// found its Docker items on.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Pins<'a> {
+    pub(crate) device_id: Option<&'a DeviceId>,
+    pub(crate) docker: Option<&'a DockerPin>,
 }
 
 /// What a removal on an SSH device came to.
@@ -171,37 +200,39 @@ pub(crate) struct Removal {
 /// Removes `items`, found by a scan of the SSH device behind `host`, with
 /// the pane folders open there in `open` and the scan's Docker pin.
 /// Blocking for up to [`DEADLINE`] a batch: run it on a thread of its own.
-#[expect(dead_code, reason = "wired in R3.T5")]
 pub(crate) fn remove(
     host: &crate::teleport::Host,
     open: &[impl AsRef<str>],
-    docker: Option<&DockerPin>,
+    pins: Pins<'_>,
     items: &[Item],
     trigger: Trigger,
     cancelled: &AtomicBool,
 ) -> Removal {
+    // No test reaches a real SSH device.
+    #[cfg(test)]
+    if let Some(target) = host.ssh_target() {
+        return Removal {
+            free_kib: None,
+            results: vec![Removed::NotStarted; items.len()],
+            stopped: Some(Error::Unavailable {
+                host: target.to_owned(),
+            }),
+        };
+    }
     let mut runner =
         |body: &str,
          input: &[u8],
          output: &mut (dyn Write + Send),
          limits: ScriptLimits,
          stop: &AtomicBool| { host.stream(body, input, output, limits, stop) };
-    remove_with(
-        &mut runner,
-        open,
-        docker,
-        items,
-        trigger,
-        DEADLINE,
-        cancelled,
-    )
+    remove_with(&mut runner, open, pins, items, trigger, DEADLINE, cancelled)
 }
 
 /// [`remove`] through `run`, each batch stopped after `deadline`.
-pub(super) fn remove_with(
+pub(crate) fn remove_with(
     run: &mut Runner<'_>,
     open: &[impl AsRef<str>],
-    docker: Option<&DockerPin>,
+    pins: Pins<'_>,
     items: &[Item],
     trigger: Trigger,
     deadline: Duration,
@@ -211,6 +242,13 @@ pub(super) fn remove_with(
         free_kib: None,
         results: Vec::with_capacity(items.len()),
         stopped: None,
+    };
+    // A scan that could not say which device it ran on removes nothing.
+    let Pins { device_id, docker } = pins;
+    let Some(device_id) = device_id else {
+        removal.results = vec![Removed::NotStarted; items.len()];
+        removal.stopped = Some(Error::Device);
+        return removal;
     };
     let panes = match pane_input(open) {
         Ok(panes) => panes,
@@ -227,7 +265,7 @@ pub(super) fn remove_with(
                 .extend(std::iter::repeat_n(Removed::NotStarted, batch.len()));
             continue;
         }
-        let ran = run_batch(run, &panes, docker, batch, deadline, cancelled);
+        let ran = run_batch(run, &panes, docker, device_id, batch, deadline, cancelled);
         removal.results.extend(ran.results);
         removal.free_kib = ran.free_kib.or(removal.free_kib);
         removal.stopped = ran.stopped;
@@ -245,6 +283,7 @@ fn run_batch(
     run: &mut Runner<'_>,
     panes: &[u8],
     docker: Option<&DockerPin>,
+    device_id: &DeviceId,
     batch: &[Item],
     deadline: Duration,
     cancelled: &AtomicBool,
@@ -270,6 +309,8 @@ fn run_batch(
         input.extend_from_slice(format!("P {} {}\n", pin.host, pin.daemon).as_bytes());
     }
     input.extend_from_slice(lines.as_bytes());
+    // The device removes nothing unless this is its own id.
+    input.extend_from_slice(format!("N {}\n", device_id.as_str()).as_bytes());
     // The script refuses a request cut short of this line.
     input.extend_from_slice(b"Z\n");
     let mut batch_result = Batch {
@@ -351,6 +392,7 @@ fn stopped(
         _ => {}
     }
     refusal.map(|refusal| match refusal {
+        Refusal::Device => Error::Device,
         Refusal::Input => Error::RefusedRequest,
         Refusal::Root => Error::Root,
         Refusal::Tools => Error::Tools,

@@ -208,7 +208,7 @@ fn a_scan_stuck_in_a_slow_command_is_stopped_at_its_deadline() {
             run_script(ScriptHost::Local, &script, input, sink, limits, stop)
         };
         let started = std::time::Instant::now();
-        let result = scan_mod::scan_with(
+        let result = scan_with(
             &mut runner,
             &[] as &[&str],
             Duration::from_secs(3),

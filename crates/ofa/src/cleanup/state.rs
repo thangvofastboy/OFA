@@ -67,7 +67,8 @@ pub(crate) struct Removed {
     pub up_to: bool,
 }
 
-/// The most items a run summary names as not removed; the rest are counted.
+/// The most items a run summary names as not removed or unconfirmed,
+/// together; the rest are counted.
 pub(crate) const MAX_STAYED: usize = 20;
 
 /// What a finished removal did, group by group, as the phone and
@@ -84,6 +85,18 @@ pub(crate) struct RunSummary {
     /// Each disk's free space before the scan and after the run; empty
     /// until both reads are in.
     pub space: Vec<SpaceChange>,
+    /// Items an SSH device may already have removed: neither removed nor
+    /// left. Listed before `skipped` within [`MAX_STAYED`]; absent from an
+    /// older app's reply.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unconfirmed: Vec<Stayed>,
+    /// Unconfirmed items past [`MAX_STAYED`].
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub more_unconfirmed: usize,
+}
+
+fn is_zero(count: &usize) -> bool {
+    *count == 0
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

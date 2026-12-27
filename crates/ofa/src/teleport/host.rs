@@ -46,6 +46,15 @@ impl Host {
         self.route == Route::Local
     }
 
+    /// The SSH target this host is reached through; None for this machine.
+    #[cfg(test)]
+    pub(crate) fn ssh_target(&self) -> Option<&str> {
+        match &self.route {
+            Route::Local => None,
+            Route::Ssh(target) => Some(target),
+        }
+    }
+
     /// A host for `target`. Custom sockets are refused: the CLI could not be
     /// pointed at them without also trusting that socket's daemon identity.
     pub(crate) fn new(target: &ConnectTarget) -> Result<Self> {

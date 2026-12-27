@@ -321,6 +321,7 @@ fn refused(rejected: Error) -> Response {
         PhoneRefusal::Empty | PhoneRefusal::TooMany(_) => 400,
         PhoneRefusal::ComputerOnly(_)
         | PhoneRefusal::Open(_)
+        | PhoneRefusal::SshDevice
         | PhoneRefusal::Unknown(_)
         | PhoneRefusal::Workspace(_) => 403,
         PhoneRefusal::Busy

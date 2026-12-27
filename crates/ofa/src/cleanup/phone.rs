@@ -54,6 +54,11 @@ pub(crate) struct PhoneRefused {
 /// What `GET /api/cleanup` reads; the remote server adds the setting.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct PhoneView {
+    /// The SSH device the scan ran on; absent for this computer. The
+    /// phone only reads such a scan: its removal is confirmed at the
+    /// computer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
     pub lines: Vec<PhoneLine>,
     /// Lines per group that the computer lists and the phone is not sent.
     pub more: BTreeMap<FreedGroup, usize>,
@@ -93,6 +98,8 @@ pub enum PhoneRefusal {
     NotStarted,
     #[error("{0} is open in a terminal pane now")]
     Open(String),
+    #[error("Confirm a clean up on an SSH device at the computer")]
+    SshDevice,
     #[error("{0} items are more than one request may name")]
     TooMany(usize),
     #[error("item {0} is not in the list")]
@@ -114,6 +121,7 @@ impl PhoneRefusal {
             Self::Empty | Self::TooMany(_) => "bad_request",
             Self::NotLocal => "not_local",
             Self::NothingPending => "nothing_pending",
+            Self::SshDevice => "ssh_device",
         }
     }
 }

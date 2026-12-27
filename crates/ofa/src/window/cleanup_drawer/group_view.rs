@@ -296,6 +296,9 @@ impl HerdrWindow {
                             "Tick what to delete. Containers, volumes and anything in an open checkout start unticked.",
                         )),
                 )
+                .when_some(listing.device(), |col, shown| {
+                    col.child(self.render_cleanup_device(shown))
+                })
                 .when_some(drawer.removal.as_ref(), |col, removal| {
                     col.child(self.render_cleanup_removal(removal, &drawer.progress_shown, cx))
                 })
@@ -411,8 +414,11 @@ impl HerdrWindow {
                     .border_color(rgb(theme.active))
                     .child(
                         div()
+                            .debug_selector(|| "cleanup-title".into())
+                            .min_w_0()
+                            .truncate()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(tr(RightBarItem::Cleanup.label())),
+                            .child(drawer.title()),
                     )
                     .child(
                         div()

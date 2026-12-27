@@ -302,18 +302,67 @@ fn report(report: &Overview, removed: Option<&Removed>) -> String {
         out.push('\n');
     }
     if let Some(removed) = removed {
-        // An older app sends no bound: its inexact total is a lower one.
-        let freed = match (removed.at_least, removed.up_to) {
-            (false, false) => size(removed.freed),
-            (at_least, up_to) => bounded(removed.freed.bytes, at_least, up_to),
-        };
-        let _ = write!(
-            out,
-            "\nLast removal freed {freed}; {} left alone, {} still waiting for Herdr",
-            removed.skipped, removed.pending
-        );
+        last_removal(removed, &mut out);
     }
     out
+}
+
+/// What the last removal freed and left, and what an SSH device may already
+/// have removed.
+fn last_removal(removed: &Removed, out: &mut String) {
+    // An older app sends no bound: its inexact total is a lower one.
+    let freed = match (removed.at_least, removed.up_to) {
+        (false, false) => size(removed.freed),
+        (at_least, up_to) => bounded(removed.freed.bytes, at_least, up_to),
+    };
+    let _ = write!(
+        out,
+        "\nLast removal freed {freed}; {} left alone, {} still waiting for Herdr",
+        removed.skipped, removed.pending
+    );
+    let Some(summary) = removed
+        .report
+        .as_ref()
+        .filter(|summary| !summary.unconfirmed.is_empty())
+    else {
+        return;
+    };
+    out.push_str("\nMay already be gone:");
+    for stayed in &summary.unconfirmed {
+        let _ = write!(
+            out,
+            "\n  {}: {}",
+            printable(&stayed.name),
+            printable(&stayed.reason)
+        );
+    }
+    if summary.more_unconfirmed > 0 {
+        let _ = write!(out, "\n  and {} more", summary.more_unconfirmed);
+    }
+    out.push('\n');
+}
+
+/// `state` of a scan that ran on the SSH device `host`. Its items are
+/// listed in the drawer only, and this machine's groups are not its.
+pub(super) fn on_device(found_state: &State, host: &str) -> String {
+    let body = match found_state {
+        State::Report {
+            last_removal: removed,
+            report: found,
+        } => {
+            let mut out = if found.nothing_to_clean {
+                "Nothing to clean up.\n".to_owned()
+            } else {
+                "What it found is listed in the Clean up drawer, where the person at the computer removes it.\n".to_owned()
+            };
+            if let Some(removed) = removed {
+                last_removal(removed, &mut out);
+            }
+            out
+        }
+        _ => state(found_state),
+    };
+    format!("SSH device {}\n{body}", printable(host))
 }
 
 pub(super) fn state(state: &State) -> String {
