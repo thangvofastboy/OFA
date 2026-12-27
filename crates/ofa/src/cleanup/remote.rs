@@ -5,6 +5,7 @@
 //! read-only script there (`scan`); its removal script is still to come,
 //! so until then every item is refused, and never handed to this machine's
 //! remover instead.
+mod docker;
 mod parse;
 mod scan;
 mod script;
@@ -20,8 +21,6 @@ use super::{
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// One thing an SSH device's scan offered.
-// The Docker items come with the Docker part of the scan.
-#[cfg_attr(not(test), expect(dead_code, reason = "wired in R3.T5"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Item {
     // keep-sorted start

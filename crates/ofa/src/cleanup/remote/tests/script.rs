@@ -7,56 +7,19 @@ use herdr_client::{ScriptHost, ScriptLimits, run_script, shell_quote};
 use parse_mod::{Parser, Why};
 use std::{
     fs,
-    os::unix::fs::{MetadataExt, PermissionsExt, symlink},
+    os::unix::fs::{MetadataExt, symlink},
     path::Path,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        mpsc,
-    },
+    sync::{atomic::AtomicBool, mpsc},
     thread,
     time::Duration,
 };
-
-/// Runs `script` on this machine, cancelled if it is still going after a
-/// minute: heartbeats keep a stuck script past the idle limit, so the idle
-/// limit alone does not bound a test.
-fn run_bounded(script: &str, input: &[u8], raw: &mut Vec<u8>, idle: Duration) {
-    let cancel = AtomicBool::new(false);
-    let (finished, waiting) = mpsc::channel::<()>();
-    let cancel_at = &cancel;
-    thread::scope(|scope| {
-        scope.spawn(move || {
-            if waiting.recv_timeout(Duration::from_secs(60)) == Err(mpsc::RecvTimeoutError::Timeout)
-            {
-                cancel_at.store(true, Ordering::Relaxed);
-            }
-        });
-        // Dropped on return or unwind, which wakes the watcher at once.
-        let _finished = finished;
-        let limits = ScriptLimits {
-            output: 1024 * 1024,
-            idle,
-        };
-        run_script(ScriptHost::Local, script, input, &mut *raw, limits, &cancel).unwrap();
-    });
-}
-
-fn tool(bin: &Path, name: &str, body: &str) {
-    let path = bin.join(name);
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
-}
 
 /// Runs the scan script as the host would, with `HOME` at `home`, the
 /// tools in `bin` first, and `open` on stdin; the raw output and what it
 /// parses to.
 fn run(home: &Path, bin: &Path, open: &[&Path], idle: Duration) -> (Vec<u8>, parse_mod::Parsed) {
     let rows = table_mod::rows();
-    let prefix = format!(
-        "set -eu\nHOME={}\nexport HOME\nPATH={}:\"$PATH\"\nexport PATH\nunset XDG_CACHE_HOME CARGO_HOME GOCACHE PIP_CACHE_DIR GRADLE_USER_HOME npm_config_cache NPM_CONFIG_CACHE\n",
-        shell_quote(&home.to_string_lossy()),
-        shell_quote(&bin.to_string_lossy()),
-    );
+    let prefix = sandbox_prefix(home, bin);
     let script = prefix + &script_mod::scan_body(&rows, 1);
     let input: String = open
         .iter()
@@ -183,9 +146,10 @@ fn a_cache_that_is_home_or_holds_it_is_refused() {
     // PIP_CACHE_DIR naming the home folder itself.
     let rows = table_mod::rows();
     let script = format!(
-        "set -eu\nunset XDG_CACHE_HOME CARGO_HOME GOCACHE GRADLE_USER_HOME npm_config_cache NPM_CONFIG_CACHE\nHOME={home}\nPIP_CACHE_DIR={home}\nexport HOME PIP_CACHE_DIR\n{}",
+        "{}PIP_CACHE_DIR={}\nexport PIP_CACHE_DIR\n{}",
+        sandbox_prefix(&home, &bin),
+        shell_quote(&home.to_string_lossy()),
         script_mod::scan_body(&rows, 1),
-        home = shell_quote(&home.to_string_lossy()),
     );
     let mut raw = Vec::new();
     run_bounded(&script, &[], &mut raw, Duration::from_secs(10));
@@ -232,11 +196,7 @@ fn a_scan_stuck_in_a_slow_command_is_stopped_at_its_deadline() {
             shell_quote(&pid_file.to_string_lossy())
         ),
     );
-    let prefix = format!(
-        "set -eu\nHOME={}\nexport HOME\nPATH={}:\"$PATH\"\nexport PATH\nunset XDG_CACHE_HOME CARGO_HOME GOCACHE PIP_CACHE_DIR GRADLE_USER_HOME npm_config_cache NPM_CONFIG_CACHE\n",
-        shell_quote(&home.to_string_lossy()),
-        shell_quote(&bin.to_string_lossy()),
-    );
+    let prefix = sandbox_prefix(&home, &bin);
     let (sent, received) = mpsc::channel();
     thread::spawn(move || {
         let mut runner = |body: &str,
@@ -305,12 +265,7 @@ fn hang_up_during_du(ignore_sigpipe: bool) {
             shell_quote(&pid_file.to_string_lossy())
         ),
     );
-    let script = format!(
-        "set -eu\nHOME={}\nexport HOME\nPATH={}:\"$PATH\"\nexport PATH\nunset XDG_CACHE_HOME CARGO_HOME GOCACHE PIP_CACHE_DIR GRADLE_USER_HOME npm_config_cache NPM_CONFIG_CACHE\n{}",
-        shell_quote(&home.to_string_lossy()),
-        shell_quote(&bin.to_string_lossy()),
-        script_mod::scan_body(&table_mod::rows(), 1),
-    );
+    let script = sandbox_prefix(&home, &bin) + &script_mod::scan_body(&table_mod::rows(), 1);
     let mut command = Command::new("/bin/sh");
     if ignore_sigpipe {
         command.args(["-c", "trap '' PIPE; exec /bin/sh -c \"$0\""]);

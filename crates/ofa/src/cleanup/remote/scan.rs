@@ -40,6 +40,10 @@ pub(super) type Runner<'a> = dyn FnMut(
 #[cfg_attr(not(test), expect(dead_code, reason = "wired in R3.T5"))]
 #[derive(Debug, Default)]
 pub(crate) struct Scanned {
+    /// The daemon its Docker items were found on, which removal pins.
+    pub(crate) docker: Option<super::docker::DockerPin>,
+    /// Why it has no Docker part although `docker` is installed.
+    pub(crate) docker_skipped: Option<super::docker::DockerSkipped>,
     /// Free space in its home folder's file system, when `df` told.
     pub(crate) free_kib: Option<u64>,
     pub(crate) items: Vec<Item>,
@@ -134,6 +138,8 @@ pub(super) fn scan_with(
         });
     }
     Ok(Scanned {
+        docker: parsed.docker,
+        docker_skipped: parsed.docker_skipped,
         free_kib: parsed.free_kib,
         items: parsed.items,
         ps_unsupported: parsed.ps_unsupported,

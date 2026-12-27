@@ -3,7 +3,11 @@
 //! it is whole, in the order the script prints them, with every field
 //! checked, and stops at the first thing it does not expect. Nothing is
 //! guessed or converted: a rejected record fails the whole scan.
-use super::{Item, table::Row};
+use super::{
+    Item,
+    docker::{self, DockerPin, DockerSkipped},
+    table::Row,
+};
 use crate::cleanup::home::FileId;
 use std::io;
 
@@ -55,12 +59,18 @@ impl Why {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     // keep-sorted start
+    #[error("the SSH device named a Docker endpoint or daemon that cannot be its own")]
+    BadDockerPin,
     #[error("the SSH device sent a flag that is neither 0 nor 1")]
     BadFlag,
+    #[error("the SSH device sent an image id that is not sha256 and 64 hex digits")]
+    BadImageId,
     #[error("the SSH device sent a number that is not plain decimal")]
     BadNumber,
     #[error("the SSH device sent a name with a control or formatting character")]
     ControlByte,
+    #[error("the SSH device sent the same image twice")]
+    DuplicateImage,
     #[error("the SSH device sent a field longer than a path may be")]
     FieldTooLong,
     #[error("the SSH device's answer ended in the middle")]
@@ -73,6 +83,8 @@ pub enum Error {
     RelativePath,
     #[error("the SSH device's answer is larger than allowed")]
     TooLarge,
+    #[error("the SSH device sent more images than a scan offers")]
+    TooManyImages,
     #[error("the SSH device sent a '{0}' record out of order")]
     Unexpected(char),
     #[error("the SSH device gave a reason this version does not know")]
@@ -91,6 +103,10 @@ pub enum Error {
 /// What one scan found.
 #[derive(Debug, Default)]
 pub(super) struct Parsed {
+    /// The daemon its Docker items were found on.
+    pub(super) docker: Option<DockerPin>,
+    /// Why it has no Docker part, when `docker` is there but unusable.
+    pub(super) docker_skipped: Option<DockerSkipped>,
     pub(super) free_kib: Option<u64>,
     pub(super) items: Vec<Item>,
     /// `ps` failed or listed nothing (BusyBox has no `-e`), so every row
@@ -101,6 +117,7 @@ pub(super) struct Parsed {
 }
 
 pub(super) struct Parser<'a> {
+    docker: docker::Records,
     error: Option<Error>,
     field: Vec<u8>,
     free_seen: bool,
@@ -118,6 +135,7 @@ impl<'a> Parser<'a> {
     /// A parser for a scan of `rows` that takes at most `limit` bytes.
     pub(super) fn new(rows: &'a [Row], limit: usize) -> Self {
         Self {
+            docker: docker::Records::default(),
             error: None,
             field: Vec::new(),
             free_seen: false,
@@ -147,7 +165,10 @@ impl<'a> Parser<'a> {
         if !self.uname_seen {
             return Err(Error::MissingUname);
         }
-        Ok(self.parsed)
+        let mut parsed = self.parsed;
+        parsed.docker = self.docker.pin;
+        parsed.docker_skipped = self.docker.skipped;
+        Ok(parsed)
     }
 
     /// The error that stopped it, if one did.
@@ -164,8 +185,8 @@ impl<'a> Parser<'a> {
         self.record.push(text);
         let wanted = match self.record[0].as_str() {
             "H" => 1,
-            "F" | "S" | "U" | "W" => 2,
-            "E" => 3,
+            "B" | "F" | "S" | "U" | "W" => 2,
+            "E" | "I" | "P" => 3,
             "R" => 7,
             _ => return Err(Error::UnknownTag),
         };
@@ -202,18 +223,41 @@ impl<'a> Parser<'a> {
                 self.free_seen = true;
                 self.parsed.free_kib = Some(number(&record[1])?);
             }
-            'W' => {
-                if record[1] != "ps" {
-                    return Err(Error::UnknownWarning);
-                }
-                if self.parsed.ps_unsupported || self.last_row.is_some() {
+            'W' if record[1] == "ps" => {
+                if self.parsed.ps_unsupported || self.last_row.is_some() || self.docker.started() {
                     return Err(Error::Unexpected(tag));
                 }
                 self.parsed.ps_unsupported = true;
             }
+            'W' => {
+                let skipped = DockerSkipped::parse(&record[1]).ok_or(Error::UnknownWarning)?;
+                if self.open_row.is_some() {
+                    return Err(Error::Unexpected(tag));
+                }
+                self.docker.skip(skipped)?;
+            }
+            'P' => {
+                if self.open_row.is_some() {
+                    return Err(Error::Unexpected(tag));
+                }
+                self.docker.pin(&record[1], &record[2])?;
+            }
+            'I' => {
+                let bytes = number(&record[2])?;
+                let item = self.docker.image(&record[1], bytes)?;
+                self.parsed.items.push(item);
+            }
+            'B' => {
+                if let Some(item) = self.docker.build_cache(&record[1])? {
+                    self.parsed.items.push(item);
+                }
+            }
             'S' => {
                 let row = self.row_number(&record[1])?;
-                if self.open_row.is_some() || self.last_row.is_some_and(|last| last >= row) {
+                if self.open_row.is_some()
+                    || self.docker.started()
+                    || self.last_row.is_some_and(|last| last >= row)
+                {
                     return Err(Error::Unexpected(tag));
                 }
                 self.open_row = Some(row);
@@ -221,7 +265,7 @@ impl<'a> Parser<'a> {
             }
             'R' | 'E' => {
                 let index = self.row_number(&record[1])?;
-                if self.open_row != Some(index) {
+                if self.open_row != Some(index) || self.docker.started() {
                     return Err(Error::Unexpected(tag));
                 }
                 let row = self.rows[index];

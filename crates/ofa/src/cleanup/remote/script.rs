@@ -1,12 +1,15 @@
 //! The scan script an SSH device runs after the `Host` prelude (`set -eu`).
-//! It only reads: `uname`, `df`, `ps`, `cd -P`/`pwd -P`, `stat`, `du`, and
-//! the mount table. Its output is NUL-terminated fields, a one-letter tag
+//! It only reads: `uname`, `df`, `ps`, `cd -P`/`pwd -P`, `stat`, `du`, the
+//! mount table, and Docker's own listings (`docker.rs`). Its output is NUL-terminated fields, a one-letter tag
 //! first, so no name the host holds can forge a record; its input, the open
 //! pane folders, comes on stdin, never in the script text. Every slow
 //! command runs under `with_heartbeat`, which prints `H` while it runs so
 //! the idle limit only stops a host that stopped answering, and kills the
 //! command when the channel closes.
-use super::table::{Row, base_var};
+use super::{
+    docker,
+    table::{Row, base_var},
+};
 use crate::cleanup::home::{Marker, Running};
 use herdr_client::shell_quote;
 use std::fmt::Write as _;
@@ -14,16 +17,27 @@ use std::fmt::Write as _;
 /// How often a slow command says it is still running.
 pub(super) const HEARTBEAT_SECS: u32 = 2;
 
-/// What every row needs, before the rows themselves.
-const COMMON: &str = r#"exec 3>&1
+/// `emit`, `with_heartbeat`, and `with_budget seconds cmd...`, which also
+/// stops `cmd` once it has run for about `seconds` (whole heartbeats), so a
+/// hung program ends instead of keeping the run alive with heartbeats.
+pub(super) const HEARTBEAT: &str = r#"exec 3>&1
 emit() { for f do printf '%s\0' "$f"; done; }
-with_heartbeat() {
+with_heartbeat() { with_budget 0 "$@"; }
+with_budget() {
+  _limit=$1
+  shift
   "$@" &
   _cmd=$!
   (
     trap 'kill "$_cmd" 2>/dev/null; exit 141' PIPE
+    _ticks=0
     while sleep "$heartbeat" 3>&-; do
       printf 'H\0' >&3 || { kill "$_cmd" 2>/dev/null; exit 141; }
+      _ticks=$((_ticks + 1))
+      if [ "$_limit" -gt 0 ] && [ $((_ticks * heartbeat)) -ge "$_limit" ]; then
+        kill "$_cmd" 2>/dev/null
+        exit 0
+      fi
     done
   ) >/dev/null &
   _hb=$!
@@ -33,7 +47,10 @@ with_heartbeat() {
   wait "$_hb" 2>/dev/null || :
   return "$_rc"
 }
-uname_s=$(uname -s 2>/dev/null) || uname_s=
+"#;
+
+/// What every row needs, before the rows themselves.
+const COMMON: &str = r#"uname_s=$(uname -s 2>/dev/null) || uname_s=
 emit U "$uname_s"
 [ "$uname_s" = Linux ] || exit 0
 case ${HOME:-} in /*) ;; *) exit 0 ;; esac
@@ -138,7 +155,10 @@ scan_row() {
 
 /// The scan script for `rows`, heartbeats every `heartbeat_secs`.
 pub(super) fn scan_body(rows: &[Row], heartbeat_secs: u32) -> String {
-    let mut body = format!("heartbeat={heartbeat_secs}\n{COMMON}");
+    let mut body = format!(
+        "heartbeat={heartbeat_secs}\nimage_cap={}\n{HEARTBEAT}{COMMON}",
+        docker::MAX_REMOTE_IMAGES
+    );
     for (index, row) in rows.iter().enumerate() {
         let Some(base) = base_var(row.base) else {
             continue;
@@ -165,5 +185,8 @@ pub(super) fn scan_body(rows: &[Row], heartbeat_secs: u32) -> String {
             shell_quote(&running),
         );
     }
+    body.push_str(docker::ENDPOINT);
+    body.push_str(docker::SCAN);
+    body.push_str("docker_scan || :\n");
     body
 }

@@ -174,12 +174,44 @@ image a container uses is refused by Docker) only after `docker image inspect --
 '{{len .RepoTags}}'` still says 0. The build cache uses `docker builder prune -f`, as locally
 (`local.rs:56`).
 
+As built in R2.T4 (`cleanup/remote/docker.rs`):
+- The endpoint is ranked as `cleanup::docker::resolve` ranks it (`DOCKER_HOST`, else the current
+  context) and accepted only when it is the device's own system socket (`/var/run`) or the rootless
+  one in `$XDG_RUNTIME_DIR`, compared by resolved folder; `tcp://`, `ssh://` or another socket
+  (Docker Desktop's under `~/.docker` included) gives `W docker_elsewhere` and no Docker part, and
+  an endpoint or daemon that does not answer gives `W docker_down`. Neither touches the dev caches.
+- `I <image id> <bytes>` carries `.Size` in bytes (the parser rounds up to KiB), and
+  `B <reclaimable>` carries Docker's own size text from `system df`, read with
+  `cleanup::docker::parse_size`; a build cache that frees nothing or does not read is not offered,
+  as on this machine. The parser refuses a `P` whose host is not `unix:///.../docker.sock` of plain
+  parts or whose daemon id is not a plain word, a bad or repeated image id, more than
+  `MAX_REMOTE_IMAGES` images, and any Docker record out of order.
+- The pin lives on `Scanned::docker` (`DockerPin { host, daemon }`), not on each item: R2.T3
+  sends it as the batch's `P` line. `docker::REMOVE` holds the removal's shell functions for the
+  R2.T3 batch, which calls `docker_pinned host daemon` right before its Docker items (not once at
+  the start of a long batch). It succeeds only while the endpoint text, its being this device's
+  own socket (a socket, not a link) and the daemon id all still match, then sets `pinned_host`,
+  the only endpoint the item functions use, and lists `--filter dangling=true` once, as the local
+  clean up does. `remove_image n id kib` acts only on an id in that list whose `RepoTags` is still
+  0, with `image rm` without force; `prune_build_cache n kib` runs `builder prune -f` (no `--all`)
+  with `DOCKER_CONFIG` at an empty temp folder it removes afterwards, so a buildx `builder` alias
+  cannot send it to another builder, and reports what `Total reclaimed space:` says (the scan's
+  count when that line is missing or unreadable). Each prints one `E` record: `done`, `changed`
+  (no longer dangling, or tagged), `gone` (only on Docker's "No such image"), `in_use` (only on a
+  "conflict"), `failed` (anything else), or `endpoint` when nothing is pinned; on a pin mismatch
+  the batch reports every Docker item as `endpoint`.
+- Every docker call runs under `with_budget` (`docker_budget`, 30 s, for queries;
+  `docker_change_budget`, 900 s, for `image rm` and the prune), so a hung daemon gives
+  `W docker_down` in the scan and the dev cache rows are kept. An empty endpoint is
+  `docker_down`; a rootless socket without `XDG_RUNTIME_DIR` to prove it is `docker_elsewhere`.
+  Digest-only images are offered as on this machine.
+
 ### Removal (`cleanup/remote/remove.rs`)
 
 stdin: `O <cwd>` lines, `P <docker host> <daemon id>` when Docker items are ticked, then
 `D <n> <row> <dev> <ino> <path>`, `M <n> <image id>`, `C <n>` (build cache), at most
 `MAX_REMOTE_BATCH = 256` items; a larger selection (an auto plan may hold up to 300 items) is split
-into batches of 256, each with its own pin and checks. Records: `S <n>`, heartbeats, `E <n> <done|gone|changed|in_use|open|mount|failed> <kib freed>`,
+into batches of 256, each with its own pin and checks. Records: `S <n>`, heartbeats, `E <n> <done|gone|changed|in_use|open|mount|endpoint|failed> <kib freed>` (`endpoint`: the Docker pin no longer holds),
 and a last `F <df avail kib>` for the before/after line.
 
 ## Window, phone and CLI
@@ -209,7 +241,7 @@ and a last `F <df avail kib>` for the before/after line.
 | R1.T1 (Base: c7a0b4b9) | `teleport/host.rs`, `cleanup.rs`, `cleanup/remove.rs`, `cleanup/remove/{local,selection}.rs`, new `cleanup/remote.rs` (+ `Error`), `cleanup/ai_pick.rs`, `cleanup/auto.rs`, `cleanup/overview.rs`, `window/cleanup_drawer.rs`, new `window/cleanup_drawer/remote.rs`, `window/cleanup_drawer/{rows,pick,reasons,removal,revalidate,group_view}.rs`, `window/cleanup_drawer/phone/lines.rs`, `i18n/vi/window.tsv` (`RunPin` already in `cleanup/pin.rs`) | `Host::stream` pub(crate); `RunPin`; `Target::Remote` and its match arms; remover dispatch on `Origin`; `NotLocal` only for WSL/socket | dispatch tests: local remover refuses `Remote`, remote refuses others; target selection tests | `cargo test -p ofa --locked -- cleanup::tests::remote_target cleanup::tests::remove` | critical | opus high | opus high + advisor |
 | R1.T2 (Base: a7e85ab5) | new `cleanup/remote/table.rs`, `script.rs`, `parse.rs`, `scan.rs`, `cleanup/remote/tests/{table,parse,scan}.rs` | table from `HOME_GROUPS`; scan script; NUL parser; heartbeats; `uname` gate | parse and scan tests below green with a fake runner | `cargo test -p ofa --locked cleanup::remote::tests` | critical | opus high | opus high + advisor |
 | R2.T3 | new `cleanup/remote/remove.rs`, `cleanup/remote/tests/{remove,cancel}.rs` | removal script with the 8 checks, per-item results, `set -eu` guards, PIPE trap, idle limit, cancel report | remove and cancel tests green | `cargo test -p ofa --locked -- cleanup::remote::tests::remove cleanup::remote::tests::cancel` | critical | opus high | opus high + advisor |
-| R2.T4 | new `cleanup/remote/docker.rs`, `cleanup/remote/tests/docker.rs` | dangling images, build cache, pin, `image rm` without `-f` | docker tests green | `cargo test -p ofa --locked cleanup::remote::tests::docker` | high | opus medium | opus high |
+| R2.T4 (Base: 0d4d1835) | new `cleanup/remote/docker.rs`, `cleanup/remote/tests/docker.rs` | dangling images, build cache, pin, `image rm` without `-f` | docker tests green | `cargo test -p ofa --locked cleanup::remote::tests::docker` | high | opus medium | opus high |
 | R3.T5 | new `window/cleanup_drawer/remote.rs`, `window/cleanup_drawer/view.rs`, `rows.rs`, `i18n/vi/window.tsv`, `window/cleanup_drawer/tests/remote.rs` | remote scan/removal wiring, groups, unavailable line, host in title and dialog, `df` line | gpui tests green; screenshots | `cargo test -p ofa --locked window::cleanup_drawer::tests::remote` | high | sonnet high | opus medium |
 | R3.T6 | `remote/cleanup.rs`, `window/cleanup_drawer/phone.rs`, `control/*/cleanup*`, docs above, `remote/tests/*`, `control/tests/*` | `host` field; phone refuses remote remove; docs | protocol/remote tests; `git diff --check` | `cargo test -p ofa --locked -- remote::tests control::tests` and `git diff --check` | normal | sonnet medium | opus medium |
 
