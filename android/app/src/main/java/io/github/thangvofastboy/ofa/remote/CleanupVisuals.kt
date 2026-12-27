@@ -176,13 +176,6 @@ internal fun CleanupHeroCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val spin = rememberInfiniteTransition(label = "ai_spin")
-            val rotation by spin.animateFloat(
-                initialValue = 0f,
-                targetValue = 360f,
-                animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)),
-                label = "ai_rotate",
-            )
             OutlinedButton(
                 onClick = onAiPick,
                 enabled = !aiBusy && view.lines.any { it.phone },
@@ -193,12 +186,7 @@ internal fun CleanupHeroCard(
                 border = androidx.compose.foundation.BorderStroke(1.dp, Palette.accent.copy(alpha = 0.7f)),
                 modifier = Modifier.weight(1f),
             ) {
-                Icon(
-                    Icons.Rounded.AutoAwesome,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp).let { if (aiBusy) it.rotate(rotation) else it },
-                    tint = Palette.accent,
-                )
+                if (aiBusy) SpinningAiIcon() else AiIcon(Modifier)
                 Spacer(Modifier.width(6.dp))
                 Text(
                     if (aiBusy) stringResource(R.string.cleanup_ai_picking)
@@ -258,6 +246,24 @@ internal fun CleanupHeroCard(
             }
         }
     }
+}
+
+@Composable
+private fun AiIcon(modifier: Modifier) {
+    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = modifier.size(16.dp), tint = Palette.accent)
+}
+
+/** Composed only while a pick runs: an infinite transition asks for every frame as long as it exists. */
+@Composable
+private fun SpinningAiIcon() {
+    val spin = rememberInfiniteTransition(label = "ai_spin")
+    val rotation by spin.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)),
+        label = "ai_rotate",
+    )
+    AiIcon(Modifier.rotate(rotation))
 }
 
 @Composable

@@ -1034,7 +1034,7 @@ fun HomeScreen(
                     secret = secret.value,
                     retry = { reconnect++ },
                     wakeBar = if (offline != null && canWake(server.copy(wake = wake))) ({ WakeAction(server.copy(wake = wake), woken = { reconnect++ }) }) else null,
-                    liveHealth = liveHealth.takeIf { wantHealth },
+                    liveHealth = { liveHealth.takeIf { wantHealth } },
                     hiddenTabs = hiddenTabs,
                 ) }
                 1 -> Readable { WorkspacesTab(agents, desk) }

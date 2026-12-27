@@ -278,12 +278,14 @@ class BubbleService : Service() {
                 origin to Abilities(approve[state.server.key()] ?: loadedAbilities[origin]?.approve, ReplyRefusals.contains(origin))
             }
             if (alertsWanted) {
+                val before = round.state().kept
                 round.notices(this, fleet, abilities, eventBatch) {
                     if (prefsDirty) {
                         prefsDirty = false
                         Prefs.load(this)
                     }
                 }
+                if (keepsForAnswer(Prefs.runMode, before, round.state().kept)) Tailnet.keepAlive(ANSWER_KEEP_MS)
             }
             saveNotices()
             val snapshot = fleet.snapshot(System.currentTimeMillis(), saved)

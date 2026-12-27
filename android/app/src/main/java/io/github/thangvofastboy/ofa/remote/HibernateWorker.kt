@@ -15,7 +15,7 @@ import java.net.URI
 private const val NODE_WAIT_MS = 15_000L
 
 /** How long the node stays up after a run posted a notice the user may answer from the notification. */
-private const val ANSWER_KEEP_MS = 10 * 60_000L
+internal const val ANSWER_KEEP_MS = 10 * 60_000L
 
 /**
  * Saver's check while OFA is hidden and the monitor is stopped ([Hibernate]): one round of polls

@@ -62,6 +62,10 @@ internal fun mayPost(startGeneration: Long, nowGeneration: Long, visible: Boolea
 internal fun postedActionable(before: Set<NoticeKey>, after: Set<NoticeKey>): Boolean =
     (after - before).any { it.kind == NoticeKind.BLOCKED || it.kind == NoticeKind.PROPOSAL || it.kind == NoticeKind.TASK }
 
+/** Balanced keeps the node for an answer to a notice just posted, as the Saver job always does. */
+internal fun keepsForAnswer(mode: RunMode, before: Set<NoticeKey>, after: Set<NoticeKey>): Boolean =
+    mode == RunMode.Balanced && postedActionable(before, after)
+
 /**
  * A login is open or was needed when the last process saw the node (`reloginNoticed`): the job
  * then leaves tailnet computers alone, or each run would start the node and open a new login.
@@ -106,6 +110,7 @@ object Hibernate : DefaultLifecycleObserver {
         cancelGrace()
         cancelJob(app)
         BubbleService.sync(app)
+        Tailnet.warmAfterIdleStop()
     }
 
     override fun onStop(owner: LifecycleOwner) {
