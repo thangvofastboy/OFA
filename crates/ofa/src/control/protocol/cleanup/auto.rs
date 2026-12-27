@@ -142,7 +142,7 @@ fn bounded_trigger(trigger: Trigger) -> Trigger {
         Trigger::PhoneRunNow { device_id } => Trigger::PhoneRunNow {
             device_id: clipped(device_id),
         },
-        trigger @ (Trigger::AfterScan | Trigger::Schedule) => trigger,
+        trigger @ (Trigger::AfterScan | Trigger::RunNow | Trigger::Schedule) => trigger,
     }
 }
 

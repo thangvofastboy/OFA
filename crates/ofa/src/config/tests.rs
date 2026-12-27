@@ -9,6 +9,7 @@ mod builtin_names;
 mod checkpoint_limit;
 mod cleanup;
 mod cleanup_auto;
+mod cleanup_junk;
 mod code;
 mod code_navigation;
 mod default_fonts;

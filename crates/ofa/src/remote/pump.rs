@@ -342,7 +342,11 @@ impl Backend for AppBackend {
         };
         let sent = self.send(Op::AutoCleanupRun(device.to_owned()))?;
         let stamp = move || {
-            let stamped = crate::housekeeping::schedule::attempted_at(&path, chrono::Utc::now());
+            let stamped = crate::housekeeping::schedule::attempted_at(
+                &path,
+                crate::housekeeping::JobKind::Files,
+                chrono::Utc::now(),
+            );
             if let Err(error) = stamped {
                 tracing::warn!(%error, "Phone: the clean up attempt was not stamped");
             }

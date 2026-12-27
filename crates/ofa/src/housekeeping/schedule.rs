@@ -15,13 +15,21 @@
 //! and stamps `last_attempt`, holding the lock until the run's record is
 //! written. Nothing is ever deleted unless the schedule scope is active:
 //! on in the config and armed in the consent record.
+//!
+//! The junk process job ([`junk`]) is checked after the files job in the
+//! same check; at most one of them begins per check.
+pub(crate) mod junk;
+
+pub(crate) use junk::JunkCheck;
+use junk::{begun, check_junk_at, holding};
+
 use super::{
-    Record,
+    JobKind, Record,
     lock::{RunLock, try_run_lock},
     run,
     state::{Read, Skip, SkipReason, read_at, update_at, update_if_at},
 };
-use crate::config::{AutoScopes, Cleanup};
+use crate::config::{AutoScopes, Cleanup, JunkScopes};
 use chrono::{DateTime, Utc};
 use std::{
     path::{Path, PathBuf},
@@ -129,6 +137,8 @@ pub(crate) struct Check {
     /// `[cleanup] auto_every_hours`; 0 is off.
     pub(crate) every_hours: u64,
     pub(crate) facts: Facts,
+    /// The junk process job's settings and this machine's facts.
+    pub(crate) junk: JunkCheck,
     pub(crate) now: DateTime<Utc>,
     /// The effective config's automatic scopes.
     pub(crate) scopes: AutoScopes,
@@ -200,7 +210,7 @@ pub(crate) fn check_at(
     pending: Vec<Record>,
     battery: impl FnOnce() -> Option<bool>,
 ) -> crate::Result<Checked> {
-    let read = write_changes(path, Some(check.scopes), pending)?;
+    let read = write_changes(path, Some((check.scopes, check.junk.scopes)), pending)?;
     match check.due(&read) {
         Due::Off => return Ok(Checked::Off),
         Due::Grace(at) | Due::NotYet(at) => return Ok(Checked::Waiting(at)),
@@ -209,7 +219,7 @@ pub(crate) fn check_at(
     let Some(reason) = check.facts.guard(battery()) else {
         return Ok(Checked::Due);
     };
-    record_skip(path, &read, reason, check.now)?;
+    record_skip(path, &read, JobKind::Files, reason, check.now)?;
     Ok(Checked::Skipped(reason))
 }
 
@@ -219,16 +229,16 @@ pub(crate) fn drain_at(path: &Path, pending: Vec<Record>) -> crate::Result<()> {
     write_changes(path, None, pending).map(drop)
 }
 
-/// Disarms every scope `scopes` turns off, writing only when that changes
-/// anything, checked again under the lock. Returns whether it did.
-/// Blocking.
-pub(crate) fn follow_at(path: &Path, scopes: AutoScopes) -> crate::Result<bool> {
+/// Disarms every file and junk scope `files` and `junk` turn off, writing
+/// only when that changes anything, checked again under the lock. Returns
+/// whether it did. Blocking.
+pub(crate) fn follow_at(path: &Path, files: AutoScopes, junk: JunkScopes) -> crate::Result<bool> {
     let read = read_at(path);
-    if !read.state.clone().follow_config(scopes) {
+    if !read.state.clone().follow_cleanup(files, junk) {
         return Ok(false);
     }
     update_if_at(path, |state| {
-        let changed = state.follow_config(scopes);
+        let changed = state.follow_cleanup(files, junk);
         (changed, changed)
     })
 }
@@ -239,27 +249,29 @@ pub(crate) fn follow_at(path: &Path, scopes: AutoScopes) -> crate::Result<bool> 
 /// be read disarms nothing. Blocking.
 pub(crate) fn follow_with(
     path: impl FnOnce() -> crate::Result<PathBuf>,
-    config: impl FnOnce() -> crate::Result<AutoScopes>,
+    config: impl FnOnce() -> crate::Result<(AutoScopes, JunkScopes)>,
 ) -> crate::Result<bool> {
     let path = path()?;
-    follow_at(&path, config()?)
+    let (files, junk) = config()?;
+    follow_at(&path, files, junk)
 }
 
 /// The state at `path` after disarming what `scopes` turns off and adding
 /// `pending`, written only when either changes it.
 fn write_changes(
     path: &Path,
-    scopes: Option<AutoScopes>,
+    scopes: Option<(AutoScopes, JunkScopes)>,
     pending: Vec<Record>,
 ) -> crate::Result<Read> {
     let read = read_at(path);
-    let disarms = scopes.is_some_and(|scopes| read.state.clone().follow_config(scopes));
+    let disarms =
+        scopes.is_some_and(|(files, junk)| read.state.clone().follow_cleanup(files, junk));
     if !disarms && pending.is_empty() {
         return Ok(read);
     }
     let written = update_if_at(path, |state| {
         // Under the lock the disarm may have been written already.
-        let disarmed = scopes.is_some_and(|scopes| state.follow_config(scopes));
+        let disarmed = scopes.is_some_and(|(files, junk)| state.follow_cleanup(files, junk));
         for record in &pending {
             state.push_record(record.clone());
         }
@@ -287,26 +299,27 @@ fn write_changes(
     }
 }
 
-/// Records `reason` as the files job's last skip, unless `read` already
-/// says so.
+/// Records `reason` as the last skip of `kind`'s job, unless `read`
+/// already says so.
 fn record_skip(
     path: &Path,
     read: &Read,
+    kind: JobKind,
     reason: SkipReason,
     now: DateTime<Utc>,
 ) -> crate::Result<()> {
-    let files = &read.state.jobs.files;
+    let stamps = read.state.jobs.get(kind);
     // A streak of the same reason keeps the time it began, until an attempt
     // after it ends the streak.
-    let same_streak = files.last_skip.is_some_and(|skip| {
-        skip.reason == reason && files.last_attempt.is_none_or(|attempt| attempt <= skip.at)
+    let same_streak = stamps.last_skip.is_some_and(|skip| {
+        skip.reason == reason && stamps.last_attempt.is_none_or(|attempt| attempt <= skip.at)
     });
     if same_streak {
         return Ok(());
     }
-    tracing::info!(?reason, "Scheduled clean up skipped");
+    tracing::info!(?kind, ?reason, "Scheduled clean up skipped");
     update_at(path, |state| {
-        state.jobs.files.last_skip = Some(Skip { at: now, reason });
+        state.jobs.get_mut(kind).last_skip = Some(Skip { at: now, reason });
     })
 }
 
@@ -316,6 +329,8 @@ fn record_skip(
 #[derive(Debug)]
 pub(crate) struct Ready {
     pub(crate) at: DateTime<Utc>,
+    /// Which job began.
+    pub(crate) kind: JobKind,
     _lock: RunLock,
 }
 
@@ -336,16 +351,28 @@ pub(crate) enum Begun {
 /// begin, so stamping once a window took the run stays race-free and a run
 /// no window took loses no interval. Blocking.
 pub(crate) fn begin_at(path: &Path, check: &Check) -> crate::Result<Begun> {
+    begin_kind_at(path, check, JobKind::Files)
+}
+
+/// [`begin_at`] for the job of `kind`.
+fn begin_kind_at(path: &Path, check: &Check, kind: JobKind) -> crate::Result<Begun> {
     let Some(lock) = try_run_lock(path)? else {
-        record_skip(path, &read_at(path), SkipReason::OtherProcess, check.now)?;
+        record_skip(
+            path,
+            &read_at(path),
+            kind,
+            SkipReason::OtherProcess,
+            check.now,
+        )?;
         return Ok(Begun::Skipped(SkipReason::OtherProcess));
     };
-    if check.due(&read_at(path)) != Due::Now {
+    if check.due_of(kind, &read_at(path)) != Due::Now {
         return Ok(Begun::NotDue);
     }
-    tracing::info!(at = %check.now, "Scheduled clean up begins");
+    tracing::info!(at = %check.now, ?kind, "Scheduled clean up begins");
     Ok(Begun::Ready(Ready {
         at: check.now,
+        kind,
         _lock: lock,
     }))
 }
@@ -360,10 +387,10 @@ pub(crate) fn started_at(
 ) -> crate::Result<()> {
     match started {
         Ok(()) => update_if_at(path, |state| {
-            state.jobs.files.last_attempt = Some(ready.at);
+            state.jobs.get_mut(ready.kind).last_attempt = Some(ready.at);
             ((), true)
         }),
-        Err(reason) => record_skip(path, &read_at(path), reason, ready.at),
+        Err(reason) => record_skip(path, &read_at(path), ready.kind, reason, ready.at),
     }
 }
 
@@ -371,11 +398,11 @@ pub(crate) fn started_at(
 /// a check is one uncontended mutex, so the lock goes soon after the run.
 const HOLD_POLL: Duration = Duration::from_millis(250);
 
-/// Stamps the files job's `last_attempt` at `at`, for a run started outside
-/// the loop, such as a phone's run now. Blocking.
-pub(crate) fn attempted_at(path: &Path, at: DateTime<Utc>) -> crate::Result<()> {
+/// Stamps the `last_attempt` of `kind`'s job at `at`, for a run started
+/// outside the loop, such as a phone's run now. Blocking.
+pub(crate) fn attempted_at(path: &Path, kind: JobKind, at: DateTime<Utc>) -> crate::Result<()> {
     update_if_at(path, |state| {
-        state.jobs.files.last_attempt = Some(at);
+        state.jobs.get_mut(kind).last_attempt = Some(at);
         ((), true)
     })
 }
@@ -460,7 +487,7 @@ pub(crate) fn install(cx: &mut gpui::App) {
                 }
                 continue;
             }
-            let facts = cx.update(gather);
+            let facts = holding(cx.update(gather), running.is_some());
             let since_launch = launched.elapsed();
             let polled = executor
                 .spawn(async move { check_now(facts, since_launch) })
@@ -473,6 +500,14 @@ pub(crate) fn install(cx: &mut gpui::App) {
                 running = None;
             }
             match polled {
+                Ok(Polled {
+                    ready: Some(ready), ..
+                }) if ready.kind == JobKind::Processes => {
+                    // Junk runs start here once `window::start_junk_run`
+                    // exists (J4.T9); until then the begun job lets its
+                    // lock go unstamped and is due again at the next check.
+                    tracing::debug!(at = %ready.at, "Junk process clean up due; not started yet");
+                }
                 Ok(Polled {
                     ready: Some(ready), ..
                 }) => {
@@ -497,7 +532,11 @@ pub(crate) fn install(cx: &mut gpui::App) {
                     }
                 }
                 Ok(polled) => {
-                    tracing::debug!(checked = ?polled.checked, "Scheduled clean up checked")
+                    tracing::debug!(
+                        checked = ?polled.checked,
+                        junk = ?polled.junk,
+                        "Scheduled clean up checked"
+                    )
                 }
                 Err(error) => tracing::warn!(%error, "Scheduled clean up check failed"),
             }
@@ -558,30 +597,44 @@ pub(crate) fn check_with(
     let check = Check {
         every_hours: cleanup.auto_every_hours,
         facts,
+        junk: JunkCheck::of(&cleanup),
         now,
         scopes: cleanup.auto_scopes(),
         since_launch,
     };
-    let checked = check_at(&path, &check, pending, battery)?;
-    if checked != Checked::Due {
-        return Ok(Polled {
-            checked: Some(checked),
-            ready: None,
-        });
-    }
-    Ok(match begin_at(&path, &check)? {
-        Begun::Ready(ready) => Polled {
-            checked: Some(Checked::Due),
-            ready: Some(ready),
-        },
-        Begun::NotDue => Polled {
-            checked: Some(Checked::Off),
-            ready: None,
-        },
-        Begun::Skipped(reason) => Polled {
-            checked: Some(Checked::Skipped(reason)),
-            ready: None,
-        },
+    poll_at(&path, &check, pending, battery)
+}
+
+/// The check of both jobs of the state file at `path`: the files job, then
+/// the junk job, beginning at most one. Blocking.
+pub(crate) fn poll_at(
+    path: &Path,
+    check: &Check,
+    pending: Vec<Record>,
+    battery: impl FnOnce() -> Option<bool>,
+) -> crate::Result<Polled> {
+    let (checked, ready) = match check_at(path, check, pending, battery)? {
+        Checked::Due => begun(begin_at(path, check)?),
+        checked => (checked, None),
+    };
+    let junk = match check_junk_at(path, check, ready.is_some()) {
+        Ok(junk) => junk,
+        // The files job begun holds the run lock: a junk skip that could
+        // not be written must not drop it. Junk would have skipped busy.
+        Err(error) if ready.is_some() => {
+            tracing::warn!(%error, "Junk process clean up skip not recorded");
+            Checked::Skipped(SkipReason::Busy)
+        }
+        Err(error) => return Err(error),
+    };
+    let (junk, ready) = match junk {
+        Checked::Due => begun(begin_kind_at(path, check, JobKind::Processes)?),
+        junk => (junk, ready),
+    };
+    Ok(Polled {
+        checked: Some(checked),
+        junk: Some(junk),
+        ready,
     })
 }
 
@@ -589,8 +642,12 @@ pub(crate) fn check_with(
 /// due; None with no window to read the config from.
 #[derive(Debug, Default)]
 pub(crate) struct Polled {
+    /// The files job's.
     pub(crate) checked: Option<Checked>,
-    /// The due job, begun: start it, and hold this until it settles.
+    /// The junk process job's.
+    pub(crate) junk: Option<Checked>,
+    /// The due job, begun: start it, and hold this until it settles. At
+    /// most one begins per check, the files job first.
     pub(crate) ready: Option<Ready>,
 }
 
@@ -622,7 +679,8 @@ pub(crate) fn follow_config(cx: &gpui::App) {
     cx.background_executor()
         .spawn(async move {
             let followed = follow_with(super::state::path, || {
-                crate::config::Config::load().map(|config| config.cleanup.auto_scopes())
+                crate::config::Config::load()
+                    .map(|config| (config.cleanup.auto_scopes(), config.cleanup.junk_scopes()))
             });
             match followed {
                 Ok(true) => tracing::info!("Automatic clean up disarmed: turned off in the config"),

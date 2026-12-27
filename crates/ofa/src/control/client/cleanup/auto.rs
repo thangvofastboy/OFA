@@ -37,6 +37,7 @@ fn trigger(trigger: Option<&Trigger>) -> &'static str {
         None => "started by you",
         Some(Trigger::AfterScan) => "after a scan",
         Some(Trigger::PhoneRunNow { .. }) => "run now from a phone",
+        Some(Trigger::RunNow) => "run now in Settings",
         Some(Trigger::Schedule) => "scheduled",
     }
 }
@@ -45,7 +46,9 @@ fn phase(phase: Phase) -> &'static str {
     match phase {
         Phase::Countdown => "counting down",
         Phase::Removing => "removing",
+        Phase::Sampling => "looking for junk processes",
         Phase::Scanning => "scanning",
+        Phase::Stopping => "stopping junk processes",
         Phase::Worktrees => "removing worktrees",
     }
 }
@@ -59,6 +62,8 @@ fn skip(reason: SkipReason) -> &'static str {
         SkipReason::NotConfirmed => "not confirmed in Settings",
         SkipReason::OnBattery => "on battery",
         SkipReason::OtherProcess => "another OFA was running one",
+        SkipReason::RunsAsRoot => "OFA ran as root, and junk clean up never does",
+        SkipReason::Unsupported => "not supported on this platform",
     }
 }
 
@@ -108,7 +113,7 @@ fn record(record: &Record) -> String {
                 let _ = write!(line, ", {left} left");
             }
         }
-        JobResult::Processes { left, stopped } => {
+        JobResult::Processes { left, stopped, .. } => {
             let _ = write!(line, ": stopped {stopped}");
             if left > 0 {
                 let _ = write!(line, ", {left} left");

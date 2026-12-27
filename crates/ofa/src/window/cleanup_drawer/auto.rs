@@ -154,11 +154,13 @@ fn record() -> Read {
 }
 
 /// Whether `scopes` hold the scope `trigger` runs under: after-scan for
-/// itself, the schedule for a scheduled run and a phone's run now.
+/// itself, the schedule for a scheduled run and a phone's run now. Settings'
+/// run now is junk process clean up's alone, so no file scope holds it.
 pub(super) fn scope_on(scopes: AutoScopes, trigger: &Trigger) -> bool {
     match trigger {
         Trigger::AfterScan => scopes.after_scan,
         Trigger::PhoneRunNow { .. } | Trigger::Schedule => scopes.schedule,
+        Trigger::RunNow => false,
     }
 }
 

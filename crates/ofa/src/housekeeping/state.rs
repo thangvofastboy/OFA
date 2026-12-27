@@ -23,8 +23,12 @@
     )
 )]
 
+pub(crate) mod junk;
+
+use junk::JunkConsent;
+
 use super::{JobKind, MAX_RECORD_ITEMS, Record};
-use crate::config::AutoScopes;
+use crate::config::{AutoScopes, JunkScopes};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::{
@@ -49,6 +53,8 @@ pub(crate) const MAX_PHONES: usize = 32;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     // keep-sorted start
+    #[error("Turn Docker stopping on in Settings > Clean up on the computer")]
+    DockerSettingsOnly,
     #[error("The automatic clean up state was written by another OFA version")]
     OtherVersion,
     #[error("Turn SSH devices on in Settings > Clean up on the computer")]
@@ -116,6 +122,48 @@ pub(crate) struct Consent {
     pub(crate) settings: Option<DateTime<Utc>>,
 }
 
+impl Consent {
+    /// `granter` confirmed it: stamped and armed.
+    fn stamp(&mut self, granter: &Granter, now: DateTime<Utc>) {
+        match granter {
+            Granter::Phone(device) => {
+                self.phones.insert(device.clone(), now);
+            }
+            Granter::Settings => self.settings = Some(now),
+        }
+        self.armed = true;
+    }
+
+    /// A phone, by its `Device.id`, turns it on: armed at once only with
+    /// that phone's own stamp.
+    fn phone_turn_on(&mut self, device: &str) -> PhoneTurnOn {
+        if !self.phones.contains_key(device) {
+            return PhoneTurnOn::NeedsConfirm;
+        }
+        self.armed = true;
+        PhoneTurnOn::Armed
+    }
+
+    /// Disarms it, keeping its stamps. Returns whether it was armed.
+    fn disarm(&mut self) -> bool {
+        std::mem::replace(&mut self.armed, false)
+    }
+
+    /// Keeps the [`MAX_PHONES`] newest phone stamps, so the consent alone
+    /// never outgrows the file.
+    fn cap_phones(&mut self) {
+        if self.phones.len() <= MAX_PHONES {
+            return;
+        }
+        let mut stamps: Vec<(String, DateTime<Utc>)> =
+            std::mem::take(&mut self.phones).into_iter().collect();
+        // Newest first; a tie keeps the lower id, so the cut is stable.
+        stamps.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        stamps.truncate(MAX_PHONES);
+        self.phones = stamps.into_iter().collect();
+    }
+}
+
 /// The file clean up's consent, per scope.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -148,6 +196,9 @@ impl FileConsent {
 #[serde(default)]
 pub(crate) struct Consents {
     pub(crate) files: FileConsent,
+    /// Junk process clean up's; an OFA without it drops it on a rewrite,
+    /// which disarms junk clean up.
+    pub(crate) processes: JunkConsent,
 }
 
 /// Why a due job did not run; it tries again at the next check.
@@ -168,6 +219,10 @@ pub(crate) enum SkipReason {
     OnBattery,
     /// Another OFA process held the run lock.
     OtherProcess,
+    /// OFA runs as root, and junk clean up never does.
+    RunsAsRoot,
+    /// Junk clean up does not run on this platform.
+    Unsupported,
     // keep-sorted end
 }
 
@@ -192,6 +247,24 @@ pub(crate) struct JobStamps {
 #[serde(default)]
 pub(crate) struct Jobs {
     pub(crate) files: JobStamps,
+    pub(crate) processes: JobStamps,
+}
+
+impl Jobs {
+    /// The stamps of `kind`'s job.
+    pub(crate) fn get(&self, kind: JobKind) -> &JobStamps {
+        match kind {
+            JobKind::Files => &self.files,
+            JobKind::Processes => &self.processes,
+        }
+    }
+
+    pub(crate) fn get_mut(&mut self, kind: JobKind) -> &mut JobStamps {
+        match kind {
+            JobKind::Files => &mut self.files,
+            JobKind::Processes => &mut self.processes,
+        }
+    }
 }
 
 /// The whole file.
@@ -269,9 +342,10 @@ impl State {
     /// Settings confirmed `scopes`: stamped and armed.
     pub(crate) fn grant_settings(&mut self, scopes: AutoScopes, now: DateTime<Utc>) {
         for scope in Scope::ALL.into_iter().filter(|scope| scope.of(scopes)) {
-            let consent = self.consent.files.get_mut(scope);
-            consent.settings = Some(now);
-            consent.armed = true;
+            self.consent
+                .files
+                .get_mut(scope)
+                .stamp(&Granter::Settings, now);
         }
     }
 
@@ -283,15 +357,10 @@ impl State {
         granter: &Granter,
         now: DateTime<Utc>,
     ) -> Result<(), Error> {
-        let consent = self.consent.files.get_mut(scope);
-        match granter {
-            Granter::Phone(_) if scope == Scope::Ssh => return Err(Error::SshSettingsOnly),
-            Granter::Phone(device) => {
-                consent.phones.insert(device.clone(), now);
-            }
-            Granter::Settings => consent.settings = Some(now),
+        if scope == Scope::Ssh && matches!(granter, Granter::Phone(_)) {
+            return Err(Error::SshSettingsOnly);
         }
-        consent.armed = true;
+        self.consent.files.get_mut(scope).stamp(granter, now);
         Ok(())
     }
 
@@ -306,12 +375,15 @@ impl State {
         if scope == Scope::Ssh {
             return Err(Error::SshSettingsOnly);
         }
-        let consent = self.consent.files.get_mut(scope);
-        if !consent.phones.contains_key(device) {
-            return Ok(PhoneTurnOn::NeedsConfirm);
-        }
-        consent.armed = true;
-        Ok(PhoneTurnOn::Armed)
+        Ok(self.consent.files.get_mut(scope).phone_turn_on(device))
+    }
+
+    /// [`Self::follow_config`] and [`Self::follow_junk_config`] in one
+    /// change. Returns whether either changed anything.
+    pub(crate) fn follow_cleanup(&mut self, files: AutoScopes, junk: JunkScopes) -> bool {
+        let files = self.follow_config(files);
+        let junk = self.follow_junk_config(junk);
+        files || junk
     }
 
     /// Disarms every scope off in `scopes`, the effective config, keeping
@@ -319,8 +391,7 @@ impl State {
     pub(crate) fn follow_config(&mut self, scopes: AutoScopes) -> bool {
         let mut changed = false;
         for scope in Scope::ALL.into_iter().filter(|scope| !scope.of(scopes)) {
-            let consent = self.consent.files.get_mut(scope);
-            changed |= std::mem::replace(&mut consent.armed, false);
+            changed |= self.consent.files.get_mut(scope).disarm();
         }
         changed
     }
@@ -341,21 +412,13 @@ impl State {
         self.cap_history();
     }
 
-    /// Keeps each scope's [`MAX_PHONES`] newest phone stamps, so the
-    /// consent alone never outgrows the file.
+    /// Keeps each scope's [`MAX_PHONES`] newest phone stamps, file and
+    /// junk clean up alike.
     fn cap_phones(&mut self) {
         for scope in Scope::ALL {
-            let phones = &mut self.consent.files.get_mut(scope).phones;
-            if phones.len() <= MAX_PHONES {
-                continue;
-            }
-            let mut stamps: Vec<(String, DateTime<Utc>)> =
-                std::mem::take(phones).into_iter().collect();
-            // Newest first; a tie keeps the lower id, so the cut is stable.
-            stamps.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-            stamps.truncate(MAX_PHONES);
-            *phones = stamps.into_iter().collect();
+            self.consent.files.get_mut(scope).cap_phones();
         }
+        self.consent.processes.cap_phones();
     }
 
     fn cap_history(&mut self) {

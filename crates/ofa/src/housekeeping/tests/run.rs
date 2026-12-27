@@ -174,10 +174,10 @@ fn follow_config_writes_only_a_change() {
     armed(&path);
     let on = check(at(0)).scopes;
     clear_lock(&path);
-    assert!(!follow_at(&path, on).unwrap());
+    assert!(!follow_at(&path, on, Default::default()).unwrap());
     assert!(!written_since_cleared(&path));
     let off = crate::config::AutoScopes::default();
-    assert!(follow_at(&path, off).unwrap());
+    assert!(follow_at(&path, off, Default::default()).unwrap());
     assert!(!read_at(&path).state.consent.files.schedule.armed);
 }
 

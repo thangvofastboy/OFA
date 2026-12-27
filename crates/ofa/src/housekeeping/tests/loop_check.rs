@@ -123,13 +123,19 @@ fn the_hook_follows_the_config_read_when_it_runs() {
     let (_dir, path) = state_file();
     armed(&path);
     // Confirmed since the hook was queued: the file now says on.
-    assert!(!follow_with(|| Ok(path.clone()), || Ok(schedule_on())).unwrap());
+    assert!(
+        !follow_with(
+            || Ok(path.clone()),
+            || Ok((schedule_on(), Default::default()))
+        )
+        .unwrap()
+    );
     assert!(read_at(&path).state.active(schedule_on()).schedule);
     // An unreadable config disarms nothing.
     assert!(follow_with(|| Ok(path.clone()), || Err(crate::Error::MissingStateRoot)).is_err());
     assert!(read_at(&path).state.active(schedule_on()).schedule);
     // Turned off: disarmed.
-    assert!(follow_with(|| Ok(path.clone()), || Ok(AutoScopes::default())).unwrap());
+    assert!(follow_with(|| Ok(path.clone()), || Ok(Default::default())).unwrap());
     assert!(!read_at(&path).state.active(schedule_on()).schedule);
 }
 
