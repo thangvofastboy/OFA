@@ -3,6 +3,9 @@ use crate::housekeeping::run::{Phase, Start};
 
 mod consent;
 mod due;
+mod junk_consent;
+mod junk_due;
+mod junk_run;
 mod lock;
 mod lock_holder;
 mod loop_check;
@@ -76,6 +79,7 @@ fn check(now: chrono::DateTime<chrono::Utc>) -> schedule::Check {
             drawer_open: false,
             local_peer: true,
         },
+        junk: schedule::JunkCheck::default(),
         now,
         scopes: crate::config::AutoScopes {
             schedule: true,

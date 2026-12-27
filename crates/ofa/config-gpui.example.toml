@@ -320,6 +320,17 @@ project_roots = []
 # auto_max_gib = 50
 # Also on connected SSH devices, while one of the above is on. Default false.
 # auto_ssh = false
+# Junk process clean up (Linux only) stops processes of a recognised kind that
+# closed panes left running, and language servers OFA started and lost. Turn
+# it on in Settings > Clean up, which asks to confirm first: a flag set here or
+# with `ofa config set` alone stops nothing.
+# Minutes between junk clean ups: 0 (off, the default) or 15 to 10080.
+# junk_every_minutes = 0
+# Seconds a process gets after SIGTERM before SIGKILL, 2 to 60. Default 10.
+# junk_term_secs = 10
+# Also stop Docker containers no open project uses, while the schedule is on.
+# Settings only. Default false.
+# junk_docker = false
 
 # Native shortcuts. Each key is a command; the value is one keystroke or a list,
 # primary first. "" or [] unbinds it. Assigning a keystroke here takes it away

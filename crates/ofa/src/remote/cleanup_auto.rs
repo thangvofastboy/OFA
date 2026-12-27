@@ -712,6 +712,14 @@ fn skipped(skip: SkipReason) -> (&'static str, &'static str) {
             "other_process",
             "Another OFA on this computer is running a clean up",
         ),
+        SkipReason::RunsAsRoot => (
+            "runs_as_root",
+            "OFA runs as root on the computer, and junk clean up never does",
+        ),
+        SkipReason::Unsupported => (
+            "unsupported",
+            "Junk clean up is not supported on the computer's platform",
+        ),
     }
 }
 

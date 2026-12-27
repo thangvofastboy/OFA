@@ -33,6 +33,9 @@ pub(crate) enum Trigger {
     PhoneRunNow {
         device_id: String,
     },
+    /// Settings' run now, which junk process clean up has and the file
+    /// clean up does not.
+    RunNow,
     Schedule,
 }
 
@@ -54,7 +57,13 @@ pub(crate) enum JobResult {
         removed: usize,
     },
     Processes {
+        /// How many needed SIGKILL; 0 in an older record.
+        #[serde(default)]
+        forced: usize,
         left: usize,
+        /// Resident bytes of what was stopped; 0 in an older record.
+        #[serde(default)]
+        memory: u64,
         stopped: usize,
     },
 }
@@ -69,7 +78,9 @@ impl JobResult {
                 removed: 0,
             },
             JobKind::Processes => Self::Processes {
+                forced: 0,
                 left: 0,
+                memory: 0,
                 stopped: 0,
             },
         }

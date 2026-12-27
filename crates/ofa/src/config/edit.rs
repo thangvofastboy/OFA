@@ -2,9 +2,7 @@
 //! effective value, or change the local overrides file. A change is checked
 //! the way loading checks the file before it is written, so a value the app
 //! would refuse never reaches the disk.
-use super::{
-    AutoScopes, Config, DEFAULT_CONFIG, daemon_config_path, daemon_settings, files::write_config,
-};
+use super::{Config, DEFAULT_CONFIG, daemon_config_path, daemon_settings, files::write_config};
 use crate::{Error, Result, cleanup::auto};
 use std::path::Path;
 use toml_edit::{Item, TableLike};
@@ -129,8 +127,9 @@ impl Config {
     }
 
     /// [`Self::edit_key_at`] for `editor`. The command line is refused an
-    /// edit that turns an automatic clean up on, judged on the effective
-    /// `[cleanup]` before and after, so a whole-table value counts too.
+    /// edit that turns an automatic clean up of files or of junk processes
+    /// on, judged on the effective `[cleanup]` before and after, so a
+    /// whole-table value counts too.
     pub(super) fn edit_key_by(
         editor: Editor,
         local: &Path,
@@ -161,12 +160,34 @@ impl Config {
         if editor == Editor::CommandLine {
             // A file that does not load now asks for nothing, which fails
             // closed: any scope on after the edit is refused, and says why.
-            let (before, refusal) = match Self::parse_layers([DEFAULT_CONFIG, &text], &base) {
-                Ok(config) => (config.cleanup.auto_scopes(), auto::Error::SettingsOnly),
-                Err(_) => (AutoScopes::default(), auto::Error::SettingsOnlyUnloadable),
-            };
-            if after.cleanup.auto_scopes().turns_on_from(before) {
-                return Err(refusal.into());
+            let before = Self::parse_layers([DEFAULT_CONFIG, &text], &base)
+                .ok()
+                .map(|config| config.cleanup);
+            let loads = before.is_some();
+            let before = before.unwrap_or_default();
+            if after
+                .cleanup
+                .auto_scopes()
+                .turns_on_from(before.auto_scopes())
+            {
+                return Err(if loads {
+                    auto::Error::SettingsOnly
+                } else {
+                    auto::Error::SettingsOnlyUnloadable
+                }
+                .into());
+            }
+            if after
+                .cleanup
+                .junk_scopes()
+                .turns_on_from(before.junk_scopes())
+            {
+                return Err(if loads {
+                    auto::Error::JunkSettingsOnly
+                } else {
+                    auto::Error::JunkSettingsOnlyUnloadable
+                }
+                .into());
             }
         }
         let before = Self::parse_over(&text, &base)

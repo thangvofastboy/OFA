@@ -41,7 +41,11 @@ pub(crate) enum Phase {
     /// A confirmed removal waits out its countdown.
     Countdown,
     Removing,
+    /// A junk process run looks for junk, twice.
+    Sampling,
     Scanning,
+    /// A junk process run stops what both looks found.
+    Stopping,
     /// Workspace worktrees go through Herdr.
     Worktrees,
 }
@@ -277,6 +281,16 @@ impl RunClaim {
     /// Lets the claim go to the same run's next claim, which records the
     /// run: queues nothing.
     pub(crate) fn pass_on(mut self) {
+        self.settled = true;
+    }
+
+    /// Ends a run that found nothing to do: no record, now or when dropped,
+    /// so a junk check every 15 minutes does not flood the history.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the junk run (J4.T9) discards an empty run")
+    )]
+    pub(crate) fn discard(mut self) {
         self.settled = true;
     }
 

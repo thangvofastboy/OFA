@@ -345,6 +345,7 @@ fn record_title(record: &Record) -> String {
     let by = match &record.trigger {
         Trigger::AfterScan => tr("After a scan"),
         Trigger::PhoneRunNow { .. } => tr("Run now from a phone"),
+        Trigger::RunNow => tr("Run now in Settings"),
         Trigger::Schedule => tr("Scheduled"),
     };
     match &record.host {
@@ -368,7 +369,7 @@ fn record_text(record: &Record) -> String {
             "Freed {}: {} removed, {} left alone",
             &[&crate::window::bytes_text(freed), &removed, &left],
         ),
-        (Outcome::Done, JobResult::Processes { left, stopped }) => {
+        (Outcome::Done, JobResult::Processes { left, stopped, .. }) => {
             trf("{} stopped, {} left alone", &[&stopped, &left])
         }
     }

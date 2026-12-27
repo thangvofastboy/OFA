@@ -164,7 +164,7 @@ type Written = Arc<Mutex<Option<Outcome>>>;
 enum Outcome {
     Failed(Problem),
     /// Written; the state as it left it, when it touched the state.
-    Saved(Option<State>),
+    Saved(Option<Box<State>>),
 }
 
 impl CleanupPage {
@@ -393,7 +393,7 @@ impl SettingsWindow {
                 if let Some(state) = state {
                     self.cleanup.read = Some(state::Read {
                         found: Found::Ok,
-                        state,
+                        state: *state,
                     });
                 }
                 None
@@ -434,7 +434,7 @@ fn write_cleanup_files(
         return (Outcome::Failed(Problem::KeyNotSaved), Err(error));
     }
     if !confirm.any() {
-        return (Outcome::Saved(written), Ok(()));
+        return (Outcome::Saved(written.map(Box::new)), Ok(()));
     }
     let now = chrono::Utc::now();
     let armed = files.update(|state| {
@@ -444,7 +444,7 @@ fn write_cleanup_files(
     });
     // The config is saved either way; the page says what the state did.
     let outcome = match armed {
-        Ok(state) => Outcome::Saved(Some(state)),
+        Ok(state) => Outcome::Saved(Some(Box::new(state))),
         Err(crate::Error::Housekeeping(crate::housekeeping::Error::OtherVersion)) => {
             Outcome::Failed(Problem::OtherVersion)
         }

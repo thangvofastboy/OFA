@@ -90,9 +90,9 @@ impl Requester {
         match self {
             Self::Auto(Trigger::AfterScan) => AUTO_AFTER_SCAN_SECS,
             Self::Auto(Trigger::Schedule) => auto_delay_secs,
-            Self::Auto(Trigger::PhoneRunNow { .. }) | Self::Desktop | Self::Phone(_) => {
-                PHONE_DELAY_SECS
-            }
+            Self::Auto(Trigger::PhoneRunNow { .. } | Trigger::RunNow)
+            | Self::Desktop
+            | Self::Phone(_) => PHONE_DELAY_SECS,
         }
     }
 }

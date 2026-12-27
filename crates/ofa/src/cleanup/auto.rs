@@ -24,6 +24,12 @@ pub(crate) const AUTO_AFTER_SCAN_SECS: u64 = 10;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     // keep-sorted start
+    #[error("Turn junk process clean up on in Settings > Clean up")]
+    JunkSettingsOnly,
+    #[error(
+        "The config does not load now, so this edit may turn junk process clean up on: fix the file by hand, then turn it on in Settings > Clean up"
+    )]
+    JunkSettingsOnlyUnloadable,
     #[error("an automatic clean up never runs a command as the administrator")]
     NeedsRoot,
     #[error("Turn automatic clean up on in Settings > Clean up")]
