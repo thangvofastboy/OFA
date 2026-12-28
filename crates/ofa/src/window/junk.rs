@@ -11,7 +11,7 @@ use crate::{
         state::SkipReason,
     },
     i18n::{tr, trf},
-    junk::{Ended, PaneEndpoint, PaneSets, PaneView, Report, Setup, Windows},
+    junk::{Ended, PaneEndpoint, PaneSets, PaneView, Report, Sample, Setup, Windows},
     notifications::Notice,
     pull_request::Origin,
 };
@@ -104,12 +104,7 @@ pub(crate) fn start_junk_run(trigger: Trigger, cx: &mut App) -> Result<(), SkipR
     let (first, home) = gather(cx);
     let home = home.ok_or(SkipReason::NoLocalPeer)?;
     let me = crate::processes::marker::own().ok_or(SkipReason::Unsupported)?;
-    let config = crate::autopilot::windows(cx)
-        .into_iter()
-        .find(|handle| handle.window_id() == home.id)
-        .and_then(|handle| handle.read(cx).ok())
-        .map(|view| view.config.cleanup.clone())
-        .unwrap_or_default();
+    let config = cleanup_of(home.id, cx);
     if LOOKING.swap(true, Ordering::AcqRel) {
         return Err(SkipReason::Busy);
     }
@@ -171,6 +166,38 @@ pub(crate) fn start_junk_run(trigger: Trigger, cx: &mut App) -> Result<(), SkipR
     .detach();
     tracing::info!(?trigger, "Junk clean up looks");
     Ok(())
+}
+
+/// The clean up settings of window `id`, as it read its config.
+fn cleanup_of(id: WindowId, cx: &App) -> crate::config::Cleanup {
+    crate::autopilot::windows(cx)
+        .into_iter()
+        .find(|handle| handle.window_id() == id)
+        .and_then(|handle| handle.read(cx).ok())
+        .map(|view| view.config.cleanup.clone())
+        .unwrap_or_default()
+}
+
+/// What `ofa cleanup junk --list` looks with: the windows read here, and
+/// a look to run off the UI thread that claims nothing and signals
+/// nothing. Refused without a window on this machine's verified daemon,
+/// whose panes say what is open.
+pub(crate) fn junk_sampler(
+    cx: &App,
+) -> Result<impl FnOnce() -> Result<Sample, crate::junk::Error> + Send + 'static, SkipReason> {
+    let (windows, home) = gather(cx);
+    let home = home.ok_or(SkipReason::NoLocalPeer)?;
+    let me = crate::processes::marker::own().ok_or(SkipReason::Unsupported)?;
+    let config = cleanup_of(home.id, cx);
+    Ok(move || {
+        let setup = Setup {
+            docker: config.junk_docker && docker_armed(),
+            keep: config.docker_keep,
+            me,
+            term: Duration::from_secs(config.junk_term_secs),
+        };
+        crate::junk::sample(&setup, &windows)
+    })
 }
 
 /// Whether the junk Docker scope is confirmed in the state file. Blocking.

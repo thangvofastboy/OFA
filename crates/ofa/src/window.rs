@@ -38,7 +38,7 @@ mod input;
 #[cfg(target_os = "linux")]
 mod junk;
 #[cfg(target_os = "linux")]
-pub(crate) use junk::{junk_running, start_junk_run};
+pub(crate) use junk::{junk_running, junk_sampler, start_junk_run};
 mod lifecycle;
 pub(crate) use lifecycle::reasserts;
 mod links;

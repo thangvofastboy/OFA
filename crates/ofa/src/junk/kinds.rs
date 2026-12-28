@@ -10,7 +10,8 @@
 use super::command::{Command, Needs, basename, words};
 
 /// What an orphan of a closed pane was started as.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum Kind {
     ChildClaude,
     DevServer,

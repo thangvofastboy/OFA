@@ -61,7 +61,7 @@ pub(crate) enum Units {
 }
 
 impl Units {
-    fn found(&self) -> &[JunkUnit] {
+    pub(super) fn found(&self) -> &[JunkUnit] {
         match self {
             Self::Found { units, .. } => units,
             Self::Off | Self::Skipped(_) => &[],
@@ -316,14 +316,16 @@ fn process_item(shown: Option<&Shown>, why: Option<Why>) -> String {
 }
 
 fn unit_item(unit: &JunkUnit) -> String {
+    format!("docker: {}", unit_name(unit))
+}
+
+/// A unit's Compose project, or its first container, bounded.
+pub(super) fn unit_name(unit: &JunkUnit) -> String {
     let name = unit
         .unit
         .project
         .as_deref()
         .or_else(|| unit.unit.containers.first().map(|c| c.name.as_str()))
         .unwrap_or("unit");
-    format!(
-        "docker: {}",
-        crate::notifications::safe_text(name, MAX_NAME)
-    )
+    crate::notifications::safe_text(name, MAX_NAME)
 }

@@ -433,7 +433,11 @@ fn refused_text(reason: SkipReason) -> &'static str {
 /// Writes one junk change: a turn-off disarms before its key goes, a
 /// turn-on writes its key before it arms. An error only when the config
 /// was left as it was.
-fn write_junk_files(files: &Files, auto: AutoScopes, pending: Pending) -> (Outcome, crate::Result<()>) {
+fn write_junk_files(
+    files: &Files,
+    auto: AutoScopes,
+    pending: Pending,
+) -> (Outcome, crate::Result<()>) {
     let Pending {
         after,
         before,

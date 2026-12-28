@@ -14,6 +14,7 @@ use serde_json::json;
 use std::path::PathBuf;
 
 mod auto;
+mod junk;
 
 fn call(op: &str) -> String {
     format!(r#"{{"method":"cleanup","caller":{{}},"op":{op}}}"#)

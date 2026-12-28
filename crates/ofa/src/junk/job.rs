@@ -8,6 +8,7 @@ use super::{
     facts::{self, ProcFacts},
     panes::PaneSets,
     run::{Ended, Look, Steps, Units, every_daemon_seen, look_at_processes, run_with},
+    sample::{Sample, of_look},
     stop::stop,
 };
 use crate::{
@@ -52,10 +53,7 @@ pub(crate) fn run(
     ask: impl Fn() -> Option<Windows>,
     claim: impl FnOnce() -> Option<RunClaim>,
 ) -> (Ended, Option<RunClaim>) {
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .filter(|home| home.is_absolute())
-        .map(|home| std::fs::canonicalize(&home).unwrap_or(home));
+    let home = home();
     let docker_host = std::cell::RefCell::new(None::<String>);
     let held: std::cell::RefCell<Option<RunClaim>> = std::cell::RefCell::new(None);
     let cancelled = || {
@@ -145,6 +143,33 @@ pub(crate) fn run(
     };
     let ended = run_with(steps, cancelled);
     (ended, held.into_inner())
+}
+
+/// One look for `ofa cleanup junk --list`: what a run's first look would
+/// find in `windows`, never claimed or signalled. Blocking.
+pub(crate) fn sample(setup: &Setup, windows: &Windows) -> Result<Sample, Error> {
+    let now = now();
+    let (listed, mut look) = look_at_processes(&windows.panes, setup.me, now)?;
+    if setup.docker {
+        let home = home();
+        look.units = units(
+            setup,
+            home.as_deref(),
+            &listed,
+            &windows.panes,
+            &windows.cwds,
+            drop,
+        );
+    }
+    Ok(of_look(&listed, &look, now))
+}
+
+/// `$HOME` with links resolved, when it is absolute.
+fn home() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .filter(|home| home.is_absolute())
+        .map(|home| std::fs::canonicalize(&home).unwrap_or(home))
 }
 
 fn now() -> u64 {

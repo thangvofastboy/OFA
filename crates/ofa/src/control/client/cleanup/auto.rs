@@ -15,16 +15,16 @@ use crate::{
 use chrono::{DateTime, Utc};
 use std::fmt::Write as _;
 
-const NOT_CONFIRMED: &str =
+pub(super) const NOT_CONFIRMED: &str =
     "on in the config file but not confirmed: confirm in Settings > Clean up";
 
-fn when(at: DateTime<Utc>) -> String {
+pub(super) fn when(at: DateTime<Utc>) -> String {
     at.with_timezone(&chrono::Local)
         .format("%Y-%m-%d %H:%M")
         .to_string()
 }
 
-fn scope(state: ScopeState) -> &'static str {
+pub(super) fn scope(state: ScopeState) -> &'static str {
     match state {
         ScopeState::NotConfirmed => NOT_CONFIRMED,
         ScopeState::Off => "off",
@@ -32,7 +32,7 @@ fn scope(state: ScopeState) -> &'static str {
     }
 }
 
-fn trigger(trigger: Option<&Trigger>) -> &'static str {
+pub(super) fn trigger(trigger: Option<&Trigger>) -> &'static str {
     match trigger {
         None => "started by you",
         Some(Trigger::AfterScan) => "after a scan",
@@ -42,7 +42,7 @@ fn trigger(trigger: Option<&Trigger>) -> &'static str {
     }
 }
 
-fn phase(phase: Phase) -> &'static str {
+pub(super) fn phase(phase: Phase) -> &'static str {
     match phase {
         Phase::Countdown => "counting down",
         Phase::Removing => "removing",
@@ -53,7 +53,7 @@ fn phase(phase: Phase) -> &'static str {
     }
 }
 
-fn skip(reason: SkipReason) -> &'static str {
+pub(super) fn skip(reason: SkipReason) -> &'static str {
     match reason {
         SkipReason::Busy => "another clean up was running",
         SkipReason::Countdown => "a clean up was counting down",
@@ -102,7 +102,7 @@ fn host_skip(reason: HostSkip) -> &'static str {
     }
 }
 
-fn record(record: &Record) -> String {
+pub(super) fn record(record: &Record) -> String {
     let outcome = match record.outcome {
         Outcome::Cancelled => "cancelled",
         Outcome::Done => "done",

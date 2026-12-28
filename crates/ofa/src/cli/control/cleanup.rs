@@ -1,13 +1,16 @@
 //! `cleanup`: the Clean up drawer of the running app. `open` shows it, which
 //! scans; `status` reads it. Ticking, deleting, and confirming happen only
-//! in the drawer. `auto` reads automatic clean up; turning it on stays in
-//! Settings.
+//! in the drawer. `auto` reads automatic clean up and `junk` junk process
+//! clean up; turning either on or running it stays in Settings.
 use super::{Args, CliError, MAX_WAIT, unknown};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CleanupCommand {
     /// What automatic clean up is set to and has done.
     Auto,
+    /// What junk process clean up is set to and has done; with `list`, what
+    /// one look finds.
+    Junk { list: bool },
     /// Open the drawer, unless it is open already.
     Open,
     /// The drawer's state, waiting up to `wait` seconds for a scan or removal
@@ -34,7 +37,16 @@ pub(super) fn cleanup(args: &mut Args) -> Result<CleanupCommand, CliError> {
             Some(verb) if verb == "status" => CleanupCommand::Auto,
             Some(verb) => return Err(unknown("cleanup auto", verb)),
         },
-        "auto" | "open" => {
+        // `junk` and `junk status` read the same; `--list` adds a look.
+        "junk" if wait.is_none() => {
+            let list = args.flag("--list");
+            match args.verb() {
+                None => CleanupCommand::Junk { list },
+                Some(verb) if verb == "status" => CleanupCommand::Junk { list },
+                Some(verb) => return Err(unknown("cleanup junk", verb)),
+            }
+        }
+        "auto" | "junk" | "open" => {
             return Err(CliError::Unexpected {
                 command: args.name(),
                 argument: "--wait".into(),

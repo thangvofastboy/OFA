@@ -19,8 +19,9 @@ use std::{
 /// show yet, a tool just started.
 pub(crate) const MIN_AGE: Duration = Duration::from_secs(10 * 60);
 
-/// Why a process is junk.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Why a process is junk; `ofa cleanup junk --list` names it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "why", rename_all = "snake_case")]
 pub(crate) enum Why {
     /// Started in a pane that is closed now.
     ClosedPane { kind: Kind },

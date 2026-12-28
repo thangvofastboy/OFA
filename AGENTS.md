@@ -151,6 +151,37 @@ agents in Herdr panes can use what only this client shows or keeps
   a desktop notification when notifications are on. The phone may turn it on
   and off, change the interval, start a run now and cancel a run, behind
   `phone_cleanup = confirm_on_phone` and the secret.
+- Exception (user decision 2026-12-25): junk process clean up stops processes
+  without a dialog once it is turned on and confirmed (off by default). It is
+  confirmed in Settings > Clean up, or on a phone the first time that phone
+  turns it on; stopping Docker containers is a second switch confirmed only in
+  Settings on the computer, which the phone may turn off but never on. OFA
+  keeps the confirmations in its state file, any turn-off clears them, and
+  `ofa config set` and config edits do not turn it on alone (editing the state
+  file by hand is circumvention, not a supported way). It runs on the user's
+  schedule, from Run now in Settings, or when the phone asks for a run now,
+  which never stops containers. It is Linux only and covers this machine only.
+  Junk is only: a process of a recognised kind (dev server, test runner, MCP
+  server, Claude Code) left running by a pane that the daemon OFA is connected
+  to no longer has; a language server or debug adapter (or its known helper)
+  that OFA marked when it started it and that has left that OFA's process
+  tree, or that an exited OFA left; and, once confirmed, a running container,
+  up at least half an hour, whose compose project no open pane is in, judged
+  only while every Herdr daemon of the user is connected. A process counts
+  only when two looks a minute apart agree. It never signals a process of root
+  or of another user, one that ignores hangups, one younger than ten minutes,
+  one with or below a controlling terminal, one in or below an open pane, a
+  Herdr daemon, any OFA or a terminal multiplexer, or one of a daemon OFA is
+  not connected to, and never stops a container that a keep rule, label or
+  restart policy keeps up. It never runs anything as root, through Polkit or with `sudo`,
+  never removes containers, volumes or images, signals exact processes only
+  (never a group or a name), checks pid and start time again right before each
+  signal, and sends SIGTERM, waits, then SIGKILL. There is no countdown: each
+  run is kept in a bounded history (`ofa cleanup junk`) and says what it
+  stopped in a toast and the history, and in a desktop notification when
+  notifications are on. The phone may turn it on and off, change the interval,
+  start a run now and cancel a run, behind `phone_cleanup = confirm_on_phone`
+  and the secret.
 - Exception (user decision 2026-12-26): the phone may confirm typing a
   destructive claude-swap, /mods or /tutien command, from the catalog or its
   Custom row, into the selected Claude pane, on this computer or an SSH
