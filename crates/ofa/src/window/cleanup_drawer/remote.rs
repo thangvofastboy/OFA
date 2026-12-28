@@ -9,13 +9,14 @@ mod view;
 pub(super) use listing::{Device, Shown, split_unconfirmed};
 pub(super) use view::confirm_title;
 
-use super::{CleanupDrawer, Failure, Found, HerdrWindow, removal::Requester};
+use super::{CleanupDrawer, Failure, Found, HerdrWindow, auto::RunsOn, removal::Requester};
 use crate::{
     background_run::Job,
     cleanup::{
         self, PhoneRefusal, RemoteError, RemoteRun, RemoteScanned, RemoteTrigger, RunSpace,
         Snapshot, Step,
     },
+    config::AutoScopes,
     i18n::{tr, trf},
     pull_request::Origin,
     teleport::Host,
@@ -50,13 +51,18 @@ fn pane_folders(snapshot: &ClientShellSnapshot) -> impl Iterator<Item = &String>
         .filter(|cwd| cwd.starts_with('/'))
 }
 
-/// The trigger a removal on an SSH device runs under for `requester`, or
-/// None when it may not run there: until the auto-cleanup plan's P6, only
-/// the person at the computer removes on an SSH device.
-pub(super) fn device_trigger(requester: &Requester) -> Option<RemoteTrigger> {
+/// The trigger a removal on an SSH device runs under for `requester`, with
+/// `scopes` the config's automatic scopes, or None when it may not run
+/// there: the person at the computer, and an automatic run after a scan or
+/// on the schedule while its scope and SSH devices are on. Never a phone,
+/// nor a phone's run now. The consent record is read off this thread, when
+/// the pick starts and when the countdown ends.
+pub(super) fn device_trigger(requester: &Requester, scopes: AutoScopes) -> Option<RemoteTrigger> {
     match requester {
         Requester::Desktop => Some(RemoteTrigger::User),
-        Requester::Auto(_) | Requester::Phone(_) => None,
+        Requester::Auto(trigger) => super::auto::scope_on(scopes, trigger, RunsOn::SshDevice)
+            .then_some(RemoteTrigger::Automatic),
+        Requester::Phone(_) => None,
     }
 }
 
@@ -120,6 +126,7 @@ impl HerdrWindow {
     pub(super) fn device_run(
         &self,
         requester: &Requester,
+        also_open: Vec<String>,
     ) -> Result<Option<RemoteRun>, PhoneRefusal> {
         let drawer = self.cleanup_drawer.as_ref().ok_or(PhoneRefusal::Changed)?;
         let Some(pin) = drawer
@@ -129,7 +136,8 @@ impl HerdrWindow {
         else {
             return Ok(None);
         };
-        let trigger = device_trigger(requester).ok_or_else(|| device_refusal(requester))?;
+        let scopes = self.config.cleanup.auto_scopes();
+        let trigger = device_trigger(requester, scopes).ok_or_else(|| device_refusal(requester))?;
         let shown = drawer.listing().and_then(|listing| listing.device());
         let shown = shown.ok_or(PhoneRefusal::Changed)?;
         // Still the scan's endpoint and boot, connected.
@@ -138,7 +146,10 @@ impl HerdrWindow {
             return Ok(None);
         };
         // That device's panes now, never this machine's or another's.
-        let open = self.device_folders(target);
+        let mut open = self.device_folders(target);
+        open.extend(also_open);
+        open.sort_unstable();
+        open.dedup();
         let endpoint = self
             .endpoints
             .iter()
@@ -157,6 +168,21 @@ impl HerdrWindow {
 
 /// The scan of the SSH device `target` names, through `scan`, which
 /// production passes `cleanup::scan_remote` and tests a fake device.
+impl DeviceScan {
+    /// The SSH target it runs through, as the endpoint names it.
+    pub(super) fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// Adds `folders`, of other windows' panes on the device, to those it
+    /// keeps out of.
+    pub(super) fn also_open(&mut self, folders: Vec<String>) {
+        self.open.extend(folders);
+        self.open.sort_unstable();
+        self.open.dedup();
+    }
+}
+
 pub(super) fn device_job(
     target: DeviceScan,
     scan: impl FnOnce(&Host, &[String], &AtomicBool) -> Result<RemoteScanned, RemoteError>

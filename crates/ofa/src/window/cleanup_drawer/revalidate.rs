@@ -84,8 +84,12 @@ impl HerdrWindow {
         if drawer.removal.is_some() || drawer.confirming {
             return Err(PhoneRefusal::Busy.into());
         }
-        // Only the person at the computer removes on an SSH device.
-        if drawer.device_label().is_some() && super::remote::device_trigger(requester).is_none() {
+        // On an SSH device only the person at the computer, and an
+        // automatic run while its scope and SSH devices are on.
+        let scopes = self.config.cleanup.auto_scopes();
+        if drawer.device_label().is_some()
+            && super::remote::device_trigger(requester, scopes).is_none()
+        {
             return Err(super::remote::device_refusal(requester).into());
         }
         let picked = match requester {

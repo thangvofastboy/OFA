@@ -7,7 +7,7 @@ use crate::{
         protocol::cleanup::{AutoStatus, NextRun, ScopeState},
     },
     housekeeping::{
-        JobKind, JobResult, Outcome, Record, Trigger,
+        HostSkip, JobKind, JobResult, Outcome, Record, Trigger,
         run::Phase,
         state::{Found, SkipReason},
     },
@@ -89,6 +89,19 @@ fn schedule(status: &AutoStatus) -> String {
     }
 }
 
+/// Why an automatic run passed over an SSH device.
+fn host_skip(reason: HostSkip) -> &'static str {
+    match reason {
+        HostSkip::Busy => "another clean up was running or its window's drawer was in use",
+        HostSkip::Cancelled => "the run before it was cancelled",
+        HostSkip::Disconnected => "no window was connected to it",
+        HostSkip::InUse => "a running program used everything it offered",
+        HostSkip::TurnedOff => "SSH devices were turned off",
+        HostSkip::Unidentified => "the device could not say which it is",
+        HostSkip::Unreachable => "its scan failed: not reached or not supported",
+    }
+}
+
 fn record(record: &Record) -> String {
     let outcome = match record.outcome {
         Outcome::Cancelled => "cancelled",
@@ -101,6 +114,10 @@ fn record(record: &Record) -> String {
     );
     if let Some(host) = &record.host {
         let _ = write!(line, " on {}", printable(host));
+    }
+    if let Some(reason) = record.skipped {
+        let _ = write!(line, ": skipped, {}", host_skip(reason));
+        return line;
     }
     match record.result {
         JobResult::Files {

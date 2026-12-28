@@ -105,6 +105,9 @@ pub(crate) struct Run {
     pub(crate) trigger: Trigger,
 }
 
+#[cfg(test)]
+pub(crate) use removal::AUTO_REMOTE_BATCH;
+
 /// The number of the remote table's row `name` and its folder's suffix,
 /// as a fake device's answer names them.
 #[cfg(test)]

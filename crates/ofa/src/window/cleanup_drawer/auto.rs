@@ -15,7 +15,7 @@
 //! the setting turning off, a config that fails to load, and a consent
 //! record that is withdrawn or unreadable when the countdown ends.
 use super::{
-    CleanupDrawer, HerdrWindow, Scan,
+    CleanupDrawer, Failure, HerdrWindow, Scan,
     ai::AiPickState,
     phone::window_id,
     removal::{Removal, Requester},
@@ -28,7 +28,7 @@ use crate::{
     },
     config::AutoScopes,
     housekeeping::{
-        JobKind, JobResult, Outcome, Trigger,
+        HostSkip, JobKind, JobResult, Outcome, Trigger,
         run::RunClaim,
         state::{Found, Read},
     },
@@ -58,8 +58,40 @@ pub(crate) enum ScanOrigin {
     // keep-sorted end
 }
 
-/// What the pick hands back: None when the scope does not act.
-type Picked = Option<(Vec<AiCandidate>, AiPickResult)>;
+/// What the pick hands back.
+enum Picked {
+    /// The AI's pick of the candidates.
+    Chosen(Vec<AiCandidate>, AiPickResult),
+    /// The record does not arm the scope it runs under.
+    Off,
+    /// Armed, but the SSH device is passed over without a pick.
+    Skip(DeviceSkip),
+}
+
+/// Why an armed automatic run passes over the SSH device it scanned.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DeviceSkip {
+    /// A running program uses everything it offered.
+    InUse,
+    /// Its scan named no id, so no removal could be pinned to it.
+    Unidentified,
+}
+
+impl DeviceSkip {
+    fn reason(self) -> HostSkip {
+        match self {
+            Self::InUse => HostSkip::InUse,
+            Self::Unidentified => HostSkip::Unidentified,
+        }
+    }
+
+    fn note(self) -> AutoNote {
+        match self {
+            Self::InUse => AutoNote::DeviceInUse,
+            Self::Unidentified => AutoNote::DeviceUnidentified,
+        }
+    }
+}
 
 /// Why an automatic run after a scan did not go ahead, told in the drawer.
 #[derive(Debug)]
@@ -70,6 +102,10 @@ pub(super) enum AutoNote {
     ConfigUnread,
     /// The consent record could not be read when the countdown ended.
     ConsentUnread,
+    /// A running program uses everything the SSH device offered.
+    DeviceInUse,
+    /// The SSH device's scan named no id, so nothing there is pinned.
+    DeviceUnidentified,
     /// The person ticked lines by hand while the AI picked.
     HandPicked,
     /// The consent record no longer arms it when the countdown ended.
@@ -88,6 +124,14 @@ impl AutoNote {
             Self::ConfigUnread => {
                 tr("Automatic clean up stopped: the config could not be loaded").to_owned()
             }
+            Self::DeviceInUse => {
+                tr("Nothing deleted automatically: a running program uses everything offered")
+                    .to_owned()
+            }
+            Self::DeviceUnidentified => {
+                tr("Nothing deleted automatically: this device could not say which it is")
+                    .to_owned()
+            }
             Self::ConsentUnread => {
                 tr("Automatic clean up stopped: its confirmation could not be read").to_owned()
             }
@@ -99,6 +143,7 @@ impl AutoNote {
             }
             Self::NotStarted(refusal) => trf("Automatic clean up did not start: {}", &[refusal]),
             Self::NothingSafe => tr("Nothing safe to delete automatically").to_owned(),
+
             Self::TurnedOff => {
                 tr("Automatic clean up stopped: it was turned off in Settings").to_owned()
             }
@@ -107,7 +152,10 @@ impl AutoNote {
 
     /// Something went wrong, rather than nothing to do.
     pub(super) fn is_problem(&self) -> bool {
-        !matches!(self, Self::HandPicked | Self::NothingSafe)
+        !matches!(
+            self,
+            Self::DeviceInUse | Self::HandPicked | Self::NothingSafe
+        )
     }
 }
 
@@ -153,24 +201,39 @@ fn record() -> Read {
     })
 }
 
-/// Whether `scopes` hold the scope `trigger` runs under: after-scan for
-/// itself, the schedule for a scheduled run and a phone's run now. Settings'
-/// run now is junk process clean up's alone, so no file scope holds it.
-pub(super) fn scope_on(scopes: AutoScopes, trigger: &Trigger) -> bool {
-    match trigger {
-        Trigger::AfterScan => scopes.after_scan,
-        Trigger::PhoneRunNow { .. } | Trigger::Schedule => scopes.schedule,
-        Trigger::RunNow => false,
-    }
+/// The device an automatic run deletes on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum RunsOn {
+    /// An SSH device, as a drawer pinned to one scans it.
+    SshDevice,
+    ThisMachine,
 }
 
-/// Whether the record arms the scope of `scopes` that `trigger` runs
-/// under, now. Blocking.
-fn consent(scopes: AutoScopes, trigger: &Trigger) -> Consent {
+/// Whether `scopes` hold what `trigger` runs under on `runs_on`: after-scan
+/// for itself, the schedule for a scheduled run and a phone's run now, never
+/// Settings' run now (junk process clean up's alone), and
+/// on an SSH device SSH devices beside it, where a phone's run now never
+/// runs (user decision 2026-12-25).
+pub(super) fn scope_on(scopes: AutoScopes, trigger: &Trigger, runs_on: RunsOn) -> bool {
+    let scope = match (trigger, runs_on) {
+        (Trigger::AfterScan, RunsOn::ThisMachine | RunsOn::SshDevice) => scopes.after_scan,
+        (Trigger::Schedule, RunsOn::ThisMachine | RunsOn::SshDevice)
+        | (Trigger::PhoneRunNow { .. }, RunsOn::ThisMachine) => scopes.schedule,
+        (Trigger::PhoneRunNow { .. }, RunsOn::SshDevice) => false,
+        // Settings' run now is junk process clean up's alone: no file
+        // scope holds it, on this machine or a device.
+        (Trigger::RunNow, RunsOn::ThisMachine | RunsOn::SshDevice) => false,
+    };
+    scope && (runs_on == RunsOn::ThisMachine || scopes.ssh)
+}
+
+/// Whether the record arms what of `scopes` `trigger` runs under on
+/// `runs_on`, now. Blocking.
+fn consent(scopes: AutoScopes, trigger: &Trigger, runs_on: RunsOn) -> Consent {
     let read = record();
     match read.found {
         Found::Bad | Found::OtherVersion | Found::Unreadable => Consent::Unread,
-        Found::Missing | Found::Ok if scope_on(read.state.active(scopes), trigger) => {
+        Found::Missing | Found::Ok if scope_on(read.state.active(scopes), trigger, runs_on) => {
             Consent::Active
         }
         Found::Missing | Found::Ok => Consent::Inactive,
@@ -182,17 +245,58 @@ fn consent(scopes: AutoScopes, trigger: &Trigger) -> Consent {
 fn pick(
     scopes: AutoScopes,
     trigger: &Trigger,
+    runs_on: RunsOn,
+    skip: Option<DeviceSkip>,
     candidates: Vec<AiCandidate>,
     model: Option<String>,
 ) -> Picked {
-    if consent(scopes, trigger) != Consent::Active {
-        return None;
+    if consent(scopes, trigger, runs_on) != Consent::Active {
+        return Picked::Off;
+    }
+    if let Some(skip) = skip {
+        return Picked::Skip(skip);
     }
     let pick = crate::cleanup::ai_pick::pick(&candidates, false, model.as_deref());
-    Some((candidates, pick))
+    Picked::Chosen(candidates, pick)
+}
+
+/// Why an automatic run passes over the SSH device `listing` shows, with
+/// `candidates` what it may pick: its scan named no id, so no removal
+/// could be pinned to it, or a running program uses everything it offered.
+/// None on this machine.
+fn device_skip(listing: &super::pick::Listing, candidates: &[AiCandidate]) -> Option<DeviceSkip> {
+    let device = listing.device()?;
+    if device.device_id.is_none() {
+        return Some(DeviceSkip::Unidentified);
+    }
+    (candidates.is_empty() && listing.device_in_use()).then_some(DeviceSkip::InUse)
+}
+
+/// Whether `failure` is a scan the person, or a cancel, stopped.
+fn scan_stopped(failure: &Failure) -> bool {
+    matches!(
+        failure,
+        Failure::Scan(
+            crate::cleanup::Error::Cancelled
+                | crate::cleanup::Error::Remote(crate::cleanup::RemoteError::Cancelled)
+        )
+    )
 }
 
 impl CleanupDrawer {
+    /// The device a run of this drawer's deletes on: an SSH device when
+    /// either its pin or its list says so, so neither alone weakens a gate.
+    pub(super) fn runs_on(&self) -> RunsOn {
+        let listed = self
+            .listing()
+            .is_some_and(|listing| listing.device().is_some());
+        if listed || self.device_label().is_some() {
+            RunsOn::SshDevice
+        } else {
+            RunsOn::ThisMachine
+        }
+    }
+
     /// An automatic run after this drawer's scan counts down.
     pub(super) fn after_scan_pending(&self) -> bool {
         self.auto_pending() == Some(&Trigger::AfterScan)
@@ -236,10 +340,7 @@ impl HerdrWindow {
         let Some(drawer) = &mut self.cleanup_drawer else {
             return;
         };
-        // Automatic clean up on SSH devices waits for the auto plan's P6.
-        if drawer.device_label().is_some() {
-            return;
-        }
+        let runs_on = drawer.runs_on();
         let trigger = match drawer.origin {
             ScanOrigin::User => Trigger::AfterScan,
             // A scheduled scan, or a phone's run now, which scans the same
@@ -250,12 +351,24 @@ impl HerdrWindow {
                 .unwrap_or(Trigger::Schedule),
             ScanOrigin::Control | ScanOrigin::Phone | ScanOrigin::Rescan => return,
         };
-        let (Some(claim), true, Scan::Done(listing), Some(scan_id)) = (
-            claim,
-            scope_on(scopes, &trigger),
-            &drawer.scan,
-            drawer.scan_id,
-        ) else {
+        let on = scope_on(scopes, &trigger, runs_on);
+        // A device's scheduled scan that failed is settled as passed over,
+        // not cancelled: it was not reached, or is not supported.
+        if on
+            && runs_on == RunsOn::SshDevice
+            && let Scan::Failed(failure) = &drawer.scan
+        {
+            if let Some(mut claim) = claim
+                && !scan_stopped(failure)
+            {
+                tracing::info!("Auto clean up could not scan an SSH device");
+                claim.skip(HostSkip::Unreachable);
+            }
+            return;
+        }
+        let (Some(claim), true, Scan::Done(listing), Some(scan_id)) =
+            (claim, on, &drawer.scan, drawer.scan_id)
+        else {
             return;
         };
         // After a scan, only for the person looking at it; a scheduled run
@@ -265,6 +378,9 @@ impl HerdrWindow {
             return;
         }
         let candidates = listing.ai_candidates(None, Allowance::Auto);
+        // A device nothing could be removed on is passed over without a
+        // pick, once the record says the run is armed.
+        let skip = device_skip(listing, &candidates);
         let picked_for = trigger.clone();
         // Ticks the person makes while the AI picks are theirs to keep.
         let ticks = listing.ticks();
@@ -280,7 +396,7 @@ impl HerdrWindow {
             if let Some(delay) = delay {
                 executor.timer(delay).await;
             }
-            pick(scopes, &trigger, candidates, model)
+            pick(scopes, &trigger, runs_on, skip, candidates, model)
         });
         let task = cx.spawn_in(
             window,
@@ -309,11 +425,15 @@ impl HerdrWindow {
     ) {
         let max_bytes = self.config.cleanup.auto_max_gib.saturating_mul(GIB);
         let delay = Requester::Auto(trigger.clone()).delay(self.config.cleanup.auto_delay_secs);
-        // Turned off in Settings while the AI picked.
-        let still_on = scope_on(self.config.cleanup.auto_scopes(), &trigger);
         let Some(drawer) = &mut self.cleanup_drawer else {
             return;
         };
+        // Turned off in Settings while the AI picked.
+        let still_on = scope_on(
+            self.config.cleanup.auto_scopes(),
+            &trigger,
+            drawer.runs_on(),
+        );
         // The task is the caller: let it finish, never drop it mid-poll.
         if let Some(task) = drawer._auto_task.take() {
             task.detach();
@@ -332,6 +452,31 @@ impl HerdrWindow {
             && (drawer.visible || trigger != Trigger::AfterScan)
             && drawer.removal.is_none()
             && !drawer.confirming;
+        // A device's run turned off in Settings, or no longer armed, by the
+        // time the pick came back says so rather than reading cancelled.
+        let runs_on = drawer.runs_on();
+        let off = !still_on || matches!(picked, Picked::Off);
+        if off && runs_on == RunsOn::SshDevice && !cancelled && drawer.scan_id == Some(scan_id) {
+            tracing::info!("Auto clean up on an SSH device was turned off before it ran");
+            if let Some(claim) = &mut drawer.claim {
+                claim.skip(HostSkip::TurnedOff);
+            }
+            drawer.release_auto_claim();
+            return cx.notify();
+        }
+        let picked = match picked {
+            Picked::Chosen(candidates, pick) => Some((candidates, pick)),
+            Picked::Skip(skip) if current => {
+                tracing::info!(?skip, "Auto clean up passed over an SSH device");
+                if let Some(claim) = &mut drawer.claim {
+                    claim.skip(skip.reason());
+                }
+                drawer.auto_note = Some(skip.note());
+                drawer.release_auto_claim();
+                return cx.notify();
+            }
+            Picked::Off | Picked::Skip(_) => None,
+        };
         let (true, Some((candidates, pick)), Scan::Done(listing)) =
             (current, picked, &mut drawer.scan)
         else {
@@ -384,10 +529,22 @@ impl HerdrWindow {
         match self.start_auto_countdown(trigger.clone(), scan, plan.ids, window, cx) {
             // A run nobody is looking at is announced before anything goes.
             Ok(_) if trigger != Trigger::AfterScan => {
-                let body = trf(
-                    "Auto clean up will delete {} items (about {}) in {} s. Open OFA to review or cancel.",
-                    &[&count, &super::bytes_text(plan.bytes), &delay],
-                );
+                let bytes = super::bytes_text(plan.bytes);
+                let host = self
+                    .cleanup_drawer
+                    .as_ref()
+                    .and_then(CleanupDrawer::device_label)
+                    .map(str::to_owned);
+                let body = match host {
+                    Some(host) => trf(
+                        "Auto clean up will delete {} items (about {}) on {} in {} s. Open OFA to review or cancel.",
+                        &[&count, &bytes, &host, &delay],
+                    ),
+                    None => trf(
+                        "Auto clean up will delete {} items (about {}) in {} s. Open OFA to review or cancel.",
+                        &[&count, &bytes, &delay],
+                    ),
+                };
                 self.warn_hidden(tr("Auto clean up"), body, window, cx);
             }
             Ok(_) => {}
@@ -473,11 +630,11 @@ impl HerdrWindow {
     /// no longer known to be on.
     pub(crate) fn auto_cleanup_config_changed(&mut self, loaded: bool, cx: &mut Context<Self>) {
         let scopes = self.config.cleanup.auto_scopes();
-        let turned_off = self
-            .cleanup_drawer
-            .as_ref()
-            .and_then(CleanupDrawer::auto_pending)
-            .is_some_and(|trigger| !scope_on(scopes, trigger));
+        let turned_off = self.cleanup_drawer.as_ref().is_some_and(|drawer| {
+            drawer
+                .auto_pending()
+                .is_some_and(|trigger| !scope_on(scopes, trigger, drawer.runs_on()))
+        });
         if !loaded {
             self.stop_auto_countdown(AutoNote::ConfigUnread, false, cx);
         } else if turned_off {
@@ -514,15 +671,13 @@ impl HerdrWindow {
     /// An automatic countdown ran out: reads the consent record again, off
     /// the UI thread. None for a phone's or the person's.
     pub(super) fn recheck_auto(&self, cx: &mut Context<Self>) -> Option<Task<Consent>> {
-        let trigger = self
-            .cleanup_drawer
-            .as_ref()
-            .and_then(CleanupDrawer::auto_pending)?
-            .clone();
+        let drawer = self.cleanup_drawer.as_ref()?;
+        let trigger = drawer.auto_pending()?.clone();
+        let runs_on = drawer.runs_on();
         let scopes = self.config.cleanup.auto_scopes();
         Some(
             cx.background_executor()
-                .spawn(async move { consent(scopes, &trigger) }),
+                .spawn(async move { consent(scopes, &trigger, runs_on) }),
         )
     }
 

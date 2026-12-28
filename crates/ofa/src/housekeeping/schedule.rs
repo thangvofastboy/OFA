@@ -25,6 +25,7 @@ use junk::{begun, check_junk_at, holding};
 
 use super::{
     JobKind, Record,
+    devices::Round,
     lock::{RunLock, try_run_lock},
     run,
     state::{Read, Skip, SkipReason, read_at, update_at, update_if_at},
@@ -329,6 +330,9 @@ fn record_skip(
 #[derive(Debug)]
 pub(crate) struct Ready {
     pub(crate) at: DateTime<Utc>,
+    /// The job goes on to the SSH devices once its run on this machine
+    /// ended: the files job, with `ssh` on and armed when it began.
+    pub(crate) devices: bool,
     /// Which job began.
     pub(crate) kind: JobKind,
     _lock: RunLock,
@@ -366,12 +370,19 @@ fn begin_kind_at(path: &Path, check: &Check, kind: JobKind) -> crate::Result<Beg
         )?;
         return Ok(Begun::Skipped(SkipReason::OtherProcess));
     };
-    if check.due_of(kind, &read_at(path)) != Due::Now {
+    let read = read_at(path);
+    if check.due_of(kind, &read) != Due::Now {
         return Ok(Begun::NotDue);
     }
-    tracing::info!(at = %check.now, ?kind, "Scheduled clean up begins");
+    // Only the files job goes on to SSH devices; junk processes never do.
+    let devices = match kind {
+        JobKind::Files => read.state.active(check.scopes).ssh,
+        JobKind::Processes => false,
+    };
+    tracing::info!(at = %check.now, ?kind, devices, "Scheduled clean up begins");
     Ok(Begun::Ready(Ready {
         at: check.now,
+        devices,
         kind,
         _lock: lock,
     }))
@@ -467,9 +478,19 @@ pub(crate) fn install(cx: &mut gpui::App) {
         // The run this loop started holds the run lock until it settles
         // and its record is written.
         let mut running: Option<Ready> = None;
+        // The SSH devices the running job goes on to, while it does.
+        let mut devices: Option<Round> = None;
         loop {
             executor.timer(TICK).await;
-            let finished = running.is_some() && run_ended();
+            let mut finished = running.is_some() && run_ended();
+            // A device's run holds the job's lock as its run here did.
+            if finished && let Some(round) = &mut devices {
+                if cx.update(|cx| crate::window::start_next_scheduled_device(round, cx)) {
+                    finished = false;
+                } else {
+                    devices = None;
+                }
+            }
             let full = last_check.is_none_or(|at| at.elapsed() >= CHECK_EVERY);
             if !full {
                 if finished || run::has_pending() {
@@ -513,9 +534,11 @@ pub(crate) fn install(cx: &mut gpui::App) {
                 }) => {
                     let started = cx.update(crate::window::start_scheduled_cleanup);
                     match &started {
-                        Ok(()) => tracing::info!(at = %ready.at, "Scheduled clean up started"),
+                        Ok(_) => tracing::info!(at = %ready.at, "Scheduled clean up started"),
                         Err(reason) => tracing::info!(?reason, "Scheduled clean up not started"),
                     }
+                    let local = started.as_ref().ok().copied();
+                    let started = started.map(drop);
                     let taken = started.is_ok();
                     let (ready, written) = executor
                         .spawn(async move {
@@ -528,6 +551,7 @@ pub(crate) fn install(cx: &mut gpui::App) {
                         tracing::warn!(%error, "Scheduled clean up start not recorded");
                     }
                     if taken {
+                        devices = local.filter(|_| ready.devices).map(Round::after);
                         running = Some(ready);
                     }
                 }

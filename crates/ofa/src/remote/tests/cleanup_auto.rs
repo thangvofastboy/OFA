@@ -639,6 +639,7 @@ fn record(id: u64) -> Record {
         more: 0,
         outcome: Outcome::Done,
         result: JobResult::nothing(JobKind::Files),
+        skipped: None,
         trigger: Trigger::PhoneRunNow {
             device_id: "a1".to_owned(),
         },

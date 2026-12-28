@@ -84,6 +84,9 @@ pub(crate) mod fixtures {
         worktrees::{Prune, Unmanaged, Worktree},
     };
 
+    /// The most items one batch of an unattended removal sends.
+    pub(crate) const AUTO_REMOTE_BATCH: usize = super::remote::AUTO_REMOTE_BATCH;
+
     /// An item an SSH device's scan could offer.
     pub(crate) fn remote_item(item: super::RemoteItem) -> super::Item {
         super::Item::remote(item)

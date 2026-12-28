@@ -4,7 +4,7 @@ use super::super::text_fields::TextKey;
 use super::{Change, Problem, SCHEDULES};
 use crate::{
     config::corners,
-    housekeeping::{JobResult, Outcome, Record, Trigger},
+    housekeeping::{HostSkip, JobResult, Outcome, Record, Trigger},
     i18n::{tr, trf, trk},
 };
 use gpui::{prelude::*, *};
@@ -356,6 +356,18 @@ fn record_title(record: &Record) -> String {
 
 /// What a run did.
 fn record_text(record: &Record) -> String {
+    if let Some(reason) = record.skipped {
+        let why = match reason {
+            HostSkip::Busy => tr("another clean up ran, or its window's drawer was in use"),
+            HostSkip::Cancelled => tr("the run before it was cancelled"),
+            HostSkip::Disconnected => tr("no window was connected to it"),
+            HostSkip::InUse => tr("a running program used everything it offered"),
+            HostSkip::TurnedOff => tr("SSH devices were turned off"),
+            HostSkip::Unidentified => tr("the device could not say which it is"),
+            HostSkip::Unreachable => tr("its scan failed: not reached or not supported"),
+        };
+        return trf("Skipped: {}", &[&why]);
+    }
     match (record.outcome, record.result) {
         (Outcome::Cancelled, _) => tr("Cancelled").to_owned(),
         (

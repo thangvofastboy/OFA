@@ -61,9 +61,9 @@ impl From<Refused> for SkipReason {
 /// Starts a scheduled clean up in the first window, in the order the phone
 /// uses (the active one first, so its toast lands where the person looks),
 /// whose endpoint 0 is this machine's verified daemon. Why none did, as
-/// the schedule records a skip.
-pub(crate) fn start_scheduled_cleanup(cx: &mut App) -> Result<(), SkipReason> {
-    start_automatic_cleanup(Trigger::Schedule, cx).map(drop)
+/// the schedule records a skip. The id of the run it started.
+pub(crate) fn start_scheduled_cleanup(cx: &mut App) -> Result<RunId, SkipReason> {
+    start_automatic_cleanup(Trigger::Schedule, cx)
 }
 
 /// The seconds the countdown of an automatic run `trigger` started waits,
@@ -181,7 +181,7 @@ impl HerdrWindow {
             }
         }
         let claim = self
-            .claim_cleanup_run_by(Phase::Scanning, Some(trigger), window)
+            .claim_cleanup_run_by(Phase::Scanning, Some(trigger), None, window)
             .ok_or(Refused::Busy)?;
         let job = move |run: &Job<'_, Option<Step>>| {
             job(run).map(|found| super::Found::Local(Box::new(found)))

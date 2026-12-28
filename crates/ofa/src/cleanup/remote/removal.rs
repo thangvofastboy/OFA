@@ -23,19 +23,12 @@ pub(super) const MAX_REMOTE_BATCH: usize = 256;
 /// The most items one run removes in an automatic clean up. A link that
 /// dies without a word keeps the device removing until its next write
 /// fails; a small batch bounds what it removes that nobody hears about.
-pub(super) const AUTO_REMOTE_BATCH: usize = 16;
+pub(crate) const AUTO_REMOTE_BATCH: usize = 16;
 
 /// Who started a removal, which sets its batch size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Trigger {
     /// The automatic clean up, with nobody watching.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "automatic clean up on SSH devices waits for the auto plan's P6"
-        )
-    )]
     Automatic,
     /// The user, who confirmed it in the drawer.
     User,

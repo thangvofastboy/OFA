@@ -163,19 +163,21 @@ impl HerdrWindow {
 
     /// Claims the app's one clean up run for this window, starting at `phase`.
     pub(super) fn claim_cleanup_run(&self, phase: Phase, window: &Window) -> Option<RunClaim> {
-        self.claim_cleanup_run_by(phase, None, window)
+        self.claim_cleanup_run_by(phase, None, None, window)
     }
 
-    /// [`Self::claim_cleanup_run`] for what `trigger` started; None for a
-    /// person, whose run is never recorded.
+    /// [`Self::claim_cleanup_run`] for what `trigger` started, None for a
+    /// person, whose run is never recorded, on the SSH device `host` names,
+    /// None for this machine.
     pub(super) fn claim_cleanup_run_by(
         &self,
         phase: Phase,
         trigger: Option<Trigger>,
+        host: Option<String>,
         window: &Window,
     ) -> Option<RunClaim> {
         run::claim(Start {
-            host: None,
+            host,
             kind: JobKind::Files,
             phase,
             trigger,

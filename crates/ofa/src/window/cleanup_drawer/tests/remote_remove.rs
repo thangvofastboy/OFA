@@ -412,19 +412,46 @@ fn a_record_counts_an_unconfirmed_item_neither_removed_nor_left() {
 }
 
 #[test]
-fn only_the_person_at_the_computer_removes_on_a_device() {
+fn who_removes_on_a_device_and_under_which_trigger() {
     use super::super::remote::device_trigger;
-    use crate::housekeeping::Trigger;
-    assert_eq!(
-        device_trigger(&Requester::Desktop),
-        Some(RemoteTrigger::User)
-    );
-    for requester in [
-        Requester::Auto(Trigger::AfterScan),
-        Requester::Auto(Trigger::Schedule),
-        Requester::Phone("Pixel".into()),
+    use crate::{config::AutoScopes, housekeeping::Trigger};
+    let scopes = |after_scan, schedule, ssh| AutoScopes {
+        after_scan,
+        schedule,
+        ssh,
+    };
+    let phone_run_now = Requester::Auto(Trigger::PhoneRunNow {
+        device_id: "pixel".into(),
+    });
+    for on in [scopes(false, false, false), scopes(true, true, true)] {
+        assert_eq!(
+            device_trigger(&Requester::Desktop, on),
+            Some(RemoteTrigger::User)
+        );
+        // A phone, and a phone's run now, never reach a device.
+        assert_eq!(device_trigger(&Requester::Phone("Pixel".into()), on), None);
+        assert_eq!(device_trigger(&phone_run_now, on), None);
+        assert_eq!(device_trigger(&Requester::Auto(Trigger::RunNow), on), None);
+    }
+    let after_scan = Requester::Auto(Trigger::AfterScan);
+    let schedule = Requester::Auto(Trigger::Schedule);
+    // Each needs its own scope and SSH devices.
+    for (on, after, scheduled) in [
+        (scopes(true, true, false), None, None),
+        (scopes(false, false, true), None, None),
+        (
+            scopes(true, false, true),
+            Some(RemoteTrigger::Automatic),
+            None,
+        ),
+        (
+            scopes(false, true, true),
+            None,
+            Some(RemoteTrigger::Automatic),
+        ),
     ] {
-        assert_eq!(device_trigger(&requester), None, "{requester:?}");
+        assert_eq!(device_trigger(&after_scan, on), after, "{on:?}");
+        assert_eq!(device_trigger(&schedule, on), scheduled, "{on:?}");
     }
 }
 

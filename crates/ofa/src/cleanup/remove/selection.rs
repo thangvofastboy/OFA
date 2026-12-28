@@ -99,6 +99,18 @@ impl Selection {
         self
     }
 
+    /// The trigger its SSH device's removal runs under, None on this machine.
+    #[cfg(test)]
+    pub(crate) fn remote_trigger(&self) -> Option<crate::cleanup::RemoteTrigger> {
+        self.remote.as_ref().map(|run| run.trigger)
+    }
+
+    /// The pane folders its SSH device's removal keeps out of.
+    #[cfg(test)]
+    pub(crate) fn remote_open(&self) -> Option<&[String]> {
+        self.remote.as_ref().map(|run| run.open.as_slice())
+    }
+
     pub(in crate::cleanup) fn take_remote(&mut self) -> Option<crate::cleanup::remote::Run> {
         self.remote.take()
     }

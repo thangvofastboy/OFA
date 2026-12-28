@@ -592,3 +592,6 @@ Automatic clean up stopped: it is no longer confirmed in Settings	Đã dừng t�
 Automatic clean up did not start: {}	Tự dọn dẹp không bắt đầu: {}
 Automatic clean up stopped: it was turned off in Settings	Đã dừng tự dọn dẹp: đã bị tắt trong Cài đặt
 This device cannot be identified, so removal is unavailable.	Không xác định được thiết bị này, nên không thể xoá.
+Auto clean up will delete {} items (about {}) on {} in {} s. Open OFA to review or cancel.	Tự dọn dẹp sẽ xoá {} mục (khoảng {}) trên {} sau {} giây. Mở OFA để xem lại hoặc huỷ.
+Nothing deleted automatically: a running program uses everything offered	Không tự xoá gì: một chương trình đang chạy dùng mọi thứ được đưa ra
+Nothing deleted automatically: this device could not say which it is	Không tự xoá gì: thiết bị này không cho biết nó là máy nào

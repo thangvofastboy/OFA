@@ -55,6 +55,7 @@ fn record(items: Vec<String>) -> Record {
             left: 0,
             removed: 3,
         },
+        skipped: None,
         trigger: Trigger::Schedule,
     }
 }

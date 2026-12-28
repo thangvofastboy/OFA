@@ -47,6 +47,7 @@ mod run_space;
 mod running_confirm;
 mod running_ticks;
 mod scheduled;
+mod scheduled_device;
 mod stop_reasons;
 mod system_rows;
 mod ticks;

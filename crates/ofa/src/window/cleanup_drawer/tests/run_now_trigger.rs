@@ -11,8 +11,10 @@ fn a_settings_run_now_is_under_no_file_clean_up_scope() {
         schedule: true,
         ssh: true,
     };
-    assert!(!auto::scope_on(all, &Trigger::RunNow));
-    assert!(auto::scope_on(all, &Trigger::Schedule));
+    for runs_on in [auto::RunsOn::ThisMachine, auto::RunsOn::SshDevice] {
+        assert!(!auto::scope_on(all, &Trigger::RunNow, runs_on));
+        assert!(auto::scope_on(all, &Trigger::Schedule, runs_on));
+    }
 }
 
 #[test]

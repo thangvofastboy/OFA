@@ -22,6 +22,7 @@ mod report;
 mod revalidate;
 mod rows;
 mod scheduled;
+mod scheduled_device;
 mod view;
 
 use self::{
@@ -38,6 +39,7 @@ pub(crate) use self::{
         automatic_countdown_secs, cancel_automatic_cleanup, start_automatic_cleanup,
         start_scheduled_cleanup,
     },
+    scheduled_device::start_next_scheduled_device,
 };
 use super::{HerdrWindow, drawer_kit::bars};
 use crate::{
