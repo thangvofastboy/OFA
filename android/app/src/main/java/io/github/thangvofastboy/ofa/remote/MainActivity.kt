@@ -289,9 +289,10 @@ class Messages(
     val badQr: String,
     private val notPermitted: String,
     private val unreachable: String,
+    private val waitingForLogin: String = unreachable,
 ) {
     fun describe(failure: Throwable): String = when (failure) {
-        is ApiError -> failure.message ?: unreachable
+        is ApiError -> if (failure.code == WAITING_FOR_LOGIN) waitingForLogin else failure.message ?: unreachable
         is NotPermitted -> notPermitted
         is TailnetNotReady -> failure.message ?: unreachable
         is NotSent -> (failure.cause as? TailnetNotReady)?.message ?: unreachable
@@ -307,6 +308,7 @@ class Messages(
             badQr = stringResource(R.string.bad_qr),
             notPermitted = stringResource(R.string.not_permitted),
             unreachable = stringResource(R.string.unreachable),
+            waitingForLogin = stringResource(R.string.waiting_for_login),
         )
     }
 }
