@@ -487,11 +487,12 @@ pub(crate) fn install(cx: &mut App) {
                 store: store.clone(),
             };
             if settings.enabled && remote.error.is_none() {
-                match start(settings, peer_confirmed, store, cx) {
+                match start(settings.clone(), peer_confirmed, store.clone(), cx) {
                     Ok(running) => remote.running = Some(running),
                     Err(error) => {
-                        tracing::warn!(%error, "Remote control did not start");
-                        remote.error = Some(error.to_string());
+                        let shown =
+                            super::boot_wait::failed(error, settings, peer_confirmed, store, 0, cx);
+                        remote.error = Some(shown);
                     }
                 }
             }
@@ -648,17 +649,16 @@ fn bring_up(next: Settings, store: Arc<Store>, generation: u64, cx: &mut App) {
     if !next.enabled {
         return;
     }
-    let started = start(next, confirmed, store, cx);
+    let started = start(next.clone(), confirmed, store.clone(), cx);
+    let started = started
+        .map_err(|error| super::boot_wait::failed(error, next, confirmed, store, generation, cx));
     if !cx.has_global::<Remote>() {
         return;
     }
     let remote = cx.global_mut::<Remote>();
     match started {
         Ok(running) => remote.running = Some(running),
-        Err(error) => {
-            tracing::warn!(%error, "Remote control did not start");
-            remote.error = Some(error.to_string());
-        }
+        Err(shown) => remote.error = Some(shown),
     }
 }
 
@@ -700,7 +700,7 @@ pub(super) fn bind_all(
 /// Binds the listeners, serves each on a thread of its own, and answers
 /// their calls. The phone listener failing fails the start; the peer
 /// listener failing leaves the phones served and is said in `Running`.
-fn start(
+pub(super) fn start(
     settings: Settings,
     peer_confirmed: bool,
     store: Arc<Store>,

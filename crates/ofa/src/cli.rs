@@ -10,6 +10,9 @@ pub enum LaunchMode {
     Normal,
     Help,
     BuildInfo,
+    /// The user's own app with no display (`ofa --headless`, Linux only):
+    /// the boot unit runs it before anyone logs in.
+    Headless,
     /// Talk to the running app, or read its files, then exit without
     /// starting GPUI.
     Control(Box<control::Invocation>),
@@ -95,6 +98,8 @@ pub enum CliError {
     },
     #[error("arguments must be UTF-8")]
     InvalidEncoding(OsString),
+    #[error("--headless runs only on Linux")]
+    UnsupportedHeadlessPlatform,
     #[cfg(feature = "mockup")]
     #[error("{0} requires a path")]
     MissingMockupPath(&'static str),
@@ -156,6 +161,27 @@ fn parse_mockup(mut args: impl Iterator<Item = OsString>) -> Result<LaunchMode, 
     Ok(LaunchMode::Mockup(options))
 }
 
+impl LaunchMode {
+    /// The user's own app, which loads their settings and stores and serves
+    /// the control socket and remote control.
+    pub fn personal(&self) -> bool {
+        matches!(self, Self::Normal | Self::Headless)
+    }
+
+    /// Whether a user is at a display, so updates and dialogs may start.
+    pub fn attended(&self) -> bool {
+        matches!(self, Self::Normal)
+    }
+}
+
+/// `--headless` on this system: only Linux can switch to a display later.
+pub(crate) fn headless_mode(linux: bool) -> Result<LaunchMode, CliError> {
+    match linux {
+        true => Ok(LaunchMode::Headless),
+        false => Err(CliError::UnsupportedHeadlessPlatform),
+    }
+}
+
 impl LaunchOptions {
     pub fn parse(args: impl IntoIterator<Item = impl Into<OsString>>) -> Result<Self, CliError> {
         let mut args = args.into_iter().map(Into::into).peekable();
@@ -176,6 +202,7 @@ impl LaunchOptions {
         let mut socket = None;
         let mut session = None;
         let mut development = false;
+        let mut headless = false;
         #[cfg(feature = "integration-test")]
         let mut mode = LaunchMode::Normal;
         #[cfg(not(feature = "integration-test"))]
@@ -219,6 +246,11 @@ impl LaunchOptions {
                     }
                 }
                 Some("--dev") => development = true,
+                Some("--headless") => {
+                    if std::mem::replace(&mut headless, true) {
+                        return Err(CliError::DuplicateOption("--headless"));
+                    }
+                }
                 #[cfg(feature = "integration-test")]
                 Some(flag @ ("--integration-test" | "--sidebar-test" | "--performance-test")) => {
                     let next = match flag {
@@ -235,6 +267,10 @@ impl LaunchOptions {
                     return Err(CliError::UnknownOption(arg));
                 }
             }
+        }
+        #[cfg(feature = "integration-test")]
+        if headless && mode != LaunchMode::Normal {
+            return Err(CliError::ConflictingTestModes);
         }
         if socket.is_some() && (session.is_some() || development) {
             return Err(CliError::ConflictingConnectionOptions);
@@ -254,6 +290,11 @@ impl LaunchOptions {
                 return Err(CliError::UnsupportedPerformancePlatform);
             }
         }
+        // Refused only once `--help` and the other options had their say.
+        let mode = match headless {
+            true => headless_mode(cfg!(target_os = "linux"))?,
+            false => mode,
+        };
         let target = match (socket, session) {
             (Some(path), _) => ConnectTarget::Socket(path.into()),
             (_, Some(name)) => ConnectTarget::Session { name, development },
