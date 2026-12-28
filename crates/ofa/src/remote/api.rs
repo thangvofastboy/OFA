@@ -277,6 +277,15 @@ pub(crate) trait Backend: Send + Sync {
     fn cleanup_auto_cancel(&self, _run: RunId) -> Result<bool, Failure> {
         Err(Failure::Unavailable)
     }
+    /// Writes one junk process clean up key of the config file. Blocks.
+    fn cleanup_junk_write(&self, _change: crate::config::JunkChange) -> cleanup_auto::Saved {
+        Err(cleanup_auto::Error::App(Failure::Unavailable))
+    }
+    /// Looks for junk processes now on this machine for phone `device`;
+    /// a run that finds something claims its id later.
+    fn cleanup_junk_run(&self, _device: &str) -> Result<Result<(), SkipReason>, Failure> {
+        Err(Failure::Unavailable)
+    }
     /// Where each listed agent of `entries` is read, settled on the UI thread.
     fn peek_targets(
         &self,

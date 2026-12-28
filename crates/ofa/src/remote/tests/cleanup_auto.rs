@@ -43,6 +43,10 @@ pub(in crate::remote::tests) struct Fake {
     disk_reads: Mutex<usize>,
     /// None reads as `ok`.
     found: Mutex<Option<Found>>,
+    /// What a junk run now answers; None is a failure.
+    pub(super) junk_run: Mutex<Option<Result<(), SkipReason>>>,
+    pub(super) junk_runs: Mutex<Vec<String>>,
+    pub(super) junk_writes: Mutex<Vec<crate::config::JunkChange>>,
     run: Mutex<Option<Result<RunId, SkipReason>>>,
     runs: Mutex<Vec<String>>,
     state: Mutex<State>,
@@ -89,6 +93,25 @@ impl Fake {
         Ok(())
     }
 
+    pub(super) fn junk_write(&self, change: crate::config::JunkChange) -> cleanup_auto::Saved {
+        let mut config = self.config.lock().unwrap();
+        let config = config
+            .as_mut()
+            .ok_or(cleanup_auto::Error::App(Failure::Unavailable))?;
+        change.apply(config);
+        self.junk_writes.lock().unwrap().push(change);
+        Ok(())
+    }
+
+    pub(super) fn junk_run(&self, device: &str) -> Result<Result<(), SkipReason>, Failure> {
+        self.junk_runs.lock().unwrap().push(device.to_owned());
+        self.junk_run
+            .lock()
+            .unwrap()
+            .take()
+            .ok_or(Failure::Unavailable)
+    }
+
     pub(super) fn run(&self, device: &str) -> Result<Result<RunId, SkipReason>, Failure> {
         self.runs.lock().unwrap().push(device.to_owned());
         self.run.lock().unwrap().take().ok_or(Failure::Unavailable)
@@ -108,25 +131,25 @@ fn run_id(id: u64) -> RunId {
     serde_json::from_value(json!(id)).unwrap()
 }
 
-struct Paired {
-    id: String,
-    token: String,
+pub(super) struct Paired {
+    pub(super) id: String,
+    pub(super) token: String,
 }
 
-struct Phones {
+pub(super) struct Phones {
     api: Api,
-    now: Instant,
+    pub(super) now: Instant,
     store: Arc<Store>,
-    stub: Arc<Stub>,
+    pub(super) stub: Arc<Stub>,
     _dir: tempfile::TempDir,
 }
 
 /// `confirm_on_phone` on the LAN with a secret key, the terminal off.
-fn keyed() -> Settings {
+pub(super) fn keyed() -> Settings {
     keyed_as(PhoneCleanup::ConfirmOnPhone)
 }
 
-fn keyed_as(setting: PhoneCleanup) -> Settings {
+pub(super) fn keyed_as(setting: PhoneCleanup) -> Settings {
     let bind: IpAddr = LAN;
     let setting = match setting {
         PhoneCleanup::Off => "off",
@@ -139,7 +162,7 @@ fn keyed_as(setting: PhoneCleanup) -> Settings {
     .unwrap()
 }
 
-fn phones(settings: Settings) -> Phones {
+pub(super) fn phones(settings: Settings) -> Phones {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(Store::open(Some(dir.path().to_owned())));
     let stub = Arc::new(Stub::default());
@@ -155,7 +178,7 @@ fn phones(settings: Settings) -> Phones {
 }
 
 impl Phones {
-    fn pair(&self) -> Paired {
+    pub(super) fn pair(&self) -> Paired {
         let code = self.store.begin_pairing(self.now).unwrap();
         let body = json!({ "code": code.digits, "name": NAME }).to_string();
         let paired = self.api.handle(
@@ -170,41 +193,47 @@ impl Phones {
         }
     }
 
-    fn send_at(&self, request: &Request, now: Instant) -> (u16, Value) {
+    pub(super) fn send_at(&self, request: &Request, now: Instant) -> (u16, Value) {
         let response = self.api.handle(request, now, 1_700_000_000);
         let body = serde_json::from_slice(&response.body).unwrap_or(Value::Null);
         (response.status, body)
     }
 
-    fn post_at(&self, phone: &Paired, path: &str, body: &Value, now: Instant) -> (u16, Value) {
+    pub(super) fn post_at(
+        &self,
+        phone: &Paired,
+        path: &str,
+        body: &Value,
+        now: Instant,
+    ) -> (u16, Value) {
         let body = body.to_string();
         let posted = request(Method::Post, path, HOST, Some(&phone.token), Some(&body));
         self.send_at(&with_key(posted, KEY), now)
     }
 
-    fn post(&self, phone: &Paired, path: &str, body: &Value) -> (u16, Value) {
+    pub(super) fn post(&self, phone: &Paired, path: &str, body: &Value) -> (u16, Value) {
         self.post_at(phone, path, body, self.now)
     }
 
-    fn get(&self, phone: &Paired, key: bool) -> (u16, Value) {
+    pub(super) fn get(&self, phone: &Paired, key: bool) -> (u16, Value) {
         let got = request(Method::Get, VIEW, HOST, Some(&phone.token), None);
         let got = if key { with_key(got, KEY) } else { got };
         self.send_at(&got, self.now)
     }
 
-    fn config(&self) -> Cleanup {
+    pub(super) fn config(&self) -> Cleanup {
         self.stub.auto.config.lock().unwrap().clone().unwrap()
     }
 
-    fn set_config(&self, change: impl FnOnce(&mut Cleanup)) {
+    pub(super) fn set_config(&self, change: impl FnOnce(&mut Cleanup)) {
         change(self.stub.auto.config.lock().unwrap().as_mut().unwrap());
     }
 
-    fn state(&self) -> State {
+    pub(super) fn state(&self) -> State {
         self.stub.auto.state.lock().unwrap().clone()
     }
 
-    fn set_state(&self, change: impl FnOnce(&mut State)) {
+    pub(super) fn set_state(&self, change: impl FnOnce(&mut State)) {
         change(&mut self.stub.auto.state.lock().unwrap());
     }
 
@@ -213,7 +242,7 @@ impl Phones {
     }
 }
 
-fn code(answer: &(u16, Value)) -> (u16, Option<&str>) {
+pub(super) fn code(answer: &(u16, Value)) -> (u16, Option<&str>) {
     (answer.0, answer.1["error"].as_str())
 }
 
@@ -222,7 +251,7 @@ fn after_scan() -> Value {
 }
 
 /// The confirm a first turn-on asks for, repeated with its nonce.
-fn confirmed(first: &(u16, Value), body: &Value) -> Value {
+pub(super) fn confirmed(first: &(u16, Value), body: &Value) -> Value {
     assert_eq!(code(first), (409, Some("confirm_needed")), "{first:?}");
     let mut body = body.clone();
     body["confirm"] = first.1["nonce"].clone();

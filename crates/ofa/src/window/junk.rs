@@ -95,8 +95,9 @@ fn gather(cx: &App) -> (Windows, Option<Home>) {
 }
 
 /// Starts a junk clean up for `trigger`. It refuses while another run holds
-/// the claim or a junk run of this process still looks, and without a
-/// window on this machine's verified daemon.
+/// the claim or a junk run of this process still looks, without a window
+/// on this machine's verified daemon, and when OFA runs as root. A phone's
+/// run now stops processes only, never containers.
 pub(crate) fn start_junk_run(trigger: Trigger, cx: &mut App) -> Result<(), SkipReason> {
     if run::active().is_some() || junk_running() {
         return Err(SkipReason::Busy);
@@ -105,6 +106,14 @@ pub(crate) fn start_junk_run(trigger: Trigger, cx: &mut App) -> Result<(), SkipR
     let home = home.ok_or(SkipReason::NoLocalPeer)?;
     let me = crate::processes::marker::own().ok_or(SkipReason::Unsupported)?;
     let config = cleanup_of(home.id, cx);
+    let check = crate::housekeeping::schedule::JunkCheck::of(&config);
+    if !check.supported {
+        return Err(SkipReason::Unsupported);
+    }
+    if check.runs_as_root {
+        return Err(SkipReason::RunsAsRoot);
+    }
+    let containers = !matches!(trigger, Trigger::PhoneRunNow { .. });
     if LOOKING.swap(true, Ordering::AcqRel) {
         return Err(SkipReason::Busy);
     }
@@ -129,7 +138,7 @@ pub(crate) fn start_junk_run(trigger: Trigger, cx: &mut App) -> Result<(), SkipR
         .name("ofa-junk".into())
         .spawn(move || {
             let _looking = looking;
-            let docker = config.junk_docker && docker_armed();
+            let docker = containers && config.junk_docker && docker_armed();
             let setup = Setup {
                 docker,
                 keep: config.docker_keep.clone(),

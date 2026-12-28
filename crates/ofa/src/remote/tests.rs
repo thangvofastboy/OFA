@@ -12,6 +12,7 @@ mod claude_commands;
 mod claude_steps;
 mod cleanup_ask;
 mod cleanup_auto;
+mod cleanup_junk;
 mod click;
 mod config;
 mod config_save;

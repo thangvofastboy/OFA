@@ -20,8 +20,7 @@ use crate::{
 };
 use std::{collections::BTreeMap, time::Duration};
 
-/// How long the run waits between its two looks.
-pub(crate) const SECOND_LOOK: Duration = Duration::from_secs(60);
+pub(crate) use super::SECOND_LOOK;
 /// The longest name a record keeps.
 const MAX_NAME: usize = 64;
 
