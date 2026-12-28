@@ -13,6 +13,7 @@ use std::sync::{
 
 mod auto;
 mod host;
+mod junk;
 mod open_failed;
 
 /// The layout fixture, as the local daemon's own session when `local`.

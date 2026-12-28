@@ -9,6 +9,7 @@ use std::path::PathBuf;
 
 mod auto;
 mod device;
+mod junk;
 mod kinds;
 mod running;
 mod system_notes;

@@ -6,6 +6,7 @@ mod autopilot_commands;
 mod autostart_commands;
 mod claude_commands;
 mod cleanup_commands;
+mod cleanup_junk;
 mod company_commands;
 mod control_commands;
 mod cost;

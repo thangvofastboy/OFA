@@ -1,9 +1,10 @@
 //! `cleanup`: open the Clean up drawer of the running app, or read it.
 //! Reading prints what the drawer holds and starts nothing. Exits 0 with a
 //! report (even one with nothing to clean), 4 while there is none yet, and 1
-//! when the scan failed. `cleanup auto` reads automatic clean up and exits
-//! 0.
+//! when the scan failed. `cleanup auto` reads automatic clean up and
+//! `cleanup junk` junk process clean up; both exit 0.
 mod auto;
+mod junk;
 mod text;
 
 #[cfg(test)]
@@ -22,6 +23,7 @@ use crate::{
 pub(super) fn cleanup(command: CleanupCommand, context: &Context) -> crate::Result<Output> {
     let op = match command {
         CleanupCommand::Auto => CleanupOp::Auto {},
+        CleanupCommand::Junk { list } => CleanupOp::Junk { list },
         CleanupCommand::Open => CleanupOp::Open,
         CleanupCommand::Status { wait } => CleanupOp::Status { wait_seconds: wait },
     };
@@ -29,6 +31,9 @@ pub(super) fn cleanup(command: CleanupCommand, context: &Context) -> crate::Resu
         Response::Cleanup {
             reply: Reply::Auto { status },
         } => auto_status(&status),
+        Response::Cleanup {
+            reply: Reply::Junk { status },
+        } => Output::data(junk::text(&status), &status),
         Response::Cleanup {
             reply: Reply::Opened { already_open },
         } => opened(already_open),

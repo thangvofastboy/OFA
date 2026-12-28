@@ -93,12 +93,7 @@ impl AutoStatus {
             (false, true) => ScopeState::NotConfirmed,
             (false, false) => ScopeState::Off,
         };
-        let next = match files_due(read, scopes, cleanup.auto_every_hours, now, since_launch) {
-            Due::Grace(at) => NextRun::At { at, grace: true },
-            Due::NotYet(at) => NextRun::At { at, grace: false },
-            Due::Now => NextRun::Now,
-            Due::Off => NextRun::Off,
-        };
+        let next = files_due(read, scopes, cleanup.auto_every_hours, now, since_launch).into();
         let stamps = &read.state.jobs.files;
         Self {
             after_scan: scope(active.after_scan, unconfirmed.after_scan),
@@ -110,13 +105,7 @@ impl AutoStatus {
             last_skip: stamps.last_skip,
             max_gib: cleanup.auto_max_gib,
             next,
-            running: running.map(|run| Running {
-                id: run.id,
-                kind: run.kind,
-                phase: run.phase,
-                trigger: run.trigger.map(bounded_trigger),
-                window_title: clipped(run.window_title),
-            }),
+            running: running.map(Running::of),
             schedule: scope(active.schedule, unconfirmed.schedule),
             ssh: scope(active.ssh, unconfirmed.ssh),
             state_file: read.found,
@@ -124,9 +113,32 @@ impl AutoStatus {
     }
 }
 
+impl From<Due> for NextRun {
+    fn from(due: Due) -> Self {
+        match due {
+            Due::Grace(at) => Self::At { at, grace: true },
+            Due::NotYet(at) => Self::At { at, grace: false },
+            Due::Now => Self::Now,
+            Due::Off => Self::Off,
+        }
+    }
+}
+
+impl Running {
+    pub(super) fn of(run: ActiveRun) -> Self {
+        Self {
+            id: run.id,
+            kind: run.kind,
+            phase: run.phase,
+            trigger: run.trigger.map(bounded_trigger),
+            window_title: clipped(run.window_title),
+        }
+    }
+}
+
 /// `record` with at most [`REPLY_ITEMS`] names, and every name it carries
 /// (items, host, phone) of at most [`REPLY_ITEM_BYTES`].
-fn bounded(mut record: Record) -> Record {
+pub(super) fn bounded(mut record: Record) -> Record {
     if record.items.len() > REPLY_ITEMS {
         record.more = record.more.saturating_add(record.items.len() - REPLY_ITEMS);
         record.items.truncate(REPLY_ITEMS);

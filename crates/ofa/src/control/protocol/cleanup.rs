@@ -1,12 +1,15 @@
 //! The Clean up drawer: opening it, and reading what it holds. Reading never
 //! starts a scan or opens anything; deleting has no request at all, since it
 //! stays behind the drawer's own confirmation. `auto` reads what automatic
-//! clean up is set to and has done; nothing turns it on from here.
+//! clean up is set to and has done, and `junk` junk process clean up;
+//! nothing turns either on from here.
 mod auto;
+mod junk;
 
 pub(crate) use auto::{AutoStatus, NextRun, ScopeState};
 #[cfg(test)]
 pub(crate) use auto::{REPLY_ITEM_BYTES, REPLY_ITEMS, Running};
+pub(crate) use junk::{JunkStatus, Listing, Platform};
 
 use crate::cleanup::State;
 use serde::{Deserialize, Serialize};
@@ -18,6 +21,12 @@ pub(crate) enum CleanupOp {
     /// progress, and its history. App-global; it reads, never changes. A
     /// struct with no fields, so a field sent with it is refused.
     Auto {},
+    /// What junk process clean up is set to and has done; with `list`,
+    /// what one look finds, never signalled. App-global and read-only.
+    Junk {
+        #[serde(default)]
+        list: bool,
+    },
     /// Open the drawer, which scans. An open drawer is left as it is: closing
     /// and reopening it would cancel a scan or removal that is running.
     Open,
@@ -34,7 +43,7 @@ impl CleanupOp {
     pub(crate) fn wait_seconds(&self) -> u64 {
         match self {
             Self::Status { wait_seconds } => *wait_seconds,
-            Self::Auto {} | Self::Open => 0,
+            Self::Auto {} | Self::Junk { .. } | Self::Open => 0,
         }
     }
 }
@@ -44,6 +53,9 @@ impl CleanupOp {
 pub(crate) enum Reply {
     Auto {
         status: Box<AutoStatus>,
+    },
+    Junk {
+        status: Box<JunkStatus>,
     },
     Opened {
         /// The drawer was open already, and was left alone.

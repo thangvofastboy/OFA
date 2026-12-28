@@ -359,6 +359,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 | `ofa lessons` | Liệt kê các kinh nghiệm, bài học đã lưu lại cho dự án hiện tại |
 | `ofa cleanup open`, `ofa cleanup --wait 300` | Mở ngăn Clean up trong cửa sổ của bạn, rồi đọc kết quả quét (không bao giờ xóa; xóa chỉ ở hộp xác nhận của ngăn) |
 | `ofa cleanup auto` | Xem tự dọn dẹp đang bật gì, lượt kế tiếp, lần bỏ qua gần nhất và lịch sử (chỉ đọc; bật ở Settings > Clean up) |
+| `ofa cleanup junk`, `ofa cleanup junk --list` | Xem dọn tiến trình rác đang bật gì, lượt kế tiếp, lịch sử, và với `--list` những gì một lượt sẽ cân nhắc dừng lúc này (chỉ đọc, không gửi tín hiệu; bật và chạy ngay ở Settings > Clean up) |
 | `ofa docs` | Xuất dàn ý Markdown của repository kèm ước tính dung lượng token |
 | `ofa company list` | Liệt kê các tổ chức / công ty đa agent đã cấu hình |
 | `ofa company init <mẫu> --name <tên>` | Khởi tạo cấu hình công ty mới từ mẫu (dev, marketing,...) |

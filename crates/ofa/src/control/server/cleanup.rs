@@ -2,7 +2,8 @@
 //! The scan is the drawer's own, run on this machine's session only; a
 //! request never starts a second one, and reading never opens or scans.
 //! Deleting has no request: it stays behind the drawer's confirmation.
-//! `cleanup auto` reads automatic clean up's state, app-wide.
+//! `cleanup auto` reads automatic clean up's state, and `cleanup junk`
+//! junk process clean up's, app-wide.
 use super::{Watches, deadline, in_free_window, socket, window_for};
 use crate::{
     HerdrWindow,
@@ -20,6 +21,7 @@ use std::{
 };
 
 mod auto;
+mod junk;
 #[cfg(test)]
 mod tests;
 
@@ -32,6 +34,7 @@ pub(super) fn serve(
     let Call { caller, op } = call;
     match op {
         CleanupOp::Auto {} => auto::serve(&caller, incoming, watches, cx),
+        CleanupOp::Junk { list } => junk::serve(&caller, list, incoming, watches, cx),
         CleanupOp::Open => incoming.respond(in_free_window(&caller, cx, |view, window, cx| {
             open(view, &caller, window, cx)
         })),

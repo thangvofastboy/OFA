@@ -8,6 +8,7 @@ mod kinds;
 mod panes;
 #[cfg(target_os = "linux")]
 mod run;
+mod sample;
 mod stop;
 #[cfg(target_os = "linux")]
 mod stop_live;

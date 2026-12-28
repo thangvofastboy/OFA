@@ -10,6 +10,7 @@
 //!   listings found alike.
 //! - `stop` stops junk processes through pidfds; `docker` finds the
 //!   running containers no open project uses.
+//! - `sample` is one look for `ofa cleanup junk --list`, never signalled.
 
 mod classify;
 mod command;
@@ -22,13 +23,16 @@ mod kinds;
 mod panes;
 #[cfg(target_os = "linux")]
 mod run;
+mod sample;
 mod stop;
 
+pub(crate) use classify::Why;
 #[cfg(target_os = "linux")]
-pub(crate) use job::{Setup, Windows, run};
+pub(crate) use job::{Setup, Windows, run, sample};
 pub(crate) use panes::{Endpoint as PaneEndpoint, PaneSets, View as PaneView};
 #[cfg(target_os = "linux")]
 pub(crate) use run::{Ended, Report};
+pub(crate) use sample::{Sample, Sampled};
 
 #[cfg(test)]
 mod tests;
