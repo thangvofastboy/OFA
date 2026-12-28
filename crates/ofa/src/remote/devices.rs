@@ -38,6 +38,15 @@ pub(crate) enum Kind {
     Peer,
 }
 
+/// Which live codes a pairing takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Codes {
+    /// The screen's code and, on the peer listener, the SSH one.
+    Any,
+    /// Only the SSH code, on the peer listener.
+    SshOnly,
+}
+
 /// Where a device's pairing code was shown.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -443,6 +452,7 @@ impl Store {
     /// Pairs a device that sent the right code through `listener`, giving it
     /// a token that is shown once. A wrong code counts as a try on every live
     /// code, the screen's and the SSH one, and five end each.
+    #[cfg(test)]
     pub(crate) fn redeem_on(
         &self,
         digits: &str,
@@ -450,6 +460,19 @@ impl Store {
         now: Instant,
         unix: i64,
         listener: Listener,
+    ) -> Result<(String, Device)> {
+        self.redeem_with(digits, name, (now, unix), listener, Codes::Any)
+    }
+
+    /// [`Self::redeem_on`] taking only the codes `codes` names: before login
+    /// a screen code proves nobody is at the screen, so only an SSH code pairs.
+    pub(crate) fn redeem_with(
+        &self,
+        digits: &str,
+        name: &str,
+        (now, unix): (Instant, i64),
+        listener: Listener,
+        codes: Codes,
     ) -> Result<(String, Device)> {
         let mut guard = self.lock();
         let inner = &mut *guard;
@@ -468,7 +491,8 @@ impl Store {
             inner.ssh_pairing = None;
         }
         let matches = |pairing: &Pairing| same(digits.as_bytes(), pairing.code.digits.as_bytes());
-        let screen = inner.pairing.as_ref().is_some_and(matches);
+        // Compared either way, so timing does not say whether it was refused.
+        let screen = inner.pairing.as_ref().is_some_and(matches) && codes == Codes::Any;
         // Only the peer listener compares the SSH code: to the phone listener
         // it is one more wrong code. Both comparisons run there whichever
         // matches, so timing does not say which code a guess was close to.

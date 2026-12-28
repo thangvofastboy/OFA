@@ -98,6 +98,49 @@ pub(crate) const ALLOWED: &[(&str, Command)] = &[
 ];
 
 /// The command a phone named, when it is one it may run.
+/// Whether `command` runs before the user logs in: only what acts on Herdr's
+/// panes, tabs and workspaces. Anything that opens a window, popup or dialog
+/// on the computer waits, and so does a command added later until it is
+/// listed here.
+pub(crate) fn runs_before_login(command: Command) -> bool {
+    BEFORE_LOGIN.contains(&command)
+}
+
+const BEFORE_LOGIN: &[Command] = &[
+    // keep-sorted start
+    Command::ClearPane,
+    Command::FocusDown,
+    Command::FocusLeft,
+    Command::FocusRight,
+    Command::FocusUp,
+    Command::LastPane,
+    Command::MoveTabNext,
+    Command::MoveTabPrevious,
+    Command::NextAgent,
+    Command::NextPane,
+    Command::NextTab,
+    Command::NextWorkspace,
+    Command::PreviousAgent,
+    Command::PreviousPane,
+    Command::PreviousTab,
+    Command::PreviousWorkspace,
+    Command::ReopenClosedTab,
+    Command::ResizeDown,
+    Command::ResizeLeft,
+    Command::ResizeRight,
+    Command::ResizeUp,
+    Command::SplitDown,
+    Command::SplitRight,
+    Command::SwapDown,
+    Command::SwapLeft,
+    Command::SwapRight,
+    Command::SwapUp,
+    Command::Tab,
+    Command::Workspace,
+    Command::Zoom,
+    // keep-sorted end
+];
+
 pub(crate) fn command(name: &str) -> Option<Command> {
     ALLOWED
         .iter()

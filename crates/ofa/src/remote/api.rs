@@ -34,7 +34,7 @@ use super::{
     chat::ChatFeed,
     cleanup, cleanup_auto,
     config::{PhoneCleanup, Settings, permitted},
-    devices::{Device, Kind, Store},
+    devices::{Codes, Device, Kind, Store},
     health,
     http::{FILE_PATH, IMAGE_PATH, Listener, MAX_BODY, Method, Reply, Request, Response, Stream},
     last_reply::LastReply,
@@ -333,6 +333,8 @@ pub(crate) struct Api {
     lockout: Mutex<Lockout>,
     /// One phone log read at a time.
     log_reading: pr_log::Once,
+    /// Whether the user has logged in, for a headless launch; none never waits.
+    login: Option<super::headless::Login>,
     /// One phone merge at a time.
     merging: pr_log::Once,
     /// Agents' screens lately read for the phones' grids.
@@ -432,6 +434,7 @@ impl Api {
             health: health::Health::local(),
             lockout: Mutex::new(Lockout::default()),
             log_reading: pr_log::Once::default(),
+            login: None,
             merging: pr_log::Once::default(),
             peeks: crate::agent_peek::Cache::default(),
             peer_key: std::sync::OnceLock::new(),
@@ -444,6 +447,20 @@ impl Api {
             shares,
             wake: wake::detect,
         }
+    }
+
+    /// This API waiting for `login` before the routes not marked for before
+    /// login answer; `None` (a launch with a display) never waits.
+    pub(crate) fn waiting_on(mut self, login: Option<super::headless::Login>) -> Self {
+        self.login = login;
+        self
+    }
+
+    /// Whether the computer still waits for its user to log in.
+    pub(super) fn waiting_for_login(&self) -> bool {
+        self.login
+            .as_ref()
+            .is_some_and(|login| login.state() == super::headless::LoginState::WaitingForLogin)
     }
 
     /// Replaces the interface reading behind the wake details, which tests do
@@ -645,6 +662,7 @@ impl Api {
             return self.peer_hello(request);
         }
         if request.path == "/api/pair" {
+            // Before login only a code issued over SSH pairs (`AllowSshCode`).
             return match request.method {
                 Method::Post => self.pair(request, now, unix),
                 Method::Get => error(405, "method", "Use POST"),
@@ -672,9 +690,13 @@ impl Api {
         if code.len() > MAX_CODE || name.chars().count() > MAX_NAME {
             return error(400, "bad_request", "That is too long");
         }
+        let codes = match self.waiting_for_login() {
+            true => Codes::SshOnly,
+            false => Codes::Any,
+        };
         match self
             .store
-            .redeem_on(code, name, now, unix, request.listener)
+            .redeem_with(code, name, (now, unix), request.listener, codes)
         {
             Ok((token, device)) => {
                 // A phone pairing again gets a new id. Pages its old id held end
@@ -775,6 +797,15 @@ pub(super) fn parse_body(request: &Request) -> Option<Value> {
     serde_json::from_slice::<Value>(&request.body)
         .ok()
         .filter(Value::is_object)
+}
+
+/// What a call refused until the user logs in is told.
+pub(super) fn waiting_for_login() -> Response {
+    error(
+        503,
+        "waiting_for_login",
+        "The computer is waiting for its user to log in",
+    )
 }
 
 pub(super) fn failure_response(failure: Failure) -> Response {

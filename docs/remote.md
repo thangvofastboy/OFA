@@ -386,6 +386,25 @@ mở cửa sổ **Điều khiển từ xa** để xem lý do. Nó không chạy 
 hoặc khi cửa sổ **Điều khiển từ xa** đang mở (lúc ghép đôi); tắt điều khiển từ xa hay đổi cài
 đặt thì bắt đầu đếm lại.
 
+## Trước khi đăng nhập (`ofa --headless`)
+
+OFA chạy bằng `ofa --headless` (dịch vụ lúc khởi động, Linux) đọc trạng thái đăng nhập từ
+logind (`/run/systemd/users/<uid>` và phiên `DISPLAY` của nó), mỗi 5 giây, ở một luồng riêng.
+Chỉ một phiên đồ họa (`x11`, `wayland`) đang hoạt động của chính người dùng đó mới tính là đã
+đăng nhập; không gì điện thoại gửi, kể cả `app show`, đổi được trạng thái này. Khi chưa đăng nhập:
+
+- Chỉ các route đánh dấu trước đăng nhập trả lời: đọc, gõ terminal, dispatch, dừng autopilot,
+  bỏ ghép đôi. Mọi route khác trả `503 waiting_for_login`, kể cả một đường dẫn hỏi bằng phương
+  thức không có dòng nào trong bảng.
+- `/api/command` chỉ chạy các lệnh tác động lên pane, tab và workspace của Herdr. Lệnh mở cửa
+  sổ, popup hay hộp thoại trên máy (`palette`, `new_worktree`, `settings`, ...) trả
+  `waiting_for_login`.
+- `/api/pair` chỉ nhận mã cấp qua SSH (`ofa remote pair-code`) trên listener peer; mã trên màn
+  hình bị coi là sai.
+- Lịch dọn dẹp tự động vẫn chạy như thường.
+
+OFA mở bình thường (có màn hình) không bao giờ chờ đăng nhập.
+
 ## Chưa có
 
 App native iOS, relay qua Internet, TLS, và chọn agent riêng để xem terminal từ

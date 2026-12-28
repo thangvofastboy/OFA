@@ -274,6 +274,9 @@ impl Api {
                 "Send {\"command\"}: workspace, tab, split_right, split_down, next_tab or previous_tab",
             );
         };
+        if self.waiting_for_login() && !desk::runs_before_login(command) {
+            return super::waiting_for_login();
+        }
         let name = match body.get("name") {
             None | Some(Value::Null) => None,
             Some(value) if command == Command::Tab => match tab_rename::name(Some(value)) {
