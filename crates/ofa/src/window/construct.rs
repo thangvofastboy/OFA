@@ -44,20 +44,9 @@ impl HerdrWindow {
             &initial_theme,
         );
         let sidebar_view = cx.new(|_| sidebar::SidebarView::new(weak, indicators));
-        let timer = cx.background_executor().clone();
-        let poll = cx.spawn_in(window, async move |this, cx| {
-            let mut active = true;
-            loop {
-                timer.timer(crate::power::window_tick(active)).await;
-                let Ok(now_active) = this.update_in(cx, |this, window, cx| {
-                    this.tick(window, cx);
-                    this.active
-                }) else {
-                    break;
-                };
-                active = now_active;
-            }
-        });
+        let (tick_wake, tick_woken) = async_channel::bounded(1);
+        let poll = Self::spawn_tick_loop(tick_woken, window, cx);
+        let keystrokes = Self::wake_tick_on_keys(window, cx);
         // Reads the Claude session off the UI thread, and repaints only when it changes.
         let claude_timer = cx.background_executor().clone();
         let claude_read = cx.background_executor().clone();
@@ -159,6 +148,7 @@ impl HerdrWindow {
                 this.pressed_terminal_link = None;
             }
             this.report_focus();
+            this.wake_tick();
             cx.notify();
         });
         let appearance_change = cx.observe_window_appearance(window, |this, _, cx| {
@@ -178,6 +168,7 @@ impl HerdrWindow {
             _cleanup_invalidation: cleanup_invalidation,
             _dependency_check: dependency_check,
             _host_theme: host_theme,
+            _keystrokes: keystrokes,
             _poll: poll,
             _prefix_interceptor: prefix_interceptor,
             _sidebar_invalidation: sidebar_invalidation,
@@ -344,6 +335,7 @@ impl HerdrWindow {
             terminal_notes: Default::default(),
             theme,
             theme_light: crate::app::light_appearance(cx),
+            tick_wake,
             title: WINDOW_TITLE.to_owned(),
             toasts_hidden: false,
             tool_tab: None,

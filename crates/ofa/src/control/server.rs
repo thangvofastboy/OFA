@@ -212,7 +212,11 @@ pub(super) fn in_window(
         Err(response) => return response,
     };
     handle
-        .update(cx, |view, window, cx| act(view, window, cx))
+        .update(cx, |view, window, cx| {
+            // What the command starts may finish on the window's tick.
+            view.wake_tick();
+            act(view, window, cx)
+        })
         .unwrap_or_else(|_| Response::error(ErrorCode::NoWindow, "The window closed"))
 }
 

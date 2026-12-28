@@ -61,6 +61,7 @@ mod tab_ghost;
 mod tab_strip;
 mod tab_tear;
 mod tab_zoom;
+mod tick_pace;
 mod toasts;
 mod transfers;
 mod update_chip;
@@ -101,6 +102,7 @@ use gpui::{prelude::*, *};
 use herdr_client::ConnectOptions;
 
 pub(crate) use server_keys::ActiveServerKeymap;
+pub(crate) use tick_pace::wake_ticks;
 
 pub(crate) struct HerdrWindow {
     // keep-sorted start
@@ -116,6 +118,8 @@ pub(crate) struct HerdrWindow {
     /// The startup check for a newer Herdr and the plugins' list.
     pub(crate) _dependency_check: Task<()>,
     pub(crate) _host_theme: Subscription,
+    /// Wakes the tick on a keystroke in this window.
+    pub(crate) _keystrokes: Subscription,
     pub(crate) _poll: Task<()>,
     pub(crate) _prefix_interceptor: Subscription,
     pub(crate) _sidebar_invalidation: Subscription,
@@ -402,6 +406,8 @@ pub(crate) struct HerdrWindow {
     /// told. It trails the system while the theme for a new appearance
     /// loads, so Herdr never pairs the new appearance with the old colors.
     pub(crate) theme_light: bool,
+    /// Wakes a quiet window's tick at once (input, a terminal update).
+    pub(crate) tick_wake: async_channel::Sender<()>,
     /// Last title pushed to the OS, so the window is renamed only when it changes.
     pub(crate) title: String,
     pub(crate) toasts_hidden: bool,
@@ -499,6 +505,7 @@ impl HerdrWindow {
                     || view.group_terminals_updated()
                 {
                     view.tick(window, cx);
+                    view.wake_tick();
                 }
             });
             if alive.is_ok() {

@@ -652,6 +652,8 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         sidebar_folded: Default::default(),
         sidebar_search: crate::sidebar::SidebarSearch::new(cx),
         _poll: Task::ready(()),
+        _keystrokes: cx.observe_keystrokes(|_, _, _, _| {}),
+        tick_wake: async_channel::bounded(1).0,
         _activation: cx.observe_window_activation(window, |_, _, _| {}),
         _window_closed: HerdrWindow::give_back_torn_tabs(cx),
         _appearance: cx.observe_window_appearance(window, |this, _, cx| {
