@@ -5,7 +5,7 @@
 // after a bounded number of restarts instead of retrying forever.
 //! Restarts a phone server that silently stopped answering. Every 15 seconds
 //! it asks the listener's own address for its page; three misses in a row
-//! (no answer, or its thread gone) restart it through `pump::restart`, then
+//! (no answer from it or the peer listener, or a thread gone) restart it through `pump::restart`, then
 //! again after a backoff of 5 seconds doubling to 60 until it answers. After
 //! [`MAX_ATTEMPTS`] restarts it stops and leaves the error showing, so a port
 //! taken by another program is not fought over. It never acts while remote
@@ -112,7 +112,8 @@ enum Look {
     Paused,
     /// Enabled, but no listener thread serves.
     Gone,
-    Serving(SocketAddr),
+    /// The phone listener's address, and the peer listener's when it serves.
+    Serving(SocketAddr, Option<SocketAddr>),
 }
 
 fn look(cx: &App) -> (u64, Look) {
@@ -125,7 +126,9 @@ fn look(cx: &App) -> (u64, Look) {
         Look::Paused
     } else {
         match &remote.running {
-            Some(running) if running.serving() => Look::Serving(running.address),
+            Some(running) if running.serving() => {
+                Look::Serving(running.address, running.peer.serving())
+            }
             _ => Look::Gone,
         }
     };
@@ -170,8 +173,9 @@ pub(super) fn watch(cx: &mut App) {
                 Look::Off => Probe::Off,
                 Look::Paused => Probe::Paused,
                 Look::Gone => Probe::Missed,
-                Look::Serving(address) => {
-                    if timer.spawn(async move { answers(address) }).await {
+                Look::Serving(address, peer) => {
+                    let both = async move { answers(address) && peer.is_none_or(answers) };
+                    if timer.spawn(both).await {
                         Probe::Healthy
                     } else {
                         Probe::Missed
@@ -208,8 +212,14 @@ fn heal(generation: u64, cx: &mut App) {
     if remote.generation != generation {
         return;
     }
-    let settings = remote.settings.clone();
-    pump::restart(settings.clone(), settings, generation, Ok(true), cx);
+    let (settings, confirmed) = (remote.settings.clone(), remote.peer_confirmed);
+    pump::restart(
+        settings.clone(),
+        settings,
+        generation,
+        (Ok(true), confirmed),
+        cx,
+    );
     flash(
         Flash::warning(tr("Remote control stopped answering; OFA restarted it.")),
         cx,

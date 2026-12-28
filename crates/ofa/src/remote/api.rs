@@ -33,11 +33,11 @@ use super::{
     chat::ChatFeed,
     cleanup, cleanup_auto,
     config::{PhoneCleanup, Settings, permitted},
-    devices::{Device, Store},
+    devices::{Device, Kind, Store},
     health,
-    http::{FILE_PATH, IMAGE_PATH, MAX_BODY, Method, Reply, Request, Response, Stream},
+    http::{FILE_PATH, IMAGE_PATH, Listener, MAX_BODY, Method, Reply, Request, Response, Stream},
     last_reply::LastReply,
-    lockout::Lockout,
+    lockout::{Attempt, Lockout},
     pane_attach::{Attachable, Attaches},
     pr, processes,
     screen::MAX_PANE_ID,
@@ -481,7 +481,7 @@ impl Api {
     /// The paired phone behind the request's token. A missing or unknown token
     /// counts toward the lockout.
     fn authenticate(&self, request: &Request, now: Instant) -> Result<Device, Response> {
-        if self.locked(now, request.peer) {
+        if self.locked(now, request.peer, Attempt::Token) {
             return Err(error(
                 429,
                 "locked",
@@ -493,9 +493,13 @@ impl Api {
             .and_then(|value| value.strip_prefix("Bearer "))
             .map(str::trim);
         match token.and_then(|token| self.store.authenticate(token, now, request.peer)) {
-            Some(device) => Ok(device),
-            None => {
-                self.fail(now, request.peer);
+            // A peer's token works only on the peer listener, so a page or
+            // process reaching the phone listener cannot use a stolen one.
+            Some(device) if device.kind != Kind::Peer || request.listener == Listener::Peer => {
+                Ok(device)
+            }
+            _ => {
+                self.fail(now, request.peer, Attempt::Token);
                 Err(error(401, "unauthorized", "Pair this phone again"))
             }
         }
@@ -534,18 +538,18 @@ impl Api {
             .unwrap_or_else(PoisonError::into_inner) = Some(now);
     }
 
-    fn locked(&self, now: Instant, peer: Option<IpAddr>) -> bool {
+    fn locked(&self, now: Instant, peer: Option<IpAddr>, attempt: Attempt) -> bool {
         self.lockout
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .locked(now, peer)
+            .locked(now, peer, attempt)
     }
 
-    fn fail(&self, now: Instant, peer: Option<IpAddr>) {
+    fn fail(&self, now: Instant, peer: Option<IpAddr>, attempt: Attempt) {
         self.lockout
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .fail(now, peer);
+            .fail(now, peer, attempt);
     }
 
     /// Answers `request` or, for the live feed, starts it. `now` and `unix` are
@@ -637,7 +641,7 @@ impl Api {
     }
 
     fn pair(&self, request: &Request, now: Instant, unix: i64) -> Response {
-        if self.locked(now, request.peer) {
+        if self.locked(now, request.peer, Attempt::Pair) {
             return error(429, "locked", "Too many failed attempts; wait a minute");
         }
         let Some(body) = parse_body(request) else {
@@ -652,7 +656,10 @@ impl Api {
         if code.len() > MAX_CODE || name.chars().count() > MAX_NAME {
             return error(400, "bad_request", "That is too long");
         }
-        match self.store.redeem(code, name, now, unix) {
+        match self
+            .store
+            .redeem_on(code, name, now, unix, request.listener)
+        {
             Ok((token, device)) => {
                 // A phone pairing again gets a new id. Pages its old id held end
                 // only once that id is unpaired or revoked; while it is still
@@ -675,7 +682,7 @@ impl Api {
                 "Too many phones are paired; remove one in OFA",
             ),
             Err(_) => {
-                self.fail(now, request.peer);
+                self.fail(now, request.peer, Attempt::Pair);
                 error(401, "bad_code", "That code is wrong or has expired")
             }
         }

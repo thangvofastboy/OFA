@@ -1,6 +1,6 @@
 //! `ofa-remote.toml`: whether remote control runs, where it listens, and what
 //! a paired phone may do. Missing means off.
-use super::{Error, Result};
+use super::{Error, Result, peer_consent::PeerError};
 use serde::{Deserialize, Serialize};
 use std::{
     io::Write,
@@ -84,6 +84,11 @@ pub(crate) struct Settings {
     pub(crate) allowed_hosts: Vec<String>,
     pub(crate) bind: IpAddr,
     pub(crate) enabled: bool,
+    /// Whether a peer PC may be served on this computer's loopback. It counts
+    /// only with the Settings dialog's confirmation (`peer_consent`).
+    pub(crate) peer_link: bool,
+    /// The peer listener's port on 127.0.0.1; `port + 1` when unset.
+    pub(crate) peer_port: Option<u16>,
     /// Read from `phone_cleanup`, or from the older `allow_cleanup_request`
     /// when that is absent, so either spelling compares equal.
     pub(crate) phone_cleanup: PhoneCleanup,
@@ -104,6 +109,8 @@ impl Default for Settings {
             allowed_hosts: Vec::new(),
             bind: IpAddr::V4(Ipv4Addr::LOCALHOST),
             enabled: false,
+            peer_link: false,
+            peer_port: None,
             phone_cleanup: PhoneCleanup::Off,
             port: DEFAULT_PORT,
             terminal_secret: Secret::default(),
@@ -122,6 +129,8 @@ struct RawSettings {
     allowed_hosts: Vec<String>,
     bind: IpAddr,
     enabled: bool,
+    peer_link: bool,
+    peer_port: Option<u16>,
     phone_cleanup: Option<PhoneCleanup>,
     port: u16,
     terminal_secret: Secret,
@@ -137,6 +146,8 @@ impl Default for RawSettings {
             allowed_hosts,
             bind,
             enabled,
+            peer_link,
+            peer_port,
             phone_cleanup: _,
             port,
             terminal_secret,
@@ -149,6 +160,8 @@ impl Default for RawSettings {
             allowed_hosts,
             bind,
             enabled,
+            peer_link,
+            peer_port,
             phone_cleanup: None,
             port,
             terminal_secret,
@@ -166,6 +179,8 @@ impl From<RawSettings> for Settings {
             allowed_hosts,
             bind,
             enabled,
+            peer_link,
+            peer_port,
             phone_cleanup,
             port,
             terminal_secret,
@@ -183,6 +198,8 @@ impl From<RawSettings> for Settings {
             allowed_hosts,
             bind,
             enabled,
+            peer_link,
+            peer_port,
             phone_cleanup,
             port,
             terminal_secret,
@@ -193,6 +210,14 @@ impl From<RawSettings> for Settings {
 impl Settings {
     pub(crate) fn address(&self) -> SocketAddr {
         SocketAddr::new(self.bind, self.port)
+    }
+
+    /// Where the peer listener would listen, whether or not it is on: always
+    /// loopback, on `peer_port` or else the next port; none after 65535.
+    pub(crate) fn peer_address(&self) -> Option<SocketAddr> {
+        self.peer_port
+            .or_else(|| self.port.checked_add(1))
+            .map(|port| SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port))
     }
 
     /// Reads `path`; a missing file is the defaults, which are off.
@@ -224,6 +249,17 @@ impl Settings {
         document["allow_approve"] = value(self.allow_approve);
         document["allow_terminal"] = value(self.allow_terminal);
         write_phone_cleanup(&mut document, self.phone_cleanup);
+        // An older OFA refuses keys it does not know, so these are written
+        // only once used.
+        if self.peer_link || document.contains_key("peer_link") {
+            document["peer_link"] = value(self.peer_link);
+        }
+        match self.peer_port {
+            Some(port) => document["peer_port"] = value(i64::from(port)),
+            None => {
+                document.remove("peer_port");
+            }
+        }
         let failed = |source| Error::StateWrite {
             path: path.to_owned(),
             source,
@@ -254,6 +290,15 @@ impl Settings {
         }
         if !permitted(self.bind) {
             return Err(Error::PublicBind { addr: self.bind });
+        }
+        match self.peer_port {
+            Some(0) => return Err(PeerError::Zero.into()),
+            Some(port) if port == self.port => return Err(PeerError::SameAsPort.into()),
+            Some(_) => {}
+            None if self.peer_link && self.peer_address().is_none() => {
+                return Err(PeerError::Overflow.into());
+            }
+            None => {}
         }
         let secret = &self.terminal_secret.0;
         let sized = (MIN_SECRET..=MAX_SECRET).contains(&secret.len());

@@ -46,6 +46,8 @@ pub(super) use notebook::notebook;
 pub(super) use persona::persona;
 pub(super) use processes::processes;
 pub(super) use remote::remote;
+#[cfg(test)]
+pub(super) use remote::{pair_code, peer_listener_of, reported_client};
 pub(super) use retry::retry;
 pub(super) use review::verdict;
 pub(super) use routine::routine;

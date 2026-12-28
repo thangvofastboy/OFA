@@ -173,7 +173,9 @@ bằng địa chỉ; ở mạng không phải tailnet, hãy đặt `terminal_sec
   thấy được token. Qua Tailscale thì lưu lượng đã được WireGuard mã hóa; hãy bind vào
   địa chỉ Tailscale khi có thể.
 - Mỗi yêu cầu phải có `Host` hợp lệ (địa chỉ trong dải cho phép, `localhost` hoặc
-  `allowed_hosts`, đúng cổng), chặn DNS rebinding từ trang web khác. Yêu cầu thay đổi
+  `allowed_hosts`, đúng cổng), chặn DNS rebinding từ trang web khác. Riêng địa chỉ IP
+  loopback viết dạng số (`127.0.0.1`, `[::1]`) được nhận ở mọi cổng, vì chuyển tiếp SSH
+  đi qua cổng cục bộ do máy kia chọn; tên (kể cả `localhost`) vẫn phải đúng cổng. Yêu cầu thay đổi
   trạng thái phải là JSON và có `X-OFA-Remote: 1`, chặn form từ trang khác. Không có
   CORS.
 - Mười lần ghép sai hoặc token sai trong một phút khóa mọi yêu cầu API trong một phút.
@@ -194,6 +196,53 @@ bằng địa chỉ; ở mạng không phải tailnet, hãy đặt `terminal_sec
 - Agent chạy cùng tài khoản hệ điều hành đọc được `remote-devices.json` nhưng chỉ thấy
   hash. Một agent đã chiếm được token (ví dụ đọc `localStorage` của trình duyệt) sẽ
   hành động như điện thoại: vì vậy `allow_approve` mặc định tắt.
+
+## Máy tính ngang hàng (peer)
+
+OFA trên một máy tính khác có thể ghép đôi với máy này như một điện thoại, qua chuyển
+tiếp SSH tới loopback của máy này. Nó có đúng quyền của điện thoại đã ghép đôi, theo
+cùng các thiết lập.
+
+- **Bật.** Settings > Remote control > *Let another computer control this one*, rồi
+  xác nhận. Khóa `peer_link = true` trong `ofa-remote.toml` một mình không mở gì: lời
+  xác nhận được giữ trong `remote-peer.json` ở thư mục trạng thái, và tắt bằng bất cứ
+  cách nào cũng xóa nó. Khi bật, OFA mở thêm một listener trên `127.0.0.1:peer_port`
+  (mặc định `port + 1`; với `port = 65535` phải đặt `peer_port`), bất kể `bind`.
+  Listener điện thoại vẫn như cũ, kể cả khi `bind` là loopback. Nếu cổng peer đã bị chiếm
+  (hoặc không mở được), điện thoại vẫn được phục vụ; Settings và `ofa remote status` (khi
+  OFA đang chạy) nói rõ listener peer không phục vụ và vì sao. Một tiến trình khác chiếm
+  cổng đó có thể giả làm máy này, nên máy điều khiển phải xác thực máy chủ khi kết nối
+  (xem P2.T2 trong kế hoạch).
+- **Ghép đôi.** Mã trên màn hình, nhập qua listener peer, cho ra một máy peer đã duyệt.
+  Không có màn hình thì chạy `ofa remote pair-code` trong shell vào qua SSH (chỉ Linux):
+  mã chỉ in ra terminal đó, và máy ghép bằng mã này bắt đầu ở trạng thái **chưa duyệt**
+  cho đến khi bạn bấm Approve rồi xác nhận trong Settings trên máy này (H2 sẽ thêm điều
+  kiện phải đăng nhập). Ô xác nhận cho biết máy được ghép thế nào, lúc nào, mã được cấp lúc
+  nào, và địa chỉ máy khách SSH mà shell đó *báo* (lấy từ `SSH_CONNECTION`, chưa xác minh).
+  Mã SSH chỉ dùng được trên listener peer; gửi tới listener điện thoại thì nó là một mã sai
+  bình thường và tốn một lượt thử của cả hai mã. Kiểm tra nguồn gốc (tiến trình gọi phải đi
+  lên tới `sshd` hoặc `sshd-session` của root, không qua Herdr hay OFA, và phải chính là
+  tiến trình đã kết nối: kiểm bằng pidfd trên Linux 6.5+, nếu không thì bằng uid và thời
+  điểm khởi động) chỉ là lớp phòng thủ thêm: `ssh localhost ofa remote pair-code` từ một
+  pane vẫn qua được, vì thế việc duyệt mới là ranh giới.
+- **Token của peer chỉ dùng được trên listener peer.** Mọi yêu cầu ghi của peer cần
+  `terminal_secret` đã đặt và gửi đúng, trên mọi địa chỉ bind.
+- **Chưa duyệt** thì chỉ dùng được các route mở cho mọi thiết bị (đọc, gõ terminal, gửi
+  lệnh, dừng autopilot, bỏ ghép đôi), không có các ngoại lệ của điện thoại.
+- Thiết bị chưa duyệt, ghép qua SSH hoặc là peer nằm trong `remote-devices-ext.json`.
+  Bản OFA cũ không đọc tệp này, nên hạ cấp sẽ bỏ chúng thay vì coi chúng là điện thoại.
+  Giới hạn 8 thiết bị tính chung cả hai tệp. Mỗi lần lưu, cả hai tệp mang cùng một khóa
+  `rev`. Bản OFA cũ bỏ khóa này khi lưu `remote-devices.json`, nên sau khi hạ cấp rồi nâng
+  cấp lại (hoặc nếu máy tắt giữa hai lần ghi), `rev` lệch nhau và mọi thiết bị trong tệp
+  thứ hai trở về **chưa duyệt**, phải duyệt lại: bản cũ không thấy chúng nên không thể đã
+  gỡ chúng.
+  Vì thế lệnh "quên mọi điện thoại" của bản cũ không quên các máy peer: khi nâng cấp lại, chúng
+  vẫn còn ghép đôi nhưng **chưa duyệt**, cho đến khi bạn gỡ chúng trong Settings trên máy này.
+- Trên loopback, token sai và mã ghép sai bị khóa riêng: một tiến trình cục bộ đoán token
+  không khóa được việc ghép đôi, và việc ghép đôi vẫn giữ mức khóa chặt. Mỗi listener đếm
+  kết nối riêng, nhưng một tiến trình cục bộ vẫn có thể chiếm hết 24 chỗ của loopback.
+- `ofa remote status` cho biết cổng peer, listener peer có đang phục vụ không (khi OFA
+  đang chạy), và từng thiết bị là `phone` hay `computer`, đã duyệt hay chưa.
 
 Tab Tổng quan còn hiện dòng **Tóm tắt** khi một routine `action = "digest"` vừa chạy
 (xem `docs/multi-agent.md`); nó chỉ là bản mới nhất, trong bộ nhớ của app.

@@ -55,7 +55,10 @@ impl Api {
             return Err(host_refused());
         }
         write_headers(request)?;
-        self.authenticate(request, now)?;
+        let device = self.authenticate(request, now)?;
+        if device.kind == crate::remote::devices::Kind::Peer {
+            self.peer_secret(request, now)?;
+        }
         self.terminal_gate(request, now)
     }
 

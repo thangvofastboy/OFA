@@ -9,6 +9,7 @@ mod cleanup;
 mod events;
 mod favorite;
 mod hosts;
+mod pair_origin;
 mod relay;
 mod security;
 mod settings;

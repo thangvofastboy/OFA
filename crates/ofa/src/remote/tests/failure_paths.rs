@@ -10,7 +10,7 @@ use crate::remote::{
     devices::Store,
     http::{FILE_PATH, Handler, MAX_IMAGE_BODY, Method, Reply, Response, bind, serve},
     last_reply::{self, Error},
-    lockout::Lockout,
+    lockout::{Attempt, Lockout},
     pump::{Answer, AppBackend, Job},
     share::{ShareError, Shares},
 };
@@ -75,18 +75,21 @@ fn a_tailnet_device_is_locked_alone_and_a_lan_64_together() {
     let mut lockout = Lockout::default();
     let tailnet = |last| v6([0xfd7a, 0x115c, 0xa1e0, 0, 0, 0, 0, last]);
     for _ in 0..10 {
-        lockout.fail(now, tailnet(1));
+        lockout.fail(now, tailnet(1), Attempt::Token);
     }
-    assert!(lockout.locked(now, tailnet(1)));
+    assert!(lockout.locked(now, tailnet(1), Attempt::Token));
     assert!(
-        !lockout.locked(now, tailnet(2)),
+        !lockout.locked(now, tailnet(2), Attempt::Token),
         "one tailnet device locked out every phone"
     );
     let lan = |last| v6([0x2001, 0xdb8, 0, 1, 0, 0, 0, last]);
     for _ in 0..10 {
-        lockout.fail(now, lan(1));
+        lockout.fail(now, lan(1), Attempt::Token);
     }
-    assert!(lockout.locked(now, lan(2)), "a LAN /64 is one host");
+    assert!(
+        lockout.locked(now, lan(2), Attempt::Token),
+        "a LAN /64 is one host"
+    );
 }
 
 /// The pump's backend, its jobs answered by `answer` on a thread of its own.
@@ -149,7 +152,15 @@ fn an_upload_over_the_limit_sent_with_its_body_still_reads_its_413() {
             status: 200,
         })
     });
-    let thread = std::thread::spawn(move || serve(&listener, &handler, &serving));
+    let thread = std::thread::spawn(move || {
+        serve(
+            &listener,
+            crate::remote::http::Listener::Main,
+            &Arc::default(),
+            &handler,
+            &serving,
+        )
+    });
     let mut message = format!(
         "POST {FILE_PATH} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\n\r\n",
         address.port(),

@@ -9,13 +9,20 @@ pub(super) fn host_refused() -> Response {
 }
 
 /// Whether the `Host` header names this server by an address or name it
-/// accepts, on the port it listens on.
+/// accepts, on the port it listens on. A loopback IP literal is accepted on
+/// any port, since an SSH forward reaches the loopback listener through
+/// whatever local port the other computer chose. Names, `localhost` too,
+/// keep the port rule: a rebound page sends its own name, never a literal.
 pub(in crate::remote) fn host_allowed(settings: &Settings, host: &str) -> bool {
     let (name, port) = if let Some(rest) = host.strip_prefix('[') {
         let Some((inside, after)) = rest.split_once(']') else {
             return false;
         };
-        (inside, after.strip_prefix(':'))
+        match after.strip_prefix(':') {
+            Some(port) => (inside, Some(port)),
+            None if after.is_empty() => (inside, None),
+            None => return false,
+        }
     } else {
         match host.split_once(':') {
             Some((name, port)) if !port.contains(':') => (name, Some(port)),
@@ -23,14 +30,19 @@ pub(in crate::remote) fn host_allowed(settings: &Settings, host: &str) -> bool {
             None => (host, None),
         }
     };
-    let port_ok = match port {
-        Some(port) => port.parse::<u16>().is_ok_and(|port| port == settings.port),
-        None => settings.port == 80,
+    let port = match port.map(str::parse::<u16>) {
+        Some(Ok(port)) => port,
+        Some(Err(_)) => return false,
+        None => 80,
     };
-    if !port_ok {
+    let ip = name.parse::<IpAddr>();
+    if ip.as_ref().is_ok_and(IpAddr::is_loopback) {
+        return true;
+    }
+    if port != settings.port {
         return false;
     }
-    match name.parse::<IpAddr>() {
+    match ip {
         Ok(ip) => permitted(ip),
         Err(_) => {
             name.eq_ignore_ascii_case("localhost")

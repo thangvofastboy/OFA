@@ -23,6 +23,7 @@ mod navigation_groups;
 mod navigation_resize;
 mod navigation_scroll;
 mod pages_behaviour;
+mod peer_approval;
 mod quit_saves;
 mod remote_history_reload;
 mod save_now;

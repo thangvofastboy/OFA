@@ -919,6 +919,11 @@ Clean ups that run on their own. Each one asks before it turns on.	Các lần d�
 The setting could not be saved to the config file.	Không lưu được cài đặt vào tệp cấu hình.
 Turning it off could not be recorded, so nothing changed. It is still on.	Không ghi nhận được việc tắt, nên chưa có gì thay đổi. Nó vẫn đang bật.
 Not saved	Chưa lưu
+Let another computer control this one	Cho máy tính khác điều khiển máy này
+Serves {} on this computer's loopback for another computer's OFA, reached over an SSH forward. It gets a paired phone's rights.	Mở {} trên loopback của máy này cho OFA trên máy khác, đi qua chuyển tiếp SSH. Máy đó có quyền như một điện thoại đã ghép đôi.
+Turn on the peer link?	Bật liên kết máy ngang hàng?
+Anyone who can reach this computer over SSH may pair a computer that then acts like a paired phone. A pairing made with a code issued over SSH has no phone exceptions until you approve it here.	Ai vào được máy này qua SSH đều có thể ghép đôi một máy tính, máy đó sẽ hoạt động như điện thoại đã ghép đôi. Ghép đôi bằng mã cấp qua SSH không có các ngoại lệ của điện thoại cho đến khi bạn duyệt ở đây.
+Paired computers	Máy tính đã ghép đôi
 Skipped: {}	Đã bỏ qua: {}
 another clean up ran, or its window's drawer was in use	một lượt dọn rác khác đang chạy, hoặc ngăn dọn rác của cửa sổ đang được dùng
 no window was connected to it	không cửa sổ nào kết nối tới nó

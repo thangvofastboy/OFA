@@ -217,6 +217,7 @@ fn chat_route_checks_terminal_gate_and_revision_header() {
         .collect(),
         method,
         path: "/api/agents/pane-1/chat".into(),
+        listener: crate::remote::http::Listener::Main,
         peer: None,
     };
 

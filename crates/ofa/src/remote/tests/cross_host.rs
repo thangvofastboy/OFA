@@ -187,6 +187,7 @@ fn post(path: &str, token: Option<&str>, body: &Value) -> Request {
         headers,
         method: Method::Post,
         path: path.to_owned(),
+        listener: crate::remote::http::Listener::Main,
         peer: None,
     }
 }

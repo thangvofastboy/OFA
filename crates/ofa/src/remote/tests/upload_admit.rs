@@ -42,7 +42,15 @@ fn start(handler: Handler) -> (SocketAddr, Arc<AtomicBool>, JoinHandle<()>) {
     let address = listener.local_addr().unwrap();
     let stop = Arc::new(AtomicBool::new(false));
     let serving = stop.clone();
-    let thread = std::thread::spawn(move || serve(&listener, &handler, &serving));
+    let thread = std::thread::spawn(move || {
+        serve(
+            &listener,
+            crate::remote::http::Listener::Main,
+            &Arc::default(),
+            &handler,
+            &serving,
+        )
+    });
     (address, stop, thread)
 }
 
@@ -85,7 +93,15 @@ impl Server {
             .admitting(move |request| api.admit(request, Instant::now()));
         let stop = Arc::new(AtomicBool::new(false));
         let serving = stop.clone();
-        let thread = std::thread::spawn(move || serve(&listener, &handler, &serving));
+        let thread = std::thread::spawn(move || {
+            serve(
+                &listener,
+                crate::remote::http::Listener::Main,
+                &Arc::default(),
+                &handler,
+                &serving,
+            )
+        });
         Self {
             address,
             stop,

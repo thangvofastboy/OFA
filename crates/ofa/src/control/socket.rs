@@ -6,9 +6,12 @@
 use super::protocol::{ErrorCode, FeedbackRequest, MAX_MESSAGE, Request, Response};
 use std::{
     io::{self, BufRead, BufReader, Read, Write},
-    os::unix::{
-        fs::PermissionsExt,
-        net::{UnixListener, UnixStream},
+    os::{
+        fd::OwnedFd,
+        unix::{
+            fs::PermissionsExt,
+            net::{UnixListener, UnixStream},
+        },
     },
     path::{Path, PathBuf},
     sync::{
@@ -42,7 +45,23 @@ fn answer_timeout(request: &Request) -> Duration {
 /// A request waiting for the UI's answer.
 pub(crate) struct Incoming {
     pub request: Request,
+    /// The process that connected, as `SO_PEERCRED` recorded it at accept,
+    /// on Linux. Its pid can be reused once that process ends, so whoever
+    /// trusts it checks `pidfd`, or the start time and uid, first.
+    connected: Option<Connected>,
+    /// On Linux 6.5 and later, a pidfd of that process (`SO_PEERPIDFD`):
+    /// it names that process, never a later one with the same pid.
+    pidfd: Option<OwnedFd>,
     reply: Arc<Mutex<Reply>>,
+}
+
+/// The process at the other end of a connection, as the kernel recorded it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Connected {
+    /// Unix seconds when the connection was accepted.
+    pub(crate) accepted: u64,
+    pub(crate) pid: u32,
+    pub(crate) uid: u32,
 }
 
 struct Reply {
@@ -59,6 +78,15 @@ pub(crate) enum Event {
 }
 
 impl Incoming {
+    pub(crate) fn connected(&self) -> Option<Connected> {
+        self.connected
+    }
+
+    /// The pidfd of the process that connected, taken to check it later.
+    pub(crate) fn take_pidfd(&mut self) -> Option<OwnedFd> {
+        self.pidfd.take()
+    }
+
     pub(crate) fn respond(self, response: Response) {
         let _ = self.try_respond(response);
     }
@@ -179,13 +207,14 @@ impl Server {
                         continue;
                     };
                     let queue = sender.clone();
+                    let (who, pidfd) = connected(&stream);
                     // The slot moves into the thread and is freed when it
                     // ends, panics, or is never spawned.
                     let spawned = thread::Builder::new()
                         .name("control-connection".into())
                         .spawn(move || {
                             let _slot = slot;
-                            serve(stream, &queue);
+                            serve(stream, (who, pidfd), &queue);
                         });
                     if let Err(error) = spawned {
                         tracing::debug!(%error, "Control connection thread failed");
@@ -273,12 +302,19 @@ fn write_line(mut writer: impl Write, message: &impl serde::Serialize) -> crate:
     Ok(())
 }
 
-fn answer(request: Request, queue: &SyncSender<Event>, stream: &UnixStream) -> Response {
+fn answer(
+    request: Request,
+    (connected, pidfd): Who,
+    queue: &SyncSender<Event>,
+    stream: &UnixStream,
+) -> Response {
     let timeout = answer_timeout(&request);
     let (sender, answer) = mpsc::sync_channel(1);
     let reply = Arc::new(Mutex::new(Reply { live: true, sender }));
     match queue.try_send(Event::Request(Box::new(Incoming {
         request,
+        connected,
+        pidfd,
         reply: reply.clone(),
     }))) {
         Ok(()) => {}
@@ -323,7 +359,40 @@ fn refuse(stream: &UnixStream) {
     }
 }
 
-fn serve(stream: UnixStream, queue: &SyncSender<Event>) {
+/// The process at the other end, read when the connection was accepted:
+/// its pid and uid from `SO_PEERCRED`, and its pidfd where the kernel has
+/// `SO_PEERPIDFD` (Linux 6.5 and later).
+#[cfg(target_os = "linux")]
+pub(crate) fn connected(stream: &UnixStream) -> (Option<Connected>, Option<OwnedFd>) {
+    use nix::sys::socket::{
+        getsockopt,
+        sockopt::{PeerCredentials, PeerPidfd},
+    };
+    let accepted = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    let who = getsockopt(stream, PeerCredentials)
+        .ok()
+        .and_then(|credentials| {
+            Some(Connected {
+                accepted,
+                pid: u32::try_from(credentials.pid()).ok()?,
+                uid: credentials.uid(),
+            })
+        });
+    (who, getsockopt(stream, PeerPidfd).ok())
+}
+
+/// Other systems give no process here, so `remote pair-code` refuses there.
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn connected(_: &UnixStream) -> (Option<Connected>, Option<OwnedFd>) {
+    (None, None)
+}
+
+/// The process at the other end and its pidfd, carried to the request.
+type Who = (Option<Connected>, Option<OwnedFd>);
+
+fn serve(stream: UnixStream, who: Who, queue: &SyncSender<Event>) {
     let prepared = stream
         .set_read_timeout(Some(IO_TIMEOUT))
         .and_then(|()| stream.set_write_timeout(Some(IO_TIMEOUT)));
@@ -338,7 +407,7 @@ fn serve(stream: UnixStream, queue: &SyncSender<Event>) {
                 tracing::debug!(%error, "Control disconnect monitoring failed");
                 return;
             }
-            let response = answer(request.clone(), queue, &stream);
+            let response = answer(request.clone(), who, queue, &stream);
             (Some(request), response)
         }
         Err(error) => (
