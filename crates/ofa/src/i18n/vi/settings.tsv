@@ -919,3 +919,11 @@ Clean ups that run on their own. Each one asks before it turns on.	Các lần d�
 The setting could not be saved to the config file.	Không lưu được cài đặt vào tệp cấu hình.
 Turning it off could not be recorded, so nothing changed. It is still on.	Không ghi nhận được việc tắt, nên chưa có gì thay đổi. Nó vẫn đang bật.
 Not saved	Chưa lưu
+Skipped: {}	Đã bỏ qua: {}
+another clean up ran, or its window's drawer was in use	một lượt dọn rác khác đang chạy, hoặc ngăn dọn rác của cửa sổ đang được dùng
+no window was connected to it	không cửa sổ nào kết nối tới nó
+a running program used everything it offered	một chương trình đang chạy dùng mọi thứ nó đưa ra
+the device could not say which it is	thiết bị không cho biết nó là máy nào
+SSH devices were turned off	thiết bị SSH đã bị tắt
+the run before it was cancelled	lượt chạy trước nó đã bị huỷ
+its scan failed: not reached or not supported	quét thất bại: không kết nối được hoặc không được hỗ trợ

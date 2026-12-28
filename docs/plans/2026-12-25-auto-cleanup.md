@@ -491,6 +491,22 @@ and Ask both refuse), then `terminal_gate` (the secret). Two new slots in `Coold
   same remote items.
 - `[cleanup] auto_ssh` (default false, so nobody sees "on but not confirmed" by default); Settings
   turns it on with its own confirm, which writes the `ssh` stamp.
+- As built (P6.T14): the job decides at `begin_at` whether it goes on to devices (`ssh` on and armed);
+  the loop asks `start_next_scheduled_device` each time the run it holds ends, before letting the lock
+  go, and `housekeeping::devices::Round` gives each SSH target one turn per job (two sessions on one
+  device run once). A device run is gated by `scope_on(scopes, trigger, RunsOn::SshDevice)`: its scope
+  and `ssh`, never `PhoneRunNow`, in the config on the UI thread and in the consent record at the pick
+  and at the countdown's end. Skips are records with an optional `skipped` reason (`busy`,
+  `disconnected`, `in_use`, `turned_off`, `unidentified`), outcome `done` and nothing removed, so an older reader
+  shows a run that removed nothing. "Busy" device means its window's drawer shows or runs, or the run
+  is claimed; `in_use` means nothing was eligible because a program uses every offered cache (or its
+  `ps` cannot list programs); both are settled only once the consent record reads armed. A device
+  whose scan fails (unsupported, unreachable) is recorded `unreachable`; a scan someone stopped is
+  recorded cancelled. A job's run cancelled (on this machine or a device) ends the job: every device
+  left is recorded `cancelled`, none contacted. A hidden drawer holding a report someone scanned is
+  never replaced (`busy`). No window on this machine's own session means no local run and so no
+  device run. Pane folders match by the SSH target spelling only, not aliases or IPs, unattended too.
+  The removal runs under `RemoteTrigger::Automatic`, batches of `AUTO_REMOTE_BATCH`.
 
 ## AGENTS.md exception (add under "Command Line" after the 2026-12-22 entries)
 
@@ -662,7 +678,7 @@ Decided and applied: logs (decision 1, through `auto_only`); phone control (deci
 | P5.T11 (Base: 9b0e7f87) | `app.rs`, new `cleanup_drawer/scheduled.rs`, `dispatch/hosts.rs` (`local_peer_snapshot`) | separate entry point, guards, dry-run notification, records | scheduled tests; gpui fake-clock run records history | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::scheduled` | critical | opus high | opus high + advisor |
 | P5.T12 (Base: 714e1dd5) | `control/*/cleanup*`, `docs/cli.md`, `docs/user-guide.md`, `README.md`, `skills/ofa-browser/SKILL.md`, `AGENTS.md` | `cleanup auto` status with `--window`, docs, exception text above | protocol/client tests; `git diff --check` | `cargo test -p ofa --locked -- control::tests` and `git diff --check` | high | sonnet medium | opus medium |
 | P5.T13 | `remote/cleanup.rs`, new `remote/cleanup_auto.rs`, `remote/api.rs` routing, `remote/tests/cleanup_auto.rs`, `docs/remote.md` | GET field, settings/run/cancel routes, nonce confirm, cooldowns | phone route tests | `cargo test -p ofa --locked -- remote::tests::cleanup_auto` | critical | opus high | opus high + advisor |
-| P6.T14 | after remote plan R1.T1-R3.T5: `housekeeping/schedule.rs`, `cleanup_drawer/scheduled.rs` | SSH auto per connected Linux host, pinned, remote v1 items only | fake-runner tests; no root, no worktrees on hosts | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::scheduled cleanup::remote::tests` | critical | opus high | opus high + advisor |
+| P6.T14 (Base: 937d5774) | after remote plan R1.T1-R3.T5: `housekeeping/schedule.rs`, `cleanup_drawer/scheduled.rs` | SSH auto per connected Linux host, pinned, remote v1 items only | fake-runner tests; no root, no worktrees on hosts | `cargo test -p ofa --locked -- window::cleanup_drawer::tests::scheduled cleanup::remote::tests` | critical | opus high | opus high + advisor |
 | P7.T15 | `android/.../CleanupModels.kt`, cleanup screen | auto status, toggles, interval, run now, cancel, first-enable confirm screen showing the server text | builds; screenshot | `cd android && ./gradlew assembleDebug` and a screenshot | high | sonnet high | opus medium |
 
 Order: P0, then P1.T1 ∥ P2.T4; P1.T3 and P2.T5 after P1.T1; then P3, P4, P5 (P5.T13 after P3.T7);

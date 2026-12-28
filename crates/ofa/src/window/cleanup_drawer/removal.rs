@@ -259,7 +259,21 @@ impl HerdrWindow {
         // The device the scan ran on, still that device, whatever is shown;
         // on an SSH device only the person at the computer removes.
         self.run_snapshot()?;
-        let device = self.device_run(&requester)?;
+        // An automatic run keeps out of that device's panes in every window.
+        let also_open = match (&requester, self.cleanup_drawer.as_ref()) {
+            (Requester::Auto(_), Some(drawer)) => drawer
+                .device_label()
+                .map(|target| {
+                    super::scheduled_device::other_device_folders(
+                        window.window_handle().window_id(),
+                        target,
+                        cx,
+                    )
+                })
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        let device = self.device_run(&requester, also_open)?;
         // A phone's countdown claimed already; the desktop claims now.
         let claim = match self.cleanup_drawer.as_mut().and_then(|d| d.claim.take()) {
             Some(claim) => claim,

@@ -7,7 +7,7 @@
 //! Dropping a claim does no I/O: it asks the run to stop and, for an
 //! automatic run that has not settled, queues a `Cancelled` record that the
 //! scheduler's loop writes off the UI thread.
-use super::{JobKind, JobResult, MAX_RECORD_ITEMS, Outcome, Record, Trigger};
+use super::{HostSkip, JobKind, JobResult, MAX_RECORD_ITEMS, Outcome, Record, Trigger};
 use crate::background_run::{Claim, Slot};
 use gpui::WindowId;
 use serde::{Deserialize, Serialize};
@@ -84,6 +84,10 @@ static CLEANUP_RUN: Slot = Slot::new();
 static ACTIVE: Mutex<Option<ActiveRun>> = Mutex::new(None);
 #[cfg(not(test))]
 static PENDING: Mutex<Vec<Record>> = Mutex::new(Vec::new());
+/// How the last [`MAX_PENDING`] recorded runs ended, by id, kept after their
+/// records are written, so a later record cannot hide how a run ended.
+#[cfg(not(test))]
+static ENDED: Mutex<Vec<(RunId, Outcome)>> = Mutex::new(Vec::new());
 
 // Under test each test thread has its own, as `phone::SCAN_IDS` does, so
 // tests running side by side never refuse each other's runs.
@@ -92,6 +96,7 @@ thread_local! {
     static CLEANUP_RUN: &'static Slot = Box::leak(Box::new(Slot::new()));
     static ACTIVE: Mutex<Option<ActiveRun>> = const { Mutex::new(None) };
     static PENDING: Mutex<Vec<Record>> = const { Mutex::new(Vec::new()) };
+    static ENDED: Mutex<Vec<(RunId, Outcome)>> = const { Mutex::new(Vec::new()) };
 }
 
 fn slot() -> &'static Slot {
@@ -118,6 +123,31 @@ fn with_active<T: Default>(f: impl FnOnce(&mut Option<ActiveRun>) -> T) -> T {
     {
         ACTIVE.try_with(run).unwrap_or_default()
     }
+}
+
+fn with_ended<T: Default>(f: impl FnOnce(&mut Vec<(RunId, Outcome)>) -> T) -> T {
+    let run = |ended: &Mutex<Vec<(RunId, Outcome)>>| {
+        f(&mut ended.lock().unwrap_or_else(PoisonError::into_inner))
+    };
+    #[cfg(not(test))]
+    {
+        run(&ENDED)
+    }
+    #[cfg(test)]
+    {
+        ENDED.try_with(run).unwrap_or_default()
+    }
+}
+
+/// How the run `id` ended, while it is among the last ones recorded.
+pub(crate) fn ended_as(id: RunId) -> Option<Outcome> {
+    with_ended(|ended| {
+        ended
+            .iter()
+            .rev()
+            .find(|(run, _)| *run == id)
+            .map(|(_, outcome)| *outcome)
+    })
 }
 
 fn with_pending<T: Default>(f: impl FnOnce(&mut Vec<Record>) -> T) -> T {
@@ -206,6 +236,12 @@ pub(crate) fn cancel(id: RunId) -> bool {
 }
 
 fn queue(record: Record) {
+    with_ended(|ended| {
+        if ended.len() >= MAX_PENDING {
+            ended.remove(0);
+        }
+        ended.push((record.id, record.outcome));
+    });
     with_pending(|pending| {
         if pending.len() >= MAX_PENDING {
             let dropped = pending.remove(0);
@@ -312,9 +348,45 @@ impl RunClaim {
             more,
             outcome,
             result,
+            skipped: None,
             trigger,
         })
     }
+
+    /// Settles an automatic run that passed over its SSH device for
+    /// `reason`, removing nothing.
+    pub(crate) fn skip(&mut self, reason: HostSkip) {
+        if self.settled {
+            return;
+        }
+        self.settled = true;
+        if let Some(mut record) =
+            self.record(Outcome::Done, JobResult::nothing(self.kind), Vec::new())
+        {
+            record.skipped = Some(reason);
+            tracing::info!(run = ?record.id, host = ?record.host, ?reason, "Automatic clean up skipped an SSH device");
+            queue(record);
+        }
+    }
+}
+
+/// Queues the record of an automatic run `trigger` started that passed
+/// over the SSH device `host` for `reason` without claiming: no window
+/// could run it.
+pub(crate) fn record_skip(host: &str, trigger: Trigger, reason: HostSkip) {
+    tracing::info!(host, ?reason, "Automatic clean up skipped an SSH device");
+    queue(Record {
+        at: chrono::Utc::now(),
+        host: Some(host.to_owned()),
+        id: RunId::next(),
+        items: Vec::new(),
+        kind: JobKind::Files,
+        more: 0,
+        outcome: Outcome::Done,
+        result: JobResult::nothing(JobKind::Files),
+        skipped: Some(reason),
+        trigger,
+    });
 }
 
 impl Drop for RunClaim {

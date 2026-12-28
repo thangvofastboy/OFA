@@ -327,7 +327,17 @@ impl HerdrWindow {
             .and_then(|_| {
                 self.carry_auto_claim(&requester)
                     .or_else(|| {
-                        self.claim_cleanup_run_by(Phase::Countdown, requester.trigger(), window)
+                        let host = self
+                            .cleanup_drawer
+                            .as_ref()
+                            .and_then(CleanupDrawer::device_label)
+                            .map(str::to_owned);
+                        self.claim_cleanup_run_by(
+                            Phase::Countdown,
+                            requester.trigger(),
+                            host,
+                            window,
+                        )
                     })
                     .ok_or(PhoneRefusal::Busy.into())
             });
@@ -507,8 +517,12 @@ impl HerdrWindow {
         // The countdown is the caller: let it finish, never drop it mid-poll.
         countdown.detach();
         // Turned off in Settings while it counted down: nothing goes.
+        let runs_on = self
+            .cleanup_drawer
+            .as_ref()
+            .map_or(super::auto::RunsOn::ThisMachine, CleanupDrawer::runs_on);
         if let Requester::Auto(trigger) = &requester
-            && !super::auto::scope_on(self.config.cleanup.auto_scopes(), trigger)
+            && !super::auto::scope_on(self.config.cleanup.auto_scopes(), trigger, runs_on)
         {
             if let Some(drawer) = &mut self.cleanup_drawer {
                 drawer.claim = None;

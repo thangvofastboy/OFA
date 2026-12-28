@@ -2,6 +2,7 @@
 //! files and of junk processes. What both kinds share lives here, so neither
 //! is shaped for the other: the run in progress across every window
 //! ([`run`]), what started it, and what each run leaves in the history.
+pub(crate) mod devices;
 pub(crate) mod lock;
 pub(crate) mod run;
 pub(crate) mod schedule;
@@ -37,6 +38,34 @@ pub(crate) enum Trigger {
     /// clean up does not.
     RunNow,
     Schedule,
+}
+
+/// Why an automatic run passed over an SSH device without deleting
+/// anything; its record says so beside the outcome.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum HostSkip {
+    // keep-sorted start
+    /// Another clean up held the run, or the drawer of the window that
+    /// reaches it showed or ran something.
+    Busy,
+    /// The job's run before it was cancelled, which ends the job.
+    Cancelled,
+    /// No window was connected to it.
+    Disconnected,
+    /// A running program uses everything it offered, or its `ps` could not
+    /// say which programs run.
+    InUse,
+    /// SSH devices, or the schedule, were turned off in the config since
+    /// the job began.
+    TurnedOff,
+    /// Its scan could not say which device it is, so a removal could not
+    /// be pinned to it.
+    Unidentified,
+    /// Its scan failed: not reached, or a system the clean up does not
+    /// support.
+    Unreachable,
+    // keep-sorted end
 }
 
 /// How a recorded run ended.
@@ -101,6 +130,10 @@ pub(crate) struct Record {
     pub(crate) more: usize,
     pub(crate) outcome: Outcome,
     pub(crate) result: JobResult,
+    /// Why it passed over its SSH device; absent for a run that went
+    /// ahead and in an older OFA's record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) skipped: Option<HostSkip>,
     pub(crate) trigger: Trigger,
 }
 

@@ -59,6 +59,7 @@ fn removed(items: Vec<String>, more: usize) -> Record {
             left: 1,
             removed: 2,
         },
+        skipped: None,
         trigger: Trigger::Schedule,
     }
 }
@@ -152,4 +153,18 @@ fn a_schedule_on_with_no_countable_interval_says_why() {
         text.contains("not scheduled: the interval is out of range"),
         "{text}"
     );
+}
+
+#[test]
+fn a_device_passed_over_says_where_and_why_instead_of_what_it_freed() {
+    let mut skipped = removed(Vec::new(), 0);
+    skipped.host = Some("user@b".into());
+    skipped.result = JobResult::nothing(JobKind::Files);
+    skipped.skipped = Some(crate::housekeeping::HostSkip::Unidentified);
+    let text = auto_text(&status(Found::Ok, vec![skipped]));
+    assert!(
+        text.contains("on user@b: skipped, the device could not say which it is"),
+        "{text}"
+    );
+    assert!(!text.contains("removed 0"), "{text}");
 }

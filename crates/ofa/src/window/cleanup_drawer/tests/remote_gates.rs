@@ -1,7 +1,8 @@
-//! Until the auto-cleanup plan's P6, nothing but the person at the
-//! computer removes on an SSH device: no phone, no automatic run after a
-//! scan, no scheduled run and no countdown reaches that device's remover,
-//! each refused on its own.
+//! On an SSH device only the person at the computer removes, and an
+//! automatic run only while its scope and SSH devices are on: with SSH
+//! devices off (the default) no phone, no automatic run after a scan, no
+//! scheduled run and no countdown reaches that device's remover, each
+//! refused on its own. `scheduled_device` covers them on.
 use super::{
     remote::{
         DOCKER_DAEMON, DOCKER_HOST, Sent, dev_row, device, image_id, scan_answer, scan_device,

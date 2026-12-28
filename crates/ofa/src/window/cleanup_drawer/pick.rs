@@ -151,6 +151,17 @@ impl Listing {
         self.remote.as_ref()
     }
 
+    /// A running program uses a cache the SSH device offered, as all of
+    /// them when its `ps` could not list programs.
+    pub(super) fn device_in_use(&self) -> bool {
+        self.items.iter().any(|found| {
+            matches!(
+                found.target(),
+                Target::Remote(RemoteItem::DevCache { busy: true, .. })
+            )
+        })
+    }
+
     #[cfg_attr(not(unix), allow(dead_code))] // only the unix control socket asks
     pub(super) fn overview(&self) -> &Overview {
         &self.overview

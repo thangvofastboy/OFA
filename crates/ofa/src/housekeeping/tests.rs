@@ -2,6 +2,7 @@ use super::*;
 use crate::housekeeping::run::{Phase, Start};
 
 mod consent;
+mod devices;
 mod due;
 mod junk_consent;
 mod junk_due;

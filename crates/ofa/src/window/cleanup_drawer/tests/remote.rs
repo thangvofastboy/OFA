@@ -54,7 +54,7 @@ pub(super) fn pane(snapshot: &ClientShellSnapshot, id: &str, cwd: &str) -> Clien
 }
 
 /// Switches the window to the SSH device, not connected yet.
-fn show_device(view: &mut HerdrWindow, cx: &mut Context<HerdrWindow>) {
+pub(super) fn show_device(view: &mut HerdrWindow, cx: &mut Context<HerdrWindow>) {
     // This machine's own daemon, with a pane of its own.
     view.live.local_daemon_peer = true;
     view.live.status = ConnectionStatus::Connected;
