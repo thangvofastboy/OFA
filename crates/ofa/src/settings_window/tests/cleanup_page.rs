@@ -13,7 +13,7 @@ use gpui::{px, size};
 use std::path::Path;
 
 /// A stand-in for both files, kept alive by the returned directory.
-fn files(cleanup: &Cleanup) -> (CleanupIo, tempfile::TempDir) {
+pub(super) fn files(cleanup: &Cleanup) -> (CleanupIo, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let io = CleanupIo {
         cleanup: Arc::new(Mutex::new(cleanup.clone())),
@@ -23,7 +23,7 @@ fn files(cleanup: &Cleanup) -> (CleanupIo, tempfile::TempDir) {
 }
 
 /// Opens the page on `cleanup` and waits for its state read.
-fn open(
+pub(super) fn open(
     view: &Entity<SettingsWindow>,
     io: &CleanupIo,
     cleanup: Cleanup,
@@ -41,11 +41,11 @@ fn open(
     draw(cx);
 }
 
-fn draw(cx: &mut VisualTestContext) {
+pub(super) fn draw(cx: &mut VisualTestContext) {
     cx.update(|window, cx| crate::sidebar::layout_tests::full_draw(window, cx).clear(cx));
 }
 
-fn click(selector: &'static str, cx: &mut VisualTestContext) {
+pub(super) fn click(selector: &'static str, cx: &mut VisualTestContext) {
     let point = cx
         .debug_bounds(selector)
         .unwrap_or_else(|| panic!("{selector}"))
@@ -59,7 +59,7 @@ fn consent(path: &Path) -> state::FileConsent {
     state::read_at(path).state.consent.files
 }
 
-fn saved(io: &CleanupIo) -> Cleanup {
+pub(super) fn saved(io: &CleanupIo) -> Cleanup {
     io.cleanup.lock().unwrap().clone()
 }
 

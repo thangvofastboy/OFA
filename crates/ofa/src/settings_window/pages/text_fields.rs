@@ -58,6 +58,8 @@ pub(in crate::settings_window) enum TextKey {
     CleanupDelay,
     /// `[cleanup] auto_max_gib`.
     CleanupMaxGib,
+    /// `[cleanup] junk_term_secs`.
+    JunkTermSecs,
     /// `[cleanup] docker_idle_hours`.
     DockerIdleHours,
     /// `[cleanup] docker_max_uptime_days`.
@@ -102,6 +104,7 @@ impl TextKey {
         Self::CleanupEveryHours,
         Self::CleanupDelay,
         Self::CleanupMaxGib,
+        Self::JunkTermSecs,
         Self::DockerIdleHours,
         Self::DockerUptimeDays,
         Self::DockerKeep,
@@ -163,6 +166,7 @@ impl TextKey {
             },
             Self::CleanupDelay => config.cleanup.auto_delay_secs.to_string(),
             Self::CleanupMaxGib => config.cleanup.auto_max_gib.to_string(),
+            Self::JunkTermSecs => config.cleanup.junk_term_secs.to_string(),
             Self::DockerIdleHours => config.cleanup.docker_idle_hours.to_string(),
             Self::DockerUptimeDays => config.cleanup.docker_max_uptime_days.to_string(),
             Self::DockerKeep => list(&config.cleanup.docker_keep),
@@ -210,6 +214,7 @@ impl TextKey {
             Self::UndoPatterns => "undo.patterns",
             Self::CleanupDelay => "cleanup.auto_delay_secs",
             Self::CleanupMaxGib => "cleanup.auto_max_gib",
+            Self::JunkTermSecs => "cleanup.junk_term_secs",
             Self::DockerIdleHours => "cleanup.docker_idle_hours",
             Self::DockerUptimeDays => "cleanup.docker_max_uptime_days",
             Self::DockerKeep => "cleanup.docker_keep",
@@ -235,6 +240,7 @@ impl TextKey {
                 .map(toml_edit::Value::from),
             Self::CleanupDelay => cleanup::whole(text, AUTO_DELAY_SECS),
             Self::CleanupMaxGib => cleanup::whole(text, AUTO_MAX_GIB),
+            Self::JunkTermSecs => cleanup::whole(text, crate::config::JUNK_TERM_SECS),
             Self::DockerIdleHours | Self::DockerUptimeDays => {
                 cleanup::whole(text, 1..=i64::MAX.unsigned_abs())
             }
@@ -330,6 +336,7 @@ impl TextKey {
             | Self::CleanupEveryHours
             | Self::CleanupDelay
             | Self::CleanupMaxGib
+            | Self::JunkTermSecs
             | Self::DockerIdleHours
             | Self::DockerUptimeDays
             | Self::DockerKeep => None,
@@ -360,6 +367,7 @@ impl TextKey {
             Self::CleanupEveryHours => "24",
             Self::CleanupDelay => "60",
             Self::CleanupMaxGib => "50",
+            Self::JunkTermSecs => "10",
             Self::DockerIdleHours => "24",
             Self::DockerUptimeDays => "14",
             Self::DockerKeep => "postgres, my-compose-project",
@@ -390,6 +398,7 @@ impl TextKey {
             Self::CleanupEveryHours => "cleanup-every-hours-control",
             Self::CleanupDelay => "cleanup-delay-control",
             Self::CleanupMaxGib => "cleanup-max-gib-control",
+            Self::JunkTermSecs => "cleanup-junk-term-control",
             Self::DockerIdleHours => "cleanup-docker-idle-control",
             Self::DockerUptimeDays => "cleanup-docker-uptime-control",
             Self::DockerKeep => "cleanup-docker-keep-control",

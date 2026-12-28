@@ -92,6 +92,8 @@ pub(in crate::settings_window) enum DropdownField {
     TerminalCursorWidth,
     /// `[cleanup] auto_every_hours`, as Off or one of a few intervals.
     CleanupSchedule,
+    /// `[cleanup] junk_every_minutes`, as Off or one of a few intervals.
+    JunkSchedule,
 }
 
 impl DropdownField {
@@ -107,6 +109,7 @@ impl DropdownField {
             Self::CursorWidth => "theme-cursor-width-control",
             Self::TerminalCursorWidth => "theme-terminal-cursor-width-control",
             Self::CleanupSchedule => "cleanup-schedule-control",
+            Self::JunkSchedule => "cleanup-junk-schedule-control",
         }
     }
 }
@@ -162,6 +165,13 @@ impl SettingsWindow {
             DropdownField::CleanupSchedule => {
                 if let Some(hours) = super::pages::cleanup::schedule_hours(index) {
                     self.change_cleanup(super::pages::cleanup::Change::EveryHours(hours), cx);
+                }
+                cx.notify();
+                return;
+            }
+            DropdownField::JunkSchedule => {
+                if let Some(minutes) = super::pages::cleanup::junk_schedule_minutes(index) {
+                    self.change_junk(crate::config::JunkChange::EveryMinutes(minutes), cx);
                 }
                 cx.notify();
                 return;
