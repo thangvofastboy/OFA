@@ -89,6 +89,11 @@ mod icons;
 mod ide;
 mod input;
 mod integrations;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "J4.T9 starts junk clean up runs")
+)]
+mod junk;
 mod keymap;
 mod kube;
 mod ledger;

@@ -25,6 +25,8 @@ use std::{
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 
+#[path = "live/pane_ids.rs"]
+mod pane_ids;
 #[path = "live/plugins.rs"]
 mod plugins;
 

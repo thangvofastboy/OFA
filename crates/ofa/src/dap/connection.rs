@@ -97,6 +97,7 @@ impl Connection {
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         crate::login_env::apply(&mut process);
+        crate::processes::marker::mark(&mut process);
         let mut child = process.spawn().map_err(|source| Error::Spawn {
             command: command.to_owned(),
             source,

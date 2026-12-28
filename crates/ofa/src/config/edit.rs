@@ -183,9 +183,9 @@ impl Config {
                 .turns_on_from(before.junk_scopes())
             {
                 return Err(if loads {
-                    auto::Error::JunkSettingsOnly
+                    crate::junk::Error::SettingsOnly
                 } else {
-                    auto::Error::JunkSettingsOnlyUnloadable
+                    crate::junk::Error::SettingsOnlyUnloadable
                 }
                 .into());
             }

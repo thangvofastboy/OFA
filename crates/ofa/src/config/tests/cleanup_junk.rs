@@ -4,6 +4,7 @@ use super::*;
 use crate::{
     cleanup::auto,
     config::{JunkChange, JunkScopes},
+    junk,
 };
 
 fn files(local_text: &str) -> anyhow::Result<(TempDirectory, PathBuf, PathBuf)> {
@@ -29,10 +30,7 @@ fn cli_unset(local: &Path, daemon: &Path, key: &str) -> Result<bool> {
 }
 
 fn junk_settings_only(result: &Result<bool>) -> bool {
-    matches!(
-        result,
-        Err(Error::CleanupAuto(auto::Error::JunkSettingsOnly))
-    )
+    matches!(result, Err(Error::Junk(junk::Error::SettingsOnly)))
 }
 
 fn junk_scopes(text: &str) -> anyhow::Result<JunkScopes> {
@@ -193,7 +191,7 @@ fn a_file_that_does_not_load_counts_as_no_junk_clean_up_on() -> anyhow::Result<(
     assert!(
         matches!(
             refused,
-            Err(Error::CleanupAuto(auto::Error::JunkSettingsOnlyUnloadable))
+            Err(Error::Junk(junk::Error::SettingsOnlyUnloadable))
         ),
         "{refused:?}"
     );

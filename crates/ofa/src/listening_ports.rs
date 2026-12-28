@@ -94,7 +94,7 @@ impl Daemon {
 
 /// The client socket a daemon serves beside its API socket, `herdr.sock`
 /// beside `herdr-client.sock`, as herdr-client's discovery derives it.
-fn client_socket(api: &Path) -> Option<PathBuf> {
+pub(crate) fn client_socket(api: &Path) -> Option<PathBuf> {
     let stem = api.file_stem()?.to_str()?;
     Some(api.parent()?.join(format!("{stem}-client.sock")))
 }

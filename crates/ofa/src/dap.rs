@@ -12,6 +12,7 @@ mod launch;
 mod session;
 mod window;
 
+pub(crate) use adapters::commands as adapter_commands;
 pub use connection::Error;
 pub(crate) use session::Debugger;
 pub(crate) use window::DebugKey;
