@@ -184,6 +184,8 @@ fn open_window_placed(
                 );
                 view.updater = updater;
                 crate::window_state::WindowState::observe(window, cx);
+                #[cfg(target_os = "linux")]
+                view.announce_prelogin(cx);
                 view
             })
         },

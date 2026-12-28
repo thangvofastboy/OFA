@@ -334,6 +334,7 @@ pub(crate) struct Api {
     /// One phone log read at a time.
     log_reading: pr_log::Once,
     /// Whether the user has logged in, for a headless launch; none never waits.
+    #[cfg(target_os = "linux")]
     login: Option<super::headless::Login>,
     /// One phone merge at a time.
     merging: pr_log::Once,
@@ -434,6 +435,7 @@ impl Api {
             health: health::Health::local(),
             lockout: Mutex::new(Lockout::default()),
             log_reading: pr_log::Once::default(),
+            #[cfg(target_os = "linux")]
             login: None,
             merging: pr_log::Once::default(),
             peeks: crate::agent_peek::Cache::default(),
@@ -451,16 +453,48 @@ impl Api {
 
     /// This API waiting for `login` before the routes not marked for before
     /// login answer; `None` (a launch with a display) never waits.
+    #[cfg(target_os = "linux")]
     pub(crate) fn waiting_on(mut self, login: Option<super::headless::Login>) -> Self {
         self.login = login;
         self
     }
 
     /// Whether the computer still waits for its user to log in.
+    #[cfg(not(target_os = "linux"))]
+    pub(super) fn waiting_for_login(&self) -> bool {
+        false
+    }
+
+    /// Whether the computer still waits for its user to log in.
+    #[cfg(target_os = "linux")]
     pub(super) fn waiting_for_login(&self) -> bool {
         self.login
             .as_ref()
             .is_some_and(|login| login.state() == super::headless::LoginState::WaitingForLogin)
+    }
+
+    /// Keeps `action` in the pre-login history while the computer waits for
+    /// its user to log in.
+    #[cfg(target_os = "linux")]
+    pub(super) fn record_before_login(
+        &self,
+        action: super::prelogin_history::Action,
+        device: Option<&str>,
+        status: Option<u16>,
+    ) {
+        let Some(login) = self
+            .login
+            .as_ref()
+            .filter(|login| login.state() == super::headless::LoginState::WaitingForLogin)
+        else {
+            return;
+        };
+        login.history().record(super::prelogin_history::Entry {
+            action,
+            at: chrono::Utc::now(),
+            device: device.map(str::to_owned),
+            status,
+        });
     }
 
     /// Replaces the interface reading behind the wake details, which tests do
@@ -664,7 +698,12 @@ impl Api {
         if request.path == "/api/pair" {
             // Before login only a code issued over SSH pairs (`AllowSshCode`).
             return match request.method {
-                Method::Post => self.pair(request, now, unix),
+                Method::Post => {
+                    let response = self.pair(request, now, unix);
+                    #[cfg(target_os = "linux")]
+                    self.record_pair(request, response.status);
+                    response
+                }
                 Method::Get => error(405, "method", "Use POST"),
             };
         }
@@ -672,6 +711,22 @@ impl Api {
             Ok(device) => self.route(request, &device, now),
             Err(response) => response,
         }
+    }
+
+    /// Keeps a pairing attempt made before login, with the name it claimed,
+    /// bounded as pairing bounds it.
+    #[cfg(target_os = "linux")]
+    fn record_pair(&self, request: &Request, status: u16) {
+        let body = parse_body(request);
+        let name = body
+            .as_ref()
+            .and_then(|body| body.get("name")?.as_str())
+            .map(|name| name.chars().take(MAX_NAME).collect::<String>());
+        self.record_before_login(
+            super::prelogin_history::Action::Pair,
+            name.as_deref(),
+            Some(status),
+        );
     }
 
     fn pair(&self, request: &Request, now: Instant, unix: i64) -> Response {

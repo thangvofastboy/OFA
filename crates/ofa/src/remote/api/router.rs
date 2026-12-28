@@ -4,12 +4,16 @@
 //! route left out of a table fails closed. Each row also carries the two
 //! policy columns (before login, approval) that the headless launch and
 //! device approval apply.
+#[cfg(target_os = "linux")]
+use super::parse_body;
 use super::{
     Api, Device, FILE_PATH, IMAGE_PATH, Method, Request, Response, STREAM_PATH, claude_commands,
     cleanup_routes, error, failure_response, json_response,
     route_spec::{PreLogin::Allow, PreLogin::AllowSshCode, RouteSpec},
     waiting_for_login,
 };
+#[cfg(target_os = "linux")]
+use crate::remote::{desk, prelogin_history::Action};
 use crate::remote::{devloop, peek, tasks};
 use serde_json::json;
 use std::time::Instant;
@@ -187,8 +191,48 @@ pub(super) fn wrong_method(takes: Method) -> Response {
 }
 
 impl Api {
-    /// Answers an authenticated request from the row its path and method have.
+    /// Answers an authenticated request, keeping a write made before login
+    /// in the pre-login history.
     pub(super) fn route(&self, request: &Request, device: &Device, now: Instant) -> Response {
+        let response = self.answer(request, device, now);
+        #[cfg(target_os = "linux")]
+        if request.method == Method::Post
+            && self.waiting_for_login()
+            && let Some(action) = self.action_of(request)
+        {
+            self.record_before_login(action, Some(&device.name), Some(response.status));
+        }
+        response
+    }
+
+    /// What a write is in the pre-login history: its command, or its row's
+    /// pattern, never what it carried. A path no table has is not kept.
+    #[cfg(target_os = "linux")]
+    fn action_of(&self, request: &Request) -> Option<Action> {
+        if request.path == "/api/command" {
+            let body = parse_body(request);
+            let asked = body.as_ref().and_then(|body| body.get("command")?.as_str());
+            let named = desk::ALLOWED
+                .iter()
+                .find(|(name, _)| Some(*name) == asked)
+                .map(|(name, _)| Action::Command(name));
+            if named.is_some() {
+                return named;
+            }
+        }
+        match lookup(self.routes, &request.path, request.method) {
+            Lookup::Found { spec, .. } => Some(spec.path),
+            Lookup::GroupMethod { spec, .. } => Some(spec.path),
+            Lookup::WrongMethod(_) | Lookup::Unknown => None,
+        }
+        .map(|path| Action::Route {
+            method: request.method,
+            path,
+        })
+    }
+
+    /// Answers an authenticated request from the row its path and method have.
+    fn answer(&self, request: &Request, device: &Device, now: Instant) -> Response {
         let found = lookup(self.routes, &request.path, request.method);
         let spec = match &found {
             Lookup::Found { spec, .. } => Some(**spec),

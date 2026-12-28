@@ -33,3 +33,9 @@ Check	Kiểm tra
 Pair	Ghép đôi
 Get a code over SSH	Lấy mã qua SSH
 That computer refused its terminal secret three times; type it again.	Máy kia đã từ chối secret terminal ba lần; hãy nhập lại.
+{} {}: command {}{}	{} {}: lệnh {}{}
+{} {}: pairing{}	{} {}: ghép đôi{}
+{} pairing code issued over SSH from {}	{} cấp mã ghép đôi qua SSH từ {}
+{} remote actions while you were logged out:	{} thao tác từ xa khi bạn chưa đăng nhập:
+and {} earlier.	và {} thao tác trước đó.
+Before you logged in	Trước khi bạn đăng nhập

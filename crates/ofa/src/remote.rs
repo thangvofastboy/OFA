@@ -38,6 +38,7 @@ mod desk;
 mod devices;
 mod devloop;
 mod files;
+#[cfg(target_os = "linux")]
 mod headless;
 mod health;
 mod http;
@@ -53,6 +54,7 @@ mod peer_consent;
 mod peer_identity;
 mod phone_profiles;
 mod pr;
+#[cfg(target_os = "linux")]
 mod prelogin_history;
 mod processes;
 mod pump;
@@ -77,13 +79,15 @@ pub(crate) use config::{PhoneCleanup, Settings, permitted};
 pub(crate) use desk::claude_step;
 pub(crate) use devices::{Device, Kind, Origin, Store};
 #[cfg(target_os = "linux")]
-pub(crate) use headless::Login;
+pub(crate) use headless::{Login, LoginState};
 #[cfg(test)]
 pub(crate) use http::Listener;
 pub(crate) use network::{Addresses, Reach, reach_of};
 pub(crate) use pane_attach::{pane_get, pane_process_config, pane_processes};
 pub(crate) use panel::open as open_panel;
 pub(crate) use peer_consent::{BindFailure, PeerListener};
+#[cfg(target_os = "linux")]
+pub(crate) use prelogin_history::{line as prelogin_line, summary as prelogin_summary};
 pub(crate) use pump::{Remote, apply, confirm_peer_link, install, retry_peer, settings_path};
 pub(crate) use report::Report;
 pub(crate) use screen::crop;

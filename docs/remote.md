@@ -403,6 +403,12 @@ Chỉ một phiên đồ họa (`x11`, `wayland`) đang hoạt động của ch�
   hình bị coi là sai.
 - Lịch dọn dẹp tự động vẫn chạy như thường.
 
+Mọi thao tác ghi (POST) và mọi lần ghép đôi khi chưa đăng nhập, cùng mỗi lần cấp mã bằng
+`ofa remote pair-code`, được giữ trong bộ nhớ (tối đa 200 dòng: giờ, thiết bị, route hoặc tên
+lệnh, mã trả lời; không giữ chữ gõ vào terminal hay mã ghép đôi). Cửa sổ đầu tiên mở sau khi
+đăng nhập hiện một thông báo liệt kê 5 dòng mới nhất và đếm phần còn lại; toàn bộ danh sách
+được ghi vào journal (`tracing`).
+
 OFA mở bình thường (có màn hình) không bao giờ chờ đăng nhập.
 
 ## Chưa có
