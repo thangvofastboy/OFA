@@ -15,14 +15,6 @@
 //! its config flag is on and it is armed; any turn-off disarms it, so a flag
 //! turned on again by hand or by `ofa config set` waits for a new confirm.
 //! Stamps are kept forever and only spare a phone its first-time confirm.
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "Settings (P3.T8), the scheduler (P5.T10) and the phone (P5.T13) use it"
-    )
-)]
-
 pub(crate) mod junk;
 
 use junk::JunkConsent;

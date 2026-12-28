@@ -32,6 +32,7 @@ mod boot_wait;
 pub(crate) mod chat;
 mod cleanup;
 mod cleanup_auto;
+mod cleanup_junk;
 mod config;
 mod desk;
 mod devices;

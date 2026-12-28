@@ -8,7 +8,7 @@
 //! this side gates, bounds and carries it, and hands it to the UI thread.
 use super::{
     api::{Backend, Failure, MAX_MESSAGE, error, failure_response, json_response, parse_body},
-    cleanup_auto,
+    cleanup_auto, cleanup_junk,
     config::PhoneCleanup,
     desk,
     http::{Request, Response},
@@ -97,6 +97,12 @@ impl Taken<'_> {
 pub(super) struct Cooldowns {
     /// Changing automatic clean up's setting.
     pub(super) auto: Cooldown,
+    /// Changing junk process clean up's setting.
+    pub(super) junk: Cooldown,
+    /// The confirm nonces junk process clean up's setting hands out.
+    pub(super) junk_nonces: cleanup_auto::Nonces<crate::config::JunkScopes>,
+    /// Running junk process clean up now.
+    pub(super) junk_run: Cooldown,
     /// The confirm nonces automatic clean up's setting hands out.
     pub(super) nonces: cleanup_auto::Nonces,
     open: Cooldown,
@@ -196,11 +202,11 @@ impl Cooldowns {
 /// lines, state and report only under `confirm_on_phone` and behind the
 /// secret. Never opens or scans.
 ///
-/// `auto` carries automatic clean up's flags for any paired phone, and its
-/// whole view only past the gate; it is left out when the config cannot be
-/// read.
+/// `auto` and `junk` carry automatic and junk process clean up's flags for
+/// any paired phone, and their whole views only past the gate; each is left
+/// out when the config cannot be read.
 pub(super) fn view(
-    cache: &cleanup_auto::ViewCache,
+    cooldowns: &Cooldowns,
     setting: PhoneCleanup,
     backend: &dyn Backend,
     gate: impl FnOnce() -> Result<(), Response>,
@@ -208,9 +214,8 @@ pub(super) fn view(
 ) -> Response {
     if setting != PhoneCleanup::ConfirmOnPhone {
         let mut view = json!({ "setting": setting });
-        if let (Some(fields), Some(auto)) = (view.as_object_mut(), cache.field(backend, false, now))
-        {
-            fields.insert("auto".to_owned(), auto);
+        if let Some(fields) = view.as_object_mut() {
+            fields.extend(auto_and_junk(cooldowns, backend, false, now));
         }
         return json_response(200, &view);
     }
@@ -228,15 +233,27 @@ pub(super) fn view(
                     state.remove("last_removal");
                 }
                 fields.insert("setting".to_owned(), json!(setting));
-                if let Some(auto) = cache.field(backend, true, now) {
-                    fields.insert("auto".to_owned(), auto);
-                }
+                fields.extend(auto_and_junk(cooldowns, backend, true, now));
                 json_response(200, &view)
             }
             None => failure_response(Failure::Unavailable),
         },
         Err(failure) => failure_response(failure),
     }
+}
+
+/// The `auto` and `junk` fields, `whole` past the gate.
+fn auto_and_junk(
+    cooldowns: &Cooldowns,
+    backend: &dyn Backend,
+    whole: bool,
+    now: Instant,
+) -> impl Iterator<Item = (String, Value)> {
+    let auto = cooldowns.view.field(backend, whole, now);
+    let junk = cleanup_junk::field(cooldowns, backend, whole, now);
+    [("auto", auto), ("junk", junk)]
+        .into_iter()
+        .filter_map(|(key, field)| Some((key.to_owned(), field?)))
 }
 
 /// Stops the countdown of the removal the body's scan named, gated as a

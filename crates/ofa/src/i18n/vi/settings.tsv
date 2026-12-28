@@ -959,3 +959,4 @@ No window is connected to this computer's Herdr.	Không cửa sổ nào kết n�
 Junk process clean up never runs as the administrator.	Dọn tiến trình rác không bao giờ chạy với quyền quản trị.
 This system cannot stop processes safely.	Hệ thống này không thể dừng tiến trình an toàn.
 It did not start.	Nó đã không bắt đầu.
+A phone never turns on stopping Docker containers, and a run now from a phone stops processes only.	Điện thoại không bao giờ bật việc dừng container Docker, và một lần chạy ngay từ điện thoại chỉ dừng tiến trình.

@@ -30,6 +30,8 @@ pub(in crate::remote) enum Op {
     AutoCleanupCancel(RunId),
     /// Starts the schedule's clean up now, for the phone of that device id.
     AutoCleanupRun(String),
+    /// Looks for junk processes now, for the phone of that device id.
+    JunkCleanupRun(String),
     Checkout,
     /// One step of typing a catalog command into a Claude pane.
     Claude(ClaudeCall),
@@ -123,6 +125,8 @@ pub(in crate::remote) enum Answer {
     AutoCancelled(bool),
     /// The automatic run a phone's run now started, or why none did.
     AutoStarted(Result<RunId, SkipReason>),
+    /// Whether a phone's junk run now began looking, or why it did not.
+    JunkStarted(Result<(), SkipReason>),
     Claude(Result<ClaudeAnswer, ClaudeFailure>),
     /// Whether a phone's cancel stopped a clean up's countdown.
     Cancelled(Result<(), PhoneRefusal>),
@@ -197,6 +201,7 @@ pub(super) fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::AutoCleanupRun(device_id) => Ok(Answer::AutoStarted(
             crate::window::start_automatic_cleanup(Trigger::PhoneRunNow { device_id }, cx),
         )),
+        Op::JunkCleanupRun(device_id) => Ok(Answer::JunkStarted(start_junk(device_id, cx))),
         Op::RenameTab { host, name, tab_id } => {
             desk::rename_tab_on(cx, &tab_id, &name, host.as_deref()).map(Answer::Json)
         }
@@ -246,4 +251,15 @@ pub(super) fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::RefreshUsage => screen::refresh_usage(cx).map(Answer::Json),
         Op::Tasks(op) => tasks::on_app(cx, op).map(Answer::Tasks),
     }
+}
+
+/// Starts a junk run for the phone of `device_id`; another platform has none.
+#[cfg(target_os = "linux")]
+fn start_junk(device_id: String, cx: &mut App) -> Result<(), SkipReason> {
+    crate::window::start_junk_run(Trigger::PhoneRunNow { device_id }, cx)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn start_junk(_: String, _: &mut App) -> Result<(), SkipReason> {
+    Err(SkipReason::Unsupported)
 }

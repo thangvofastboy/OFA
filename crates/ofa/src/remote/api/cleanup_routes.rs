@@ -2,7 +2,7 @@
 //! open, removal, cancel and AI pick, and automatic clean up's routes. A
 //! path asked with the wrong method is answered here too.
 use super::{
-    super::{cleanup, cleanup_auto},
+    super::{cleanup, cleanup_auto, cleanup_junk},
     Api, Device, Request, Response, error,
     route_spec::{PreLogin, RouteSpec},
 };
@@ -20,6 +20,8 @@ pub(super) const ROUTES: &[RouteSpec] = &[
     RouteSpec::post("/api/cleanup/auto/cancel"),
     RouteSpec::post("/api/cleanup/auto/run"),
     RouteSpec::post("/api/cleanup/cancel"),
+    RouteSpec::post("/api/cleanup/junk"),
+    RouteSpec::post("/api/cleanup/junk/run"),
     RouteSpec::post("/api/cleanup/open"),
     RouteSpec::post("/api/cleanup/remove"),
     // keep-sorted end
@@ -41,10 +43,13 @@ impl Api {
                 .cleanup
                 .auto_route(path, get, setting, backend, gate, request, &device.id, now);
         }
+        if cleanup_junk::ROUTES.contains(&path) {
+            return self
+                .cleanup
+                .junk_route(path, get, setting, backend, gate, request, &device.id, now);
+        }
         match (path, get) {
-            ("/api/cleanup", true) => {
-                cleanup::view(&self.cleanup.view, setting, backend, gate, now)
-            }
+            ("/api/cleanup", true) => cleanup::view(&self.cleanup, setting, backend, gate, now),
             ("/api/cleanup", false) => error(405, "method", "Use GET"),
             (_, true) => error(405, "method", "Use POST"),
             ("/api/cleanup/ask" | "/api/cleanup/open", false) => {

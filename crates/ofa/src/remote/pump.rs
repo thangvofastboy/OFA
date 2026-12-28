@@ -315,6 +315,14 @@ impl Backend for AppBackend {
         jobs::cleanup_auto_cancel(self, run)
     }
 
+    fn cleanup_junk_write(&self, change: crate::config::JunkChange) -> cleanup_auto::Saved {
+        jobs::cleanup_junk_write(change)
+    }
+
+    fn cleanup_junk_run(&self, device: &str) -> Result<Result<(), SkipReason>, Failure> {
+        jobs::cleanup_junk_run(self, device)
+    }
+
     fn peek_targets(
         &self,
         entries: &[super::peek::Entry],

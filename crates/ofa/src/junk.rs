@@ -37,6 +37,9 @@ pub(crate) use sample::{Sample, Sampled};
 #[cfg(test)]
 mod tests;
 
+/// How long a run waits between its two looks.
+pub(crate) const SECOND_LOOK: std::time::Duration = std::time::Duration::from_secs(60);
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     // keep-sorted start

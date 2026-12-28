@@ -199,6 +199,65 @@ pub(super) fn cleanup_auto_run(
     )
 }
 
+pub(super) fn cleanup_junk_write(change: crate::config::JunkChange) -> cleanup_auto::Saved {
+    let written = match change.value() {
+        Some(value) => crate::config::Config::set_key(change.key(), value),
+        None => crate::config::Config::unset_key(change.key()).map(drop),
+    };
+    written.map_err(|error| cleanup_auto::Error::Save(Box::new(error)))
+}
+
+/// A phone's junk run now, under the run lock as the schedule's is: the
+/// lock stays held until the run's thread ends.
+pub(super) fn cleanup_junk_run(
+    app: &AppBackend,
+    device: &str,
+) -> Result<Result<(), SkipReason>, Failure> {
+    if crate::housekeeping::run::active().is_some() || junk_running() {
+        return Ok(Err(SkipReason::Busy));
+    }
+    let taken = state::path()
+        .and_then(|path| crate::housekeeping::lock::try_run_lock(&path).map(|lock| (path, lock)));
+    let (path, lock) = taken.map_err(|error| {
+        tracing::warn!(%error, "Phone: the junk clean up run lock could not be taken");
+        Failure::Unavailable
+    })?;
+    let Some(lock) = lock else {
+        return Ok(Err(SkipReason::OtherProcess));
+    };
+    let sent = app.send(Op::JunkCleanupRun(device.to_owned()))?;
+    let stamp = move || {
+        let stamped = crate::housekeeping::schedule::attempted_at(
+            &path,
+            crate::housekeeping::JobKind::Processes,
+            chrono::Utc::now(),
+        );
+        if let Err(error) = stamped {
+            tracing::warn!(%error, "Phone: the junk clean up attempt was not stamped");
+        }
+    };
+    auto_run::settle_junk(
+        lock,
+        sent,
+        ANSWER_WITHIN + ANSWER_GRACE,
+        stamp,
+        |lock, started| {
+            crate::housekeeping::schedule::hold_until_ended(lock, started);
+        },
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn junk_running() -> bool {
+    crate::window::junk_running()
+}
+
+// Another platform never runs one.
+#[cfg(not(target_os = "linux"))]
+fn junk_running() -> bool {
+    false
+}
+
 pub(super) fn cleanup_auto_cancel(app: &AppBackend, run: RunId) -> Result<bool, Failure> {
     match app.call(Op::AutoCleanupCancel(run))? {
         Answer::AutoCancelled(cancelled) => Ok(cancelled),

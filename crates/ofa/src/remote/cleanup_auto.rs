@@ -60,7 +60,7 @@ pub(crate) type Saved = Result<(), Error>;
 
 impl Error {
     /// Another OFA version wrote the state file, which this one leaves alone.
-    fn other_version(&self) -> bool {
+    pub(super) fn other_version(&self) -> bool {
         let Self::Save(error) = self else {
             return false;
         };
@@ -87,19 +87,20 @@ const MAX_NONCE_LEN: usize = 64;
 
 /// A nonce issued to one device for turning `scopes` on.
 #[derive(Debug)]
-struct Nonce {
+struct Nonce<S> {
     issued: Instant,
-    scopes: AutoScopes,
+    scopes: S,
     value: String,
 }
 
-/// The confirm nonces, one per device id.
+/// The confirm nonces, one per device id, for automatic clean up's scopes
+/// or, in their own set, junk process clean up's.
 #[derive(Debug, Default)]
-pub(super) struct Nonces(Mutex<HashMap<String, Nonce>>);
+pub(super) struct Nonces<S = AutoScopes>(Mutex<HashMap<String, Nonce<S>>>);
 
-impl Nonces {
+impl<S: Copy + PartialEq> Nonces<S> {
     /// A fresh nonce for `device` turning `scopes` on, replacing any it had.
-    fn issue(&self, device: &str, scopes: AutoScopes, now: Instant) -> Option<String> {
+    pub(super) fn issue(&self, device: &str, scopes: S, now: Instant) -> Option<String> {
         let value = devices::random_hex::<16>().ok()?;
         let mut nonces = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         nonces.retain(|_, nonce| now.saturating_duration_since(nonce.issued) < NONCE_FOR);
@@ -126,7 +127,7 @@ impl Nonces {
 
     /// Spends `device`'s nonce: whether it is `value`, for exactly `scopes`,
     /// and not expired. Any use spends it, a wrong one included.
-    fn spend(&self, device: &str, value: &str, scopes: AutoScopes, now: Instant) -> bool {
+    pub(super) fn spend(&self, device: &str, value: &str, scopes: S, now: Instant) -> bool {
         let mut nonces = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(nonce) = nonces.remove(device) else {
             return false;
@@ -350,6 +351,21 @@ impl ViewCache {
     /// The `auto` field as the gate allows: the whole view, else the flags.
     /// `None` when the config cannot be read.
     pub(super) fn field(&self, backend: &dyn Backend, whole: bool, now: Instant) -> Option<Value> {
+        self.render(backend, whole, now, |cleanup, read| match read {
+            Some(read) => view(cleanup, read, run::active(), now),
+            None => flags(cleanup),
+        })
+    }
+
+    /// `render` of the config and, when `whole`, the state file, read at
+    /// most once per [`VIEW_FOR`]. `None` when either cannot be read.
+    pub(super) fn render(
+        &self,
+        backend: &dyn Backend,
+        whole: bool,
+        now: Instant,
+        render: impl FnOnce(&Cleanup, Option<&Read>) -> Value,
+    ) -> Option<Value> {
         let mut cached = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let fresh = cached.as_ref().is_some_and(|cached| {
             now.saturating_duration_since(cached.at) < VIEW_FOR && (!whole || cached.read.is_some())
@@ -368,14 +384,14 @@ impl ViewCache {
             });
         }
         let cached = cached.as_ref()?;
-        match (&cached.read, whole) {
-            (Some(read), true) => Some(view(&cached.cleanup, read, run::active(), now)),
-            _ => Some(flags(&cached.cleanup)),
-        }
+        Some(render(
+            &cached.cleanup,
+            cached.read.as_ref().filter(|_| whole),
+        ))
     }
 
     /// Forgets what was read, after a change was written.
-    fn clear(&self) {
+    pub(super) fn clear(&self) {
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 }
@@ -534,7 +550,7 @@ impl Cooldowns {
         // nothing.
         if before.auto_scopes().newly_on(scopes_after).any() {
             let disarmed = backend.cleanup_auto_update(&mut |state: &mut State| {
-                state.follow_config(scopes_after);
+                state.follow_cleanup(scopes_after, after.junk_scopes());
             });
             // Another version's file arms nothing here, so there is
             // nothing to disarm.
@@ -553,7 +569,7 @@ impl Cooldowns {
             let at = chrono::Utc::now();
             let granter = Granter::Phone(device.to_owned());
             let armed = backend.cleanup_auto_update(&mut |state: &mut State| {
-                state.follow_config(scopes_after);
+                state.follow_cleanup(scopes_after, after.junk_scopes());
                 for scope in &new {
                     let _ = state.grant(*scope, &granter, at);
                 }
@@ -639,7 +655,7 @@ impl Cooldowns {
     }
 }
 
-fn empty(body: &Value) -> bool {
+pub(super) fn empty(body: &Value) -> bool {
     body.as_object().is_some_and(Map::is_empty)
 }
 
@@ -682,7 +698,7 @@ fn start(backend: &dyn Backend, device: &str) -> Response {
 }
 
 /// A `409` with its `reason`.
-fn reason(code: &str, message: &str) -> Response {
+pub(super) fn reason(code: &str, message: &str) -> Response {
     json_response(
         409,
         &json!({ "error": code, "reason": code, "message": message }),
@@ -690,7 +706,7 @@ fn reason(code: &str, message: &str) -> Response {
 }
 
 /// What a phone is told for a run now the computer did not start.
-fn skipped(skip: SkipReason) -> (&'static str, &'static str) {
+pub(super) fn skipped(skip: SkipReason) -> (&'static str, &'static str) {
     match skip {
         SkipReason::Busy => ("busy", "Another clean up is running on the computer"),
         SkipReason::Countdown => ("countdown", "A clean up is counting down on the computer"),

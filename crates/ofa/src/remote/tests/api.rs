@@ -207,6 +207,17 @@ impl Backend for Stub {
         self.auto.cancel(run)
     }
 
+    fn cleanup_junk_write(&self, change: crate::config::JunkChange) -> cleanup_auto::Saved {
+        self.auto.junk_write(change)
+    }
+
+    fn cleanup_junk_run(
+        &self,
+        device: &str,
+    ) -> Result<Result<(), crate::housekeeping::state::SkipReason>, Failure> {
+        self.auto.junk_run(device)
+    }
+
     fn cleanup_ai_pick(&self) -> Result<Value, cleanup::Error> {
         if let Some(refusal) = self.refusal.lock().unwrap().take() {
             return Err(refusal.into());
