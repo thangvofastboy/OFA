@@ -101,6 +101,7 @@ impl Connection {
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         crate::login_env::apply(&mut process);
+        crate::processes::marker::mark(&mut process);
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt as _;

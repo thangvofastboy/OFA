@@ -21,3 +21,4 @@ pub use error::Error;
 pub(crate) use manager::Lsp;
 pub(crate) use protocol::{Completion, Diagnostic, Severity};
 pub(crate) use results::{Location, Signature};
+pub(crate) use servers::commands as server_commands;

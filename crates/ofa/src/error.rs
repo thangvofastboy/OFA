@@ -487,6 +487,8 @@ pub enum Error {
     Io(#[from] io::Error),
     #[error("{0}")]
     Json(#[from] serde_json::Error),
+    #[error(transparent)]
+    Junk(#[from] crate::junk::Error),
     #[cfg(target_os = "macos")]
     #[error("Cannot read GitHub Keychain entry. Unlock your login Keychain or set GH_TOKEN.")]
     KeychainRead(#[source] security_framework::base::Error),

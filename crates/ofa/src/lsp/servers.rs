@@ -139,6 +139,15 @@ pub(crate) fn language(name: &str) -> Option<Language> {
         .map(|(_, id, servers)| Language { id, servers })
 }
 
+/// Every server any language may start, with its arguments, for telling
+/// OFA's own tools apart from the user's processes.
+pub(crate) fn commands() -> impl Iterator<Item = (&'static str, &'static [&'static str])> {
+    EXTENSIONS
+        .iter()
+        .flat_map(|(_, _, servers)| servers.iter())
+        .map(|server| (server.command, server.args))
+}
+
 /// The first of `language`'s servers that `installed` says is there.
 pub(crate) fn pick(language: Language, installed: impl Fn(&str) -> bool) -> Option<Server> {
     language

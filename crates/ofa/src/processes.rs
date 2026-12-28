@@ -10,6 +10,7 @@
 //! pids mean nothing here. The worker samples every couple of seconds while a
 //! process list is open, and stops when it closes.
 
+pub(crate) mod marker;
 mod tree;
 
 #[cfg(test)]
@@ -400,7 +401,7 @@ fn refresh(system: &mut System) {
     );
 }
 
-fn identity(process: &sysinfo::Process) -> Identity {
+pub(crate) fn identity(process: &sysinfo::Process) -> Identity {
     Identity {
         pid: process.pid().as_u32(),
         started: process.start_time(),

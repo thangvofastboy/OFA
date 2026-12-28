@@ -763,6 +763,10 @@ computer.
   - the caps and the history.
 
   The remaining case: a dev server the user wanted to outlive its pane without `nohup`.
+
+  Accepted because it fails closed: a wrapper that is no kind (`concurrently`, `turbo`, `nx`, a
+  plain `node dev.js`) shields the dev servers below it, as does any live process started in a
+  pane, so those trees are never cleaned.
 - **Pid reuse.** pidfd removes it. Kernels without pidfd (before 5.3) report `unsupported` and
   signal nothing.
 - **Pane ids across `pane_move`.** If Herdr gives a moved pane a new id, its processes keep the old
@@ -773,6 +777,25 @@ computer.
   J2.T6 checks Herdr's behaviour. No Herdr checkout is on this machine, so it uses a sandboxed live
   test (`just test-live`), and never modifies Herdr. If ids change, it adds a test and proposes a
   rule (for example, keep any process whose `HERDR_WORKSPACE_ID` is still open) before J4.
+
+  **Finding (J2.T6, Herdr 0.9.5, sandboxed live test `pane_ids_across_moves_and_background_panes`
+  in `herdr-client/tests/live/pane_ids.rs`):**
+  - A move between tabs of one workspace (`pane move <id> --tab <tab>`) keeps the pane's id.
+  - A move to another workspace (`--new-workspace`) lists the pane under a new id (`w1:p2` became
+    `w2:p1`), and the old id is gone from the snapshot. Its processes keep the old
+    `HERDR_PANE_ID`. A `HERDR_WORKSPACE_ID` rule would not help: the workspace id changes too, and
+    the old workspace may close.
+  - A snapshot lists the panes of background tabs and workspaces, so a background pane never looks
+    closed.
+
+  **Rule added in J2.T6:** a pane id held by any process running below a Herdr daemon (its
+  ancestor chain reaches a `herdr*` process; a broken chain counts) is open, whatever the snapshot
+  calls the pane now. A moved pane's shell still runs below the daemon with the old id, so its
+  detached children are kept; when a pane really closes, Herdr ends its shell and only orphans
+  hold the id. The rule only keeps more. Tests: `a_pane_id_still_held_below_herdr_is_open` and
+  `a_pane_id_held_only_by_other_orphans_stays_closed`. Left open: a moved pane whose shell exited
+  while a detached child it started still runs would look closed; that child was started without
+  a terminal holder and outlived its shell, the same case as the remaining risk above.
 - **Docker.** Stopping loses in-memory state. It is a Settings-only second switch, honours the keep
   rules and restart policies, and never removes anything.
 - **Herdr env format change.** Missing keys mean keep, so the feature quietly finds nothing. The
@@ -817,9 +840,9 @@ computer.
 | J1.T1 (base `4d1192b9`) | `config/cleanup.rs`, `config.rs` (re-exports; `OptionAsAlt` moved to new `config/option_as_alt.rs` to stay under 1,000 lines), `config/edit.rs`, `cleanup/auto.rs` (the refusal errors), `config-gpui.example.toml`, new `config/tests/cleanup_junk.rs` | three keys and bounds; `JunkScopes`, `JunkChange`; effective-table refusal beside the `AutoScopes` one; `AutoScopes`/`AutoChange` untouched | config and CLI refusal tests, including the whole-table value | `cargo test -p ofa --locked -- config::tests::cleanup_junk config::tests::cleanup_auto control::tests` | high | sonnet high | opus medium |
 | J1.T2 (base `4d1192b9`) | `housekeeping/state.rs` (`Consent` helpers, fields), new `housekeeping/state/junk.rs`, `housekeeping.rs`, the skip-reason arms in `remote/cleanup_auto.rs` and `control/client/cleanup/auto.rs`, new `housekeeping/tests/junk_consent.rs` | `JunkScope`, `JunkConsent`, `consent.processes`, `jobs.processes`, Settings-only Docker (`DockerSettingsOnly`), new `SkipReason`s, `JobResult::Processes { forced, memory }` with serde default, `VERSION` unchanged; `Scope` untouched | junk consent and state tests, including the old-shape file and the lenient reads; file consent tests unchanged | `cargo test -p ofa --locked -- housekeeping::tests::state housekeeping::tests::consent housekeeping::tests::junk_consent` | critical | opus medium | opus high + advisor |
 | J1.T3 (base `4d1192b9`) | `housekeeping/run.rs`, `housekeeping.rs` (`Trigger::RunNow`, one arm each in `control/{client,protocol}/cleanup/auto.rs`, `settings_window/pages/cleanup/view.rs`, `window/cleanup_drawer/{auto,removal}.rs`), new `housekeeping/schedule/junk.rs`, `schedule.rs` hooks, `remote/pump.rs` (`attempted_at` kind), `settings_window/pages/cleanup.rs` (boxed `State`), new `housekeeping/tests/{junk_due,junk_run}.rs`, new `window/cleanup_drawer/tests/run_now_trigger.rs` | `Phase::{Sampling, Stopping}`, `RunClaim::discard`, `Trigger::RunNow`, `junk_due`, junk guards, one job begun per check, run lock shared | due/run tests; `schedule.rs` stays under 700 lines | `cargo test -p ofa --locked -- housekeeping::tests` | critical | opus medium | opus high |
-| J2.T4 | new `processes/marker.rs`, `lsp/connection.rs`, `dap/connection.rs`, `processes/tests/marker.rs` | the marker at both spawn sites; no registry | marker tests; LSP/DAP tests unchanged | `cargo test -p ofa --locked -- processes::tests lsp:: dap::` | high | sonnet high | opus medium |
-| J2.T5 | new `junk.rs`, `junk/kinds.rs`, `junk/facts.rs`, `junk/tests/{kinds,facts}.rs`, root `error.rs` | kinds and OFA-tool tables (macro, keep-sorted), never-list (self-only and descendant parts), `/proc` parsers, `ProcFacts` from sysinfo with `environ`/`user` | kinds and facts tests | `cargo test -p ofa --locked -- junk::tests::kinds junk::tests::facts` and `just lint-linux` and `just lint-windows` | high | opus medium | opus high |
-| J2.T6 | new `junk/panes.rs`, `junk/classify.rs`, `listening_ports.rs` (`client_socket` `pub(crate)`), `junk/tests/{panes,classify}.rs` | strict `PaneSets`; section 2 rules incl. ancestor protection; the two-sample intersection; check whether pane ids survive `pane_move` (sandboxed live test) | every rule has a test; `pane_move` finding written into this plan | `cargo test -p ofa --locked -- junk::tests::panes junk::tests::classify listening_ports::tests` | critical | opus high | opus high + advisor |
+| J2.T4 (base `70b4913c`) | new `processes/marker.rs`, `lsp/connection.rs`, `dap/connection.rs`, `processes/tests/marker.rs` | the marker at both spawn sites; no registry | marker tests; LSP/DAP tests unchanged | `cargo test -p ofa --locked -- processes::tests lsp:: dap::` | high | sonnet high | opus medium |
+| J2.T5 (base `70b4913c`) | new `junk.rs`, `junk/kinds.rs`, `junk/facts.rs`, `junk/tests/{kinds,facts}.rs`, root `error.rs`; `lsp/servers.rs` + `lsp.rs` (`server_commands`), `dap/adapters.rs` (`for_type` searches a table) + `dap.rs` (`adapter_commands`), `processes.rs` (`identity` `pub(crate)`), the refusal errors moved from `cleanup/auto.rs` to `junk::Error` (`config/edit.rs`, `config/tests/cleanup_junk.rs`) | kinds and OFA-tool tables (macro, keep-sorted), never-list (self-only and descendant parts), `/proc` parsers, `ProcFacts` from sysinfo with `environ`/`user` | kinds and facts tests | `cargo test -p ofa --locked -- junk::tests::kinds junk::tests::facts` and `just lint-linux` and `just lint-windows` | high | opus medium | opus high |
+| J2.T6 (base `70b4913c`) | new `junk/panes.rs`, `junk/classify.rs`, `listening_ports.rs` (`client_socket` `pub(crate)`), `junk/tests/{panes,classify}.rs`, new `herdr-client/tests/live/pane_ids.rs` | strict `PaneSets`; section 2 rules incl. ancestor protection; the two-sample intersection; check whether pane ids survive `pane_move` (sandboxed live test) | every rule has a test; `pane_move` finding written into this plan | `cargo test -p ofa --locked -- junk::tests::panes junk::tests::classify listening_ports::tests` | critical | opus high | opus high + advisor |
 | J3.T7 | new `junk/stop.rs`, `junk/tests/stop.rs` | batched pidfd stop sequence (parents first, one wait), re-check before TERM and KILL, ENOSYS reports `unsupported`, caps, cancel | stop tests | `cargo test -p ofa --locked -- junk::tests::stop` and `just lint-linux` and `just lint-windows` | critical | opus high | opus high + advisor |
 | J3.T8 | new `junk/docker.rs`, `cleanup/remove/stop.rs` (`stop_checked`), `junk/tests/docker.rs` | junk units (work-tree project, min uptime, active tasks, every daemon connected); the narrow checked stop; drawer path unchanged | docker tests; existing stop tests green | `cargo test -p ofa --locked -- junk::tests::docker cleanup::remove` | critical | opus high | opus high + advisor |
 | J4.T9 | new `junk/run.rs`, new `window/junk.rs`, `app.rs`/`schedule.rs` hook, `window/tests/junk.rs`, `i18n/vi/window.tsv` | entry, unclaimed first look, claim, second look with UI hop, batched stop, settle/discard, toast and notification, loop start | gpui run tests | `cargo test -p ofa --locked -- window::tests::junk junk::tests housekeeping::tests` | critical | opus high | opus high + advisor |
@@ -834,6 +857,23 @@ Notes left by J1 for later tasks:
 - J5.T10 and J5.T12 call `State::follow_cleanup` (not only `follow_config`) in the Settings and phone turn-off paths: `settings_window/pages/cleanup.rs` around `:421`/`:441` and `remote/cleanup_auto.rs` around `:537`/`:556`.
 - J5.T11 updates the `docs/cli.md` enumerations: the `run_now` trigger, the `runs_as_root` and `unsupported` skips, the `sampling` and `stopping` phases, and `forced`/`memory`.
 - Junk guard order as built: busy, no local peer, runs as root, unsupported, not confirmed; another OFA holding the run lock is found when the job begins. While the loop still holds the lock of a run it started, a due job skips `busy`.
+
+Notes left by J2 for later tasks:
+- The tool table is not a hand-written list: `kinds::ofa_tool` matches the commands `lsp::server_commands()` and `dap::adapter_commands()` return, plus a keep-sorted `TOOL_HELPERS` list (`rust-analyzer-proc-macro-srv`, `tsserver`, `typingsInstaller`), so a new server or adapter is covered when it is added. It reads the argv, not only argv0: an interpreter-run command matches by its script or `-m` module, so `python3 -m debugpy.adapter` is a tool and the `python3` program it debugs is not. Its coverage test lives in `junk/tests/kinds.rs`, beside the table, not in `processes/tests/marker.rs`.
+- Keep-rules (the never-list) match any of the kernel name, argv0's basename (a login shell's leading `-` dropped) and the executable's basename; kinds and tools match the command line only. A process that rewrote its title into one argument (`npm run dev`, `npm exec <pkg>`) is split on spaces before matching.
+- Session holders match by prefix where their real names carry a suffix: `tmux*` (the server is `tmux: server`), `sshd*` (OpenSSH 10 runs `sshd-session`), `screen*` and `SCREEN`, `zed*` (`zed-editor`), `code*` and `codium*`, `emacs*`, `zellij*`. When a process's names hit both reaches, protecting its descendants wins. The argv parsing lives in `junk/command.rs`, so `kinds.rs` keeps the tables.
+- `McpServer` path segments count only right after `node_modules` (and its scope), not any folder of a project path. `npx`, `npm exec`, `pnpm dlx`, `uvx` and `bunx` running an MCP package count.
+- A marked process is judged only by the mark rules: a marked `vite` with a closed pane's variables is kept.
+- `ProcFacts` reads uid/euid from `/proc/<pid>/status`, not sysinfo's user (so `with_user` is not refreshed), and adds `with_exe` for the keep-rules. Off Linux nothing in `/proc` is read and every process is kept.
+- `classify` returns `junk::Error::{RunsAsRoot, OwnProcessUnlisted}`; J4.T9 maps them to the skip reasons. `Candidate` carries the `DaemonKey` (client socket and boot) of a closed pane's daemon, and `intersect` compares whole candidates, so a daemon restart between looks drops its candidates.
+- `PaneSets` keeps a daemon that two windows showed with different boots as unknown for `ClosedPane`, while its pane ids still protect through `any_open`.
+- J4.T9 builds each `panes::Endpoint` from one window's live connection only: `verified` is "status `Connected` and `local_daemon_peer`", and `view` is `View::of` that connection's current snapshot, never a snapshot kept from a connection that dropped.
+- J4.T9 adds a connection generation to `panes::DaemonKey` (bumped on every reconnect of a window's endpoint), so a reconnect on the same boot between the two looks drops that daemon's candidates, as a boot change does now.
+- Candidates are keyed by `facts::ProcKey` (pid and start ticks from `/proc/<pid>/stat` field 22), not by `Identity`, whose seconds add a boot time that can move between listings; J3.T7's re-check compares ticks too. `read_proc` reads the stat again after the status and drops both when the ticks changed; a pid reused between the listing and those reads is caught by J3.T7's fresh listing and pidfd.
+- A closed pane's process is kept when a live process above it carries a pane id (any pane's: a supervisor started from another pane may run it) and is neither junk itself nor a self-only never-list name; a subreaper without pane variables (`systemd --user`) does not protect (a GUI app or a supervisor that outlived the pane). `turbo`/`concurrently` trees are kept by this, by decision. The never-list also protects the descendants of GUI editors and IDEs (`cursor*`, `windsurf*`, JetBrains launchers) and supervisors (`pm2`, `PM2*`, `supervisord`, `forever`, `overmind`, `foreman`).
+- An argument cut at 512 characters ends in `…`: no exact or suffix rule matches it, and a cut program or package word reads as no program, so no prefix rule matches its start either. The never-list also reads argv0's first word whole, for rewritten titles such as `PM2 v5.3.0: God Daemon (…)`. `read_proc` compares stat field 4 with the listing's parent; a mismatch (a reused pid) makes every `/proc` fact unknown. A process without a parent other than pid 1 counts as protected.
+- J3.T7's re-check before each signal reruns `classify` over a whole fresh listing (with a fresh `PaneSets`), not a per-process check: the ancestor rules and the held pane ids need the whole listing.
+- Start times come from sysinfo (boot time plus ticks), and the boot time it reads can move by a second between listings. `classify` therefore finds this OFA by pid, compares a mark with a listed process allowing two seconds, and keeps a marked tool whenever an OFA runs at the mark's pid.
 
 Order:
 1. J1.T1, then J1.T2, then J1.T3.

@@ -11,26 +11,48 @@ pub(crate) struct Adapter {
     pub(crate) kind: &'static str,
 }
 
-/// The adapter for a launch configuration's `type`.
-pub(crate) fn for_type(kind: &str) -> Option<Adapter> {
-    Some(match kind {
-        "python" | "debugpy" => Adapter {
+/// Each adapter, after the launch configuration `type`s that pick it.
+const ADAPTERS: &[(&[&str], Adapter)] = &[
+    (
+        &["debugpy", "python"],
+        Adapter {
             command: "python3",
             args: &["-m", "debugpy.adapter"],
             kind: "python",
         },
-        "go" => Adapter {
+    ),
+    (
+        &["go"],
+        Adapter {
             command: "dlv",
             args: &["dap"],
             kind: "go",
         },
-        "lldb" | "lldb-dap" | "codelldb" | "cppdbg" | "rust" => Adapter {
+    ),
+    (
+        &["codelldb", "cppdbg", "lldb", "lldb-dap", "rust"],
+        Adapter {
             command: "lldb-dap",
             args: &[],
             kind: "lldb-dap",
         },
-        _ => return None,
-    })
+    ),
+];
+
+/// The adapter for a launch configuration's `type`.
+pub(crate) fn for_type(kind: &str) -> Option<Adapter> {
+    ADAPTERS
+        .iter()
+        .find(|(types, _)| types.contains(&kind))
+        .map(|(_, adapter)| adapter.clone())
+}
+
+/// Every adapter's program and arguments, for telling OFA's own tools
+/// apart from the user's processes.
+pub(crate) fn commands() -> impl Iterator<Item = (&'static str, &'static [&'static str])> {
+    ADAPTERS
+        .iter()
+        .map(|(_, adapter)| (adapter.command, adapter.args))
 }
 
 /// The `type` a file is debugged with when the project names none.
