@@ -2,8 +2,9 @@ Status: plan reviewed 2026-12-27
 
 Plan review: three rounds; round 3 found no blocking issues, and its high items and notes are folded
 in (see "Review round 3 notes"). Drafted at develop 4d1192b9. User decisions of 2026-12-27 are folded
-in; the other questions use their defaults. Next is the user's feature-workflow step 4 answer. No
-code, builds or tests have run for this plan.
+in; the other questions use their defaults. H0 spike done 2026-12-28 (go, with 3 blockers folded
+into H3/H4; results in `docs/plans/2026-12-28-h0-results.md`). Apart from that spike, no code,
+builds or tests have run for this plan.
 
 # A. One PC app controls another PC app (unified with the phone)
 
@@ -318,7 +319,7 @@ at the dispatch's final step, not per task (user rule).
 | P3 | CLI relay `/api/control`, classification, remote-confirm tickets and in-process confirmed jobs, `ofa remote peer run`, AGENTS.md E1 | P2 | 1 PR | – |
 | P4.A-K | Feature groups (Rust classification/typed calls/confirmed entries + Android screen) | P3 | 1 PR per group | – |
 | P5 | PC GUI for a peer | P2, P3 | 1 PR per panel | – (Q7 default) |
-| H0 | Headless spike | – | **no merge** (gate) | – |
+| H0 | Headless spike | – | **done 2026-12-28: go** (not merged; `2026-12-28-h0-results.md`) | – |
 | H1-H6 | Run at boot before login | H0; H2 also P0 (not P3) | 1 PR (H1-H3), 1 PR (H4-H6) | – (Q12 default) |
 | H7 | Cold-boot QA with linger | H6 | manual | – |
 
@@ -516,23 +517,66 @@ lines added by S0 or serially).
 
 | id | files | work | done command | severity | worker / reviewer |
 |---|---|---|---|---|---|
-| H0 | throwaway branch; results written into this plan | Spike, **not merged**. Start with `gpui_platform::linux(WindowingModes::all())` and no display, open `HerdrWindow` as a `HeadlessWindow`, and check remote screen, focus and type (skip wry tabs). Then, with quit-on-last-window suppressed, close the window, call `request_windowing` with the session's display variables (gpui takes them explicitly, `platform.rs:295-322`), and reopen. Also try a failed switch and its rollback, and losing the compositor. Measure the remote gap. | written result: works / blockers, the reconnect gap in ms, and whether rollback and display loss behave | serious (gate) | Opus high / Opus high + advisor |
+| H0 | **done 2026-12-28** (spike branch `spike/h0-headless`, not merged); results in `docs/plans/2026-12-28-h0-results.md` | Verdict: go. Headless `HerdrWindow` works (remote screen, typing, focus). The switch close → `request_windowing` → reopen works on Wayland and X11, and a failed switch rolls back. Three new blockers, folded into H3/H4 (see "H0 findings" below). | done | serious (gate) | Opus high / Opus high + advisor |
 | H.S0 | `main.rs`/module roots, `cli/tests.rs`, `remote/tests.rs`, new empty files for H1-H5, `error.rs` (the `Startup` variant from P0.T4's rule) | scaffold; runs **after P0.T4** (review round 2 G) | `cargo test -p ofa --locked --no-run` | normal | Haiku low / none |
 | H1 | `cli.rs` (`LaunchMode::Headless`, `--headless`), `app.rs` (platform choice; no updater or dependency dialogs while headless), `remote/pump.rs` (call `boot_wait` from `start`; serial with P1.T2), `remote/boot_wait.rs`, `startup/error.rs` (new), `cli/tests/headless_launch.rs`, `remote/tests/boot_wait.rs` | Linux only; other OSes refuse at parse with a typed error before GPUI. The remote server and control socket start. `boot_wait` retries the bind with bounded backoff until the tailnet or LAN IP exists. **No `remote/watchdog.rs` change** (that file belongs to P1.T2); the watchdog keeps its current rules. | `cargo test -p ofa --locked -- cli::tests::headless_launch remote::tests::boot_wait` | serious (startup) | Opus high / Opus high + advisor |
 | H2 | `remote/headless.rs` (`LoginState` from **logind**: an active graphical session of this uid, read off-thread from `loginctl show-user`/`list-sessions` output or `/run/systemd/sessions`, polled every 5 s; never from `app show`), `remote/api/router.rs` (apply the `PreLogin` column from P0.T1), `remote/api.rs` (`Failure::WaitingForLogin`), `remote/tests/headless.rs` | Review #5 and #6. Before login the router refuses every route whose policy is not `Allow`, plus `RemoteConfirm` tickets (Q13a). `/api/pair` is `AllowSshCode` (only SSH-issued codes). Reads, terminal typing and dispatch are `Allow`. The automatic clean-up schedule is internal and keeps running. Without the autostart dialog's switch "allow remote control before login" (on by default), only `/api/health` is `Allow`. `/api/command` is `Allow` as a row but is refused per command before login: each `desk::ALLOWED` entry gains a pre-login flag, the way the relay refuses per class (P3.T2b), and a command that opens a PC popup or dialog (`new_worktree`, `worktree_notes`, `palette`, `resume_palette` and the like) answers `waiting_for_login`. Tests: iterate the router table and every group's `ROUTES` before and after login; a group path asked with a method it has no row for (`Lookup::GroupMethod`) is treated as its strictest spec and refused before login; every `desk::ALLOWED` command flagged as opening a dialog answers `waiting_for_login` before login and runs after; a forged `app show` does not flip `LoginState`. If P3.T6 has landed, H2 adds `remote/tests/confirm_ticket_login.rs` (a `LoginState` change invalidates tickets); otherwise P3.T6 adds it. | `cargo test -p ofa --locked remote::tests::headless` | serious (permissions) | Opus high / Opus high + advisor |
 | H2b | `remote/prelogin_history.rs` (new), `window/flash` use at login, `remote/tests/prelogin_history.rs` (new) | Review #14, risk 1. Keep a bounded history (last 200 entries: time, device, route or command, result) of remote actions made before login. At the first login, show it in a toast plus a "View" list. Nothing secret, no terminal text. | `cargo test -p ofa --locked remote::tests::prelogin_history` | serious (audit) | Opus medium / Opus high |
-| H3 | `control/protocol/app.rs` (`app show` carrying display variables only), `control/server/app.rs`, `window_mode.rs`, `window_mode/tests.rs`, `app.rs` (quit-on-last-window at `app.rs:484-491` becomes "go headless" while running under the service, and is suppressed during a switch), `login_env.rs` (the cached `OnceLock` becomes an `RwLock` so the hand-off can refresh it, review low) | Review #6. Login hand-off: when logind reports the session and `app show` arrives, close the headless windows, call `request_windowing`, and reopen. **Rollback:** if the switch fails, reopen headless and report it. **Display lost** (compositor gone at logout): go headless, reset `LoginState` from logind. A normal launch that finds a headless owner sends `app show` and exits before binding the remote port. Remote calls during the switch get a retryable 503. Under the service, Quit and a remote Quit (row 8) go headless; stopping the background service is a separate action (H5). Tests: suppressed quit, rollback, display lost, the env allow list and its bounds. | `cargo test -p ofa --locked -- window_mode control::server::tests::app_show` (new `control/server/tests/app_show.rs`) | serious (IPC, startup) | Opus high / Opus high + advisor |
-| H4 | `scripts/release/ofa.service` (new), `scripts/release/package-linux-distro.py`, `scripts/release/tests/test_linux_distro.py` | Ship `share/systemd/user/ofa.service`: `ExecStart=/usr/bin/ofa --headless`, `KillMode=process`, `Restart=always`, `RestartSec=5`, `[Install] WantedBy=default.target`; no `After=` on system units. Shipped but not enabled; only H5's dialog enables it. The test asserts each line (review #17). | `python3 -m unittest discover -s scripts/release/tests -p test_linux_distro.py -v` | serious (boot) | Opus high / Opus high + advisor |
+| H3 | `control/protocol/app.rs` (`app show` carrying display variables only), `control/server/app.rs`, `window_mode.rs`, `window_mode/tests.rs`, `app.rs` (quit-on-last-window at `app.rs:484-491` becomes "go headless" while running under the service, and is suppressed during a switch), `login_env.rs` (the cached `OnceLock` becomes an `RwLock` so the hand-off can refresh it, review low), `window_mode/probe.rs` (new: off-thread display probe with a deadline) | Review #6 and H0. **Quit mode:** build the app with `.with_quit_mode(QuitMode::Explicit)` on the `gpui_platform::linux(...)` builder H1 adds in `app.rs`, because gpui's `QuitMode::Default` quits by itself on Linux when the last window closes, separately from `app.rs:484-491`. OFA's own quit paths must still quit: the Quit menu, closing the last window when the app was not launched headless-capable, and CLI/remote quit (`app quit`). **Probe first:** before closing any window, probe the target display off the UI thread with a deadline (5 s): connect to `$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY` and finish a `wl_display.sync` roundtrip, or open the X11 `DISPLAY` and get a reply. A compositor that accepts but never answers would otherwise block the UI thread in gpui's `WaylandConnection::attach`, which has no timeout, and the remote pump with it. On a probe failure or timeout, stay as is and report it. **Login hand-off:** when logind reports the session and `app show` arrives, the probe passes, then close the headless windows, call `request_windowing`, and reopen. `app show` carries `WAYLAND_DISPLAY`, `DISPLAY`, `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS`. gpui's `GraphicalEnvironment` has no bus field, so OFA keeps the bus address itself, for notifications, the secret service and the Herdr env refresh. **Rollback:** if the switch fails, reopen headless and report it. **Logout:** display loss cannot be survived in-process (gpui's event loop returns and the process exits with status 0, with no callback). So go headless proactively when logind reports the graphical session `closing` or removed, and leave the race where the compositor dies first to H4's `Restart=always`. A normal launch that finds a headless owner sends `app show` and exits before binding the remote port. Remote calls during the switch get a retryable 503; the retry hint comes from H0's gaps (about 1 s, and 3.5-5 s for the first windowed switch of a process) until a release measurement replaces it. Under the service, Quit and a remote Quit (row 8) go headless; stopping the background service is a separate action (H5). **Tests** (`window_mode/tests.rs`): with the explicit quit mode, the last window closing during a switch does not quit; the Quit menu, `app quit`, and the last window of a non-service launch still quit; a hanging probe (a test socket that accepts and never answers) times out without closing windows; rollback; logind `closing` → headless; the env allow list (including `DBUS_SESSION_BUS_ADDRESS`) and its bounds. | `cargo test -p ofa --locked -- window_mode control::server::tests::app_show` (new `control/server/tests/app_show.rs`) | serious (IPC, startup) | Opus high / Opus high + advisor |
+| H4 | `scripts/release/ofa.service` (new), `scripts/release/package-linux-distro.py`, `scripts/release/tests/test_linux_distro.py` | Ship `share/systemd/user/ofa.service`: `ExecStart=/usr/bin/ofa --headless`, `KillMode=process`, `Restart=always`, `RestartSec=5`, `[Install] WantedBy=default.target`; no `After=` on system units. `always` is required: H0 showed that display loss ends the process with **exit 0**, which `Restart=on-failure` would not restart. Shipped but not enabled; only H5's dialog enables it. The test asserts each line (review #17). | `python3 -m unittest discover -s scripts/release/tests -p test_linux_distro.py -v` | serious (boot) | Opus high / Opus high + advisor |
 | H5 | `autostart.rs` (new), `autostart/tests.rs`, `settings_window/pages/general.rs`, `control/protocol/app.rs` + `control/server/app.rs` + `cli/control/app.rs` (`ofa autostart status\|enable\|disable`; enable and disable open the app's dialog), `control/remote_class/app.rs` (`autostart` is `Refused` remotely; the root arm is added by whichever of H5 and P3.S0 lands second), `cli/tests/autostart_commands.rs`, `docs/cli.md`, `docs/remote.md`, `AGENTS.md` (line E3), i18n vi | Review #17. Non-deb installs get `~/.config/systemd/user/ofa.service` with `ExecStart` set to the current exe or `$APPIMAGE`, quoted for systemd. `status` warns when that path no longer exists. **Enable** runs `systemctl --user enable` without `--now` while a GUI instance runs. **Turn off** disables the unit and says it stops at the next logout or reboot, because after a hand-off the GUI *is* the service process. "Stop background service now" is a separate, explicit action that runs `systemctl --user stop ofa.service` (review low) and so closes the window. `status` reports linger (`loginctl show-user -p Linger`): without linger, the end of `user@.service` at the last logout takes Herdr down whatever `KillMode=process` says, and the dialog shows the linger command (never run as root). The dialog lists risks 1, 2, 6, 7 and 12 and has the switch "allow remote control before login" (on by default, saved in the state file). No `herdr update` while headless. | `cargo test -p ofa --locked -- autostart cli::tests::autostart_commands` | serious (boot, exposure) | Opus high / Opus high + advisor |
 | H6 | `Api.kt` (parse `waiting_for_login`), `Home.kt` (headless badge), `strings.xml`, `values-vi/strings.xml`, `HeadlessStateTest.kt` (new) | The phone shows "PC waiting for login" and why an action was refused. | `cd android && ./gradlew testDebugUnitTest --tests io.github.thangvofastboy.ofa.remote.HeadlessStateTest` | normal | Sonnet medium / Opus medium |
 | H7 | none | Cold boot with linger: the phone connects before login; a refused action; pairing by an SSH code; the login hand-off with the pre-login history shown; logout goes headless and keeps running; turning it off; without linger, logout ends the service. | manual, by the user | – | user |
 
-Order: H0 → H.S0 (after P0.T4) → (**H1** after P1.T2 **∥ H4**). **H2** after H1 and P0 (it applies P0.T1's policy column; it does
+Order: H0 (done) → H.S0 (after P0.T4) → (**H1** after P1.T2 **∥ H4**). **H2** after H1 and P0 (it applies P0.T1's policy column; it does
 not wait for P3). **H2b** after H2. **H3** after H1 (both touch `app.rs`). **H5** after H3 (both
 touch `control/protocol/app.rs`). If P3.S0 has not landed, H5 creates `control/remote_class/app.rs` with only the `autostart` arm, and P3.S0 keeps it.
 **H6 ∥ H2..H5** (Android only). H7 last. H1 no longer edits `remote/watchdog.rs`, but it edits `remote/pump.rs`, so it runs after P1.T2
 (review round 2 G). H2 edits `remote/api.rs` and `remote/api/router.rs`, so it never runs at the same
 time as a P1 or P3 task that edits them.
+
+### H0 findings (2026-12-28)
+
+Source: `docs/plans/2026-12-28-h0-results.md`. Every display in the spike was private: a headless
+gnome-shell and Xwayland. The build was debug, on a loaded machine.
+
+Blockers, now part of H3/H4:
+1. **Quit mode.** gpui quits by itself on the last window close (`QuitMode::Default` on Linux).
+   H3 uses `QuitMode::Explicit` and keeps OFA's own quit paths; there is a test row in H3.
+2. **Display loss exits with status 0, and there is no callback.** H4 keeps `Restart=always`. H3
+   goes headless proactively when logind reports the session closing.
+3. **A silent compositor hangs the UI thread** in `WaylandConnection::attach`, which has no timeout.
+   H3 probes off the UI thread with a deadline before closing any window, and stays as is on
+   failure.
+
+Measured gaps (debug, under load; an upper bound until a release run):
+
+| transition | gap |
+|---|---|
+| Wayland → headless | about 0.3-0.8 s (external 0.4 s) |
+| headless → Wayland, after the first | about 0.5-1.3 s |
+| headless → Wayland, first in the process (wgpu adapter and Vulkan init) | about 3.6-5 s |
+| headless → X11, first | about 1.5 s |
+
+The gap is dominated by opening the window on the new display (GPU context and first frame). Herdr
+reconnect takes about 100-200 ms.
+
+Deferred (not planned; never patch gpui or Herdr):
+- **Re-exec in `main`** after `Application::run` returns without an explicit quit, to avoid
+  `RestartSec`. It re-binds the remote port and the control socket.
+- **Upstream gpui PR** asking for a display-lost callback, or for the Linux platform to go headless
+  on a connection error. It would be justified, but it is optional.
+
+Open items:
+- `next_tab` and `previous_tab` through `/api/command` answered `{"queued":true}` but did nothing,
+  headless and on the private compositor. It is not established that this is headless-only. Check
+  it on a real desktop, and fix it as its own bug if it reproduces there.
+- Idle stalls in debug under load: 7.8 s, 4.0 s and 1.7 s, plus one 2.9 s `open_window`. The cause is
+  unknown (load, or blocking work in `HerdrWindow::new`). Re-check in release before H3 relies on
+  timer precision.
+- `DBUS_SESSION_BUS_ADDRESS` is not in gpui's `GraphicalEnvironment`; H3's hand-off carries it.
+- Release gap measurement (sets H3's 503 retry hint), `XDG_ACTIVATION_TOKEN` focus after login, and
+  a real login and logout (H7).
 
 ## Open questions and decisions
 
