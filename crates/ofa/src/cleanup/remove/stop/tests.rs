@@ -3,6 +3,7 @@ use super::*;
 use crate::cleanup::docker::running::{Inspected, Labels, RunningPolicy, Why};
 use std::path::{Path, PathBuf};
 
+mod checked;
 mod refusals;
 
 const HOST: &str = "unix:///var/run/docker.sock";

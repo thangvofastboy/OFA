@@ -28,9 +28,14 @@ mod worktrees;
 
 pub(crate) use ai_pick::{AiCandidate, AiPickResult, AiPickSource};
 pub(crate) use caches::CacheSize;
+#[cfg(test)]
+pub(crate) use docker::running::Labels as DockerLabels;
 pub(crate) use docker::{
     Docker, DockerItems, Unavailable,
-    running::{RunningPolicy, RunningUnit, Why},
+    running::{
+        Inspected as DockerContainer, RunningPolicy, RunningUnit, Unit as DockerUnit, Why,
+        excluded as docker_excluded, normalise as normalise_path, wanted_up as docker_wanted_up,
+    },
 };
 pub(crate) use home::{Entry as HomeEntry, PLAYWRIGHT_BROWSERS, PNPM_STORE, Scope as HomeScope};
 pub(crate) use overview::{
