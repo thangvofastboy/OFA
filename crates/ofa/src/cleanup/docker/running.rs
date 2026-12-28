@@ -462,7 +462,7 @@ fn unit(containers: Vec<Inspected>) -> Unit {
 }
 
 /// Never offered for any reason.
-fn excluded(container: &Inspected, keep: &[String]) -> bool {
+pub(crate) fn excluded(container: &Inspected, keep: &[String]) -> bool {
     let kept = |name: &str| keep.iter().any(|kept| kept == name);
     let labels = &container.labels;
     container.auto_remove

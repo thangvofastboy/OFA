@@ -45,12 +45,7 @@ pub(in crate::cleanup) fn stop(
     running: &mut impl FnMut(Option<String>),
 ) -> Result<(), Reason> {
     let paths = Paths::live();
-    let check = Check {
-        awake: awake_ms(),
-        docker,
-        now: Utc::now(),
-        paths: &paths,
-    };
+    let check = Check::live(docker, &paths);
     stop_with(unit, host, check, cancelled, running)
 }
 
@@ -64,6 +59,17 @@ pub(in crate::cleanup) struct Check<'a> {
     pub(in crate::cleanup) paths: &'a Paths,
 }
 
+impl<'a> Check<'a> {
+    fn live(docker: &'a OsStr, paths: &'a Paths) -> Self {
+        Self {
+            awake: awake_ms(),
+            docker,
+            now: Utc::now(),
+            paths,
+        }
+    }
+}
+
 /// [`stop`] with `check`.
 pub(in crate::cleanup) fn stop_with(
     unit: &RunningUnit,
@@ -72,8 +78,40 @@ pub(in crate::cleanup) fn stop_with(
     cancelled: &AtomicBool,
     running: &mut impl FnMut(Option<String>),
 ) -> Result<(), Reason> {
+    stop_checked_with(&unit.unit, host, check, cancelled, running, |fresh| {
+        still_offered(unit, fresh, check.paths, check.now, check.awake)
+    })
+}
+
+/// Stops `unit` at `host` on this machine now, once Docker shows the same
+/// containers, each running since the same moment, and `still` holds for
+/// them as they are now. Junk clean up passes its own `still`; the
+/// drawer's is [`still_offered`].
+#[expect(dead_code, reason = "J4.T9 stops junk units through it")]
+pub(crate) fn stop_checked(
+    unit: &Unit,
+    host: &str,
+    docker: &OsStr,
+    cancelled: &AtomicBool,
+    running: &mut impl FnMut(Option<String>),
+    still: impl FnOnce(&Unit) -> bool,
+) -> Result<(), Reason> {
+    let paths = Paths::live();
+    let check = Check::live(docker, &paths);
+    stop_checked_with(unit, host, check, cancelled, running, still)
+}
+
+/// [`stop_checked`] with `check`.
+pub(in crate::cleanup) fn stop_checked_with(
+    unit: &Unit,
+    host: &str,
+    check: Check<'_>,
+    cancelled: &AtomicBool,
+    running: &mut impl FnMut(Option<String>),
+    still: impl FnOnce(&Unit) -> bool,
+) -> Result<(), Reason> {
     let fresh = recheck(unit, host, check)?;
-    if !still_offered(unit, &fresh, check.paths, check.now, check.awake) {
+    if !still(&fresh) {
         return Err(Reason::Changed(Changed::NoLongerUnused));
     }
     let mut order: Vec<_> = fresh.containers.iter().collect();
@@ -110,18 +148,17 @@ pub(in crate::cleanup) fn stop_with(
 /// `unit` as Docker shows it now, refused unless it holds exactly the same
 /// containers, each still running since the same moment. Paused and
 /// restarting members still count as there.
-fn recheck(unit: &RunningUnit, host: &str, check: Check<'_>) -> Result<Unit, Reason> {
+fn recheck(unit: &Unit, host: &str, check: Check<'_>) -> Result<Unit, Reason> {
     let failed = |error| Reason::Failed(RemoveError::Check(Box::new(error)));
     let operation = "list a running unit again";
-    let stdout =
-        listing(check.docker, &recheck_args(host, &unit.unit), operation).map_err(failed)?;
+    let stdout = listing(check.docker, &recheck_args(host, unit), operation).map_err(failed)?;
     let listed = parse_listing(&stdout).ok_or_else(|| {
         failed(ScanError::Output {
             program: "docker",
             operation,
         })
     })?;
-    let was: HashSet<&str> = unit.unit.containers.iter().map(|c| c.id.as_str()).collect();
+    let was: HashSet<&str> = unit.containers.iter().map(|c| c.id.as_str()).collect();
     let now: HashSet<&str> = listed.iter().map(|listed| listed.id.as_str()).collect();
     if !was.is_subset(&now) {
         return Err(Reason::Changed(Changed::NoLongerRunning));
@@ -149,10 +186,9 @@ fn recheck(unit: &RunningUnit, host: &str, check: Check<'_>) -> Result<Unit, Rea
     let (Some(fresh), None) = (units.next(), units.next()) else {
         return Err(Reason::Changed(Changed::NoLongerRunning));
     };
-    let same = fresh.containers.len() == unit.unit.containers.len()
+    let same = fresh.containers.len() == unit.containers.len()
         && fresh.containers.iter().all(|now| {
-            unit.unit
-                .containers
+            unit.containers
                 .iter()
                 .any(|then| then.id == now.id && then.started_at == now.started_at)
         });

@@ -4,7 +4,7 @@
 use super::panes::{api, seen, session};
 use crate::junk::{
     Error,
-    classify::{Candidate, MIN_AGE, Why, classify, intersect},
+    classify::{Candidate, Candidates, MIN_AGE, Why, classify, intersect},
     facts::{Owner, ProcFacts},
     kinds::Kind,
     panes::PaneSets,
@@ -15,7 +15,7 @@ use std::path::Path;
 const NOW: u64 = 1_800_000_000;
 const UID: u32 = 1000;
 const JUNK: u32 = 700;
-const ME: u32 = 500;
+pub(super) const ME: u32 = 500;
 
 fn identity(pid: u32) -> Identity {
     Identity {
@@ -49,17 +49,17 @@ fn process(pid: u32, parent: Option<u32>, line: &str) -> ProcFacts {
     }
 }
 
-struct World {
+pub(super) struct World {
     facts: Vec<ProcFacts>,
     boot: &'static str,
-    open: Vec<&'static str>,
+    pub(super) open: Vec<&'static str>,
 }
 
 impl World {
     /// pid 1, a `systemd --user` subreaper (900), this OFA (500) below it,
     /// and pid 700: a `vite` of the closed pane `w1:p9`, reparented to the
     /// subreaper. Daemon `alpha` has only `w1:p1` open.
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut init = process(1, None, "/sbin/init");
         init.uid = Some(0);
         init.euid = Some(0);
@@ -90,7 +90,7 @@ impl World {
             .expect("listed")
     }
 
-    fn junk(&mut self) -> &mut ProcFacts {
+    pub(super) fn junk(&mut self) -> &mut ProcFacts {
         self.get(JUNK)
     }
 
@@ -102,6 +102,10 @@ impl World {
     fn panes(&self) -> PaneSets {
         let alpha = session("alpha");
         PaneSets::gather([seen(&alpha, self.boot, &self.open)])
+    }
+
+    pub(super) fn classify(&self) -> Result<Candidates, Error> {
+        classify(&self.facts, &self.panes(), identity(ME), NOW)
     }
 
     /// What became of pid 700, whatever its start time.

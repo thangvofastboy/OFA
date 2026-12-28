@@ -8,12 +8,17 @@
 //! - `panes` holds the panes open on each daemon a window is connected to.
 //! - `classify` applies the rules to one listing, and keeps what two
 //!   listings found alike.
+//! - `stop` stops junk processes through pidfds; `docker` finds the
+//!   running containers no open project uses.
 
 mod classify;
 mod command;
+#[cfg(target_os = "linux")]
+mod docker;
 mod facts;
 mod kinds;
 mod panes;
+mod stop;
 
 #[cfg(test)]
 mod tests;
@@ -33,5 +38,7 @@ pub enum Error {
         "The config does not load now, so this edit may turn junk process clean up on: fix the file by hand, then turn it on in Settings > Clean up"
     )]
     SettingsOnlyUnloadable,
+    #[error("This system cannot stop processes safely, so junk process clean up is off")]
+    Unsupported,
     // keep-sorted end
 }
