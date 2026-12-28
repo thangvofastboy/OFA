@@ -139,7 +139,13 @@ pub(crate) fn reconcile(settings: &Settings, state_dir: &Path) -> bool {
         }
         return false;
     }
-    kept && settings.peer_link
+    let serving = kept && settings.peer_link;
+    // The identity a controlling computer pins: made once the link is
+    // confirmed, so `ofa remote status` shows it before anyone pairs.
+    if serving && let Err(error) = super::peer_identity::ensure(state_dir) {
+        tracing::warn!(%error, "The peer link's identity was not made");
+    }
+    serving
 }
 
 /// The peer listener as the app reports it: what the running listeners say,

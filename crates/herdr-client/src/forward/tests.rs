@@ -129,7 +129,7 @@ fn the_master_is_private_to_the_forward_and_the_request_binds_loopback_only() {
     assert!(!args.contains(&OsStr::new("ClearAllForwardings=yes")));
     assert_eq!(&args[args.len() - 2..], ["--", "penso@box"]);
 
-    let request = forward_command("penso@box", socket, 13000, 3000);
+    let request = forward_command("penso@box", socket, 13000, ForwardTo::Localhost, 3000);
     let args: Vec<&OsStr> = request.get_args().collect();
     assert!(args.contains(&OsStr::new("ControlPath=/tmp/herdr-fwd-1-1/c%%h")));
     let at = args.iter().position(|arg| *arg == "-O").unwrap();
@@ -137,6 +137,13 @@ fn the_master_is_private_to_the_forward_and_the_request_binds_loopback_only() {
     assert_eq!(args[at + 2], "-L");
     assert_eq!(args[at + 3], "127.0.0.1:13000:localhost:3000");
     assert_eq!(&args[args.len() - 2..], ["--", "penso@box"]);
+
+    // The peer link names IPv4 loopback, so `localhost` resolving to `::1`
+    // on the far end cannot reach whatever listens there instead.
+    let request = forward_command("penso@box", socket, 13000, ForwardTo::Ipv4Loopback, 3000);
+    let args: Vec<&OsStr> = request.get_args().collect();
+    let at = args.iter().position(|arg| *arg == "-O").unwrap();
+    assert_eq!(args[at + 3], "127.0.0.1:13000:127.0.0.1:3000");
 }
 
 #[test]

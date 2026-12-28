@@ -472,6 +472,7 @@ impl HerdrWindow {
                         | Page::RenameDevice
                         | Page::SidebarGroup
                         | Page::ForwardPort
+                        | Page::RemotePc
                 ),
                 |panel| {
                     // Dialogs draw their own full-bleed header and footer rules,
@@ -540,6 +541,7 @@ impl HerdrWindow {
                         | Page::RenameDevice
                         | Page::SidebarGroup
                         | Page::ForwardPort
+                        | Page::RemotePc
                 ),
                 |panel| panel.flex().flex_col().overflow_hidden(),
             )
@@ -665,6 +667,7 @@ impl HerdrWindow {
             Page::Host
                 | Page::RenameDevice
                 | Page::ForwardPort
+                | Page::RemotePc
                 | Page::DeviceTheme
                 | Page::RemoveDevice
         ) {

@@ -33,6 +33,25 @@ pub enum ForwardEvent {
     Ended(Error),
 }
 
+/// Which address the far end connects a forward to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ForwardTo {
+    /// `localhost`, as a user forwarding a dev server expects.
+    Localhost,
+    /// `127.0.0.1` only, for a listener bound there and nowhere else.
+    Ipv4Loopback,
+}
+
+impl ForwardTo {
+    #[cfg(unix)]
+    fn host(self) -> &'static str {
+        match self {
+            Self::Localhost => "localhost",
+            Self::Ipv4Loopback => "127.0.0.1",
+        }
+    }
+}
+
 /// The local port tried first for `remote`: the same number, except that a
 /// privileged port moves up by 10000 (80 becomes 10080) so no local privilege
 /// is needed. Orca's port forwarding remaps the same way.
@@ -85,6 +104,11 @@ impl PortForward {
     /// Forwards `remote_port` on `target`'s loopback to a local port. Returns
     /// at once: running SSH and choosing the port happen on a worker thread.
     pub fn start(target: &str, remote_port: NonZeroU16) -> Result<Self> {
+        Self::start_to(target, ForwardTo::Localhost, remote_port)
+    }
+
+    /// [`PortForward::start`] to `to` on the far end.
+    pub fn start_to(target: &str, to: ForwardTo, remote_port: NonZeroU16) -> Result<Self> {
         validate_target(target)?;
         let (master_target, forward_target) = (target.to_owned(), target.to_owned());
         Self::start_with(
@@ -92,7 +116,7 @@ impl PortForward {
             READY_TIMEOUT,
             move |socket| master_command(&master_target, socket),
             move |socket, local_port| {
-                forward_command(&forward_target, socket, local_port, remote_port.get())
+                forward_command(&forward_target, socket, local_port, to, remote_port.get())
             },
         )
     }
@@ -152,6 +176,11 @@ impl Drop for PortForward {
 #[cfg(windows)]
 impl PortForward {
     pub fn start(target: &str, _remote_port: NonZeroU16) -> Result<Self> {
+        validate_target(target)?;
+        Err(Error::SshUnsupported)
+    }
+
+    pub fn start_to(target: &str, _to: ForwardTo, _remote_port: NonZeroU16) -> Result<Self> {
         validate_target(target)?;
         Err(Error::SshUnsupported)
     }
@@ -412,13 +441,22 @@ fn master_command(target: &str, socket: &Path) -> Command {
 /// Asks the master on `socket` to listen on loopback only. It exits 0 only
 /// once that master holds the port.
 #[cfg(unix)]
-fn forward_command(target: &str, socket: &Path, local_port: u16, remote_port: u16) -> Command {
+fn forward_command(
+    target: &str,
+    socket: &Path,
+    local_port: u16,
+    to: ForwardTo,
+    remote_port: u16,
+) -> Command {
     let mut command = crate::environment::command("ssh");
     command
         .args(["-o", "BatchMode=yes", "-o"])
         .arg(control_path(socket))
         .args(["-O", "forward", "-L"])
-        .arg(format!("127.0.0.1:{local_port}:localhost:{remote_port}"))
+        .arg(format!(
+            "127.0.0.1:{local_port}:{}:{remote_port}",
+            to.host()
+        ))
         .args(["--", target]);
     command
 }

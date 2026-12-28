@@ -23,6 +23,8 @@ enum Action {
     ForwardPort,
     /// Picks `[devices.<id>] theme`, the terminal's colors on this device.
     Theme,
+    /// Pairs this computer with the OFA on the device, to control it.
+    RemotePc,
     Remove,
 }
 
@@ -31,6 +33,7 @@ const SSH_ACTIONS: &[(Action, &str)] = &[
     (Action::ServerKeybindings, trk("Use server keybindings")),
     (Action::ForwardPort, trk("Forward port…")),
     (Action::Theme, trk("Terminal theme…")),
+    (Action::RemotePc, trk("Remote PC…")),
     (Action::Remove, trk("Remove device…")),
 ];
 
@@ -60,6 +63,8 @@ pub(crate) struct HostMenu {
     error: Option<String>,
     /// The terminal theme picker, while it is the page shown.
     theme: Option<theme::DeviceThemePicker>,
+    /// The "Remote PC" page, while it is the page shown.
+    remote_pc: Option<peer::RemotePc>,
 }
 
 impl HostMenu {
@@ -166,6 +171,7 @@ impl HerdrWindow {
             renaming: false,
             error: None,
             theme: None,
+            remote_pc: None,
         };
         if !self.open_menu(window, cx) {
             tracing::info!(
@@ -230,6 +236,7 @@ impl HerdrWindow {
                 }
                 self.menu.page = Some(Page::ForwardPort);
             }
+            Action::RemotePc => self.open_remote_pc(window, cx),
             Action::Remove => self.menu.page = Some(Page::RemoveDevice),
         }
         cx.notify();
@@ -432,12 +439,15 @@ impl HerdrWindow {
         let key = event.keystroke.key.as_str();
         // The name and port fields own typing and composition; only their
         // submit and cancel keys belong to the menu.
-        if matches!(self.menu.page, Some(Page::RenameDevice | Page::ForwardPort))
-            && !host.renaming
-            && (host
-                .input
-                .as_ref()
-                .is_some_and(|input| input.read(cx).is_composing())
+        let field = match self.menu.page {
+            Some(Page::RemotePc) => host.remote_pc.as_ref().map(|page| &page.input),
+            _ => host.input.as_ref(),
+        };
+        if matches!(
+            self.menu.page,
+            Some(Page::RenameDevice | Page::ForwardPort | Page::RemotePc)
+        ) && !host.renaming
+            && (field.is_some_and(|input| input.read(cx).is_composing())
                 || !matches!(key, "escape" | "enter"))
         {
             return;
@@ -455,6 +465,7 @@ impl HerdrWindow {
             "enter" if self.menu.page == Some(Page::ForwardPort) => {
                 self.submit_forward_port(window, cx)
             }
+            "enter" if self.menu.page == Some(Page::RemotePc) => self.submit_remote_pc(cx),
             "enter" if self.menu.page == Some(Page::RemoveDevice) => {
                 self.confirm_remove_device(window, cx)
             }
@@ -609,6 +620,9 @@ impl HerdrWindow {
         }
         if self.menu.page == Some(Page::DeviceTheme) {
             return self.render_device_theme(host, cx);
+        }
+        if self.menu.page == Some(Page::RemotePc) {
+            return self.render_remote_pc(host, cx);
         }
         let github = self.host_has_github(&host.id);
         body = body
@@ -805,6 +819,7 @@ fn removal_note(host: &HostMenu) -> String {
 }
 
 mod forwards;
+mod peer;
 mod theme;
 
 #[cfg(test)]

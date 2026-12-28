@@ -60,8 +60,9 @@ pub(in crate::remote) const TABLES: &[Table] = &[
     },
 ];
 
-/// The API's own routes. `/api/pair` is answered before authentication and
-/// `/api/stream` by [`Api::reply`]; both have rows so their policy is set.
+/// The API's own routes. `/api/pair` and `/api/peer/hello` are answered
+/// before authentication and `/api/stream` by [`Api::reply`]; all have rows
+/// so their policy is set.
 const ROUTES: &[RouteSpec] = &[
     // keep-sorted start
     RouteSpec::get("/api/agents").before_login(Allow),
@@ -89,6 +90,9 @@ const ROUTES: &[RouteSpec] = &[
     RouteSpec::post("/api/pair")
         .any_device()
         .before_login(AllowSshCode),
+    RouteSpec::post("/api/peer/hello")
+        .any_device()
+        .before_login(Allow),
     RouteSpec::post("/api/pr/merge"),
     RouteSpec::post("/api/profile"),
     RouteSpec::post("/api/share"),
@@ -295,8 +299,9 @@ impl Api {
                 let saved = self.store.save();
                 return json_response(200, &json!({ "unpaired": true, "saved": saved.is_ok() }));
             }
-            // `/api/pair` is answered before authentication and the live feed
-            // by `reply`; neither is a call here, as before the table.
+            // `/api/pair` and `/api/peer/hello` are answered before
+            // authentication and the live feed by `reply`; none is a call
+            // here, as before the table.
             _ => return not_found(),
         };
         match result {
