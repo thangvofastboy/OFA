@@ -63,6 +63,18 @@ pub(super) fn serve(
         SettingsOp::Update => incoming.respond(services::update(cx)),
         SettingsOp::CheckUpdate => services::check_update(wait, incoming, watches, cx),
         SettingsOp::Integrations => services::integrations(&caller, wait, incoming, watches, cx),
+        SettingsOp::PairCode { ssh_client } => {
+            super::pair_origin::serve(&caller, ssh_client, incoming, cx);
+        }
+        SettingsOp::RemoteState => {
+            let peer = cx.try_global::<crate::remote::Remote>().map_or(
+                crate::remote::PeerListener::Off,
+                crate::remote::Remote::peer_state,
+            );
+            incoming.respond(Response::Settings {
+                reply: Reply::RemoteState { peer },
+            });
+        }
     }
 }
 

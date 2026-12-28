@@ -53,11 +53,22 @@ pub(crate) enum Method {
     Post,
 }
 
+/// Which of the app's listeners a request came in on, stamped by [`serve`]
+/// from the socket it accepted, never from anything the client sends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Listener {
+    /// The phone listener on `bind:port`, whatever address it binds.
+    Main,
+    /// The peer listener on `127.0.0.1:peer_port`, reached over an SSH forward.
+    Peer,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Request {
     pub(crate) body: Vec<u8>,
     /// Lowercased names with their values.
     pub(crate) headers: Vec<(String, String)>,
+    pub(crate) listener: Listener,
     pub(crate) method: Method,
     /// The path without its query.
     pub(crate) path: String,
@@ -269,6 +280,7 @@ pub(crate) fn read_head(
             headers,
             method,
             path,
+            listener: Listener::Main,
             peer: None,
         },
         length,
@@ -515,7 +527,7 @@ pub(crate) fn peer_key(ip: IpAddr) -> IpAddr {
 
 /// Connections open per peer address, counted under [`peer_key`].
 #[derive(Default)]
-struct Peers(Mutex<HashMap<Option<IpAddr>, usize>>);
+pub(crate) struct Peers(Mutex<HashMap<Option<IpAddr>, usize>>);
 
 /// One connection's place in [`Peers`]; dropping it frees the place.
 struct PeerSlot {
@@ -573,9 +585,16 @@ pub(crate) fn bind(addr: SocketAddr) -> Result<TcpListener> {
 /// Connections already open end with it: a kept-alive one answers nothing
 /// more and a live feed stops, so turning remote control off takes effect at
 /// once rather than when each phone lets go.
-pub(crate) fn serve(listener: &TcpListener, handler: &Handler, stop: &Arc<AtomicBool>) {
+/// `peers` is the listener's own count, held by the caller, so the phone and
+/// peer listeners never share one.
+pub(crate) fn serve(
+    listener: &TcpListener,
+    tag: Listener,
+    peers: &Arc<Peers>,
+    handler: &Handler,
+    stop: &Arc<AtomicBool>,
+) {
     let active = Arc::new(AtomicUsize::new(0));
-    let peers = Arc::new(Peers::default());
     while !stop.load(Ordering::Acquire) {
         match listener.accept() {
             Ok((stream, address)) => {
@@ -594,7 +613,7 @@ pub(crate) fn serve(listener: &TcpListener, handler: &Handler, stop: &Arc<Atomic
                     .name("ofa-remote-connection".into())
                     .spawn(move || {
                         let _places = (peer, place);
-                        connection(stream, &handler, &stop);
+                        connection(stream, tag, &handler, &stop);
                     });
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => thread::sleep(POLL),
@@ -618,12 +637,14 @@ enum Unread {
 fn read_admitted(
     stream: &mut TcpStream,
     handler: &Handler,
-    peer: Option<IpAddr>,
+    (peer, tag): (Option<IpAddr>, Listener),
     deadline: Instant,
 ) -> std::result::Result<(Request, bool), Unread> {
     let mut head = read_head(stream, deadline).map_err(Unread::Failed)?;
-    // Before judging it: failures are counted against the peer that made them.
+    // Before judging it: failures are counted against the peer that made them,
+    // and a token is judged against the listener it came in on.
     head.request.peer = peer;
+    head.request.listener = tag;
     if let Err(response) = handler.admits(&head) {
         let unread = head.length.saturating_sub(head.request.body.len());
         return Err(Unread::Refused { response, unread });
@@ -654,7 +675,7 @@ fn drain(stream: &mut TcpStream, unread: usize) {
     }
 }
 
-fn connection(mut stream: TcpStream, handler: &Handler, stop: &AtomicBool) {
+fn connection(mut stream: TcpStream, tag: Listener, handler: &Handler, stop: &AtomicBool) {
     // A listener that was non-blocking hands out streams that may be too.
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_write_timeout(Some(WRITE_TIME));
@@ -666,7 +687,7 @@ fn connection(mut stream: TcpStream, handler: &Handler, stop: &AtomicBool) {
         let _ = stream.set_read_timeout(Some(READ_STEP));
         let wait = if served == 0 { REQUEST_TIME } else { IDLE_TIME };
         let (request, pipelined) =
-            match read_admitted(&mut stream, handler, peer, Instant::now() + wait) {
+            match read_admitted(&mut stream, handler, (peer, tag), Instant::now() + wait) {
                 Ok(read) => read,
                 // A kept-alive connection the client left idle is closed quietly.
                 Err(Unread::Failed(ReadError::TimedOut)) if served > 0 => break,

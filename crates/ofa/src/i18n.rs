@@ -90,6 +90,7 @@ const VIETNAMESE: &[&str] = &[
     include_str!("i18n/vi/common.tsv"),
     include_str!("i18n/vi/integrations.tsv"),
     include_str!("i18n/vi/menu.tsv"),
+    include_str!("i18n/vi/peer.tsv"),
     include_str!("i18n/vi/settings.tsv"),
     include_str!("i18n/vi/tasks.tsv"),
     include_str!("i18n/vi/usage.tsv"),

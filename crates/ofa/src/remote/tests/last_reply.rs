@@ -494,6 +494,7 @@ fn request(method: Method, token: Option<&str>, path: &str) -> Request {
         headers,
         method,
         path: path.to_owned(),
+        listener: crate::remote::http::Listener::Main,
         peer: None,
     }
 }

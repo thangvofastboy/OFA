@@ -366,6 +366,7 @@ pub(super) fn request(
         headers,
         method,
         path: path.to_owned(),
+        listener: crate::remote::http::Listener::Main,
         peer: None,
     }
 }

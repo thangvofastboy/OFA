@@ -145,7 +145,15 @@ fn a_phone_pairs_reads_decides_stops_and_forgets_over_a_socket() {
             .admitting(move |request| api.admit(request, Instant::now()));
     let stop = Arc::new(AtomicBool::new(false));
     let serving = stop.clone();
-    let thread = std::thread::spawn(move || serve(&listener, &handler, &serving));
+    let thread = std::thread::spawn(move || {
+        serve(
+            &listener,
+            crate::remote::http::Listener::Main,
+            &Arc::default(),
+            &handler,
+            &serving,
+        )
+    });
 
     let (status, page) = call(address, "GET", "/", None, None);
     assert_eq!((status, page), (200, Value::Null));

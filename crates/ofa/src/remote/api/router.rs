@@ -184,7 +184,18 @@ pub(super) fn wrong_method(takes: Method) -> Response {
 impl Api {
     /// Answers an authenticated request from the row its path and method have.
     pub(super) fn route(&self, request: &Request, device: &Device, now: Instant) -> Response {
-        let group = match lookup(self.routes, &request.path, request.method) {
+        let found = lookup(self.routes, &request.path, request.method);
+        let spec = match &found {
+            Lookup::Found { spec, .. } => Some(**spec),
+            Lookup::GroupMethod { spec, .. } => Some(*spec),
+            Lookup::WrongMethod(_) | Lookup::Unknown => None,
+        };
+        if let Some(spec) = spec
+            && let Err(refused) = self.device_gate(&spec, request, device, now)
+        {
+            return refused;
+        }
+        let group = match found {
             Lookup::Unknown => return not_found(),
             // Asked with POST, these two answered 404 before the table, not 405.
             Lookup::WrongMethod(_)

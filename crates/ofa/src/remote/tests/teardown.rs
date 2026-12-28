@@ -48,7 +48,15 @@ fn a_kept_alive_connection_answers_nothing_once_the_server_stops() {
     let handler = echo();
     let stop = Arc::new(AtomicBool::new(false));
     let serving = stop.clone();
-    let thread = std::thread::spawn(move || serve(&listener, &handler, &serving));
+    let thread = std::thread::spawn(move || {
+        serve(
+            &listener,
+            crate::remote::http::Listener::Main,
+            &Arc::default(),
+            &handler,
+            &serving,
+        )
+    });
     let mut stream = TcpStream::connect(address).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))
@@ -83,7 +91,15 @@ fn a_live_feed_ends_once_the_server_stops() {
     });
     let stop = Arc::new(AtomicBool::new(false));
     let serving = stop.clone();
-    let thread = std::thread::spawn(move || serve(&listener, &handler, &serving));
+    let thread = std::thread::spawn(move || {
+        serve(
+            &listener,
+            crate::remote::http::Listener::Main,
+            &Arc::default(),
+            &handler,
+            &serving,
+        )
+    });
     let mut stream = TcpStream::connect(address).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))

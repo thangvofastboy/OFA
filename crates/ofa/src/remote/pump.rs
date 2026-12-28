@@ -19,9 +19,10 @@ use super::{
     config::{self, Settings},
     devices::Store,
     devloop,
-    http::{self, Handler},
+    http::{self, Handler, Listener},
     last_reply::LastReply,
     pane_attach::Attachable,
+    peer_consent::{self, PeerListener},
     phone_profiles::{self, Target},
     pr, tasks,
     terminal::{Input, Screen},
@@ -45,7 +46,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
         mpsc::{self, Receiver, SyncSender, TryRecvError},
     },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -77,19 +78,22 @@ pub(super) struct Job {
     pub(super) deadline: Instant,
 }
 
-/// A listener that is serving: its address, the flag that stops it, and the
-/// flag its thread sets once it has let go of the port.
+/// The listeners that are serving: their addresses, the flag that stops
+/// them, and how many of their threads still hold a port.
 #[derive(Debug)]
 pub(crate) struct Running {
     pub(crate) address: SocketAddr,
+    /// Whether the peer listener serves, or why it does not.
+    pub(crate) peer: PeerListener,
     stop: Arc<AtomicBool>,
-    done: Arc<AtomicBool>,
+    live: Arc<AtomicUsize>,
+    threads: usize,
 }
 
 impl Running {
-    /// Whether its thread still serves the port.
+    /// Whether every one of its threads still serves its port.
     pub(super) fn serving(&self) -> bool {
-        !self.done.load(Ordering::Acquire) && !self.stop.load(Ordering::Acquire)
+        self.live.load(Ordering::Acquire) == self.threads && !self.stop.load(Ordering::Acquire)
     }
 }
 
@@ -103,12 +107,49 @@ pub(crate) struct Remote {
     pub(crate) error: Option<String>,
     pub(crate) generation: u64,
     pub(crate) path: Option<PathBuf>,
+    /// Whether the Settings dialog confirmed the peer link (`peer_consent`).
+    pub(crate) peer_confirmed: bool,
     pub(crate) running: Option<Running>,
     pub(crate) settings: Settings,
     pub(crate) store: Arc<Store>,
 }
 
 impl Global for Remote {}
+
+impl Remote {
+    /// What the peer listener is doing, or that it waits for its confirm.
+    pub(crate) fn peer_state(&self) -> PeerListener {
+        peer_consent::state(
+            &self.settings,
+            self.peer_confirmed,
+            self.running.as_ref().map(|running| running.peer),
+        )
+    }
+}
+
+/// Binds the listeners again after the peer listener's port failed, as the
+/// Settings row's Retry asks. The phones' listener restarts with it, as a
+/// watchdog restart does; nothing happens unless the peer listener failed.
+pub(crate) fn retry_peer(cx: &mut App) {
+    let Some(remote) = cx.try_global::<Remote>() else {
+        return;
+    };
+    if !remote.peer_state().retryable() {
+        return;
+    }
+    let (settings, generation, confirmed) = (
+        remote.settings.clone(),
+        remote.generation,
+        remote.peer_confirmed,
+    );
+    restart(
+        settings.clone(),
+        settings,
+        generation,
+        (Ok(true), confirmed),
+        cx,
+    );
+}
 
 /// Asks the UI thread through the channel.
 pub(super) struct AppBackend {
@@ -418,10 +459,14 @@ pub(crate) fn install(cx: &mut App) {
             Some(path) => Settings::load(path),
             None => Ok(Settings::default()),
         };
-        (settings, Store::open(state))
+        let confirmed = match (&settings, &state) {
+            (Ok(settings), Some(dir)) => peer_consent::reconcile(settings, dir),
+            _ => false,
+        };
+        (settings, confirmed, Store::open(state))
     });
     cx.spawn(async move |cx| {
-        let (settings, store) = task.await;
+        let (settings, peer_confirmed, store) = task.await;
         let store = Arc::new(store);
         cx.update(|cx| {
             let (settings, error) = match settings {
@@ -436,12 +481,13 @@ pub(crate) fn install(cx: &mut App) {
                 error,
                 generation: 0,
                 path,
+                peer_confirmed,
                 running: None,
                 settings: settings.clone(),
                 store: store.clone(),
             };
             if settings.enabled && remote.error.is_none() {
-                match start(settings, store, cx) {
+                match start(settings, peer_confirmed, store, cx) {
                     Ok(running) => remote.running = Some(running),
                     Err(error) => {
                         tracing::warn!(%error, "Remote control did not start");
@@ -482,18 +528,53 @@ pub(crate) fn apply(next: Settings, cx: &mut App) {
     let previous = std::mem::replace(&mut remote.settings, next.clone());
     LATEST.store(generation, Ordering::Release);
     let to_save = next.clone();
+    let state = crate::preferences::state_dir();
     let saved = cx.background_executor().spawn(async move {
         let _turn = SAVING
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if LATEST.load(Ordering::Acquire) != generation {
-            return Ok(false);
+            return (Ok(false), false);
         }
-        to_save.save(&path).map(|()| true)
+        let saved = to_save.save(&path).map(|()| true);
+        // Read after the save, so a turn-off clears the confirmation and a
+        // confirm the dialog wrote first is seen.
+        let confirmed = state
+            .as_deref()
+            .is_some_and(|dir| peer_consent::reconcile(&to_save, dir));
+        (saved, confirmed)
     });
     cx.spawn(async move |cx| {
-        let outcome = saved.await;
-        cx.update(|cx| restart(next, previous, generation, outcome, cx));
+        let (outcome, confirmed) = saved.await;
+        cx.update(|cx| restart(next, previous, generation, (outcome, confirmed), cx));
+    })
+    .detach();
+}
+
+/// The Settings dialog's confirm of the peer link: keeps the confirmation
+/// off the UI thread, then applies `next`. A config edit alone never turns
+/// the peer listener on, as only this writes the confirmation.
+pub(crate) fn confirm_peer_link(next: Settings, cx: &mut App) {
+    let Some(dir) = crate::preferences::state_dir() else {
+        if cx.has_global::<Remote>() {
+            cx.global_mut::<Remote>().error = Some(super::Error::NoStateDirectory.to_string());
+        }
+        return;
+    };
+    let kept = cx
+        .background_executor()
+        .spawn(async move { peer_consent::set_confirmed(&dir, true) });
+    cx.spawn(async move |cx| {
+        let kept = kept.await;
+        cx.update(|cx| match kept {
+            Ok(()) => apply(next, cx),
+            Err(error) => {
+                tracing::warn!(%error, "The peer link's confirmation was not kept");
+                if cx.has_global::<Remote>() {
+                    cx.global_mut::<Remote>().error = Some(error.to_string());
+                }
+            }
+        });
     })
     .detach();
 }
@@ -504,7 +585,7 @@ pub(super) fn restart(
     next: Settings,
     previous: Settings,
     generation: u64,
-    saved: super::Result<bool>,
+    (saved, peer_confirmed): (super::Result<bool>, bool),
     cx: &mut App,
 ) {
     if !cx.has_global::<Remote>() {
@@ -527,9 +608,10 @@ pub(super) fn restart(
     }
     remote.apply_failed = false;
     remote.error = None;
+    remote.peer_confirmed = peer_confirmed;
     let previous = remote.running.take().map(|running| {
         running.stop.store(true, Ordering::Release);
-        running.done
+        running.live
     });
     let store = remote.store.clone();
     let timer = cx.background_executor().clone();
@@ -540,14 +622,15 @@ pub(super) fn restart(
     .detach();
 }
 
-/// Waits until the old listener's thread has ended, so its port can be bound.
-/// Bounded: past the limit the bind is tried anyway and its error is shown.
-async fn settle(done: Option<Arc<AtomicBool>>, timer: &BackgroundExecutor) {
-    let Some(done) = done else {
+/// Waits until the old listeners' threads have ended, so their ports can be
+/// bound. Bounded: past the limit the bind is tried anyway and its error is
+/// shown.
+async fn settle(live: Option<Arc<AtomicUsize>>, timer: &BackgroundExecutor) {
+    let Some(live) = live else {
         return;
     };
     let mut waited = Duration::ZERO;
-    while !done.load(Ordering::Acquire) && waited < SETTLE_WITHIN {
+    while live.load(Ordering::Acquire) > 0 && waited < SETTLE_WITHIN {
         timer.timer(SETTLE_STEP).await;
         waited += SETTLE_STEP;
     }
@@ -555,13 +638,17 @@ async fn settle(done: Option<Arc<AtomicBool>>, timer: &BackgroundExecutor) {
 
 /// Starts the listener for `next`, unless a newer change has superseded it.
 fn bring_up(next: Settings, store: Arc<Store>, generation: u64, cx: &mut App) {
-    let current = cx
+    let Some(confirmed) = cx
         .try_global::<Remote>()
-        .is_some_and(|remote| remote.generation == generation);
-    if !current || !next.enabled {
+        .filter(|remote| remote.generation == generation)
+        .map(|remote| remote.peer_confirmed)
+    else {
+        return;
+    };
+    if !next.enabled {
         return;
     }
-    let started = start(next, store, cx);
+    let started = start(next, confirmed, store, cx);
     if !cx.has_global::<Remote>() {
         return;
     }
@@ -575,10 +662,52 @@ fn bring_up(next: Settings, store: Arc<Store>, generation: u64, cx: &mut App) {
     }
 }
 
-/// Binds the listener, serves it, and answers its calls.
-fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<Running> {
+/// The listeners bound so far, each with its address and tag.
+type Bound = Vec<(std::net::TcpListener, SocketAddr, Listener)>;
+
+/// Binds `wanted`. The phone listener failing fails it all; the peer
+/// listener failing is logged, said in its state, and leaves the phones'.
+pub(super) fn bind_all(
+    wanted: Vec<(SocketAddr, Listener)>,
+) -> super::Result<(Bound, PeerListener)> {
+    let mut bound = Vec::new();
+    let mut peer = PeerListener::Off;
+    for (at, tag) in wanted {
+        match (http::bind(at), tag) {
+            (Ok(listener), _) => {
+                if tag == Listener::Peer {
+                    peer = PeerListener::Serving { address: at };
+                }
+                bound.push((listener, at, tag));
+            }
+            (Err(error), Listener::Peer) => {
+                tracing::warn!(%error, "The peer listener did not start");
+                let kind = match &error {
+                    super::Error::Bind { source, .. } => source.kind(),
+                    _ => std::io::ErrorKind::Other,
+                };
+                peer = PeerListener::Failed {
+                    address: at,
+                    reason: kind.into(),
+                };
+            }
+            (Err(error), Listener::Main) => return Err(error),
+        }
+    }
+    Ok((bound, peer))
+}
+
+/// Binds the listeners, serves each on a thread of its own, and answers
+/// their calls. The phone listener failing fails the start; the peer
+/// listener failing leaves the phones served and is said in `Running`.
+fn start(
+    settings: Settings,
+    peer_confirmed: bool,
+    store: Arc<Store>,
+    cx: &mut App,
+) -> super::Result<Running> {
     let address = settings.address();
-    let listener = http::bind(address)?;
+    let (bound, mut peer) = bind_all(peer_consent::listeners(&settings, peer_confirmed))?;
     let (jobs, calls) = mpsc::sync_channel::<Job>(QUEUE);
     let (wake, woken) = async_channel::bounded(1);
     let typing = cx
@@ -590,19 +719,42 @@ fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<R
     let handler = Handler::new(move |request| answering.reply(request, Instant::now(), unix_now()))
         .admitting(move |request| api.admit(request, Instant::now()));
     let stop = Arc::new(AtomicBool::new(false));
-    let done = Arc::new(AtomicBool::new(false));
-    let (serving, finished) = (stop.clone(), done.clone());
-    let spawned = std::thread::Builder::new()
-        .name("ofa-remote".into())
-        .spawn(move || {
-            http::serve(&listener, &handler, &serving);
-            finished.store(true, Ordering::Release);
-        });
-    if let Err(source) = spawned {
-        return Err(super::Error::Bind {
-            addr: address,
-            source,
-        });
+    let live = Arc::new(AtomicUsize::new(0));
+    // The phone listener comes first, so its failure stops before the peer's.
+    for (listener, at, tag) in bound {
+        let (handler, serving, finished) = (handler.clone(), stop.clone(), live.clone());
+        // Each listener counts its own connections per address.
+        let peers = Arc::new(http::Peers::default());
+        live.fetch_add(1, Ordering::AcqRel);
+        let name = match tag {
+            Listener::Main => "ofa-remote",
+            Listener::Peer => "ofa-remote-peer",
+        };
+        let spawned = std::thread::Builder::new()
+            .name(name.into())
+            .spawn(move || {
+                http::serve(&listener, tag, &peers, &handler, &serving);
+                finished.fetch_sub(1, Ordering::AcqRel);
+            });
+        match (spawned, tag) {
+            (Ok(_), Listener::Main) => tracing::info!(address = %at, "Remote control listening"),
+            (Ok(_), Listener::Peer) => {
+                tracing::info!(address = %at, "Remote control listening for a peer");
+            }
+            (Err(source), Listener::Main) => {
+                live.fetch_sub(1, Ordering::AcqRel);
+                stop.store(true, Ordering::Release);
+                return Err(super::Error::Bind { addr: at, source });
+            }
+            (Err(error), Listener::Peer) => {
+                live.fetch_sub(1, Ordering::AcqRel);
+                tracing::warn!(%error, "The peer listener did not start");
+                peer = PeerListener::Failed {
+                    address: at,
+                    reason: error.kind().into(),
+                };
+            }
+        }
     }
     let quit = stop.clone();
     cx.on_app_quit(move |_| {
@@ -610,12 +762,14 @@ fn start(settings: Settings, store: Arc<Store>, cx: &mut App) -> super::Result<R
         async {}
     })
     .detach();
-    tracing::info!(%address, "Remote control listening");
     pump(calls, woken, cx);
+    let threads = live.load(Ordering::Acquire);
     Ok(Running {
         address,
+        peer,
         stop,
-        done,
+        live,
+        threads,
     })
 }
 

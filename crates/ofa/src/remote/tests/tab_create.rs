@@ -143,6 +143,7 @@ fn request(method: Method, token: Option<&str>, body: Option<&Value>, path: &str
         headers,
         method,
         path: path.to_owned(),
+        listener: crate::remote::http::Listener::Main,
         peer: None,
     }
 }

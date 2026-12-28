@@ -168,6 +168,7 @@ fn records_non_local_notices_bounds_ring_and_serves_route() {
             ],
             method: Method::Get,
             path: "/api/notifications".into(),
+            listener: crate::remote::http::Listener::Main,
             peer: None,
         },
         now,

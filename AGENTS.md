@@ -156,6 +156,16 @@ agents in Herdr panes can use what only this client shows or keeps
   Custom row, into the selected Claude pane, on this computer or an SSH
   host, behind the terminal gate; the confirm names the host, the tab and
   the exact text, and commands that carry secrets stay excluded.
+- Exception (user decision 2026-12-25): another computer's OFA paired as a
+  peer has the same rights as a paired phone, under the same settings. A
+  device is a peer only when it paired through the dedicated peer listener on
+  this computer's loopback (reached over an SSH forward), or with a code
+  issued over SSH. Its token works only on that listener. A device paired
+  with an SSH-issued code has no phone-exception or remote-confirm rights
+  until it is approved in a dialog in Settings on this computer (H2 adds the
+  check that a user is logged in). Where the phone would confirm, the
+  controlling computer confirms in its own window dialog, never through an
+  `ofa` flag, a file, its control socket or an MCP call.
 - Add the command to `docs/cli.md`. When an agent should reach for it
   unprompted, also add it to the skill's command table and, if it is a new
   kind of task, to the skill's `description`, which is all an agent sees

@@ -148,7 +148,15 @@ fn the_server_answers_over_a_real_socket_and_stops() {
     });
     let stop = Arc::new(AtomicBool::new(false));
     let serving = stop.clone();
-    let thread = std::thread::spawn(move || serve(&listener, &handler, &serving));
+    let thread = std::thread::spawn(move || {
+        serve(
+            &listener,
+            crate::remote::http::Listener::Main,
+            &Arc::default(),
+            &handler,
+            &serving,
+        )
+    });
     let mut stream = TcpStream::connect(address).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))
@@ -205,7 +213,15 @@ fn a_kept_alive_connection_serves_requests_in_turn_until_one_asks_to_close() {
     });
     let stop = Arc::new(AtomicBool::new(false));
     let serving = stop.clone();
-    let thread = std::thread::spawn(move || serve(&listener, &handler, &serving));
+    let thread = std::thread::spawn(move || {
+        serve(
+            &listener,
+            crate::remote::http::Listener::Main,
+            &Arc::default(),
+            &handler,
+            &serving,
+        )
+    });
     let mut stream = TcpStream::connect(address).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))
@@ -305,7 +321,15 @@ fn a_pipelining_client_gets_its_first_answer_and_a_close() {
     });
     let stop = Arc::new(AtomicBool::new(false));
     let serving = stop.clone();
-    let thread = std::thread::spawn(move || serve(&listener, &handler, &serving));
+    let thread = std::thread::spawn(move || {
+        serve(
+            &listener,
+            crate::remote::http::Listener::Main,
+            &Arc::default(),
+            &handler,
+            &serving,
+        )
+    });
     let mut stream = TcpStream::connect(address).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))

@@ -1,0 +1,15 @@
+# peer: English<TAB>Tiếng Việt, one label per line.
+A pairing code for a computer was issued over SSH	Đã cấp mã ghép đôi cho một máy tính qua SSH
+Approve this computer?	Duyệt máy tính này?
+Once approved it has a paired phone's exceptions on this computer.	Khi được duyệt, nó có các ngoại lệ của một điện thoại đã ghép đôi trên máy tính này.
+A computer paired with a code issued over SSH on {}.	Một máy tính đã ghép đôi bằng mã cấp qua SSH lúc {}.
+A computer paired with a code shown on this screen on {}.	Một máy tính đã ghép đôi bằng mã hiện trên màn hình này lúc {}.
+A phone paired on {}.	Một điện thoại đã ghép đôi lúc {}.
+Its code was issued on {}.	Mã của nó được cấp lúc {}.
+The shell that asked for it reported SSH client {}, which is not verified.	Shell yêu cầu mã đã báo máy khách SSH là {}, thông tin này chưa được xác minh.
+It waits for your confirmation.	Đang chờ bạn xác nhận.
+It is serving.	Đang phục vụ.
+It is not serving: port {} is in use.	Không phục vụ: cổng {} đang bị dùng.
+It is not serving: port {} is not allowed.	Không phục vụ: cổng {} không được phép.
+It is not serving: port {} could not be opened.	Không phục vụ: không mở được cổng {}.
+It is off.	Đang tắt.

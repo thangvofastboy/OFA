@@ -52,6 +52,15 @@ pub(crate) enum SettingsOp {
     Update,
     /// The integrations Herdr offers the selected host.
     Integrations,
+    /// A pairing code for a computer, issued only to a shell reached over SSH.
+    PairCode {
+        /// The client address that shell's `SSH_CONNECTION` reports, parsed
+        /// as an address by the command line; shown only as reported.
+        #[serde(default)]
+        ssh_client: Option<std::net::IpAddr>,
+    },
+    /// What the running app's peer listener is doing, for `remote status`.
+    RemoteState,
 }
 
 impl SettingsOp {
@@ -122,6 +131,14 @@ pub(crate) struct IntegrationInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(crate) enum Reply {
+    /// The code `remote pair-code` prints; nothing else shows or keeps it.
+    PairCode {
+        code: PairCode,
+    },
+    /// The peer listener as the running app set it up.
+    RemoteState {
+        peer: crate::remote::PeerListener,
+    },
     /// What only the running app can check about the settings: configured
     /// fonts its text system does not have.
     Config {
@@ -158,3 +175,22 @@ pub(crate) enum Reply {
 
 #[cfg(test)]
 mod tests;
+
+/// A pairing code issued over SSH. Its `Debug` shows no digits, so a logged
+/// request or response never carries it.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PairCode {
+    pub digits: String,
+    /// Seconds until it expires.
+    pub expires_in: u64,
+}
+
+impl std::fmt::Debug for PairCode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PairCode")
+            .field("digits", &"<redacted>")
+            .field("expires_in", &self.expires_in)
+            .finish()
+    }
+}

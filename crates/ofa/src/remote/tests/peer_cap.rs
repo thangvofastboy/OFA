@@ -48,7 +48,15 @@ fn one_address_holds_only_a_few_connections_and_a_freed_one_is_served() {
     });
     let stop = Arc::new(AtomicBool::new(false));
     let serving = stop.clone();
-    let thread = std::thread::spawn(move || serve(&listener, &handler, &serving));
+    let thread = std::thread::spawn(move || {
+        serve(
+            &listener,
+            crate::remote::http::Listener::Main,
+            &Arc::default(),
+            &handler,
+            &serving,
+        )
+    });
 
     // Each is answered and kept open, so each holds its place.
     let mut held: Vec<TcpStream> = (0..MAX_PER_PEER).map(|_| connect(address)).collect();

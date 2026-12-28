@@ -2,6 +2,7 @@
 use super::*;
 
 mod daemon_socket;
+mod pair_code_help;
 
 #[test]
 fn output_is_whole_and_only_a_terminal_loses_controls() {

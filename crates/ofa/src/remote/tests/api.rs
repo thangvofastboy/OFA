@@ -296,6 +296,7 @@ pub(super) fn request(
         headers,
         method,
         path: path.to_owned(),
+        listener: crate::remote::http::Listener::Main,
         peer: None,
     }
 }
@@ -346,8 +347,9 @@ fn only_permitted_hosts_on_the_listening_port_are_served() {
     }
     for bad in [
         "evil.example:7878",
-        "127.0.0.1",
-        "127.0.0.1:80",
+        // A loopback literal is served on any port (`host_forward`); a name is not.
+        "localhost",
+        "localhost:80",
         "127.0.0.1:7878:1",
         "8.8.8.8:7878",
         "[::1",
@@ -376,6 +378,7 @@ fn a_wrong_host_gets_nothing_not_even_the_page() {
         headers: Vec::new(),
         method: Method::Get,
         path: "/".into(),
+        listener: crate::remote::http::Listener::Main,
         peer: None,
     };
     assert_eq!(f.send(&missing).0, 403);
