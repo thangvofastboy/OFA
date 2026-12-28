@@ -274,3 +274,15 @@ fn nothing_a_client_sends_flips_the_login() {
         assert_eq!(phone.login.state(), LoginState::WaitingForLogin, "{path}");
     }
 }
+
+#[test]
+fn the_overview_says_when_the_computer_waits_for_login() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let phone = Phone::new();
+    let (status, body) = phone.send(Method::Get, "/api/overview", None);
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body.get("login"), None);
+    phone.login.set(LoginState::WaitingForLogin);
+    let (status, body) = phone.send(Method::Get, "/api/overview", None);
+    assert_eq!((status, &body["login"]), (200, &json!("waiting")), "{body}");
+}

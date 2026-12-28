@@ -1179,4 +1179,6 @@
     <string name="auto_run_confirm_title">Chạy tự dọn rác ngay?</string>
     <string name="auto_run_confirm_text">Máy tính sẽ quét, để AI chọn, rồi xoá tối đa %1$d GiB trong các mục đã chọn sau một lần đếm ngược bạn có thể huỷ ở đây hoặc trên máy tính.</string>
     <string name="auto_confirm_expired">Xác nhận đã hết hạn. Hãy bật lại để được hỏi lần nữa.</string>
+    <string name="waiting_for_login_badge">Đang chờ đăng nhập</string>
+    <string name="waiting_for_login">Máy tính đang chờ người dùng đăng nhập. Xem, gõ vào terminal và chuyển tab vẫn được; việc này phải chờ tới khi có người đăng nhập.</string>
 </resources>

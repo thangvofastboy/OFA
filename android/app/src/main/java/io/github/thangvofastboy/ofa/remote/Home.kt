@@ -909,7 +909,11 @@ fun HomeScreen(
                 val headerWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
                 CompactHeader(
                     title = headerTitle,
-                    subtitle = if (tailscale) "Tailscale · ${server.origin.removePrefix("http://")}" else server.origin,
+                    subtitle = headerSubtitle(
+                        if (tailscale) "Tailscale · ${server.origin.removePrefix("http://")}" else server.origin,
+                        overview,
+                        stringResource(R.string.waiting_for_login_badge),
+                    ),
                     online = offline == null,
                     meters = headerMeters(overview, agents),
                     menu = { scope.launch { drawer.open() } },

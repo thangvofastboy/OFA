@@ -576,6 +576,10 @@ impl Api {
             overview["cleanup_request"] = (self.settings.phone_cleanup != PhoneCleanup::Off).into();
             overview["phone_cleanup"] = json!(self.settings.phone_cleanup);
             overview["device"] = device.into();
+            // A headless computer waiting for its user says so, for the phone's badge.
+            if self.waiting_for_login() {
+                overview["login"] = "waiting".into();
+            }
             overview
         })
     }

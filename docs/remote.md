@@ -409,6 +409,9 @@ lệnh, mã trả lời; không giữ chữ gõ vào terminal hay mã ghép đô
 đăng nhập hiện một thông báo liệt kê 5 dòng mới nhất và đếm phần còn lại; toàn bộ danh sách
 được ghi vào journal (`tracing`).
 
+`/api/overview` khi đó có thêm `"login": "waiting"`: app điện thoại hiện "Đang chờ đăng nhập"
+ở đầu dòng thứ hai của header, và nói rõ lý do khi một thao tác bị từ chối vì chờ đăng nhập.
+
 OFA mở bình thường (có màn hình) không bao giờ chờ đăng nhập.
 
 ## Chưa có

@@ -23,6 +23,8 @@ data class Overview(
     val contextPercent: Float? = null,
     /** The claude-swap profile the computer's focused Claude agent runs under; null when unknown or from an older OFA. */
     val paneProfile: String? = null,
+    /** The computer runs headless and waits for its user to log in: most actions wait too. */
+    val waitingForLogin: Boolean = false,
 )
 
 /** Plan usage as the computer's status bar shows it. */
@@ -173,6 +175,7 @@ fun JSONObject.toOverview() = Overview(
     claude = text("claude"),
     contextPercent = optDouble("context_percent").takeUnless { it.isNaN() }?.toFloat()?.coerceIn(0f, 100f),
     paneProfile = text("pane_profile"),
+    waitingForLogin = text("login") == "waiting",
     profiles = optJSONObject("profiles")?.let { profiles ->
         Profiles(
             current = profiles.text("current"),
@@ -709,3 +712,10 @@ internal fun agentTaskRows(tasks: List<AgentTask>): List<AgentTaskRow> {
     roots.forEach { visit(it, 0) }
     return rows
 }
+
+/** The refusal of a computer that waits for its user to log in. */
+internal const val WAITING_FOR_LOGIN = "waiting_for_login"
+
+/** The header's second line, led by a badge while the computer waits for login. */
+internal fun headerSubtitle(address: String, overview: Overview?, badge: String): String =
+    if (overview?.waitingForLogin == true) "$badge · $address" else address

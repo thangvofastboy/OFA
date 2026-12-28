@@ -1190,4 +1190,6 @@
     <string name="auto_run_confirm_title">Run automatic clean up now?</string>
     <string name="auto_run_confirm_text">The computer scans, lets the AI pick, then deletes up to %1$d GiB of the picked items after a countdown you can cancel here or on the computer.</string>
     <string name="auto_confirm_expired">The confirm expired. Turn it on again to ask once more.</string>
+    <string name="waiting_for_login_badge">Waiting for login</string>
+    <string name="waiting_for_login">The computer is waiting for its user to log in. Reading, typing in the terminal and moving between tabs work; this waits until someone logs in.</string>
 </resources>
