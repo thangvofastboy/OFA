@@ -294,6 +294,10 @@ pub(crate) fn run() -> std::process::ExitCode {
         println!(
             "  --build-info        Print the executable's build identity without starting the GUI"
         );
+        #[cfg(target_os = "linux")]
+        println!(
+            "  --headless          Run with no display, as the boot service does (Linux only)"
+        );
         println!(
             "  browser open URL    Show URL in a browser tab of the running app (see browser --help)"
         );
@@ -318,7 +322,7 @@ pub(crate) fn run() -> std::process::ExitCode {
     #[cfg(feature = "integration-test")]
     let performance_test = mode == LaunchMode::Performance;
     #[cfg(feature = "integration-test")]
-    if mode != LaunchMode::Normal {
+    if !mode.personal() {
         smoke::EXIT_CODE.store(1, std::sync::atomic::Ordering::SeqCst);
     }
     let startup_failed = std::rc::Rc::new(std::cell::Cell::new(false));
@@ -337,7 +341,7 @@ pub(crate) fn run() -> std::process::ExitCode {
     );
     // Only read first-frame settings here. Migration, defaults refresh, and font
     // discovery run after opening; CLI and fixtures skip personal settings.
-    let appearance = if mode == LaunchMode::Normal {
+    let appearance = if mode.personal() {
         // Before anything resolves a config path or the daemon's socket.
         crate::login_env::adopt_config_home();
         let started = std::time::Instant::now();
@@ -355,80 +359,80 @@ pub(crate) fn run() -> std::process::ExitCode {
         }
     };
     let failed = startup_failed.clone();
-    let window_state = (mode == LaunchMode::Normal).then(crate::window_state::WindowState::load);
+    let window_state = mode.personal().then(crate::window_state::WindowState::load);
     // Fixtures never ask about, or touch, agent configuration.
-    let agent_skill = if mode == LaunchMode::Normal {
+    let agent_skill = if mode.personal() {
         crate::agent_skill::AgentSkill::load()
     } else {
         crate::agent_skill::AgentSkill::default()
     };
     // Fixtures start with no tabs and never write the file.
-    let browser_tabs = if mode == LaunchMode::Normal {
+    let browser_tabs = if mode.personal() {
         crate::browser::Store::load()
     } else {
         crate::browser::Store::default()
     };
     // Nor with usage Keychain grants, so a fixture never makes macOS ask.
-    let keychain_grants = if mode == LaunchMode::Normal {
+    let keychain_grants = if mode.personal() {
         crate::usage::KeychainGrants::load()
     } else {
         crate::usage::KeychainGrants::default()
     };
     // Nor with saved editor groups, which they would overwrite.
-    let group_layouts = if mode == LaunchMode::Normal {
+    let group_layouts = if mode.personal() {
         crate::browser::Layouts::load()
     } else {
         crate::browser::Layouts::default()
     };
     // Nor with the saved texts, which the user would lose.
-    let saved_texts = if mode == LaunchMode::Normal {
+    let saved_texts = if mode.personal() {
         crate::saved_texts::SavedTexts::load()
     } else {
         crate::saved_texts::SavedTexts::default()
     };
     // Nor with the user's unsent chat drafts.
-    let chat_drafts = if mode == LaunchMode::Normal {
+    let chat_drafts = if mode.personal() {
         crate::chat::drafts::Drafts::load()
     } else {
         crate::chat::drafts::Drafts::default()
     };
     // Nor with the user's favorite agents.
-    let agent_favorites = if mode == LaunchMode::Normal {
+    let agent_favorites = if mode.personal() {
         crate::agent_favorites::AgentFavorites::load()
     } else {
         crate::agent_favorites::AgentFavorites::default()
     };
     // Nor with the user's worktree notes, which they would overwrite.
-    let worktree_notes = if mode == LaunchMode::Normal {
+    let worktree_notes = if mode.personal() {
         crate::worktree_notes::Notes::load()
     } else {
         crate::worktree_notes::Notes::default()
     };
     // Nor with which palette rows the user chooses.
-    let palette_frecency = if mode == LaunchMode::Normal {
+    let palette_frecency = if mode.personal() {
         crate::palette::Frecency::load()
     } else {
         crate::palette::Frecency::default()
     };
     // Nor with the user's companies, whose files they would follow.
-    let companies = if mode == LaunchMode::Normal {
+    let companies = if mode.personal() {
         crate::company::Companies::load()
     } else {
         crate::company::Companies::default()
     };
     // Nor with what the user left out of search.
-    let search_exclusions = if mode == LaunchMode::Normal {
+    let search_exclusions = if mode.personal() {
         crate::search_scope::Exclusions::load()
     } else {
         crate::search_scope::Exclusions::default()
     };
     // Nor with where the user's worktrees went.
-    let dispatch_history = if mode == LaunchMode::Normal {
+    let dispatch_history = if mode.personal() {
         crate::dispatch::History::load()
     } else {
         crate::dispatch::History::default()
     };
-    gpui_platform::application()
+    platform_for_launch_mode(&mode)
         .with_assets(icons::Icons)
         .run(move |cx| {
             crate::bundled_fonts::install(cx);
@@ -449,7 +453,7 @@ pub(crate) fn run() -> std::process::ExitCode {
             agent_skill.install_global(cx);
             keychain_grants.install(cx);
             // Only the user's own app answers agents; native test modes stay private.
-            if mode == LaunchMode::Normal {
+            if mode.personal() {
                 crate::control::install(cx);
                 // Nor do they record into the user's run timelines.
                 crate::ledger::install();
@@ -491,8 +495,12 @@ pub(crate) fn run() -> std::process::ExitCode {
                 }
             })
             .detach();
-            // Native test modes and CLI invocations never start an updater worker.
-            let updater = if mode == LaunchMode::Normal {
+            // Native test modes, CLI invocations and a headless app never
+            // start an updater worker: updates wait for a user at a display.
+            if !mode.attended() {
+                cx.set_global(crate::startup::Unattended);
+            }
+            let updater = if mode.attended() {
                 updater::Updater::start(cx.global::<InitialAppearance>().config.updates.channel)
             } else {
                 updater::Updater::default()
@@ -508,7 +516,7 @@ pub(crate) fn run() -> std::process::ExitCode {
             );
             match opened {
                 Ok(_window) => {
-                    if mode == LaunchMode::Normal {
+                    if mode.personal() {
                         let sound = shared_sound(cx);
                         let _ = _window.update(cx, |view, _, _| {
                             view.use_sound(sound);
@@ -548,6 +556,18 @@ pub(crate) fn run() -> std::process::ExitCode {
     } else {
         std::process::ExitCode::SUCCESS
     }
+}
+
+/// The platform for `mode`. Headless starts with no display on Linux,
+/// the only system `--headless` parses on, and may switch to one later.
+fn platform_for_launch_mode(mode: &cli::LaunchMode) -> Application {
+    #[cfg(target_os = "linux")]
+    if *mode == cli::LaunchMode::Headless {
+        return gpui_platform::linux(WindowingModes::all())
+            .with_windowing(WindowingRequest::Headless);
+    }
+    let _ = mode;
+    gpui_platform::application()
 }
 
 #[cfg(test)]

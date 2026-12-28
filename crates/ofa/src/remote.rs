@@ -144,6 +144,8 @@ pub enum Error {
     Random(#[source] getrandom::Error),
     #[error(transparent)]
     Share(#[from] share::ShareError),
+    #[error(transparent)]
+    Startup(#[from] crate::startup::Error),
     #[error("Cannot save {}", path.display())]
     StateWrite {
         path: PathBuf,

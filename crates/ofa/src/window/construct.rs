@@ -77,10 +77,12 @@ impl HerdrWindow {
         });
         // Checks Herdr and the plugins once, off the UI thread. A newer Herdr
         // opens the dialog; the user still confirms before anything installs.
+        let unattended = cx.has_global::<crate::startup::Unattended>();
         let dependency_check = cx.spawn_in(window, async move |this, cx| {
             // The check runs commands and a network request, and may open a
-            // dialog over the window; a test window must stay as it was built.
-            if cfg!(test) {
+            // dialog over the window; a test window must stay as it was built,
+            // and with no user at a display nothing may update or ask.
+            if cfg!(test) || unattended {
                 return;
             }
             let report = cx
