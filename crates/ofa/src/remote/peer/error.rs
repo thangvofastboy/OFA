@@ -7,10 +7,10 @@ pub enum Error {
     // keep-sorted start
     #[error("The other computer answered the pairing with something OFA does not read")]
     BadPairing,
-    #[error("The other computer's status over SSH is not one OFA reads")]
-    BadStatus(#[source] serde_json::Error),
     #[error("The other computer did not prove it is the OFA paired here")]
     BadProof,
+    #[error("The other computer's status over SSH is not one OFA reads")]
+    BadStatus(#[source] serde_json::Error),
     #[error("Cancelled")]
     Cancelled,
     #[error("The forward to the other computer failed")]
@@ -55,14 +55,14 @@ pub enum Error {
     SecretRefused,
     #[error("Running OFA on the other computer over SSH failed")]
     Ssh(#[source] herdr_client::Error),
-    #[error("The other computer did not accept this computer's token or code")]
-    Unauthorized,
     #[error("At most {limit} computers can be paired here")]
     TooMany { limit: usize },
-    #[error("The peer link reaches its peer through SSH, which this system cannot do here")]
-    Unsupported,
+    #[error("The other computer did not accept this computer's token or code")]
+    Unauthorized,
     #[error("The other computer could not be reached through the forward")]
     Unreachable(#[source] Box<ureq::Error>),
+    #[error("The peer link reaches its peer through SSH, which this system cannot do here")]
+    Unsupported,
     // keep-sorted end
 }
 
