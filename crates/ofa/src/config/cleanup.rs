@@ -179,10 +179,6 @@ impl AutoScopes {
 /// An edit of a key that can turn junk process clean up on or off, as
 /// Settings and a phone make it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "Settings (J5.T10) and the phone (J5.T12) use it")
-)]
 pub(crate) enum JunkChange {
     // keep-sorted start
     Docker(bool),
@@ -191,10 +187,6 @@ pub(crate) enum JunkChange {
     // keep-sorted end
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "Settings (J5.T10) and the phone (J5.T12) use it")
-)]
 impl JunkChange {
     pub(crate) fn key(self) -> &'static str {
         match self {

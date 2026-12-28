@@ -932,3 +932,30 @@ the device could not say which it is	thiết bị không cho biết nó là máy
 SSH devices were turned off	thiết bị SSH đã bị tắt
 the run before it was cancelled	lượt chạy trước nó đã bị huỷ
 its scan failed: not reached or not supported	quét thất bại: không kết nối được hoặc không được hỗ trợ
+Every 15 minutes	15 phút một lần
+Hourly	Mỗi giờ
+Every 6 hours	6 giờ một lần
+Junk processes	Tiến trình rác
+Not supported	Không hỗ trợ
+Junk process clean up runs on Linux only.	Dọn tiến trình rác chỉ chạy trên Linux.
+Every {} minutes	{} phút một lần
+Stops dev servers, watchers and tools a closed pane or an earlier OFA left running, after seeing them twice a minute apart.	Dừng dev server, watcher và công cụ mà pane đã đóng hoặc OFA trước đó để lại, sau khi thấy chúng hai lần cách nhau một phút.
+Turn the junk schedule on first	Hãy bật lịch dọn tiến trình rác trước
+Docker containers	Container Docker
+Also stop running containers no open project uses, after 30 minutes up. Never removes them.	Dừng cả container đang chạy mà không dự án nào đang mở dùng, sau 30 phút chạy. Không bao giờ xóa chúng.
+Wait after SIGTERM (seconds)	Chờ sau SIGTERM (giây)
+How long a junk process gets to exit before SIGKILL, 2 to 60.	Thời gian một tiến trình rác được để tự thoát trước khi bị SIGKILL, từ 2 đến 60.
+Use a whole number from 2 to 60.	Dùng số nguyên từ 2 đến 60.
+Looking for junk. What it stops shows in a toast and in the recent clean ups.	Đang tìm tiến trình rác. Những gì bị dừng sẽ hiện trong toast và trong các lần dọn gần đây.
+Looks now, then again a minute later, and stops what both looks found.	Xem ngay, xem lại sau một phút, rồi dừng những gì cả hai lần đều thấy.
+Turn the junk schedule on and confirm it first.	Hãy bật và xác nhận lịch dọn tiến trình rác trước.
+Every {} minutes, it stops processes a closed pane or an earlier OFA left running: dev servers, watchers, language servers and MCP servers. Each gets SIGTERM, then SIGKILL after {} s.	Cứ {} phút, nó dừng các tiến trình mà pane đã đóng hoặc OFA trước đó để lại: dev server, watcher, language server và MCP server. Mỗi tiến trình nhận SIGTERM, rồi SIGKILL sau {} giây.
+It also stops running Docker containers no open project uses, once they have been up 30 minutes. It never removes a container or a volume.	Nó cũng dừng container Docker đang chạy mà không dự án nào đang mở dùng, khi chúng đã chạy 30 phút. Nó không bao giờ xóa container hay volume.
+It never stops a process in an open pane, anything a person runs as root, a GUI app, an editor, a supervisor or what it is not sure about, and it checks each one again right before each signal.	Nó không bao giờ dừng tiến trình trong pane đang mở, thứ chạy bằng root, ứng dụng GUI, trình soạn thảo, supervisor hay thứ nó không chắc chắn, và nó kiểm tra lại từng tiến trình ngay trước mỗi tín hiệu.
+Turn on junk process clean up?	Bật dọn tiến trình rác?
+Another clean up runs; try again when it ends.	Đang có lần dọn khác chạy; hãy thử lại khi nó xong.
+Another OFA runs a clean up.	Một OFA khác đang dọn dẹp.
+No window is connected to this computer's Herdr.	Không cửa sổ nào kết nối với Herdr của máy này.
+Junk process clean up never runs as the administrator.	Dọn tiến trình rác không bao giờ chạy với quyền quản trị.
+This system cannot stop processes safely.	Hệ thống này không thể dừng tiến trình an toàn.
+It did not start.	Nó đã không bắt đầu.

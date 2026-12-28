@@ -20,7 +20,10 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+mod junk;
 mod view;
+
+pub(in crate::settings_window) use junk::junk_schedule_minutes;
 
 #[cfg(test)]
 pub(in crate::settings_window) use view::HISTORY_SHOWN;
@@ -91,6 +94,9 @@ enum Problem {
 pub(in crate::settings_window) struct CleanupPage {
     #[cfg(test)]
     pub(in crate::settings_window) io: Option<CleanupIo>,
+    pub(in crate::settings_window) junk_pending: Option<junk::Pending>,
+    /// What the last junk Run now did, until the page is left.
+    junk_run: Option<junk::RunNow>,
     pub(in crate::settings_window) pending: Option<Pending>,
     problem: Option<Problem>,
     /// The state as last read or written; `None` until the first read is
@@ -134,6 +140,13 @@ impl Files {
         }
     }
 
+    fn write_junk_key(&self, change: crate::config::JunkChange) -> crate::Result<()> {
+        match change.value() {
+            Some(value) => crate::config::Config::set_key(change.key(), value),
+            None => crate::config::Config::unset_key(change.key()).map(drop),
+        }
+    }
+
     fn update<T>(&self, change: impl FnOnce(&mut State) -> T) -> crate::Result<T> {
         state::update(change)
     }
@@ -146,6 +159,13 @@ impl Files {
     }
 
     fn write_key(&self, change: Change) -> crate::Result<()> {
+        if let Ok(mut cleanup) = self.0.cleanup.lock() {
+            change.apply(&mut cleanup);
+        }
+        Ok(())
+    }
+
+    fn write_junk_key(&self, change: crate::config::JunkChange) -> crate::Result<()> {
         if let Ok(mut cleanup) = self.0.cleanup.lock() {
             change.apply(&mut cleanup);
         }
@@ -170,6 +190,8 @@ enum Outcome {
 impl CleanupPage {
     /// Leaving the page drops its open confirm and what the last write met.
     pub(in crate::settings_window) fn leave(&mut self) {
+        self.junk_pending = None;
+        self.junk_run = None;
         self.pending = None;
         self.problem = None;
     }
@@ -364,10 +386,12 @@ impl SettingsWindow {
             confirm,
         } = pending;
         let disarm = before.newly_on(after).any();
+        let junk = self.config.cleanup.junk_scopes();
         let written: Written = Arc::default();
         let slot = written.clone();
         let operation = move || -> crate::Result<()> {
-            let (outcome, result) = write_cleanup_files(&files, after, change, confirm, disarm);
+            let (outcome, result) =
+                write_cleanup_files(&files, (after, junk), change, confirm, disarm);
             if let Ok(mut slot) = slot.lock() {
                 *slot = Some(outcome);
             }
@@ -410,7 +434,7 @@ impl SettingsWindow {
 /// only when the config was left as it was.
 fn write_cleanup_files(
     files: &Files,
-    after: AutoScopes,
+    (after, junk): (AutoScopes, crate::config::JunkScopes),
     change: Option<Change>,
     confirm: AutoScopes,
     disarm: bool,
@@ -418,7 +442,7 @@ fn write_cleanup_files(
     let mut written = None;
     if disarm && !confirm.any() {
         match files.update(|state| {
-            state.follow_config(after);
+            state.follow_cleanup(after, junk);
             state.clone()
         }) {
             Ok(state) => written = Some(state),
@@ -438,7 +462,7 @@ fn write_cleanup_files(
     }
     let now = chrono::Utc::now();
     let armed = files.update(|state| {
-        state.follow_config(after);
+        state.follow_cleanup(after, junk);
         state.grant_settings(confirm, now);
         state.clone()
     });

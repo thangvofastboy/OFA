@@ -92,6 +92,7 @@ impl SettingsWindow {
                 Change::Ssh(!cleanup.auto_ssh),
                 cx,
             ))
+            .child(self.render_junk(cx))
             .child(ui::section(theme, trk("Recent automatic clean ups"), None))
             .children(self.cleanup_history(cx))
             .child(ui::section(theme, trk("Docker"), Some(ui::Source::Local)))
