@@ -1,5 +1,6 @@
 use super::*;
 
+mod app_show;
 mod tick;
 
 #[test]

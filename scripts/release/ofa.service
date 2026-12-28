@@ -1,0 +1,17 @@
+# Shipped disabled; OFA's autostart dialog enables it (systemctl --user enable).
+# No After= on system units: a user unit cannot wait for them, so the app
+# retries its bind itself. Restart=always because losing the display ends the
+# process with status 0. KillMode=process leaves Herdr and its terminals
+# running when the unit stops. No MemoryMax or CPUQuota: they would cap every
+# terminal Herdr starts in this cgroup.
+[Unit]
+Description=OFA in the background, from boot
+
+[Service]
+ExecStart=/usr/bin/ofa --headless
+KillMode=process
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

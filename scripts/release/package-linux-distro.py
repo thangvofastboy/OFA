@@ -2,8 +2,9 @@
 """Repackage the manual Linux archive as .deb, .rpm, and Arch packages.
 
 The packages install exactly the files of Herdr-VERSION-TARGET.tar.gz under
-/usr, so every Linux format ships the same bytes. nfpm (pinned by
-install-nfpm.sh) writes each format from one generated configuration.
+/usr, so every Linux format ships the same bytes, plus the systemd user unit
+(SERVICE), shipped disabled. nfpm (pinned by install-nfpm.sh) writes each
+format from one generated configuration.
 """
 import argparse
 from datetime import datetime, timezone
@@ -41,6 +42,9 @@ DEPENDS = {
     "archlinux": ["glibc>=2.39", "gcc-libs", "alsa-lib", "freetype2", "fontconfig", "libxcb", "libxkbcommon",
                   "libxkbcommon-x11", "wayland", "vulkan-icd-loader"],
 }
+# Packages only: its ExecStart names /usr/bin/ofa, which a tarball or AppImage
+# install does not have, so those get a unit written by the app instead.
+SERVICE = ("share/systemd/user/ofa.service", Path(__file__).resolve().parent / "ofa.service")
 RECOMMENDS = {
     "deb": ["mesa-vulkan-drivers | vulkan-icd", "fonts-dejavu-core"],
     "rpm": ["mesa-vulkan-drivers"],
@@ -81,6 +85,9 @@ def config(version, target, root, mtime):
         "type": "file",
         "file_info": {"mode": 0o755 if relative == "bin/ofa" else 0o644, "mtime": mtime},
     } for relative in sorted(TREE)]
+    relative, source = SERVICE
+    contents.append({"src": str(source), "dst": f"/usr/{relative}", "type": "file",
+                     "file_info": {"mode": 0o644, "mtime": mtime}})
     return {
         "name": "ofa",
         "arch": ARCHES[target],

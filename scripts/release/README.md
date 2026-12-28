@@ -138,7 +138,10 @@ PATH. Archives are not promised to be bit-for-bit reproducible.
 --nfpm NFPM` then repackages that manual archive as `Herdr-VERSION-TARGET.deb`,
 `.rpm` and `.pkg.tar.zst`. It extracts only the expected regular files, installs
 them under `/usr`, and builds all three formats before publishing any, so every
-Linux format ships the tarball's exact bytes. nfpm is the only packaging tool;
+Linux format ships the tarball's exact bytes. The packages also install
+`scripts/release/ofa.service` as `/usr/share/systemd/user/ofa.service`, shipped
+disabled; it is not in the tarball or AppImage, because its `ExecStart` names
+`/usr/bin/ofa`. nfpm is the only packaging tool;
 `scripts/release/install-nfpm.sh` downloads its pinned release and checks a
 SHA-256 copied from that release's Sigstore-verified `checksums.txt`. Package
 dependencies are declared explicitly, not inferred: the binary requires
