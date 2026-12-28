@@ -3,6 +3,7 @@ use control::BrowserCommand;
 
 mod assist_commands;
 mod autopilot_commands;
+mod autostart_commands;
 mod claude_commands;
 mod cleanup_commands;
 mod company_commands;
@@ -16,6 +17,7 @@ mod favorite_commands;
 mod gate_commands;
 mod grid_commands;
 mod guard_commands;
+mod headless_launch;
 mod lessons_commands;
 mod mcp_commands;
 mod message_commands;

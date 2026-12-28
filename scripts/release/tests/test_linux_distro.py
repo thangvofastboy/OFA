@@ -18,6 +18,7 @@ SCRIPTS = ROOT / "scripts/release"
 VERSION = "20260920.3"
 TARGETS = ("x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu")
 EXTENSIONS = ("deb", "rpm", "pkg.tar.zst")
+SERVICE = "/usr/share/systemd/user/ofa.service"
 # Records each invocation and writes a placeholder package, or fails for the
 # packager named in FAKE_NFPM_FAIL.
 FAKE_NFPM = """#!/usr/bin/env python3
@@ -85,8 +86,9 @@ class LinuxDistroTests(unittest.TestCase):
                 self.assertEqual(config["mtime"], "2026-09-20T00:00:00Z")
                 with tarfile.open(archive) as source:
                     expected = {m.name.split("/", 1)[1] for m in source.getmembers() if m.isfile()}
+                # The packages add only the user unit to the archive's files.
                 self.assertEqual({entry["dst"] for entry in config["contents"]},
-                                 {f"/usr/{relative}" for relative in expected})
+                                 {f"/usr/{relative}" for relative in expected} | {SERVICE})
                 modes = {entry["dst"]: entry["file_info"]["mode"] for entry in config["contents"]}
                 self.assertEqual(modes.pop("/usr/bin/ofa"), 0o755)
                 self.assertEqual(set(modes.values()), {0o644})
@@ -107,6 +109,34 @@ class LinuxDistroTests(unittest.TestCase):
                 self.assertEqual(config["rpm"]["buildhost"], "ofa-release")
                 self.assertEqual(sorted(p.name for p in archive.parent.iterdir()),
                                  sorted([archive.name, *(p.name for p in self.outputs(target, archive.parent))]))
+
+    def test_packages_ship_the_user_service_without_enabling_it(self):
+        target = TARGETS[0]
+        self.package(target, self.archive(target))
+        config = json.loads(self.log.read_text().splitlines()[0])["config"]
+        entries = [entry for entry in config["contents"] if entry["dst"] == SERVICE]
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["file_info"]["mode"], 0o644)
+        self.assertEqual(Path(entries[0]["src"]), SCRIPTS / "ofa.service")
+        sections, section = {}, None
+        for line in (SCRIPTS / "ofa.service").read_text().splitlines():
+            if line.startswith("["):
+                section = line
+            elif line and not line.startswith("#"):
+                sections.setdefault(section, []).append(line)
+        self.assertEqual(set(sections), {"[Unit]", "[Service]", "[Install]"})
+        for line in ("ExecStart=/usr/bin/ofa --headless", "KillMode=process", "Restart=always",
+                     "RestartSec=5"):
+            self.assertIn(line, sections["[Service]"])
+        self.assertIn("WantedBy=default.target", sections["[Install]"])
+        lines = [line for body in sections.values() for line in body]
+        # A user unit cannot order itself after system units such as the network,
+        # and a resource cap would also cap every terminal Herdr starts in its cgroup.
+        for key in ("After=", "Requires=", "Wants=", "MemoryMax=", "CPUQuota="):
+            self.assertFalse([line for line in lines if line.startswith(key)], key)
+        # Shipped but not enabled: no install scripts and no .wants link.
+        self.assertNotIn("scripts", config)
+        self.assertFalse([entry for entry in config["contents"] if ".wants/" in entry["dst"]])
 
     def test_refuses_to_overwrite_or_publish_a_partial_set(self):
         target = TARGETS[0]

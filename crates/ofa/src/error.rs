@@ -811,6 +811,8 @@ pub enum Error {
     StaleTab,
     #[error("Workspace is no longer available. Dismiss and reopen the menu.")]
     StaleWorkspace,
+    #[error(transparent)]
+    Startup(#[from] crate::startup::Error),
     #[error("{} exceeds {limit} bytes", path.display())]
     StateFileSize { path: PathBuf, limit: u64 },
     #[error("Could not read this computer's system information.")]
