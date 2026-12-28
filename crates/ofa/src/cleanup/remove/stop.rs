@@ -87,7 +87,6 @@ pub(in crate::cleanup) fn stop_with(
 /// containers, each running since the same moment, and `still` holds for
 /// them as they are now. Junk clean up passes its own `still`; the
 /// drawer's is [`still_offered`].
-#[expect(dead_code, reason = "J4.T9 stops junk units through it")]
 pub(crate) fn stop_checked(
     unit: &Unit,
     host: &str,

@@ -322,10 +322,6 @@ impl RunClaim {
 
     /// Ends a run that found nothing to do: no record, now or when dropped,
     /// so a junk check every 15 minutes does not flood the history.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the junk run (J4.T9) discards an empty run")
-    )]
     pub(crate) fn discard(mut self) {
         self.settled = true;
     }

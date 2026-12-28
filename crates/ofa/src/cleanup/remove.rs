@@ -43,7 +43,7 @@ pub(in crate::cleanup) use outcome::command_line;
 pub(crate) use outcome::{Freed, Message, Outcome, Progress, Requested, confirmed};
 pub(crate) use selection::{Probed, Refused, Selection, WorkspaceJob, probe_workspace, verdict};
 #[cfg(target_os = "linux")]
-pub(crate) use stop::Error as StopError;
+pub(crate) use stop::{Error as StopError, stop_checked};
 #[cfg(target_os = "linux")]
 pub(crate) use system::prompts;
 #[cfg(all(test, target_os = "linux"))]

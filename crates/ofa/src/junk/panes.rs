@@ -117,6 +117,11 @@ impl PaneSets {
         }
     }
 
+    /// How many daemons the windows are connected to.
+    pub(crate) fn len(&self) -> usize {
+        self.daemons.len()
+    }
+
     /// Whether any daemon shows `pane` open: what protects a process whose
     /// daemon is not known.
     pub(crate) fn any_open(&self, pane: &str) -> bool {

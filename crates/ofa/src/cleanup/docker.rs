@@ -520,6 +520,30 @@ pub(super) fn scan(now: DateTime<Utc>, cancelled: &impl Fn() -> bool) -> Result<
     scan_with(OsStr::new("docker"), environment, now, cancelled)
 }
 
+/// The running units of this machine's Docker daemon, with the host they
+/// were listed at; `None` when Docker is absent, remote or does not
+/// answer. Blocking: run off the UI thread.
+#[cfg(target_os = "linux")]
+pub(crate) fn local_units() -> Option<(String, Vec<running::Unit>)> {
+    let docker_host = std::env::var("DOCKER_HOST").ok();
+    let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
+    let environment = Environment {
+        docker_host: docker_host.as_deref(),
+        runtime_dir: runtime_dir.as_deref(),
+    };
+    let program = OsStr::new("docker");
+    let Ok(Endpoint::Local(host)) = resolve(program, environment) else {
+        return None;
+    };
+    match running::list(program, &host, &|| Ok(())) {
+        Ok((units, _)) => Some((host, units)),
+        Err(error) => {
+            tracing::warn!(%error, "Docker was left out of junk clean up");
+            None
+        }
+    }
+}
+
 /// The variables that choose the daemon, read once at the boundary.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Environment<'a> {

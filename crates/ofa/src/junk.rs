@@ -16,9 +16,19 @@ mod command;
 #[cfg(target_os = "linux")]
 mod docker;
 mod facts;
+#[cfg(target_os = "linux")]
+mod job;
 mod kinds;
 mod panes;
+#[cfg(target_os = "linux")]
+mod run;
 mod stop;
+
+#[cfg(target_os = "linux")]
+pub(crate) use job::{Setup, Windows, run};
+pub(crate) use panes::{Endpoint as PaneEndpoint, PaneSets, View as PaneView};
+#[cfg(target_os = "linux")]
+pub(crate) use run::{Ended, Report};
 
 #[cfg(test)]
 mod tests;
@@ -40,5 +50,7 @@ pub enum Error {
     SettingsOnlyUnloadable,
     #[error("This system cannot stop processes safely, so junk process clean up is off")]
     Unsupported,
+    #[error("The windows closed during junk process clean up")]
+    WindowsGone,
     // keep-sorted end
 }

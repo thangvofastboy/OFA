@@ -13,6 +13,8 @@ mod backdrop;
 mod close_window;
 mod ctrl_scroll_zoom;
 mod detach;
+#[cfg(target_os = "linux")]
+mod junk;
 mod padding;
 mod sound_volume;
 mod split_presets;
