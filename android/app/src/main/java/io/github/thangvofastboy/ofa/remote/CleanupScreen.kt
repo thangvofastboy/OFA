@@ -76,7 +76,10 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
     val autoCalls = remember { AutoCallGate() }
     var autoFollowing by remember { mutableStateOf<AutoFollow?>(null) }
     var autoConfirm by remember { mutableStateOf<Pair<AutoChange, AutoConfirm>?>(null) }
+    var junkConfirm by remember { mutableStateOf<Pair<JunkChange, AutoConfirm>?>(null) }
+    var junkStarted by remember { mutableStateOf<JunkStarted?>(null) }
     var pickingInterval by remember { mutableStateOf(false) }
+    var pickingJunkInterval by remember { mutableStateOf(false) }
     var confirmingRun by remember { mutableStateOf(false) }
     LaunchedEffect(askState) {
         if (askState == CleanupState.Idle || askState == CleanupState.Sending) return@LaunchedEffect
@@ -122,10 +125,13 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
                     view = next
                     loading = false
                     autoFollowing = autoFollowing?.let { autoFollow(it, next.auto) }
+                    // Once the run shows, its own phase line says what the start line said.
+                    if (next.junk?.running != null) junkStarted = null
                     // After a run the drawer rescans while the report's free space is still being read;
                     // an automatic run is followed, more slowly, until it ends.
                     val drawerPolls = cleanupStage(next, sent).polls || next.phase == CleanupPhase.Scanning
-                    delay(cleanupPollMs(drawerPolls, next.auto?.running != null) ?: break)
+                    val autoRuns = next.auto?.running != null || next.junk?.running != null
+                    delay(cleanupPollMs(drawerPolls, autoRuns) ?: break)
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -172,10 +178,11 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
     }
 
     /**
-     * One automatic clean up call; [change] is the setting it sends, for a first turn-on's confirm.
-     * Nothing is sent again: a 504 may have reached the computer, so the screen reloads instead.
+     * One automatic or junk clean up call; [onConfirm] keeps a first turn-on's confirm for the
+     * setting it sent. Nothing is sent again: a 504 may have reached the computer, so the screen
+     * reloads instead.
      */
-    fun <T> autoCall(change: AutoChange?, call: suspend () -> T, onDone: (T) -> Unit = {}) {
+    fun <T> autoCall(onConfirm: ((AutoConfirm) -> Unit)?, call: suspend () -> T, onDone: (T) -> Unit = {}) {
         if (autoCalls.busy) return
         scope.launch {
             when (val outcome = autoCalls.run(call)) {
@@ -186,7 +193,7 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
                 }
                 is AutoOutcome.Failed -> when (val after = outcome.after) {
                     AutoAfterError.AskSecret -> secret.value = null
-                    is AutoAfterError.Confirm -> if (change != null) autoConfirm = change to after.ask else reloads += 1
+                    is AutoAfterError.Confirm -> if (onConfirm != null) onConfirm(after.ask) else reloads += 1
                     is AutoAfterError.Reload -> {
                         say(autoRefusalRes(after.why)?.let { activity.getString(it) } ?: messages.describe(after.error))
                         reloads += 1
@@ -197,7 +204,12 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
     }
 
     fun autoSend(change: AutoChange, confirm: String? = null) =
-        autoCall(change, { api.cleanupAuto(change, confirm, secret.value) })
+        autoCall({ autoConfirm = change to it }, { api.cleanupAuto(change, confirm, secret.value) })
+
+    fun junkSend(change: JunkChange, confirm: String? = null) =
+        autoCall({ junkConfirm = change to it }, { api.cleanupJunk(change, confirm, secret.value) })
+
+    fun junkRunNow() = autoCall(null, { api.cleanupJunkRun(secret.value) }) { junkStarted = it }
 
     fun autoRunNow() {
         val since = Instant.now()
@@ -296,6 +308,22 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
                         )
                     }
                 }
+                val junk = current?.junk
+                if (why == null && current?.setting == CleanupSetting.ConfirmOnPhone && junk != null && junk.whole) {
+                    item(key = "junk") {
+                        JunkCleanupCard(
+                            junk = junk,
+                            busy = autoCalls.busy,
+                            started = junkStarted,
+                            onInterval = { pickingJunkInterval = true },
+                            onDockerOff = { junkSend(JunkChange.DockerOff) },
+                            onRunNow = { confirmWithLock(activity, lockTitle) { junkRunNow() } },
+                            onCancel = { run ->
+                                autoCall(null, { api.cleanupAutoCancel(run, secret.value) }) { junkStarted = null }
+                            },
+                        )
+                    }
+                }
                 when {
                     why == CleanupRefusal.NeedsSecret -> item(key = "secret") { SecretForm { secret.value = it } }
                     why != null -> item(key = "refused") {
@@ -387,6 +415,33 @@ fun CleanupScreen(api: Api, secret: MutableState<String?>, computer: String, say
                 autoConfirm = null
                 say(confirmExpired)
             },
+        )
+    }
+    val everyMinutes = current?.junk?.everyMinutes
+    if (pickingJunkInterval && everyMinutes != null) {
+        JunkIntervalDialog(
+            current = everyMinutes,
+            onPick = { minutes ->
+                pickingJunkInterval = false
+                junkSend(JunkChange.EveryMinutes(minutes))
+            },
+            onDismiss = { pickingJunkInterval = false },
+        )
+    }
+    junkConfirm?.let { (change, ask) ->
+        AutoConfirmDialog(
+            confirm = ask,
+            onConfirm = {
+                junkConfirm = null
+                confirmWithLock(activity, lockTitle) { junkSend(change, ask.nonce) }
+            },
+            onDismiss = { junkConfirm = null },
+            onExpired = {
+                junkConfirm = null
+                say(confirmExpired)
+            },
+            doesTitle = R.string.junk_confirm_stops,
+            neverTitle = R.string.junk_confirm_never,
         )
     }
     val maxGib = current?.auto?.maxGib

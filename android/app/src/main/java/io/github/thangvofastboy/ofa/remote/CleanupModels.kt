@@ -79,6 +79,7 @@ data class CleanupView(
     val refused: CleanupRefused?,
     /** Automatic clean up, when the computer's OFA sends it. */
     val auto: CleanupAuto? = null,
+    val junk: CleanupJunk? = null,
     /** The SSH device the computer scanned; null for the computer itself. */
     val host: String? = null,
 )
@@ -154,6 +155,7 @@ internal fun JSONObject.toCleanupView(): CleanupView {
             CleanupRefused(it.text("at") ?: "", code, it.text("device") ?: "", it.text("message") ?: "")
         },
         auto = optJSONObject("auto")?.toCleanupAuto(),
+        junk = optJSONObject("junk")?.toCleanupJunk(),
         host = text("host"),
     )
 }

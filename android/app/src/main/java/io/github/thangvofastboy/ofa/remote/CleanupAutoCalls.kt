@@ -41,6 +41,7 @@ internal fun autoFollow(follow: AutoFollow, auto: CleanupAuto?): AutoFollow? {
 internal fun autoRefusalRes(why: AutoRefusal): Int? = when (why) {
     AutoRefusal.Disabled -> R.string.auto_err_disabled
     AutoRefusal.SshAtComputer -> R.string.auto_err_ssh
+    AutoRefusal.DockerAtComputer -> R.string.junk_err_docker
     AutoRefusal.OtherVersion -> R.string.auto_err_other_version
     AutoRefusal.ScheduleOff -> R.string.auto_err_schedule_off
     AutoRefusal.NotConfirmed -> R.string.auto_err_not_confirmed
@@ -49,6 +50,8 @@ internal fun autoRefusalRes(why: AutoRefusal): Int? = when (why) {
     AutoRefusal.DrawerOpen -> R.string.auto_err_drawer_open
     AutoRefusal.NotLocal -> R.string.auto_err_not_local
     AutoRefusal.OtherProcess -> R.string.auto_err_other_process
+    AutoRefusal.RunsAsRoot -> R.string.junk_err_root
+    AutoRefusal.Unsupported -> R.string.junk_err_unsupported
     AutoRefusal.NothingRunning -> R.string.auto_err_nothing_running
     AutoRefusal.TooSoon -> R.string.auto_err_too_soon
     AutoRefusal.NotAnswered -> R.string.auto_err_not_answered

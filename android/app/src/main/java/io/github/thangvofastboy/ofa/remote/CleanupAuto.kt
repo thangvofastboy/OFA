@@ -72,7 +72,7 @@ data class CleanupAuto(
     val stateOtherVersion: Boolean get() = stateFile == "other_version"
 }
 
-private fun JSONObject.toAutoNext(): AutoNext? = when (text("state")) {
+internal fun JSONObject.toAutoNext(): AutoNext? = when (text("state")) {
     "off" -> AutoNext.Off
     "now" -> AutoNext.Now
     "at" -> text("at")?.let { AutoNext.At(it, optBoolean("grace")) }
@@ -194,7 +194,8 @@ internal fun autoConfirmOf(error: Throwable): AutoConfirm? {
         nonce = nonce,
         scopes = body.optJSONArray("scopes").strings(),
         title = text.text("title") ?: "",
-        deletes = text.optJSONArray("deletes").strings(),
+        // Junk process clean up says what it stops in `stops`.
+        deletes = (text.optJSONArray("deletes") ?: text.optJSONArray("stops")).strings(),
         never = text.optJSONArray("never").strings(),
         expiresIn = body.optInt("expires_in"),
     )
@@ -210,6 +211,7 @@ internal fun JSONObject.toAutoStarted() =
 enum class AutoRefusal {
     Disabled,
     SshAtComputer,
+    DockerAtComputer,
     OtherVersion,
     ScheduleOff,
     NotConfirmed,
@@ -218,6 +220,8 @@ enum class AutoRefusal {
     DrawerOpen,
     NotLocal,
     OtherProcess,
+    RunsAsRoot,
+    Unsupported,
     NothingRunning,
     TooSoon,
     NotAnswered,
@@ -241,6 +245,7 @@ internal fun autoRefusal(error: Throwable): AutoRefusal {
         error.status == 504 -> AutoRefusal.NotAnswered
         error.status == 403 && word == "cleanup_disabled" -> AutoRefusal.Disabled
         error.status == 403 && word == "ssh_at_computer" -> AutoRefusal.SshAtComputer
+        error.status == 403 && word == "docker_at_computer" -> AutoRefusal.DockerAtComputer
         error.status == 403 && word == "terminal_secret" -> AutoRefusal.NeedsSecret
         error.status == 403 && word == "terminal_network" -> AutoRefusal.NoSecretSet
         error.status != 409 -> AutoRefusal.Failed
@@ -252,6 +257,8 @@ internal fun autoRefusal(error: Throwable): AutoRefusal {
         word == "drawer_open" -> AutoRefusal.DrawerOpen
         word == "not_local" -> AutoRefusal.NotLocal
         word == "other_process" -> AutoRefusal.OtherProcess
+        word == "runs_as_root" -> AutoRefusal.RunsAsRoot
+        word == "unsupported" -> AutoRefusal.Unsupported
         word == "nothing_running" -> AutoRefusal.NothingRunning
         else -> AutoRefusal.Failed
     }

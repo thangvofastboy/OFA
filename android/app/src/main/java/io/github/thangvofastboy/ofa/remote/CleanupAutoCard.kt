@@ -202,7 +202,7 @@ private fun nextText(next: AutoNext): String = when (next) {
 }
 
 @Composable
-private fun skipText(reason: String): String = when (reason) {
+internal fun skipText(reason: String): String = when (reason) {
     "busy" -> stringResource(R.string.auto_err_busy)
     "countdown" -> stringResource(R.string.auto_err_countdown)
     "drawer_open" -> stringResource(R.string.auto_err_drawer_open)
@@ -210,6 +210,8 @@ private fun skipText(reason: String): String = when (reason) {
     "not_confirmed" -> stringResource(R.string.auto_err_not_confirmed)
     "on_battery" -> stringResource(R.string.auto_skip_on_battery)
     "other_process" -> stringResource(R.string.auto_err_other_process)
+    "runs_as_root" -> stringResource(R.string.junk_err_root)
+    "unsupported" -> stringResource(R.string.junk_err_unsupported)
     else -> reason
 }
 
@@ -273,7 +275,14 @@ internal fun AutoIntervalDialog(current: Long, onPick: (Long) -> Unit, onDismiss
 
 /** The computer's own words for what turning a scope on may delete, and the button that sends its nonce back. */
 @Composable
-internal fun AutoConfirmDialog(confirm: AutoConfirm, onConfirm: () -> Unit, onDismiss: () -> Unit, onExpired: () -> Unit) {
+internal fun AutoConfirmDialog(
+    confirm: AutoConfirm,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    onExpired: () -> Unit,
+    doesTitle: Int = R.string.auto_confirm_deletes,
+    neverTitle: Int = R.string.auto_confirm_never,
+) {
     // The computer forgets the nonce after `expires_in`: close then, rather than send a stale one.
     var left by remember(confirm) { mutableIntStateOf(confirm.expiresIn) }
     val expired by rememberUpdatedState(onExpired)
@@ -296,11 +305,11 @@ internal fun AutoConfirmDialog(confirm: AutoConfirm, onConfirm: () -> Unit, onDi
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (confirm.deletes.isNotEmpty()) {
-                    Text(stringResource(R.string.auto_confirm_deletes), fontWeight = FontWeight.Bold)
+                    Text(stringResource(doesTitle), fontWeight = FontWeight.Bold)
                     confirm.deletes.forEach { Text("\u2022 $it", style = MaterialTheme.typography.bodyMedium) }
                 }
                 if (confirm.never.isNotEmpty()) {
-                    Text(stringResource(R.string.auto_confirm_never), fontWeight = FontWeight.Bold, color = Palette.good)
+                    Text(stringResource(neverTitle), fontWeight = FontWeight.Bold, color = Palette.good)
                     confirm.never.forEach { Text("\u2022 $it", style = MaterialTheme.typography.bodyMedium) }
                 }
                 if (confirm.expiresIn > 0) {

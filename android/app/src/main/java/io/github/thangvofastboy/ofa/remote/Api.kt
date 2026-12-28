@@ -334,6 +334,14 @@ class Api(val origin: String, private val token: String?) {
     suspend fun cleanupAutoRun(secret: String? = null): AutoStarted =
         post("/api/cleanup/auto/run", JSONObject(), secretHeader(secret)).toAutoStarted()
 
+    /** Changes junk process clean up; a first turn-on fails `409 confirm_needed` until it is sent again with the nonce. */
+    suspend fun cleanupJunk(change: JunkChange, confirm: String? = null, secret: String? = null): CleanupJunk? =
+        post("/api/cleanup/junk", junkChangeBody(change, confirm), secretHeader(secret)).optJSONObject("junk")?.toCleanupJunk()
+
+    /** Looks for junk processes now on the computer itself; stops processes only, never containers. */
+    suspend fun cleanupJunkRun(secret: String? = null): JunkStarted =
+        post("/api/cleanup/junk/run", JSONObject(), secretHeader(secret)).toJunkStarted()
+
     /** Cancels the automatic run `run`, in whatever step it is. */
     suspend fun cleanupAutoCancel(run: Long, secret: String? = null) {
         post("/api/cleanup/auto/cancel", autoCancelBody(run), secretHeader(secret))
