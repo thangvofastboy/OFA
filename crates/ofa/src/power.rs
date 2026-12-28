@@ -130,7 +130,9 @@ pub(crate) fn foreground() -> bool {
 /// How often a window folds worker results in: the profile's pace while
 /// the window is in front, and no faster than power saver's while it is
 /// not, so windows left behind keep their terminals current, at 20 frames
-/// a second, without spending the CPU of the one being used.
+/// a second, without spending the CPU of the one being used. This is the
+/// pace while something happens; a quiet window waits longer
+/// (`window::tick_pace`).
 pub(crate) fn window_tick(active: bool) -> Duration {
     profile().window_tick(active)
 }

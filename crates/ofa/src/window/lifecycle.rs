@@ -37,6 +37,9 @@ impl HerdrWindow {
     /// Records that the window just forwarded user input.
     pub(crate) fn note_input(&mut self) {
         self.last_input = Some(Instant::now());
+        // Covers input that reaches the terminal without a key or pointer
+        // event, such as committed IME text and dropped files.
+        self.wake_tick();
     }
 
     /// Records the pointer at `position` over the panes as use only when it

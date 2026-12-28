@@ -85,6 +85,13 @@ impl Sent {
     }
 }
 
+impl Follow {
+    /// A drag is autoscrolling or an offscreen selection read is pending.
+    pub(crate) fn active(&self) -> bool {
+        self.pointer.is_some() || self.read.is_some()
+    }
+}
+
 impl HerdrWindow {
     /// Starts a selection under the pointer, discarding the previous one. A
     /// double click starts on the link or word under it and a triple click on

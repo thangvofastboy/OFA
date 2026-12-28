@@ -807,11 +807,20 @@ fn drain(calls: &Receiver<Job>, cx: &mut App) -> Option<usize> {
                 // The HTTP thread may have given up already.
                 let _ = job.reply.send(result);
             }
-            Err(TryRecvError::Empty) => return Some(answered),
+            Err(TryRecvError::Empty) => return Some(woke(answered, cx)),
             Err(TryRecvError::Disconnected) => return None,
         }
     }
-    Some(PER_TICK)
+    Some(woke(PER_TICK, cx))
+}
+
+/// A phone reads what the windows' ticks refresh, such as the terminal, so
+/// a call keeps them at their fast pace even with no frames drawn.
+fn woke(answered: usize, cx: &App) -> usize {
+    if answered > 0 {
+        crate::window::wake_ticks(cx);
+    }
+    answered
 }
 
 /// The next job still worth running; ones past their deadline are dropped
