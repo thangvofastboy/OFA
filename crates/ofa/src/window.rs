@@ -35,6 +35,10 @@ mod function_keys;
 mod image_source;
 mod images;
 mod input;
+#[cfg(target_os = "linux")]
+mod junk;
+#[cfg(target_os = "linux")]
+pub(crate) use junk::{junk_running, start_junk_run};
 mod lifecycle;
 pub(crate) use lifecycle::reasserts;
 mod links;

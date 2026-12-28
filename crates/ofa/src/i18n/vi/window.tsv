@@ -595,3 +595,8 @@ This device cannot be identified, so removal is unavailable.	Không xác định
 Auto clean up will delete {} items (about {}) on {} in {} s. Open OFA to review or cancel.	Tự dọn dẹp sẽ xoá {} mục (khoảng {}) trên {} sau {} giây. Mở OFA để xem lại hoặc huỷ.
 Nothing deleted automatically: a running program uses everything offered	Không tự xoá gì: một chương trình đang chạy dùng mọi thứ được đưa ra
 Nothing deleted automatically: this device could not say which it is	Không tự xoá gì: thiết bị này không cho biết nó là máy nào
+Junk clean up	Dọn tiến trình rác
+Cancelled.	Đã hủy.
+{} left running.	Còn {} cái vẫn chạy.
+Stopped {} Docker projects.	Đã dừng {} dự án Docker.
+Stopped {} processes, freeing {}.	Đã dừng {} tiến trình, giải phóng {}.

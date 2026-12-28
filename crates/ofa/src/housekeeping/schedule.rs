@@ -418,6 +418,14 @@ pub(crate) fn attempted_at(path: &Path, kind: JobKind, at: DateTime<Utc>) -> cra
     })
 }
 
+/// Stamps the `last_finished` of `kind`'s job at `at`. Blocking.
+pub(crate) fn finished_at(path: &Path, kind: JobKind, at: DateTime<Utc>) -> crate::Result<()> {
+    update_if_at(path, |state| {
+        state.jobs.get_mut(kind).last_finished = Some(at);
+        ((), true)
+    })
+}
+
 /// Keeps `lock`, the run lock a run started outside the loop took, until
 /// that run has ended and the records it left are written, so no other OFA
 /// begins one meanwhile. `started` (blocking, on the holder's thread) says
@@ -459,7 +467,28 @@ pub(super) fn hold_with(
 
 /// Whether no clean up runs in this process any more.
 fn run_ended() -> bool {
-    ended(crate::window::cleanup_scan_running())
+    ended(crate::window::cleanup_scan_running() || junk_running())
+}
+
+#[cfg(target_os = "linux")]
+fn junk_running() -> bool {
+    crate::window::junk_running()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn junk_running() -> bool {
+    false
+}
+
+/// Starts the due junk run; another platform never has one due.
+fn start_junk(cx: &mut gpui::AsyncApp) -> Result<(), SkipReason> {
+    #[cfg(target_os = "linux")]
+    return cx.update(|cx| crate::window::start_junk_run(super::Trigger::Schedule, cx));
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = cx;
+        Err(SkipReason::Unsupported)
+    }
 }
 
 /// Whether no run holds the claim and, by `scanning`, no scan or removal
@@ -524,10 +553,25 @@ pub(crate) fn install(cx: &mut gpui::App) {
                 Ok(Polled {
                     ready: Some(ready), ..
                 }) if ready.kind == JobKind::Processes => {
-                    // Junk runs start here once `window::start_junk_run`
-                    // exists (J4.T9); until then the begun job lets its
-                    // lock go unstamped and is due again at the next check.
-                    tracing::debug!(at = %ready.at, "Junk process clean up due; not started yet");
+                    let started = start_junk(cx);
+                    match &started {
+                        Ok(()) => tracing::info!(at = %ready.at, "Junk clean up started"),
+                        Err(reason) => tracing::info!(?reason, "Junk clean up not started"),
+                    }
+                    let taken = started.is_ok();
+                    let (ready, written) = executor
+                        .spawn(async move {
+                            let written = super::state::path()
+                                .and_then(|path| started_at(&path, &ready, started));
+                            (ready, written)
+                        })
+                        .await;
+                    if let Err(error) = written {
+                        tracing::warn!(%error, "Junk clean up start not recorded");
+                    }
+                    if taken {
+                        running = Some(ready);
+                    }
                 }
                 Ok(Polled {
                     ready: Some(ready), ..

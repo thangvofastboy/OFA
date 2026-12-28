@@ -28,13 +28,16 @@ mod worktrees;
 
 pub(crate) use ai_pick::{AiCandidate, AiPickResult, AiPickSource};
 pub(crate) use caches::CacheSize;
+#[cfg(target_os = "linux")]
+pub(crate) use docker::local_units as local_docker_units;
 #[cfg(test)]
 pub(crate) use docker::running::Labels as DockerLabels;
 pub(crate) use docker::{
     Docker, DockerItems, Unavailable,
     running::{
-        Inspected as DockerContainer, RunningPolicy, RunningUnit, Unit as DockerUnit, Why,
-        excluded as docker_excluded, normalise as normalise_path, wanted_up as docker_wanted_up,
+        Inspected as DockerContainer, RunningPolicy, RunningUnit, TaskWorktrees,
+        Unit as DockerUnit, Why, excluded as docker_excluded, normalise as normalise_path,
+        wanted_up as docker_wanted_up,
     },
 };
 pub(crate) use home::{Entry as HomeEntry, PLAYWRIGHT_BROWSERS, PNPM_STORE, Scope as HomeScope};
@@ -59,13 +62,13 @@ pub(crate) use remote::{
     Removed as RemoteRemoved, remove_through as remove_remote_through,
     scan_with as scan_remote_with,
 };
-#[cfg(target_os = "linux")]
-pub(crate) use remove::StopError;
 pub(crate) use remove::{
     Changed, Error as RemoveError, Freed, Item, Outcome, Probed, Progress as RemoveProgress,
     Reason, Refused, Requested, Selection, Skipped, Target, WorkspaceJob, confirmed,
     probe_workspace, prompts, remove, verdict,
 };
+#[cfg(target_os = "linux")]
+pub(crate) use remove::{StopError, stop_checked as stop_docker_unit};
 pub(crate) use report::{FreedByGroup, Group as FreedGroup, MountChange, RunSpace, Snapshot};
 pub(crate) use scan::{Input, Phase, Report, Step, scan};
 pub(crate) use state::{
