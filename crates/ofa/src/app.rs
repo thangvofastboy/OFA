@@ -452,6 +452,11 @@ pub(crate) fn run() -> std::process::ExitCode {
             companies.install(cx);
             agent_skill.install_global(cx);
             keychain_grants.install(cx);
+            // Before remote control starts, so its first call already waits.
+            #[cfg(target_os = "linux")]
+            if mode == LaunchMode::Headless {
+                cx.set_global(crate::remote::Login::watch());
+            }
             // Only the user's own app answers agents; native test modes stay private.
             if mode.personal() {
                 crate::control::install(cx);

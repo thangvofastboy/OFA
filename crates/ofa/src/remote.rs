@@ -76,6 +76,8 @@ pub(crate) use api::{ClaudeAnswer, ClaudeCall, ClaudeFailure, ClaudePane, Failur
 pub(crate) use config::{PhoneCleanup, Settings, permitted};
 pub(crate) use desk::claude_step;
 pub(crate) use devices::{Device, Kind, Origin, Store};
+#[cfg(target_os = "linux")]
+pub(crate) use headless::Login;
 #[cfg(test)]
 pub(crate) use http::Listener;
 pub(crate) use network::{Addresses, Reach, reach_of};

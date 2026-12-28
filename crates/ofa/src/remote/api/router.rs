@@ -8,6 +8,7 @@ use super::{
     Api, Device, FILE_PATH, IMAGE_PATH, Method, Request, Response, STREAM_PATH, claude_commands,
     cleanup_routes, error, failure_response, json_response,
     route_spec::{PreLogin::Allow, PreLogin::AllowSshCode, RouteSpec},
+    waiting_for_login,
 };
 use crate::remote::{devloop, peek, tasks};
 use serde_json::json;
@@ -194,6 +195,11 @@ impl Api {
             Lookup::GroupMethod { spec, .. } => Some(*spec),
             Lookup::WrongMethod(_) | Lookup::Unknown => None,
         };
+        // `AllowSshCode` marks only `/api/pair`, answered before
+        // authentication; here it waits like any route not marked `Allow`.
+        if spec.is_some_and(|spec| spec.pre_login != Allow) && self.waiting_for_login() {
+            return waiting_for_login();
+        }
         if let Some(spec) = spec
             && let Err(refused) = self.device_gate(&spec, request, device, now)
         {
