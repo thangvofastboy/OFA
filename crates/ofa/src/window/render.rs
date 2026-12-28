@@ -733,7 +733,8 @@ impl Render for HerdrWindow {
                 },
                 _ => self.render_stand_in(slot, &shown, owns_keyboard, cx),
             };
-            let ends = merged.then(|| crate::titlebar::Ends::of(slot.index, count));
+            let ends = merged
+                .then(|| crate::titlebar::Ends::of(self.group_column(slot.index, count), count));
             let reach = Reach::of(&pages, slot.index);
             groups.push(self.render_group(slot, body, ends, reach, window, cx));
         }

@@ -150,3 +150,4 @@ mod files;
 mod icons;
 mod projects;
 mod terminal_side;
+mod titlebar_ends;
