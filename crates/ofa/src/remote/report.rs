@@ -21,6 +21,9 @@ pub(crate) struct Report {
     pub(crate) file: Option<String>,
     /// Whether the peer link is on in the file (it serves once confirmed).
     pub(crate) peer_link: bool,
+    /// The peer link's public key, hex, which a controlling computer pins
+    /// before pairing; none before the link is confirmed. Never the secret.
+    pub(crate) peer_key: Option<String>,
     /// What the running app's peer listener is doing; none when OFA does not
     /// run, as the files cannot say.
     pub(crate) peer_listener: Option<PeerListener>,
@@ -55,6 +58,7 @@ impl Report {
             Some(path) => Settings::load(path),
             None => Ok(Settings::default()),
         };
+        let peer_key = state.as_deref().and_then(super::peer_identity::public);
         let phones: Vec<Phone> = Store::open(state)
             .devices()
             .into_iter()
@@ -75,6 +79,7 @@ impl Report {
                 phones,
                 enabled: settings.enabled,
                 file,
+                peer_key: settings.peer_link.then_some(peer_key).flatten(),
                 peer_link: settings.peer_link,
                 peer_listener: None,
                 peer_port: settings.peer_address().map(|address| address.port()),
@@ -87,6 +92,7 @@ impl Report {
                 phones,
                 enabled: false,
                 file,
+                peer_key: None,
                 peer_link: false,
                 peer_listener: None,
                 peer_port: None,

@@ -29,6 +29,8 @@ const REVIEWED_ANY: &[&str] = &[
     "/api/agents/favorite",
     "/api/command",
     "/api/pair",
+    // Signs a nonce before pairing, when no device exists yet.
+    "/api/peer/hello",
     "/api/stop",
     "/api/tabs/rename",
     "/api/terminal/click",
@@ -52,6 +54,8 @@ const BEFORE_LOGIN_WRITES: &[&str] = &[
     "/api/claude/sub_agents",
     "/api/command",
     "/api/cost/refresh",
+    // Signs a nonce, so the controlling computer knows the far end.
+    "/api/peer/hello",
     "/api/stop",
     "/api/terminal/click",
     "/api/terminal/file",
@@ -324,8 +328,9 @@ fn every_row_reaches_a_handler() {
     let _guard = TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     for (_, spec) in rows() {
         let path = sample(spec);
-        // Pairing is answered before the token, the feed by `reply`.
-        if spec.path == "/api/pair" || spec.path == "/api/stream" {
+        // Pairing and the peer hello are answered before the token (the
+        // hello on the peer listener only), the feed by `reply`.
+        if matches!(spec.path, "/api/pair" | "/api/peer/hello" | "/api/stream") {
             continue;
         }
         let phone = Phone::new(TABLES);
@@ -357,8 +362,12 @@ fn a_method_without_a_row_never_reaches_the_app() {
         }
         let phone = Phone::new(TABLES);
         let (status, answer) = phone.send(other, &path);
-        // These two answered 404 to a POST before the table and still do.
-        let expected = if matches!(path.as_str(), "/api/ports" | "/api/stream") {
+        // These two answered 404 to a POST before the table and still do;
+        // the phone listener has no peer hello at all.
+        let expected = if matches!(
+            path.as_str(),
+            "/api/ports" | "/api/stream" | "/api/peer/hello"
+        ) {
             (404, json!("not_found"))
         } else {
             (405, json!("method"))

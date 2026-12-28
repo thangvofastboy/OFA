@@ -3,7 +3,8 @@
 //! remote-control window, where a phone is paired with a code that only that
 //! window shows, and removed. Turning it on is a line in `ofa-remote.toml`.
 //! `pair-code` asks the app for a code that pairs another computer, printed
-//! only to a shell reached over SSH.
+//! only to a shell reached over SSH. `peers` lists the computers this one
+//! paired with, never their tokens.
 use super::{Args, CliError, unknown};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,6 +15,8 @@ pub enum RemoteCommand {
     Open,
     /// A pairing code for a computer, printed only to a shell reached over SSH.
     PairCode,
+    /// The computers this one paired with to control, without their tokens.
+    Peers,
 }
 
 pub(super) fn remote(args: &mut Args) -> Result<RemoteCommand, CliError> {
@@ -24,6 +27,7 @@ pub(super) fn remote(args: &mut Args) -> Result<RemoteCommand, CliError> {
         Some("status") => RemoteCommand::Status,
         Some("open") => RemoteCommand::Open,
         Some("pair-code") => RemoteCommand::PairCode,
+        Some("peers") => RemoteCommand::Peers,
         _ => return Err(unknown("remote", verb)),
     })
 }

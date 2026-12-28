@@ -4,6 +4,7 @@
 //! window. Neither prints a pairing code or a token.
 //! `pair-code` asks the app for a computer's pairing code, which only a shell
 //! reached over SSH is issued and which this answer alone carries.
+//! `peers` reads `peers.json` here and prints everything but the tokens.
 use super::Output;
 use crate::{
     cli::control::RemoteCommand,
@@ -15,10 +16,13 @@ use crate::{
             work::WorkOp,
         },
     },
-    remote::{PeerListener, Report},
+    remote::{
+        PeerListener, Report,
+        peer::store::{self, Listed},
+    },
 };
 use serde_json::json;
-use std::{ffi::OsStr, net::IpAddr};
+use std::{ffi::OsStr, net::IpAddr, path::Path};
 
 pub(in crate::control::client) fn remote(
     command: RemoteCommand,
@@ -43,7 +47,34 @@ pub(in crate::control::client) fn remote(
             } => pair_code(&code),
             response => Err(unexpected(response)),
         },
+        RemoteCommand::Peers => peers(crate::preferences::state_dir().as_deref()),
     }
+}
+
+/// The paired computers in `state_dir`, as text and as `--json` data
+/// `{peers: [{host, name, paired, paired_with, peer_port}]}`. Blocks.
+pub(in crate::control::client) fn peers(state_dir: Option<&Path>) -> crate::Result<Output> {
+    let peers = match state_dir {
+        Some(dir) => store::load(dir).map_err(crate::remote::Error::from)?,
+        None => Vec::new(),
+    };
+    let listed: Vec<Listed> = peers.iter().map(Listed::from).collect();
+    Output::data(describe_peers(&listed), &json!({ "peers": listed }))
+}
+
+/// One line per paired computer: name, SSH device and when it paired.
+fn describe_peers(peers: &[Listed]) -> String {
+    if peers.is_empty() {
+        return "No computers are paired to be controlled from here.".to_owned();
+    }
+    peers
+        .iter()
+        .map(|peer| {
+            let paired = store::paired_date(peer.paired);
+            format!("{}\tvia {}\tpaired {paired}", peer.name, peer.host)
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The code as text and as `--json` data `{code, expires_in}`.

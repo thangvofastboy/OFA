@@ -47,7 +47,9 @@ pub(crate) mod notices;
 mod pane_attach;
 mod panel;
 mod peek;
+pub(crate) mod peer;
 mod peer_consent;
+mod peer_identity;
 mod phone_profiles;
 mod pr;
 mod prelogin_history;
@@ -134,6 +136,8 @@ pub enum Error {
     NotPaired,
     #[error(transparent)]
     Peer(#[from] peer_consent::PeerError),
+    #[error(transparent)]
+    PeerLink(#[from] peer::Error),
     #[error(transparent)]
     Pr(#[from] pr::Error),
     #[error(

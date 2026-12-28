@@ -13,3 +13,23 @@ It is not serving: port {} is in use.	Không phục vụ: cổng {} đang bị d
 It is not serving: port {} is not allowed.	Không phục vụ: cổng {} không được phép.
 It is not serving: port {} could not be opened.	Không phục vụ: không mở được cổng {}.
 It is off.	Đang tắt.
+Remote PC…	Máy tính từ xa…
+Remote PC: {}	Máy tính từ xa: {}
+Paired. Approve this computer in Settings on that computer.	Đã ghép đôi. Hãy duyệt máy tính này trong Settings trên máy kia.
+Approved and reachable.	Đã được duyệt và kết nối được.
+Waiting for approval in Settings on that computer.	Đang chờ duyệt trong Settings trên máy kia.
+Forgotten on this computer. Remove it there too.	Đã quên trên máy này. Hãy gỡ nó ở máy kia nữa.
+Type the six digits that computer shows.	Nhập sáu chữ số mà máy kia hiện.
+Pairing…	Đang ghép đôi…
+Checking…	Đang kiểm tra…
+Forgetting…	Đang quên…
+That is not a terminal secret.	Đó không phải là secret terminal.
+Terminal secret kept until OFA quits.	Đã giữ secret terminal cho tới khi thoát OFA.
+Not paired. Turn on the peer link in OFA's Settings on that computer, then type the code it shows, or get one over SSH.	Chưa ghép đôi. Bật liên kết máy ngang hàng trong Settings của OFA trên máy kia, rồi nhập mã nó hiện, hoặc lấy mã qua SSH.
+Paired as {} on {}.	Đã ghép đôi với tên {} lúc {}.
+Terminal secret for typing there (kept until OFA quits)	Secret terminal để gõ ở máy kia (giữ tới khi thoát OFA)
+Pairing code	Mã ghép đôi
+Check	Kiểm tra
+Pair	Ghép đôi
+Get a code over SSH	Lấy mã qua SSH
+That computer refused its terminal secret three times; type it again.	Máy kia đã từ chối secret terminal ba lần; hãy nhập lại.

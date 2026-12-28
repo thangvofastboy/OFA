@@ -244,6 +244,26 @@ cùng các thiết lập.
 - `ofa remote status` cho biết cổng peer, listener peer có đang phục vụ không (khi OFA
   đang chạy), và từng thiết bị là `phone` hay `computer`, đã duyệt hay chưa.
 
+### Trên máy điều khiển
+
+- Menu chuột phải của một thiết bị SSH đã lưu có mục **Máy tính từ xa…**. Chưa ghép đôi thì
+  nhập mã mà máy kia hiện, hoặc bấm **Lấy mã qua SSH** để OFA chạy `ofa remote pair-code`
+  trên máy đó. Trước khi gửi mã, OFA đọc `ofa remote status --json` qua SSH để biết cổng
+  peer và khóa công khai Ed25519 của máy kia, mở forward SSH tới `127.0.0.1:peer_port` của
+  máy đó (không bao giờ tới cổng điện thoại), và bắt đầu bên kia ký một nonce mới bằng khóa
+  ấy. Bên kia không ký được thì OFA không gửi gì: không mã, không token, không secret. Mỗi
+  yêu cầu sau đó đều kiểm tra lại như vậy.
+- Token và khóa đã ghim nằm trong `peers.json` ở thư mục trạng thái (mode 0600, ghi nguyên
+  tử, không bao giờ ở tệp cấu hình). Tệp không phải của bạn hoặc có quyền rộng hơn 0600 thì
+  bị từ chối chứ không đọc.
+- **Kiểm tra** cho biết máy kia đã duyệt máy này chưa. **Quên** xóa việc ghép đôi trên máy
+  này; hãy gỡ nó ở máy kia nữa.
+- Khi đã ghép đôi, ô nhập nhận secret terminal của máy kia để gõ vào terminal ở đó. Secret
+  chỉ nằm trong bộ nhớ, bị xóa khi quên, khi thoát OFA, hoặc sau 3 lần bị từ chối liên tiếp,
+  và không bao giờ được ghi xuống đĩa hay in ra.
+- `ofa remote peers [--json]` liệt kê các máy đã ghép đôi (tên, thiết bị SSH, ngày ghép),
+  không bao giờ in token.
+
 Tab Tổng quan còn hiện dòng **Tóm tắt** khi một routine `action = "digest"` vừa chạy
 (xem `docs/multi-agent.md`); nó chỉ là bản mới nhất, trong bộ nhớ của app.
 

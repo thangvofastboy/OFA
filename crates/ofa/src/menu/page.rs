@@ -74,6 +74,8 @@ pub(crate) enum Page {
     PrQueue,
     /// The open pull request's checks and review conversation.
     PrReview,
+    /// Pairs this computer with the OFA on a saved SSH device.
+    RemotePc,
     RemoveDevice,
     /// Confirming a saved WSL distribution should be forgotten.
     RemoveWsl,

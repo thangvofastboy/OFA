@@ -14,6 +14,7 @@ mod favorite;
 mod gate;
 mod host;
 mod pane;
+mod peer_hello;
 mod pr_log;
 mod pr_merge;
 mod prompt;
@@ -327,6 +328,8 @@ pub(crate) struct Api {
     merging: pr_log::Once,
     /// Agents' screens lately read for the phones' grids.
     peeks: crate::agent_peek::Cache,
+    /// The peer link's identity, once read (`peer_hello`).
+    peer_key: std::sync::OnceLock<ed25519_dalek::SigningKey>,
     processes: processes::Processes,
     /// When the phone last scrolled, typed or tapped the terminal; the live
     /// feed samples faster after it, so the echo shows without the idle tick.
@@ -422,6 +425,7 @@ impl Api {
             log_reading: pr_log::Once::default(),
             merging: pr_log::Once::default(),
             peeks: crate::agent_peek::Cache::default(),
+            peer_key: std::sync::OnceLock::new(),
             processes: processes::Processes::local(),
             recent_input: Mutex::new(None),
             routes: router::TABLES,
@@ -627,6 +631,9 @@ impl Api {
         }
         if let Err(response) = write_headers(request) {
             return response;
+        }
+        if request.path == peer_hello::PATH {
+            return self.peer_hello(request);
         }
         if request.path == "/api/pair" {
             return match request.method {
