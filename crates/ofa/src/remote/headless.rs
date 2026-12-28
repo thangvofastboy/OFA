@@ -6,11 +6,9 @@ use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
 };
-#[cfg(any(target_os = "linux", test))]
 use std::time::Duration;
 
 /// How often logind is read again.
-#[cfg(any(target_os = "linux", test))]
 pub(crate) const POLL: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,29 +19,52 @@ pub(crate) enum LoginState {
     WaitingForLogin,
 }
 
-/// The login state a headless app's remote API reads. It starts waiting, so
-/// the moment before the first read fails closed.
+/// The login state a headless app's remote API reads, and what was done
+/// remotely before login. It starts waiting, so the moment before the first
+/// read fails closed.
 #[derive(Clone, Debug)]
-pub(crate) struct Login(Arc<AtomicBool>);
+pub(crate) struct Login {
+    history: super::prelogin_history::History,
+    waiting: Arc<AtomicBool>,
+}
 
 impl gpui::Global for Login {}
 
 impl Login {
-    #[cfg(any(target_os = "linux", test))]
     fn waiting() -> Self {
-        Self(Arc::new(AtomicBool::new(true)))
+        Self {
+            history: super::prelogin_history::History::default(),
+            waiting: Arc::new(AtomicBool::new(true)),
+        }
+    }
+
+    pub(crate) fn history(&self) -> &super::prelogin_history::History {
+        &self.history
+    }
+
+    /// Keeps an `ofa remote pair-code` issue, never the code, while the
+    /// computer waits for login; `reported` is the SSH client's address.
+    pub(crate) fn record_code_issued(&self, reported: Option<std::net::IpAddr>) {
+        if self.state() != LoginState::WaitingForLogin {
+            return;
+        }
+        self.history.record(super::prelogin_history::Entry {
+            action: super::prelogin_history::Action::PairCodeIssued { reported },
+            at: chrono::Utc::now(),
+            device: None,
+            status: None,
+        });
     }
 
     pub(crate) fn state(&self) -> LoginState {
-        match self.0.load(Ordering::Acquire) {
+        match self.waiting.load(Ordering::Acquire) {
             true => LoginState::WaitingForLogin,
             false => LoginState::LoggedIn,
         }
     }
 
-    #[cfg(any(target_os = "linux", test))]
     pub(in crate::remote) fn set(&self, state: LoginState) {
-        self.0
+        self.waiting
             .store(state == LoginState::WaitingForLogin, Ordering::Release);
     }
 
@@ -56,7 +77,6 @@ impl Login {
 
     /// Watches logind for this process's user on a thread of its own. When
     /// the thread cannot start, it keeps waiting: fail closed.
-    #[cfg(target_os = "linux")]
     pub(crate) fn watch() -> Self {
         let login = Self::waiting();
         let watched = login.clone();
@@ -79,7 +99,6 @@ impl Login {
 
 /// The state logind's files under `run` (`/run/systemd`) say for `uid`. A
 /// missing or unreadable file reads as waiting.
-#[cfg(any(target_os = "linux", test))]
 pub(crate) fn read(run: &std::path::Path, uid: u32) -> LoginState {
     let user = std::fs::read_to_string(run.join("users").join(uid.to_string())).ok();
     state_of(user.as_deref(), uid, |id| {
@@ -89,7 +108,6 @@ pub(crate) fn read(run: &std::path::Path, uid: u32) -> LoginState {
 
 /// The state a user file and its sessions' files say: logged in only when
 /// the user's display session is an active graphical session of `uid`.
-#[cfg(any(target_os = "linux", test))]
 pub(crate) fn state_of(
     user: Option<&str>,
     uid: u32,
@@ -113,7 +131,6 @@ pub(crate) fn state_of(
 }
 
 /// The value of `KEY=value` in an environment-style file.
-#[cfg(any(target_os = "linux", test))]
 fn field<'a>(text: &'a str, key: &str) -> Option<&'a str> {
     text.lines().find_map(|line| {
         line.strip_prefix(key)

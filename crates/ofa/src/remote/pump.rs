@@ -722,13 +722,11 @@ pub(super) fn start(
         .default_global::<crate::claude_commands::TypingLock>()
         .clone();
     let backend = Arc::new(AppBackend::new(jobs, wake));
+    let api = Api::new(settings, store, backend).sharing_typing(typing);
     // Only a headless launch has a login to wait for.
-    let login = cx.try_global::<super::headless::Login>().cloned();
-    let api = Arc::new(
-        Api::new(settings, store, backend)
-            .sharing_typing(typing)
-            .waiting_on(login),
-    );
+    #[cfg(target_os = "linux")]
+    let api = api.waiting_on(cx.try_global::<super::headless::Login>().cloned());
+    let api = Arc::new(api);
     let answering = api.clone();
     let handler = Handler::new(move |request| answering.reply(request, Instant::now(), unix_now()))
         .admitting(move |request| api.admit(request, Instant::now()));

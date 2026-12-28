@@ -264,6 +264,10 @@ fn issue(judged: Result<(), Refusal>, ssh_client: Option<IpAddr>, cx: &mut App) 
         Err(error) => return Response::error(ErrorCode::Failed, error.to_string()),
     };
     tracing::info!("A pairing code for a computer was issued over SSH");
+    #[cfg(target_os = "linux")]
+    if let Some(login) = cx.try_global::<crate::remote::Login>() {
+        login.record_code_issued(ssh_client);
+    }
     for window in main_windows(cx) {
         let _ = window.update(cx, |view, _, cx| {
             view.show_flash(

@@ -25,6 +25,7 @@ mod e2e;
 mod failure_paths;
 mod favorites;
 mod files;
+#[cfg(target_os = "linux")]
 mod headless;
 mod health;
 mod host_forward;
@@ -47,6 +48,7 @@ mod phone_cleanup_setting;
 mod pr;
 mod pr_log;
 mod pr_merge;
+#[cfg(target_os = "linux")]
 mod prelogin_history;
 mod processes;
 mod prompt;

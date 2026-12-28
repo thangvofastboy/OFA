@@ -49,6 +49,8 @@ mod pane_dim;
 mod pending_input;
 mod plugin_selection;
 pub(crate) mod prefix;
+#[cfg(target_os = "linux")]
+mod prelogin;
 mod reconnecting;
 mod regions;
 mod render;
