@@ -22,6 +22,7 @@ struct Ticket {
     id: String,
     issued: Instant,
     issued_unix: i64,
+    login_epoch: u64,
     target: Confirmed,
 }
 
@@ -61,6 +62,7 @@ impl Tickets {
         device: &str,
         command: String,
         target: Confirmed,
+        login_epoch: u64,
         now: Instant,
         unix: i64,
     ) -> Option<String> {
@@ -84,18 +86,21 @@ impl Tickets {
             id: id.clone(),
             issued: now,
             issued_unix: unix,
+            login_epoch,
             target,
         });
         Some(id)
     }
 
-    /// Spends `device`'s ticket `id`: its target, when the ticket is fresh
-    /// and for `command`. A ticket found is gone afterwards either way.
+    /// Spends `device`'s ticket `id`: its target, when the ticket is fresh,
+    /// from the same `login_epoch`, and for `command`. A ticket found is gone
+    /// afterwards either way.
     pub(crate) fn redeem(
         &self,
         device: &str,
         id: &str,
         command: &str,
+        login_epoch: u64,
         now: Instant,
         unix: i64,
     ) -> Result<Confirmed, Spent> {
@@ -108,13 +113,22 @@ impl Tickets {
             .position(|ticket| ticket.device == device && ticket.id == id)
             .ok_or(Spent::Unknown)?;
         let ticket = tickets.remove(at);
-        if !fresh(&ticket, now, unix) {
+        if !fresh(&ticket, now, unix) || ticket.login_epoch != login_epoch {
             return Err(Spent::Unknown);
         }
         if ticket.command != command {
             return Err(Spent::OtherCommand);
         }
         Ok(ticket.target)
+    }
+
+    /// Drops every open ticket, as when remote confirm is turned off.
+    pub(crate) fn clear(&self) {
+        let mut tickets = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        tickets.clear();
     }
 
     /// Drops every ticket of `device`, as when it unpairs.

@@ -546,6 +546,17 @@ impl Api {
             .is_some_and(|login| login.state() == super::headless::LoginState::WaitingForLogin)
     }
 
+    /// Monotonic counter incremented on every `LoginState` transition.
+    #[cfg(target_os = "linux")]
+    pub(super) fn login_epoch(&self) -> u64 {
+        self.login.as_ref().map_or(0, super::headless::Login::epoch)
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    pub(super) fn login_epoch(&self) -> u64 {
+        0
+    }
+
     /// Whether the app is switching between headless and a display.
     #[cfg(target_os = "linux")]
     pub(super) fn switching(&self) -> bool {

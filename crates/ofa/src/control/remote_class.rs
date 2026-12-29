@@ -61,6 +61,28 @@ pub(crate) enum Action {
     // keep-sorted end
 }
 
+impl Action {
+    /// Short static kind label for audit/notification history; never carries
+    /// command bodies, credentials, or terminal output.
+    pub(crate) fn summary_kind(&self) -> &'static str {
+        match self {
+            Self::ArgoRollback { .. } => "argocd_rollback",
+            Self::ArgoSync { .. } => "argocd_sync",
+            Self::Detach => "detach",
+            Self::K8sRestart { .. } => "k8s_restart",
+            Self::K8sScale { .. } => "k8s_scale",
+            Self::KillProcess { .. } => "kill_process",
+            Self::PrComment { .. } => "pr_comment",
+            Self::PrCreate { .. } => "pr_create",
+            Self::PrQueue => "pr_queue",
+            Self::PrReview { .. } => "pr_review",
+            Self::Push => "git_push",
+            Self::Quit => "quit",
+            Self::RestoreCheckpoint { .. } => "restore_checkpoint",
+        }
+    }
+}
+
 /// Why a command is not relayed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Reason {

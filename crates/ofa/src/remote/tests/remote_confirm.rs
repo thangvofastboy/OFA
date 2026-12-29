@@ -264,3 +264,25 @@ fn a_config_edit_alone_clears_rather_than_grants_the_consent() {
         "a turn-off clears it"
     );
 }
+
+#[test]
+fn redeem_outcome_is_recorded_in_notifications_without_secrets() {
+    let phone = Phone::new(settings(true, true), true);
+    let id = ticket(&phone.quit(None));
+    let done = phone.quit(Some(&id));
+    assert_eq!(done.0, 202);
+    assert_eq!(done.1["ran"], true);
+
+    let feed = phone.api.handle(
+        &request(Method::Get, "/api/notifications", HOST, Some(&phone.token), None),
+        phone.now,
+        1_700_000_000,
+    );
+    assert_eq!(feed.status, 200);
+    let text = String::from_utf8_lossy(&feed.body);
+    assert!(text.contains("remote_confirm"));
+    assert!(text.contains("quit"));
+    assert!(text.contains("ran"));
+    assert!(!text.contains(SECRET));
+    assert!(!text.contains(&id));
+}
