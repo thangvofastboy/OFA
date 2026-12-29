@@ -149,6 +149,31 @@ pub(crate) fn record_task(notice: &super::tasks::TaskNotice, now: Instant, unix:
     );
 }
 
+/// Records the outcome of a remote-confirmed action (`ran`, `target_changed`,
+/// `ticket_expired`, `ticket_mismatch`). Never stores secrets, tickets, or
+/// terminal output.
+pub(crate) fn record_confirm(device: &str, action: &str, outcome: &str, now: Instant, unix: i64) {
+    let device = safe_text(device, MAX_AGENT);
+    let action = safe_text(action, MAX_AGENT);
+    let outcome = safe_text(outcome, MAX_AGENT);
+    push(
+        Entry {
+            id: 0,
+            kind: "remote_confirm",
+            title: safe_text(&format!("{device}: {action}"), MAX_TITLE),
+            body: Some(outcome),
+            agent: None,
+            pane_id: None,
+            tab_id: None,
+            workspace_id: None,
+            task_id: None,
+            created_epoch: unix,
+            recorded_at: now,
+        },
+        now,
+    );
+}
+
 fn push(entry: Entry, now: Instant) {
     let mut ring = store()
         .lock()

@@ -19,6 +19,8 @@ mod click;
 mod config;
 mod config_save;
 mod confirm_ticket;
+#[cfg(target_os = "linux")]
+mod confirm_ticket_login;
 mod confirmed_checkpoint;
 mod confirmed_git;
 mod confirmed_k8s;

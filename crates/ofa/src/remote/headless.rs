@@ -4,7 +4,7 @@
 //! `app show`, changes it. A normal launch has no [`Login`] and never waits.
 use std::sync::{
     Arc,
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicU64, Ordering},
 };
 use std::time::Duration;
 
@@ -30,6 +30,8 @@ pub(crate) struct Login {
     /// Whether remote control answers before login: the start at boot
     /// confirm and its switch, read from `autostart.json`. Starts off.
     before_login: Arc<AtomicBool>,
+    /// Bumped every time `waiting` flips, invalidating open confirm tickets.
+    epoch: Arc<AtomicU64>,
     history: super::prelogin_history::History,
     /// Set while the app switches between headless and a display; remote
     /// calls then get a retryable answer.
@@ -45,6 +47,7 @@ impl Login {
     fn waiting() -> Self {
         Self {
             before_login: Arc::new(AtomicBool::new(false)),
+            epoch: Arc::new(AtomicU64::new(0)),
             history: super::prelogin_history::History::default(),
             switching: Arc::new(AtomicBool::new(false)),
             waiting: Arc::new(AtomicBool::new(true)),
@@ -103,9 +106,15 @@ impl Login {
         state
     }
 
+    pub(crate) fn epoch(&self) -> u64 {
+        self.epoch.load(Ordering::Acquire)
+    }
+
     pub(in crate::remote) fn set(&self, state: LoginState) {
-        self.waiting
-            .store(state == LoginState::WaitingForLogin, Ordering::Release);
+        let next = state == LoginState::WaitingForLogin;
+        if self.waiting.swap(next, Ordering::AcqRel) != next {
+            self.epoch.fetch_add(1, Ordering::AcqRel);
+        }
     }
 
     #[cfg(test)]

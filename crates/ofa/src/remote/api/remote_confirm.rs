@@ -43,6 +43,7 @@ impl Api {
         now: Instant,
     ) -> Response {
         if !self.remote_confirm_on() {
+            self.tickets.clear();
             return confirm_on_computer();
         }
         if !device.approved {
@@ -62,23 +63,41 @@ impl Api {
         if let Err(refused) = self.secret_gate(request, now) {
             return refused;
         }
+        let kind = action.summary_kind();
         let unix = unix_now();
+        let epoch = self.login_epoch();
         let Some(ticket) = ticket else {
-            return self.ask(device, action, command, now, unix);
+            return self.ask(device, action, command, epoch, now, unix);
         };
-        let target = match self.tickets.redeem(&device.id, ticket, command, now, unix) {
+        let target = match self
+            .tickets
+            .redeem(&device.id, ticket, command, epoch, now, unix)
+        {
             Ok(target) => target,
             Err(spent) => {
                 let code = match spent {
                     Spent::OtherCommand => "ticket_mismatch",
                     Spent::Unknown => "ticket_expired",
                 };
+                crate::remote::notices::record_confirm(&device.name, kind, code, now, unix);
                 return not_run(code, &spent.to_string());
             }
         };
         match self.backend.run_confirmed(target, &device.name) {
-            Ok(Ok(())) => json_response(202, &json!({ "started": ticket, "ran": true })),
-            Ok(Err(changed)) => not_run("target_changed", &changed.to_string()),
+            Ok(Ok(())) => {
+                crate::remote::notices::record_confirm(&device.name, kind, "ran", now, unix);
+                json_response(202, &json!({ "started": ticket, "ran": true }))
+            }
+            Ok(Err(changed)) => {
+                crate::remote::notices::record_confirm(
+                    &device.name,
+                    kind,
+                    "target_changed",
+                    now,
+                    unix,
+                );
+                not_run("target_changed", &changed.to_string())
+            }
             Err(failure) => super::failure_response(failure),
         }
     }
@@ -88,6 +107,7 @@ impl Api {
         device: &Device,
         action: Action,
         command: &str,
+        epoch: u64,
         now: Instant,
         unix: i64,
     ) -> Response {
@@ -101,7 +121,7 @@ impl Api {
         let text = bounded(&format!("On {host}: {}", resolved.text));
         let Some(id) =
             self.tickets
-                .issue(&device.id, command.to_owned(), resolved.target, now, unix)
+                .issue(&device.id, command.to_owned(), resolved.target, epoch, now, unix)
         else {
             return error(500, "failed", "No confirmation could be made");
         };
