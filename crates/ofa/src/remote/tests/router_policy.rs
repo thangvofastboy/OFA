@@ -31,6 +31,7 @@ const REVIEWED_ANY: &[&str] = &[
     // Classified inside: what changes much refuses or confirms on the computer.
     "/api/control",
     "/api/pair",
+    "/api/panes/rename",
     // Signs a nonce before pairing, when no device exists yet.
     "/api/peer/hello",
     "/api/stop",
@@ -44,6 +45,7 @@ const REVIEWED_ANY: &[&str] = &[
     "/api/terminal/scrollback",
     "/api/unpair",
     "/api/usage/refresh",
+    "/api/workspaces/rename",
 ];
 
 /// The writes that answer before login: terminal typing, dispatch, the

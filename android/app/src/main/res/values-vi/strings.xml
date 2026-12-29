@@ -324,6 +324,7 @@
     <string name="widget_refused">Cần ghép đôi lại máy này</string>
     <string name="widget_empty">Chưa ghép máy nào. Chạm để mở OFA.</string>
     <string name="tab_rename_title">Đổi tên tab</string>
+    <string name="workspace_rename_title">Đổi tên workspace</string>
     <string name="tab_rename_limit">Tối đa %1$d ký tự</string>
     <string name="pr_no_checks">chưa có check</string>
     <string name="pr_more_checks">Chỉ liệt kê các check đầu tiên</string>

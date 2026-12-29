@@ -38,6 +38,11 @@ fun tabName(input: String): String? {
 fun tabOf(agent: Agent, tabs: List<Tab>): Tab? =
     tabs.firstOrNull { it.id.isNotEmpty() && it.id == agent.tabId && it.hostId == agent.hostId }
 
+/** `workspace` as the [Tab] the rename dialog edits: its id and host, and its name. */
+fun renamable(workspace: Workspace): Tab? = workspace.id?.takeIf { it.isNotEmpty() }?.let { id ->
+    Tab(id, id, 0, workspace.label, workspace.status, workspace.focused, workspace.hostId)
+}
+
 /** Whether `input`, trimmed, is longer than OFA takes, to say so instead of only refusing it. */
 fun tabNameTooLong(input: String): Boolean = input.trim().let { it.codePointCount(0, it.length) > MAX_TAB_NAME }
 
@@ -58,10 +63,10 @@ fun optionalTabName(input: String): OptionalTabName {
 
 /** Holds the tab being renamed: call the result with a tab to ask for its name; Save passes the checked name to `rename`. */
 @Composable
-fun rememberTabRenamer(rename: (Tab, String) -> Unit): (Tab) -> Unit {
+fun rememberTabRenamer(rename: (Tab, String) -> Unit, title: Int = R.string.tab_rename_title): (Tab) -> Unit {
     var renaming by remember { mutableStateOf<Tab?>(null) }
     renaming?.let { tab ->
-        TabRenameDialog(tab, dismiss = { renaming = null }) { name ->
+        TabRenameDialog(tab, title, dismiss = { renaming = null }) { name ->
             renaming = null
             rename(tab, name)
         }
@@ -77,7 +82,7 @@ fun RenamableAgentStrip(
     open: (Agent) -> Unit,
     rename: (tabId: String, name: String) -> Unit,
 ) {
-    val ask = rememberTabRenamer { tab, name -> rename(tab.id, name) }
+    val ask = rememberTabRenamer({ tab, name -> rename(tab.id, name) })
     AgentStrip(
         agents,
         tabs,
@@ -92,7 +97,7 @@ fun RenamableAgentStrip(
  * Save off and a hint, rather than being cut without being asked.
  */
 @Composable
-fun TabRenameDialog(tab: Tab, dismiss: () -> Unit, save: (String) -> Unit) {
+fun TabRenameDialog(tab: Tab, title: Int = R.string.tab_rename_title, dismiss: () -> Unit, save: (String) -> Unit) {
     // Starts with the whole name selected, so typing replaces it.
     var field by remember(tab.id) { mutableStateOf(TextFieldValue(tab.label, TextRange(0, tab.label.length))) }
     val focus = remember { FocusRequester() }
@@ -103,7 +108,7 @@ fun TabRenameDialog(tab: Tab, dismiss: () -> Unit, save: (String) -> Unit) {
         onDismissRequest = dismiss,
         containerColor = Palette.raised,
         shape = Popup.shape,
-        title = { Text(stringResource(R.string.tab_rename_title)) },
+        title = { Text(stringResource(title)) },
         text = {
             OutlinedTextField(
                 field,

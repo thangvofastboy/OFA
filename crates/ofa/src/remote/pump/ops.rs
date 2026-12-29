@@ -105,10 +105,12 @@ pub(in crate::remote) enum Op {
     Prompt(String),
     PullRequest,
     RefreshUsage,
-    RenameTab {
+    /// Renames a pane, tab or workspace, optionally on that host.
+    Rename {
         host: Option<String>,
+        id: String,
         name: String,
-        tab_id: String,
+        what: crate::remote::tab_rename::Renamed,
     },
     Run(Command),
     Screen {
@@ -215,9 +217,12 @@ pub(super) fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
             crate::window::start_automatic_cleanup(Trigger::PhoneRunNow { device_id }, cx),
         )),
         Op::JunkCleanupRun(device_id) => Ok(Answer::JunkStarted(start_junk(device_id, cx))),
-        Op::RenameTab { host, name, tab_id } => {
-            desk::rename_tab_on(cx, &tab_id, &name, host.as_deref()).map(Answer::Json)
-        }
+        Op::Rename {
+            host,
+            id,
+            name,
+            what,
+        } => desk::rename_on(cx, what, &id, &name, host.as_deref()).map(Answer::Json),
         Op::Favorite {
             favorite,
             host,
