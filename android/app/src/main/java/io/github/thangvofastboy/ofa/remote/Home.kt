@@ -604,6 +604,7 @@ fun HomeScreen(
     // One tab per tap: a second tap while the first is on its way does nothing.
     var tabPending by remember { mutableStateOf(false) }
     var newTabOpen by remember { mutableStateOf(false) }
+    var notesWorkspace by remember { mutableStateOf<Workspace?>(null) }
     val tabOpened = stringResource(R.string.new_tab_done)
     val tabOpenedNamed = stringResource(R.string.new_tab_done_named)
     val tabClosedText = stringResource(R.string.tab_closed)
@@ -690,6 +691,9 @@ fun HomeScreen(
         focusTab = { target -> scope.launch { guarded { api.focusTab(target.id, secret.value, target.hostId) } } },
         rename = { target, name -> scope.launch { guarded { api.renameTab(target.id, name, secret.value, target.hostId) } } },
         renameWorkspace = { target, name -> scope.launch { guarded { api.renameWorkspace(target.id, name, secret.value, target.hostId) } } },
+        renamePane = { target, name -> scope.launch { guarded { api.renamePane(target.id, name, secret.value, target.hostId) } } },
+        worktreeNotes = { notesWorkspace = it },
+        canNotes = true,
         newWorktree = { workspace, branch ->
             workspace.id?.let { id -> scope.launch { guarded { api.newWorktree(id, branch, secret.value) } } }
         },
@@ -1196,6 +1200,9 @@ fun HomeScreen(
             newTabOpen = false
             createNewTab(name)
         }
+    }
+    notesWorkspace?.let { workspace ->
+        WorktreeNotesDialog(workspace, api, secret.value, ::say) { notesWorkspace = null }
     }
     if (dispatchOpen) {
         val dispatchSecrets = remember(server.origin, secret.value) {

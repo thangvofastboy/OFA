@@ -1364,4 +1364,23 @@
     <string name="app_relay_update_check">Check update</string>
     <string name="app_relay_update_install">Install (on PC)</string>
     <string name="app_relay_logs">Logs</string>
+    <string name="pane_rename_title">Rename pane</string>
+    <string name="pc_sessions_title">Sessions &amp; Windows</string>
+    <string name="pc_sessions_loading">Loading windows…</string>
+    <string name="pc_sessions_empty">No windows open on the computer.</string>
+    <string name="pc_sessions_focus">Focus</string>
+    <string name="pc_sessions_close">Close window</string>
+    <string name="pc_sessions_new">New</string>
+    <string name="pc_sessions_new_hint">Session name (optional)</string>
+    <string name="pc_cmd_title">Run ofa command</string>
+    <string name="pc_cmd_hint">e.g. status, tab list, window list</string>
+    <string name="pc_cmd_run">Run</string>
+    <string name="pc_cmd_invalid">Enter 1 to 64 words without control characters or unclosed quotes.</string>
+    <string name="pc_cmd_started">Started on the computer.</string>
+    <string name="notes_dialog_title">Notes · %1$s</string>
+    <string name="notes_loading">Loading note…</string>
+    <string name="notes_hint">Write a note for this checkout…</string>
+    <string name="notes_saved">Note saved.</string>
+    <string name="notes_cleared">Note cleared.</string>
+    <string name="notes_clear">Clear</string>
 </resources>
