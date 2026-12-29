@@ -334,6 +334,13 @@ fun PullRequestCard(reading: PullRequestReading, offline: Boolean, api: Api, sec
                     Text(stringResource(R.string.pr_more_checks), Modifier.padding(horizontal = 14.dp).padding(bottom = 12.dp), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
                 }
                 if (mergeOffered(pr)) MergeSection(api, pr, stale)
+                if (!stale) {
+                    var note by remember(pr.number) { mutableStateOf<String?>(null) }
+                    GitPrActionsSection(api, secret) { note = it }
+                    note?.let {
+                        Text(it, Modifier.padding(horizontal = 14.dp).padding(bottom = 10.dp), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+                    }
+                }
             }
         }
     }

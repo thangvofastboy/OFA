@@ -543,6 +543,7 @@ pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Res
         ControlCommand::Db(command) => local::db(command, context),
         ControlCommand::Discord(command) => local::discord(command, context),
         ControlCommand::Notebook(command) => local::notebook(command),
+        ControlCommand::Git(command) => hosts::git(command, context),
         ControlCommand::Pr(command) => hosts::pr(command, context),
         ControlCommand::Host(command) => hosts::host(command, context),
         ControlCommand::Ports(command) => hosts::ports(command, context),

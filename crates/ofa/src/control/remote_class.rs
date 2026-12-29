@@ -29,7 +29,11 @@ pub(crate) enum Class {
 pub(crate) enum Action {
     // keep-sorted start
     Detach,
+    PrComment { body: String },
+    PrCreate { title: Option<String>, body: String },
     PrQueue,
+    PrReview { kind: c::PrReviewKind, body: String },
+    Push,
     Quit,
     RestoreCheckpoint { id: String },
     // keep-sorted end
@@ -237,6 +241,10 @@ pub(crate) fn classify(command: &C) -> Class {
             | c::NotebookCommand::Pin { .. }
             | c::NotebookCommand::Remove { .. } => Act,
         },
+        C::Git(command) => match command {
+            c::GitCommand::Commit { .. } => Act,
+            c::GitCommand::Push => RemoteConfirm(Action::Push),
+        },
         C::Pr(command) => match command {
             c::PrCommand::Status
             | c::PrCommand::Checks
@@ -244,6 +252,17 @@ pub(crate) fn classify(command: &C) -> Class {
             | c::PrCommand::Log(_) => Read,
             c::PrCommand::Open => Act,
             c::PrCommand::Queue => RemoteConfirm(Action::PrQueue),
+            c::PrCommand::Create { title, body } => RemoteConfirm(Action::PrCreate {
+                title: title.clone(),
+                body: body.clone(),
+            }),
+            c::PrCommand::Comment { body } => RemoteConfirm(Action::PrComment {
+                body: body.clone(),
+            }),
+            c::PrCommand::Review { kind, body } => RemoteConfirm(Action::PrReview {
+                kind: *kind,
+                body: body.clone(),
+            }),
             c::PrCommand::Merge(_) => ComputerConfirm,
         },
         C::Host(command) => match command {

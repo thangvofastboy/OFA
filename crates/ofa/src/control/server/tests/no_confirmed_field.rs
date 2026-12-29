@@ -73,3 +73,32 @@ fn a_ticket_or_confirmation_is_no_field_of_a_restore_request() {
         }
     }
 }
+
+#[test]
+fn a_ticket_or_confirmation_is_no_field_of_a_commit_or_queue_request() {
+    for plain_op in [
+        json!({ "method": "work", "op": { "op": "commit", "message": "ok" } }),
+        json!({ "method": "host", "op": { "op": "pr_queue" } }),
+    ] {
+        for via in [
+            Value::Null,
+            json!({ "mcp": { "client": "Claude" } }),
+            json!({ "remote": { "device": "Phone" } }),
+        ] {
+            let mut plain = plain_op.clone();
+            plain["caller"] = json!({ "via": via });
+            let request = parsed(&plain).unwrap();
+            for field in ["ticket", "confirmed", "confirm"] {
+                let mut top = plain.clone();
+                top[field] = json!("0123456789abcdef0123456789abcdef");
+                assert!(parsed(&top).is_none(), "{top}");
+                let mut caller = plain.clone();
+                caller["caller"][field] = json!(true);
+                assert!(parsed(&caller).is_none(), "{caller}");
+                let mut op = plain.clone();
+                op["op"][field] = json!(true);
+                assert!(carries_nothing(&op, &request), "{op}");
+            }
+        }
+    }
+}

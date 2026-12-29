@@ -86,6 +86,51 @@ impl Backend for Stub {
                 ),
                 text: format!("Restore checkpoint {id} (snap) on branch main of app"),
             }),
+            crate::control::Action::Push => Ok(Resolved {
+                target: Confirmed::Push(crate::remote::confirmed::git::PushTarget {
+                    branch: "feat/x".to_owned(),
+                    checkout_path: std::path::PathBuf::from("/src/app"),
+                    sha: "0123456789abcdef0123456789abcdef01234567".to_owned(),
+                }),
+                text: "Push commit 0123456789 on branch feat/x to origin".to_owned(),
+            }),
+            crate::control::Action::PrCreate { title, body } => Ok(Resolved {
+                target: Confirmed::PrCreate(crate::remote::confirmed::git::PrCreateTarget {
+                    body,
+                    branch: "feat/x".to_owned(),
+                    checkout_path: std::path::PathBuf::from("/src/app"),
+                    sha: "0123456789abcdef0123456789abcdef01234567".to_owned(),
+                    title,
+                }),
+                text: "Push commit 0123456789 on branch feat/x and create a pull request".to_owned(),
+            }),
+            crate::control::Action::PrComment { body } => Ok(Resolved {
+                target: Confirmed::PrComment(crate::remote::confirmed::git::PrCommentTarget {
+                    body,
+                    head: "0123456789abcdef0123456789abcdef01234567".to_owned(),
+                    number: 42,
+                    pr_id: "PR_1".to_owned(),
+                }),
+                text: "Post comment on pull request #42".to_owned(),
+            }),
+            crate::control::Action::PrReview { kind, body } => Ok(Resolved {
+                target: Confirmed::PrReview(crate::remote::confirmed::git::PrReviewTarget {
+                    body,
+                    head: "0123456789abcdef0123456789abcdef01234567".to_owned(),
+                    kind,
+                    number: 42,
+                    pr_id: "PR_1".to_owned(),
+                }),
+                text: format!("Review ({}) pull request #42", kind.key()),
+            }),
+            crate::control::Action::PrQueue => Ok(Resolved {
+                target: Confirmed::PrQueue(crate::remote::confirmed::git::PrQueueTarget {
+                    head: "0123456789abcdef0123456789abcdef01234567".to_owned(),
+                    number: 42,
+                    pr_id: "PR_1".to_owned(),
+                }),
+                text: "Add pull request #42 to the merge queue".to_owned(),
+            }),
             _ => Err(Unconfirmable::NotYet),
         })
     }

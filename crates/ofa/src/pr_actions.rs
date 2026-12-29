@@ -92,6 +92,16 @@ impl Target {
         &self.head
     }
 
+    /// The GitHub node ID of this pull request.
+    pub(crate) fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// Whether actions may mutate this pull request (it is open).
+    pub(crate) fn writable(&self) -> bool {
+        self.writable
+    }
+
     /// The same pull request, whatever its head commit.
     pub fn same_pull_request(&self, other: &Self) -> bool {
         self.number == other.number
@@ -597,6 +607,93 @@ pub(super) fn perform(
         }
         Action::Queue => queue::enqueue(target, send),
     }
+}
+
+const REVIEW_MUTATION: &str = r#"mutation($id: ID!, $head: GitObjectID!, $event: PullRequestReviewEvent!, $body: String!) {
+  addPullRequestReview(input: {pullRequestId: $id, commitOID: $head, event: $event, body: $body}) {
+    pullRequestReview { state url }
+  }
+}"#;
+
+/// Posts a single PR conversation comment once, after the policy check.
+/// Blocks: never call it on the UI thread.
+pub(crate) fn comment_now(
+    target: &Target,
+    body: &str,
+    gate: Gate,
+    token: &SecretString,
+) -> crate::Result<Outcome> {
+    if !target.writable {
+        return Err(Error::PrActionTarget);
+    }
+    let body = body.trim();
+    if body.is_empty() || body.chars().count() > BODY_LIMIT {
+        return Err(Error::PrCommentBody);
+    }
+    let grant = gate.check(Intent::Comment)?;
+    perform(
+        target,
+        &grant,
+        Action::Comment(body.to_owned()),
+        |context, query, variables| {
+            crate::github::mutation(context, token, query, variables, API_TIMEOUT)
+        },
+    )
+}
+
+/// Submits a single PR review bound to `target.head` once, after the policy check.
+/// Blocks: never call it on the UI thread.
+pub(crate) fn review_now(
+    target: &Target,
+    event: &'static str,
+    body: &str,
+    gate: Gate,
+    token: &SecretString,
+) -> crate::Result<Outcome> {
+    if !target.writable {
+        return Err(Error::PrActionTarget);
+    }
+    let body = body.trim();
+    if body.chars().count() > BODY_LIMIT {
+        return Err(Error::PrCommentBody);
+    }
+    let grant = gate.check(Intent::Comment)?;
+    grant.require(Intent::Comment)?;
+    let response = crate::github::mutation(
+        "pr_review",
+        token,
+        REVIEW_MUTATION,
+        serde_json::json!({
+            "id": target.id,
+            "head": target.head,
+            "event": event,
+            "body": body,
+        }),
+        API_TIMEOUT,
+    )?;
+    let state = response["data"]["addPullRequestReview"]["pullRequestReview"]["state"]
+        .as_str()
+        .unwrap_or(event);
+    Ok(Outcome {
+        message: format!("Submitted review ({state}) on #{}", target.number),
+        url: Some(target.url.clone()),
+    })
+}
+
+/// Adds `target` to its base branch's merge queue once, bound to `target.head`.
+/// Blocks: never call it on the UI thread.
+pub(crate) fn queue_now(
+    target: &Target,
+    gate: Gate,
+    token: &SecretString,
+) -> crate::Result<Outcome> {
+    if !target.writable {
+        return Err(Error::PrActionTarget);
+    }
+    let grant = gate.check(Intent::Merge)?;
+    perform(target, &grant, Action::Queue, |context, query, variables| {
+        crate::github::mutation(context, token, query, variables, API_TIMEOUT)
+    })
 }
 
 /// The phone's merge: its own confirm sheet stands in for the dialog, so it

@@ -587,6 +587,104 @@ fn commit(
     })
 }
 
+/// Pushes `expected_sha` explicitly to `refs/heads/<branch>` on `origin` so a
+/// confirmed push only sends the exact commit the caller saw.
+pub(crate) fn push_sha(
+    checkout: &str,
+    branch: &str,
+    expected_sha: &str,
+    deadline: Instant,
+    cancelled: &impl Fn() -> bool,
+) -> crate::Result<Outcome> {
+    let refspec = format!("{expected_sha}:refs/heads/{branch}");
+    git(
+        checkout,
+        &["push", "--set-upstream", "origin", &refspec],
+        "push",
+        deadline,
+        cancelled,
+    )?;
+    Ok(Outcome {
+        message: trf("Pushed {} to origin", &[&branch]),
+        url: None,
+    })
+}
+
+/// Pushes `expected_sha` to `origin/<branch>` and opens a GitHub pull request
+/// with `title` (defaulting to the commit subject of `expected_sha`) and `body`.
+pub(crate) fn create_pr_with_head(
+    checkout: &str,
+    branch: &str,
+    expected_sha: &str,
+    title: Option<&str>,
+    body: &str,
+    tokens: &Tokens,
+    deadline: Instant,
+    cancelled: &impl Fn() -> bool,
+) -> crate::Result<Outcome> {
+    let (owner, repo) = origin_repository(checkout, deadline, cancelled)?;
+    let token: &SecretString = tokens.for_owner(&owner);
+    let subject = clean(&git(
+        checkout,
+        &["log", "-1", "--pretty=format:%s", expected_sha],
+        "read the commit subject",
+        deadline,
+        cancelled,
+    )?);
+    let title: String = title
+        .unwrap_or(subject.trim())
+        .trim()
+        .chars()
+        .take(TITLE_LIMIT)
+        .collect();
+    if title.is_empty() {
+        return Err(Error::GitPullRequestTitle);
+    }
+    let refspec = format!("{expected_sha}:refs/heads/{branch}");
+    git(
+        checkout,
+        &["push", "--set-upstream", "origin", &refspec],
+        "push",
+        deadline,
+        cancelled,
+    )?;
+    let mut cooldown = None;
+    let repository = crate::github::graphql(
+        "create_pr_repository",
+        token,
+        REPOSITORY_QUERY,
+        serde_json::json!({"owner": owner, "repo": repo}),
+        API_TIMEOUT,
+        cancelled,
+        &mut cooldown,
+    )?;
+    let id = repository["data"]["repository"]["id"]
+        .as_str()
+        .filter(|id| !id.is_empty())
+        .ok_or(Error::PrRepository)?
+        .to_owned();
+    let base = repository["data"]["repository"]["defaultBranchRef"]["name"]
+        .as_str()
+        .filter(|name| !name.is_empty())
+        .ok_or(Error::PrRepository)?
+        .to_owned();
+    if base == branch {
+        return Err(Error::GitPullRequestBase);
+    }
+    let created = crate::github::graphql(
+        "create_pr",
+        token,
+        CREATE_MUTATION,
+        serde_json::json!({
+            "repository": id, "base": base, "head": branch, "title": title, "body": body
+        }),
+        API_TIMEOUT,
+        cancelled,
+        &mut cooldown,
+    )?;
+    parse_created(&created, &owner, &repo)
+}
+
 fn push(
     checkout: &str,
     branch: &str,

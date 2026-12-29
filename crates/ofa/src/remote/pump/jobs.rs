@@ -459,15 +459,49 @@ pub(super) fn resolve_confirm(
     action: crate::control::Action,
 ) -> Result<Result<crate::remote::confirmed::Resolved, crate::remote::confirmed::Unconfirmable>, Failure>
 {
-    if let crate::control::Action::RestoreCheckpoint { id } = action {
-        let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
-            return Ok(Err(crate::remote::confirmed::Unconfirmable::NoCheckout));
-        };
-        return Ok(crate::remote::confirmed::checkpoint::resolve(&input, &id));
-    }
-    match app.call(Op::ResolveConfirm(action))? {
-        Answer::Confirm(resolved) => Ok(resolved),
-        _ => Err(Failure::Unavailable),
+    use crate::control::Action;
+    use crate::remote::confirmed::{Unconfirmable, checkpoint, git};
+    match action {
+        Action::RestoreCheckpoint { id } => {
+            let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
+                return Ok(Err(Unconfirmable::NoCheckout));
+            };
+            Ok(checkpoint::resolve(&input, &id))
+        }
+        Action::Push => {
+            let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
+                return Ok(Err(Unconfirmable::NoCheckout));
+            };
+            Ok(git::resolve_push(&input))
+        }
+        Action::PrCreate { title, body } => {
+            let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
+                return Ok(Err(Unconfirmable::NoCheckout));
+            };
+            Ok(git::resolve_pr_create(&input, title, body))
+        }
+        Action::PrQueue => {
+            let Answer::PrConfirm(source) = app.call(Op::PrConfirmSource { queue: true })? else {
+                return Err(Failure::Unavailable);
+            };
+            Ok(source.map(|source| git::resolve_pr_queue(&source.target)))
+        }
+        Action::PrComment { body } => {
+            let Answer::PrConfirm(source) = app.call(Op::PrConfirmSource { queue: false })? else {
+                return Err(Failure::Unavailable);
+            };
+            Ok(source.map(|source| git::resolve_pr_comment(&source.target, body)))
+        }
+        Action::PrReview { kind, body } => {
+            let Answer::PrConfirm(source) = app.call(Op::PrConfirmSource { queue: false })? else {
+                return Err(Failure::Unavailable);
+            };
+            Ok(source.map(|source| git::resolve_pr_review(&source.target, kind, body)))
+        }
+        other => match app.call(Op::ResolveConfirm(other))? {
+            Answer::Confirm(resolved) => Ok(resolved),
+            _ => Err(Failure::Unavailable),
+        },
     }
 }
 
@@ -476,29 +510,96 @@ pub(super) fn run_confirmed(
     target: crate::remote::confirmed::Confirmed,
     device: &str,
 ) -> Result<Result<(), crate::remote::confirmed::Unconfirmable>, Failure> {
-    if let crate::remote::confirmed::Confirmed::RestoreCheckpoint(target) = target {
-        let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
-            return Ok(Err(crate::remote::confirmed::Unconfirmable::Changed));
-        };
-        let still_same = input
-            .checkout
-            .as_deref()
-            .and_then(|path| std::path::Path::new(path).canonicalize().ok())
-            .as_deref()
-            == Some(target.checkout_path.as_path())
-            && input.branch == target.checkout.branch;
-        if !still_same {
-            return Ok(Err(crate::remote::confirmed::Unconfirmable::Changed));
+    use crate::remote::confirmed::{Confirmed, Unconfirmable, checkpoint, git};
+    match target {
+        Confirmed::RestoreCheckpoint(target) => {
+            let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
+                return Ok(Err(Unconfirmable::Changed));
+            };
+            let still_same = input
+                .checkout
+                .as_deref()
+                .and_then(|path| std::path::Path::new(path).canonicalize().ok())
+                .as_deref()
+                == Some(target.checkout_path.as_path())
+                && input.branch == target.checkout.branch;
+            if !still_same {
+                return Ok(Err(Unconfirmable::Changed));
+            }
+            Ok(checkpoint::run(&target, device))
         }
-        return Ok(crate::remote::confirmed::checkpoint::run(&target, device));
-    }
-    let op = Op::RunConfirmed {
-        device: device.to_owned(),
-        target,
-    };
-    match app.call(op)? {
-        Answer::RanConfirmed(ran) => Ok(ran),
-        _ => Err(Failure::Unavailable),
+        Confirmed::Push(target) => {
+            let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
+                return Ok(Err(Unconfirmable::Changed));
+            };
+            let still_same = input
+                .checkout
+                .as_deref()
+                .and_then(|path| std::path::Path::new(path).canonicalize().ok())
+                .as_deref()
+                == Some(target.checkout_path.as_path())
+                && input.branch == target.branch;
+            if !still_same {
+                return Ok(Err(Unconfirmable::Changed));
+            }
+            Ok(git::run_push(&target, device))
+        }
+        Confirmed::PrCreate(target) => {
+            let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
+                return Ok(Err(Unconfirmable::Changed));
+            };
+            let still_same = input
+                .checkout
+                .as_deref()
+                .and_then(|path| std::path::Path::new(path).canonicalize().ok())
+                .as_deref()
+                == Some(target.checkout_path.as_path())
+                && input.branch == target.branch;
+            if !still_same {
+                return Ok(Err(Unconfirmable::Changed));
+            }
+            let Answer::PrTokens(tokens) = app.call(Op::PrTokens)? else {
+                return Err(Failure::Unavailable);
+            };
+            Ok(git::run_pr_create(&target, tokens.as_ref(), device))
+        }
+        Confirmed::PrQueue(target) => {
+            let Answer::PrConfirm(source) = app.call(Op::PrConfirmSource { queue: true })? else {
+                return Err(Failure::Unavailable);
+            };
+            match source {
+                Ok(source) => Ok(git::run_pr_queue(&target, &source, device)),
+                Err(_) => Ok(Err(Unconfirmable::Changed)),
+            }
+        }
+        Confirmed::PrComment(target) => {
+            let Answer::PrConfirm(source) = app.call(Op::PrConfirmSource { queue: false })? else {
+                return Err(Failure::Unavailable);
+            };
+            match source {
+                Ok(source) => Ok(git::run_pr_comment(&target, &source, device)),
+                Err(_) => Ok(Err(Unconfirmable::Changed)),
+            }
+        }
+        Confirmed::PrReview(target) => {
+            let Answer::PrConfirm(source) = app.call(Op::PrConfirmSource { queue: false })? else {
+                return Err(Failure::Unavailable);
+            };
+            match source {
+                Ok(source) => Ok(git::run_pr_review(&target, &source, device)),
+                Err(_) => Ok(Err(Unconfirmable::Changed)),
+            }
+        }
+        other => {
+            let op = Op::RunConfirmed {
+                device: device.to_owned(),
+                target: other,
+            };
+            match app.call(op)? {
+                Answer::RanConfirmed(ran) => Ok(ran),
+                _ => Err(Failure::Unavailable),
+            }
+        }
     }
 }
 

@@ -1260,4 +1260,16 @@
     <string name="changes_scope_apply">Show</string>
     <string name="lesson_edit">Edit</string>
     <string name="lesson_edit_title">Edit lesson</string>
+    <string name="git_commit">Commit</string>
+    <string name="git_push">Push</string>
+    <string name="git_commit_hint">Commit message</string>
+    <string name="git_action_started">Action started on the computer.</string>
+    <string name="pr_create">Create PR</string>
+    <string name="pr_comment">Comment</string>
+    <string name="pr_review">Review</string>
+    <string name="pr_queue">Queue</string>
+    <string name="pr_title_hint">Title (optional)</string>
+    <string name="pr_comment_hint">Comment text</string>
+    <string name="pr_review_note_hint">Review note (optional)</string>
+    <string name="pr_body_hint">Body (optional)</string>
 </resources>

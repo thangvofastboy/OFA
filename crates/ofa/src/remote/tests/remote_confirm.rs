@@ -208,7 +208,7 @@ fn actions_not_yet_confirmable_on_a_device_stay_on_the_computer() {
     let phone = Phone::new(settings(true, true), true);
     let answer = phone.send(
         &phone.token,
-        &json!({ "args": ["pr", "queue"] }),
+        &json!({ "args": ["window", "detach"] }),
         Some(SECRET),
     );
     assert_eq!(answer.1["error"], "confirm_on_computer");
