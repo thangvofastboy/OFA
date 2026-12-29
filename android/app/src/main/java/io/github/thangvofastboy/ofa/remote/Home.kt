@@ -209,6 +209,7 @@ fun HomeScreen(
     var cleanupOpen by rememberSaveable { mutableStateOf(startCleanup) }
     var pcControlOpen by rememberSaveable { mutableStateOf(false) }
     var devLoopSection by rememberSaveable { mutableStateOf(startDevLoop) }
+    var orchestratorOpen by rememberSaveable { mutableStateOf(false) }
     // A pane to focus once the terminal answers (after the secret, if one is needed); none when the
     // link's tab is hidden, or the focus would fire later, when the user opens Chat or Terminal.
     var pendingFocus by remember { mutableStateOf(focusPane.takeIf { startTab in shownTabs }) }
@@ -218,12 +219,14 @@ fun HomeScreen(
             cleanupOpen = false
             pcControlOpen = false
             devLoopSection = null
+            orchestratorOpen = false
         }
     }
     LaunchedEffect(cleanupOpen) {
         if (cleanupOpen) {
             devLoopSection = null
             pcControlOpen = false
+            orchestratorOpen = false
         }
     }
     // A widget or Hub link to this computer while it is open: switch to its tab or Clean up, keeping drafts and the terminal.
@@ -236,6 +239,7 @@ fun HomeScreen(
         cleanupOpen = startCleanup
         pcControlOpen = false
         devLoopSection = startDevLoop
+        orchestratorOpen = false
     }
     var refreshing by remember { mutableStateOf(false) }
     // How the terminal is shown; the header's Action menu sets them.
@@ -572,6 +576,7 @@ fun HomeScreen(
         cleanupOpen = false
         pcControlOpen = false
         devLoopSection = null
+        orchestratorOpen = false
         // Side by side, the terminal is already in view unless the user is on Overview/Workspaces.
         if (!wide || tab != AGENTS_TAB) tab = TERMINAL_TAB
     }
@@ -803,9 +808,9 @@ fun HomeScreen(
         openChatTab = { tab = CHAT_TAB },
         openAgents = { tab = AGENTS_TAB },
         assignTask = { dispatchOpen = true },
-        openCleanup = { browserOpen = false; changesOpen = false; pcControlOpen = false; devLoopSection = null; cleanupOpen = true },
-        openPcControl = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; pcControlOpen = true },
-        openDevLoop = { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = it },
+        openCleanup = { browserOpen = false; changesOpen = false; pcControlOpen = false; devLoopSection = null; orchestratorOpen = false; cleanupOpen = true },
+        openPcControl = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; orchestratorOpen = false; pcControlOpen = true },
+        openDevLoop = { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; orchestratorOpen = false; devLoopSection = it },
         pullClipboard = ::pullClipboard,
         pushClipboard = ::pushClipboard,
     )
@@ -833,6 +838,7 @@ fun HomeScreen(
                     pick = { entry ->
                         when (entry) {
                             DrawerEntry.AssignTask -> actions.assignTask()
+                            DrawerEntry.Orchestrator -> { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = null; orchestratorOpen = true }
                             DrawerEntry.Tasks -> hub?.invoke(HubTab.Tasks)
                             DrawerEntry.Workspaces -> Unit
                             DrawerEntry.FleetAgents -> hub?.invoke(HubTab.Agents)
@@ -887,7 +893,7 @@ fun HomeScreen(
             online = offline == null,
             retry = { reconnect++ },
             newTab = openNewTab,
-            openActivity = { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = DevLoopSection.Activity },
+            openActivity = { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; orchestratorOpen = false; devLoopSection = DevLoopSection.Activity },
             openAllKeys = { keysOpen = true },
             seenDone = seenDone,
             onMarkSeenDone = { seenDone = seenDone + it },
@@ -907,7 +913,7 @@ fun HomeScreen(
             if (!zen) {
                 val headerTitle = server.alias ?: overview?.company ?: server.name
                 val termOrChat = (tab == TERMINAL_TAB || tab == CHAT_TAB) &&
-                    !browserOpen && !changesOpen && !cleanupOpen && !pcControlOpen && devLoopSection == null
+                    !browserOpen && !changesOpen && !cleanupOpen && !pcControlOpen && devLoopSection == null && !orchestratorOpen
                 val compactHeader = Prefs.compactHeaders && termOrChat
                 val headerBtnSize = if (compactHeader) 36.dp else 48.dp
                 val headerWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
@@ -946,7 +952,7 @@ fun HomeScreen(
                                 keys = { keysOpen = true },
                                 switcher = { switcherOpen = true },
                                 newTab = openNewTab,
-                                pcControl = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; pcControlOpen = true }
+                                pcControl = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; orchestratorOpen = false; pcControlOpen = true }
                                     .takeIf { Prefs.shows(AppFeature.PcControl) },
                                 capture = capture,
                                 say = ::say,
@@ -968,16 +974,16 @@ fun HomeScreen(
                             item(R.string.browser, Icons.Rounded.Public, visible = Prefs.shows(AppFeature.Browser)) { changesOpen = false; browserOpen = true }
                             item(R.string.changes, Icons.Rounded.Difference, visible = Prefs.shows(AppFeature.Changes)) { browserOpen = false; changesOpen = true }
                             item(R.string.cleanup_title, Icons.Rounded.CleaningServices, visible = Prefs.shows(AppFeature.Cleanup)) {
-                                browserOpen = false; changesOpen = false; devLoopSection = null; cleanupOpen = true
+                                browserOpen = false; changesOpen = false; devLoopSection = null; orchestratorOpen = false; cleanupOpen = true
                             }
                             item(R.string.reports_title, Icons.Rounded.BarChart, visible = Prefs.shows(AppFeature.Reports)) {
-                                browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = DevLoopSection.Reports
+                                browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; orchestratorOpen = false; devLoopSection = DevLoopSection.Reports
                             }
                             item(R.string.dev_tools_title, Icons.Rounded.Build, visible = Prefs.shows(AppFeature.DevTools)) {
-                                browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = DevLoopSection.CostAndAwake
+                                browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; orchestratorOpen = false; devLoopSection = DevLoopSection.CostAndAwake
                             }
                             item(R.string.pc_control_title, Icons.Rounded.Computer, visible = Prefs.shows(AppFeature.PcControl)) {
-                                browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; pcControlOpen = true
+                                browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; orchestratorOpen = false; pcControlOpen = true
                             }
                             item(R.string.clipboard_pull, Icons.Rounded.ContentPaste) { pullClipboard() }
                             item(R.string.clipboard_push, Icons.Rounded.ContentCopy) { pushClipboard() }
@@ -1034,6 +1040,8 @@ fun HomeScreen(
                     dispatchRecords = dispatchHistory.records,
                     serverOrigin = server.origin,
                 ) }
+            } else if (orchestratorOpen) {
+                Readable { OrchestratorScreen(api, secret.value, agents, ::say) { orchestratorOpen = false } }
             } else if (wide && !zen && (tab == AGENTS_TAB || tab == TERMINAL_TAB)) {
                 SplitPanes(list = { AgentsTab(agents, desk, seenDone = seenDone, grid = grid) }, terminal = { terminalTab() })
             } else when (tab) {
@@ -1065,7 +1073,7 @@ fun HomeScreen(
                         scope.launch { guarded { api.focus(agent.paneId, secret.value, agent.hostId) } }
                     },
                     onOpenTerminal = { tab = TERMINAL_TAB },
-                    onOpenActivity = { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = DevLoopSection.Activity },
+                    onOpenActivity = { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; orchestratorOpen = false; devLoopSection = DevLoopSection.Activity },
                     onOpenAllKeys = { keysOpen = true },
                     onSay = { say(it) },
                     onSignedOut = { onSignedOut(SignOut.Expired) },
@@ -1106,6 +1114,7 @@ fun HomeScreen(
                     cleanupOpen = false
                     pcControlOpen = false
                     devLoopSection = null
+                    orchestratorOpen = false
                     tab = bar[position].id
                 }
             }

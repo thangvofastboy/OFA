@@ -45,4 +45,33 @@ class ControlRelayTest {
         assertEquals(Relayed.Started("ab12"), ran(JSONObject().put("started", "ab12").put("ran", true)))
         assertEquals(JSONObject().put("tabs", 1).toString(), (ran(JSONObject().put("tabs", 1)) as Relayed.Ran).output.toString())
     }
+
+    @Test
+    fun parseControlReplySupportsObjectsArraysAndRejectsMalformedJson() {
+        val obj = parseControlReply("""{"tabs":1}""") as Relayed.Ran
+        assertEquals("""{"tabs":1}""", obj.output.toString())
+        assertNull(obj.list)
+
+        val arr = parseControlReply("""[{"id":"reviewer"}]""") as Relayed.Ran
+        assertEquals(1, arr.list?.length())
+        assertEquals("reviewer", arr.list?.getJSONObject(0)?.getString("id"))
+
+        assertEquals(Relayed.Started("ab12"), parseControlReply("""{"started":"ab12","ran":true}"""))
+
+        val blank = parseControlReply("   ") as Relayed.Ran
+        assertEquals("{}", blank.output.toString())
+        assertNull(blank.list)
+
+        val nullReply = parseControlReply("null") as Relayed.Ran
+        assertEquals("{}", nullReply.output.toString())
+        assertNull(nullReply.list)
+
+        val error = try {
+            parseControlReply("not json")
+            null
+        } catch (failure: ApiError) {
+            failure
+        }
+        assertEquals("bad_response", error?.code)
+    }
 }

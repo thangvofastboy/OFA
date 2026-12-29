@@ -14,8 +14,8 @@ internal const val MAX_CONTROL_BODY = 4096
  * nothing here confirms anything, and what needs a confirm is answered [ConfirmOnComputer].
  */
 sealed interface Relayed {
-    /** The command ran; [output] is its `--json` output. */
-    data class Ran(val output: JSONObject) : Relayed
+    /** The command ran; [output] is its JSON object output, or [list] when it returned a top-level JSON array. */
+    data class Ran(val output: JSONObject, val list: JSONArray? = null) : Relayed
 
     /** A confirmed action ran on the computer. */
     data class Started(val id: String) : Relayed
@@ -100,6 +100,20 @@ internal fun ran(output: JSONObject): Relayed =
     if (output.optBoolean("ran") && output.has("started")) Relayed.Started(output.optString("started"))
     else Relayed.Ran(output)
 
+/** Parses the raw JSON text returned by `/api/control`, supporting both objects and top-level arrays. */
+internal fun parseControlReply(text: String, status: Int = 200): Relayed {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty() || trimmed == "null") return Relayed.Ran(JSONObject())
+    if (trimmed.startsWith("[")) {
+        return runCatching { Relayed.Ran(JSONObject(), JSONArray(trimmed)) }.getOrElse {
+            throw ApiError(status, "bad_response", "The computer sent a reply this app cannot read")
+        }
+    }
+    return runCatching { ran(JSONObject(trimmed)) }.getOrElse {
+        throw ApiError(status, "bad_response", "The computer sent a reply this app cannot read")
+    }
+}
+
 /**
  * Runs `ofa WORDS` on the computer behind `api`, sending `secret` for terminal commands and confirms, and the
  * [ticket] once the user said yes to a [Relayed.ConfirmRequired].
@@ -107,7 +121,7 @@ internal fun ran(output: JSONObject): Relayed =
 suspend fun runControl(api: Api, words: List<String>, secret: String?, ticket: String? = null): Relayed {
     val body = controlBody(words, ticket) ?: return Relayed.BadCommand("Send 1 to $MAX_CONTROL_WORDS words, at most 4 KiB")
     return try {
-        ran(api.control(body, secret))
+        parseControlReply(api.control(body, secret))
     } catch (failure: ApiError) {
         relayed(failure)
     }

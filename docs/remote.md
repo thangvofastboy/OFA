@@ -118,6 +118,7 @@ thấy" chỉ nằm trong bộ nhớ, không lưu xuống đĩa. `ofa remote sta
 | Từ chối đề xuất | đã ghép |
 | Dừng khẩn cấp (tắt mọi autopilot, xóa hàng chờ) | đã ghép |
 | **Duyệt** đề xuất | `allow_approve = true` |
+| Mở màn **Điều phối** (công ty, ngân sách, tóm tắt, bảng issue/PR đồng bộ, lịch chạy, lượt chạy/cổng chất lượng/dòng thời gian/đánh giá, sơ đồ tổ chức/vai trò mẫu, chạy song song, tin nhắn agent) | đã ghép (lệnh mở dialog, chạy agent hoặc gửi tin qua cổng terminal và `/api/control`) |
 | **Dọn rác…**: yêu cầu máy tính mở drawer Dọn rác | `phone_cleanup = "ask"` (hoặc `allow_cleanup_request = true`): chỉ mở drawer, người ngồi ở máy tính phải xem và xác nhận. `"confirm_on_phone"`: điện thoại chọn mục cấp người dùng và xác nhận, drawer đếm ngược 10 giây rồi xoá; nhóm root, volume và container Docker vẫn phải xác nhận ở máy tính |
 | Xem terminal đang focus, gõ chữ và phím đặc biệt vào đó | `allow_terminal = true`; địa chỉ loopback/Tailscale, hoặc mạng nội bộ kèm `terminal_secret` |
 | Gõ một lệnh claude-swap (`/profile`), `/mods` hay `/tutien` vào agent Claude đang chọn, trên máy này hay máy SSH | như terminal; lệnh thay đổi hay xoá thứ gì thì xác nhận trên điện thoại, hộp ghi máy, tab và đúng chữ sẽ gõ; lệnh mang bí mật không bao giờ được gõ (xem "Agent, cuộn và profile") |

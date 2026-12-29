@@ -123,3 +123,83 @@ fn a_relayed_note_names_its_workspace() {
         assert_eq!(class(words), Refused(Reason::CallerPane), "{words}");
     }
 }
+
+fn parsed(words: &[&str]) -> C {
+    match LaunchOptions::parse(words.iter().copied()).unwrap().mode {
+        LaunchMode::Control(invocation) => invocation.command,
+        mode => panic!("{words:?} parsed as {mode:?}"),
+    }
+}
+
+#[test]
+fn orchestrator_family_classes_and_repo_checks() {
+    for words in [
+        "timeline r1",
+        "cost",
+        "gate status --run r1",
+        "budget",
+        "digest",
+        "company list",
+        "company show",
+        "company templates",
+        "org list",
+        "persona list",
+        "persona show reviewer",
+        "routine list",
+        "message log",
+        "orchestrator items --repo /src/app",
+    ] {
+        assert_eq!(class(words), Read, "{words}");
+    }
+    for words in [
+        "orchestrator open",
+        "company use acme",
+        "company init starter",
+        "message revoke",
+        "review verdict approve --run r1 --repo /src/app",
+    ] {
+        assert_eq!(class(words), Act, "{words}");
+    }
+    assert_eq!(
+        class("orchestrator items"),
+        Refused(Reason::NeedsRepo),
+        "orchestrator items requires --repo"
+    );
+    assert_eq!(
+        class("review verdict approve --run r1"),
+        Refused(Reason::NeedsRepo),
+        "review verdict requires --repo"
+    );
+    for words in [
+        &["retry", "r1"][..],
+        &["fan-out", "--agent", "claude:2", "check"][..],
+        &["company", "generate", "desc"][..],
+        &["routine", "run", "nightly"][..],
+        &["gate", "run", "checks", "--run", "r1"][..],
+        &["message", "send", "--to", "3", "hi"][..],
+    ] {
+        assert_eq!(classify(&parsed(words)), Terminal, "{words:?}");
+    }
+    for words in [
+        &["gate", "status", "--run", "r1", "--repo", "/src/app"][..],
+        &["orchestrator", "items", "--repo", "/src/app"][..],
+        &["timeline", "r1", "--repo", "/src/app"][..],
+        &["cost", "--repo", "/src/app"][..],
+        &["retry", "r1", "--repo", "/src/app"][..],
+        &[
+            "review",
+            "verdict",
+            "approve",
+            "--run",
+            "r1",
+            "--repo",
+            "/src/app",
+        ][..],
+    ] {
+        assert_eq!(
+            repo_of(&parsed(words)),
+            Some(std::path::Path::new("/src/app")),
+            "{words:?}"
+        );
+    }
+}

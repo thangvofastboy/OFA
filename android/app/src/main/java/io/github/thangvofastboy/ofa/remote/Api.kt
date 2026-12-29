@@ -629,8 +629,8 @@ class Api(val origin: String, private val token: String?) {
 
     /** Opens a workspace, tab or split on the computer: one of `Desk`'s commands. */
     /** Runs an `ofa` command on the computer; see [runControl]. */
-    suspend fun control(body: JSONObject, secret: String?): JSONObject =
-        post("/api/control", body, secretHeader(secret))
+    suspend fun control(body: JSONObject, secret: String?): String =
+        requestText("/api/control", body, secretHeader(secret))
 
     suspend fun command(desk: Desk, secret: String?) {
         post("/api/command", JSONObject().put("command", desk.wire), secretHeader(secret))
@@ -1061,25 +1061,43 @@ class Api(val origin: String, private val token: String?) {
      * reads it. A read is retried once on a fresh connection. A write (`POST`)
      * is retried once only when [NotSent] proves zero bytes left the phone.
      */
-    private suspend fun request(path: String, body: JSONObject?, headers: Map<String, String>, readMs: Int = READ_MS): JSONObject =
+    private suspend fun request(path: String, body: JSONObject?, headers: Map<String, String>, readMs: Int = READ_MS): JSONObject {
+        val (status, text) = requestWithStatus(path, body, headers, readMs)
+        // An empty reply, or a JSON null, is an empty object; anything else must parse, or
+        // a caller would fail later on a missing field with no hint why.
+        if (text.isBlank() || text.trim() == "null") return JSONObject()
+        return runCatching { JSONObject(text) }.getOrElse {
+            throw ApiError(status, "bad_response", "The computer sent a reply this app cannot read")
+        }
+    }
+
+    private suspend fun requestText(path: String, body: JSONObject?, headers: Map<String, String>, readMs: Int = READ_MS): String =
+        requestWithStatus(path, body, headers, readMs).second
+
+    private suspend fun requestWithStatus(
+        path: String,
+        body: JSONObject?,
+        headers: Map<String, String>,
+        readMs: Int = READ_MS,
+    ): Pair<Int, String> =
         withContext(Dispatchers.IO) {
             // One use of the node for both tries, so the idle stop never comes between them.
             Tailnet.use {
                 try {
-                    once(path, body, headers, blames = body != null, readMs)
+                    onceText(path, body, headers, blames = body != null, readMs)
                 } catch (stale: IOException) {
                     // The node already had its wait; another would pass a notification's time budget.
                     if (stale.cause is TailnetNotReady) throw stale
                     val retryableWrite = body != null && stale is NotSent
                     val retryableRead = body == null && retriesRead(stale, readMs)
                     if (!retryableWrite && !retryableRead) throw stale
-                    once(path, body, headers, blames = true, readMs)
+                    onceText(path, body, headers, blames = true, readMs)
                 }
             }
         }
 
     /** One request; an I/O failure marks the address unreachable when `blames`. */
-    private fun once(path: String, body: JSONObject?, headers: Map<String, String>, blames: Boolean, readMs: Int): JSONObject {
+    private fun onceText(path: String, body: JSONObject?, headers: Map<String, String>, blames: Boolean, readMs: Int): Pair<Int, String> {
             // A lookup that fails sends nothing: a write may then be queued (Outbox).
             refuseUnusableToken()
             val target = beforeSend { checkPermitted() }
@@ -1102,12 +1120,7 @@ class Api(val origin: String, private val token: String?) {
                 // Read to the end and close: the connection then returns to the pool.
                 val text = connection.inputStream.use(::readBounded)
                 lastRttMs = ((System.nanoTime() - startedNs) / 1_000_000L).coerceAtLeast(1L)
-                // An empty reply, or a JSON null, is an empty object; anything else must parse, or
-                // a caller would fail later on a missing field with no hint why.
-                if (text.isBlank() || text.trim() == "null") return JSONObject()
-                return runCatching { JSONObject(text) }.getOrElse {
-                    throw ApiError(status, "bad_response", "The computer sent a reply this app cannot read")
-                }
+                return status to text
             } catch (error: Throwable) {
                 connection.disconnect()
                 if (blames && error is IOException) pin.unreachable(target.address)
