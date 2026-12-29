@@ -1332,4 +1332,20 @@
     <string name="browser_screenshot">Ảnh chụp</string>
     <string name="browser_screenshot_empty">Nền tảng này không hỗ trợ chụp ảnh trang.</string>
     <string name="browser_url_hint">URL (vd. https://example.com)</string>
+    <string name="code_view_title">Mã nguồn</string>
+    <string name="code_tab_search">Tìm kiếm</string>
+    <string name="code_tab_read">Đọc file</string>
+    <string name="code_tab_scripts">Script</string>
+    <string name="code_tab_explain">Giải thích</string>
+    <string name="code_repo_label">Kho mã nguồn</string>
+    <string name="code_repo_hint">Đường dẫn checkout đang mở</string>
+    <string name="code_files">File</string>
+    <string name="code_symbols">Symbol</string>
+    <string name="code_query_hint">Từ khoá</string>
+    <string name="code_file_hint">Đường dẫn tương đối</string>
+    <string name="code_open_pc">Mở trên PC</string>
+    <string name="code_edit_pc">Sửa trên PC</string>
+    <string name="code_run_setup">Chạy setup</string>
+    <string name="code_run_script">Chạy script</string>
+    <string name="code_explain_hint">Slug công ty (tuỳ chọn; đọc từ stdin)</string>
 </resources>

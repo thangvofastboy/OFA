@@ -213,6 +213,7 @@ fun HomeScreen(
     var hostsOpen by rememberSaveable { mutableStateOf(false) }
     var pcSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var servicesOpen by rememberSaveable { mutableStateOf(false) }
+    var codeViewOpen by rememberSaveable { mutableStateOf(false) }
     // A pane to focus once the terminal answers (after the secret, if one is needed); none when the
     // link's tab is hidden, or the focus would fire later, when the user opens Chat or Terminal.
     var pendingFocus by remember { mutableStateOf(focusPane.takeIf { startTab in shownTabs }) }
@@ -226,6 +227,7 @@ fun HomeScreen(
             hostsOpen = false
             pcSettingsOpen = false
             servicesOpen = false
+            codeViewOpen = false
         }
     }
     LaunchedEffect(cleanupOpen) {
@@ -236,6 +238,7 @@ fun HomeScreen(
             hostsOpen = false
             pcSettingsOpen = false
             servicesOpen = false
+            codeViewOpen = false
         }
     }
     // A widget or Hub link to this computer while it is open: switch to its tab or Clean up, keeping drafts and the terminal.
@@ -252,6 +255,7 @@ fun HomeScreen(
         hostsOpen = false
         pcSettingsOpen = false
         servicesOpen = false
+        codeViewOpen = false
     }
     var refreshing by remember { mutableStateOf(false) }
     // How the terminal is shown; the header's Action menu sets them.
@@ -592,6 +596,7 @@ fun HomeScreen(
         hostsOpen = false
         pcSettingsOpen = false
         servicesOpen = false
+        codeViewOpen = false
         // Side by side, the terminal is already in view unless the user is on Overview/Workspaces.
         if (!wide || tab != AGENTS_TAB) tab = TERMINAL_TAB
     }
@@ -823,9 +828,9 @@ fun HomeScreen(
         openChatTab = { tab = CHAT_TAB },
         openAgents = { tab = AGENTS_TAB },
         assignTask = { dispatchOpen = true },
-        openCleanup = { browserOpen = false; changesOpen = false; pcControlOpen = false; devLoopSection = null; orchestratorOpen = false; hostsOpen = false; pcSettingsOpen = false; servicesOpen = false; cleanupOpen = true },
-        openPcControl = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; orchestratorOpen = false; hostsOpen = false; pcSettingsOpen = false; servicesOpen = false; pcControlOpen = true },
-        openDevLoop = { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; orchestratorOpen = false; hostsOpen = false; pcSettingsOpen = false; servicesOpen = false; devLoopSection = it },
+        openCleanup = { browserOpen = false; changesOpen = false; pcControlOpen = false; devLoopSection = null; orchestratorOpen = false; hostsOpen = false; pcSettingsOpen = false; servicesOpen = false; codeViewOpen = false; cleanupOpen = true },
+        openPcControl = { browserOpen = false; changesOpen = false; cleanupOpen = false; devLoopSection = null; orchestratorOpen = false; hostsOpen = false; pcSettingsOpen = false; servicesOpen = false; codeViewOpen = false; pcControlOpen = true },
+        openDevLoop = { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; orchestratorOpen = false; hostsOpen = false; pcSettingsOpen = false; servicesOpen = false; codeViewOpen = false; devLoopSection = it },
         pullClipboard = ::pullClipboard,
         pushClipboard = ::pushClipboard,
     )
@@ -853,7 +858,7 @@ fun HomeScreen(
                     pick = { entry ->
                         when (entry) {
                             DrawerEntry.AssignTask -> actions.assignTask()
-                            DrawerEntry.Orchestrator -> { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = null; hostsOpen = false; pcSettingsOpen = false; servicesOpen = false; orchestratorOpen = true }
+                            DrawerEntry.Orchestrator -> { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = null; hostsOpen = false; pcSettingsOpen = false; servicesOpen = false; codeViewOpen = false; orchestratorOpen = true }
                             DrawerEntry.Tasks -> hub?.invoke(HubTab.Tasks)
                             DrawerEntry.Workspaces -> Unit
                             DrawerEntry.FleetAgents -> hub?.invoke(HubTab.Agents)
@@ -862,17 +867,18 @@ fun HomeScreen(
                             DrawerEntry.ProfileCommands, DrawerEntry.ModsCommands, DrawerEntry.TutienCommands -> commandsGroup = entry.commands
                             DrawerEntry.Browser -> actions.openBrowser()
                             DrawerEntry.Changes -> actions.openChanges()
-                            DrawerEntry.Services -> { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = null; orchestratorOpen = false; hostsOpen = false; pcSettingsOpen = false; servicesOpen = true }
+                            DrawerEntry.Services -> { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = null; orchestratorOpen = false; hostsOpen = false; pcSettingsOpen = false; codeViewOpen = false; servicesOpen = true }
                             DrawerEntry.Cleanup -> actions.openCleanup()
                             DrawerEntry.PcControl -> actions.openPcControl()
                             DrawerEntry.Devices -> devicesOpen = true
                             DrawerEntry.Reports -> actions.openDevLoop(DevLoopSection.Reports)
+                            DrawerEntry.CodeView -> { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = null; orchestratorOpen = false; hostsOpen = false; pcSettingsOpen = false; servicesOpen = false; codeViewOpen = true }
                             DrawerEntry.DevTools -> actions.openDevLoop(DevLoopSection.CostAndAwake)
                             DrawerEntry.Computers -> back()
-                            DrawerEntry.HostsAndPorts -> { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = null; orchestratorOpen = false; pcSettingsOpen = false; servicesOpen = false; hostsOpen = true }
+                            DrawerEntry.HostsAndPorts -> { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = null; orchestratorOpen = false; pcSettingsOpen = false; servicesOpen = false; codeViewOpen = false; hostsOpen = true }
                             DrawerEntry.Studio -> hub?.invoke(HubTab.Studio)
                             DrawerEntry.Theme -> themeOpen = true
-                            DrawerEntry.PcSettings -> { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = null; orchestratorOpen = false; hostsOpen = false; servicesOpen = false; pcSettingsOpen = true }
+                            DrawerEntry.PcSettings -> { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; devLoopSection = null; orchestratorOpen = false; hostsOpen = false; servicesOpen = false; codeViewOpen = false; pcSettingsOpen = true }
                             DrawerEntry.ChatBubble -> openChat()
                             DrawerEntry.Settings -> settingsOpen = true
                         }
@@ -911,7 +917,7 @@ fun HomeScreen(
             online = offline == null,
             retry = { reconnect++ },
             newTab = openNewTab,
-            openActivity = { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; orchestratorOpen = false; hostsOpen = false; pcSettingsOpen = false; servicesOpen = false; devLoopSection = DevLoopSection.Activity },
+            openActivity = { browserOpen = false; changesOpen = false; cleanupOpen = false; pcControlOpen = false; orchestratorOpen = false; hostsOpen = false; pcSettingsOpen = false; servicesOpen = false; codeViewOpen = false; devLoopSection = DevLoopSection.Activity },
             openAllKeys = { keysOpen = true },
             seenDone = seenDone,
             onMarkSeenDone = { seenDone = seenDone + it },
@@ -931,7 +937,7 @@ fun HomeScreen(
             if (!zen) {
                 val headerTitle = server.alias ?: overview?.company ?: server.name
                 val termOrChat = (tab == TERMINAL_TAB || tab == CHAT_TAB) &&
-                    !browserOpen && !changesOpen && !cleanupOpen && !pcControlOpen && devLoopSection == null && !orchestratorOpen && !hostsOpen && !pcSettingsOpen && !servicesOpen
+                    !browserOpen && !changesOpen && !cleanupOpen && !pcControlOpen && devLoopSection == null && !orchestratorOpen && !hostsOpen && !pcSettingsOpen && !servicesOpen && !codeViewOpen
                 val compactHeader = Prefs.compactHeaders && termOrChat
                 val headerBtnSize = if (compactHeader) 36.dp else 48.dp
                 val headerWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
@@ -1066,6 +1072,8 @@ fun HomeScreen(
                 Readable { PcSettingsScreen(api, secret.value, ::say) { pcSettingsOpen = false } }
             } else if (servicesOpen) {
                 Readable { ServicesScreen(api, secret.value, ::say) { servicesOpen = false } }
+            } else if (codeViewOpen) {
+                Readable { CodeViewScreen(api, secret.value, agents, ::say) { codeViewOpen = false } }
             } else if (wide && !zen && (tab == AGENTS_TAB || tab == TERMINAL_TAB)) {
                 SplitPanes(list = { AgentsTab(agents, desk, seenDone = seenDone, grid = grid) }, terminal = { terminalTab() })
             } else when (tab) {
@@ -1142,6 +1150,7 @@ fun HomeScreen(
                     hostsOpen = false
                     pcSettingsOpen = false
                     servicesOpen = false
+                    codeViewOpen = false
                     tab = bar[position].id
                 }
             }

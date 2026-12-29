@@ -189,6 +189,7 @@ pub enum ControlCommand {
         files: bool,
         query: String,
         limit: usize,
+        repo: Option<std::path::PathBuf>,
     },
     Config(ConfigCommand),
     Theme(ThemeCommand),
@@ -613,6 +614,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
                 Some("file" | "files") => true,
                 _ => return Err(CliError::InvalidValue("symbol|file")),
             };
+            let repo = args.option("--repo")?.map(Into::into);
             ControlCommand::Search {
                 limit: args.number("--limit", 1..=200)?.unwrap_or(20),
                 query: args.words()?.ok_or(CliError::MissingArgument {
@@ -620,6 +622,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
                     what: "QUERY",
                 })?,
                 files,
+                repo,
             }
         }
         "config" => ControlCommand::Config(settings::config(args)?),

@@ -43,6 +43,13 @@ pub enum CodeCommand {
     Open(FileAt),
     /// The user's terminal editor, in a new pane.
     Edit(FileAt),
+    /// Bounded UTF-8 excerpt of a file inside a checkout.
+    Read {
+        path: PathBuf,
+        repo: Option<PathBuf>,
+        start: usize,
+        lines: usize,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -87,11 +94,23 @@ pub(super) fn tab(args: &mut Args) -> Result<TabCommand, CliError> {
 pub(super) fn code(args: &mut Args) -> Result<CodeCommand, CliError> {
     let verb = args.verb().ok_or(CliError::MissingArgument {
         command: "code",
-        what: "open|edit",
+        what: "open|edit|read",
     })?;
     Ok(match verb.to_str() {
         Some("open") => CodeCommand::Open(args.required("FILE[:LINE]")?.into()),
         Some("edit") => CodeCommand::Edit(args.required("FILE[:LINE]")?.into()),
+        Some("read") => {
+            let repo = args.option("--repo")?.map(PathBuf::from);
+            let start = args.number::<usize>("--start", 1..=1_000_000)?.unwrap_or(1);
+            let lines = args.number::<usize>("--lines", 1..=400)?.unwrap_or(120);
+            let path = args.required("FILE")?.into();
+            CodeCommand::Read {
+                path,
+                repo,
+                start,
+                lines,
+            }
+        }
         _ => return Err(unknown("code", verb)),
     })
 }

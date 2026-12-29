@@ -92,6 +92,7 @@ where the user confirms.
 | `browser screenshot ID [PATH]` | A PNG of the visible page, at most 2000 px a side (macOS); omit `PATH` to return bounded inline base64 PNG bytes |
 | `code open FILE[:LINE]` | A code tab at a line, where the file can be edited and saved |
 | `code edit FILE[:LINE]` | Your terminal editor, in a new pane beside yours |
+| `code read FILE [--repo PATH] [--start N] [--lines N]` | Bounded UTF-8 excerpt (up to 400 lines / 32 KiB) inside a checkout, rejecting escapes and binary files |
 | `devices` | The Devices overview |
 | `grid [open]` | The agents grid of your workspace: a live preview of each running agent's screen. A second call brings the same tab forward; close it with `tab close ID` |
 | `orchestrator [--repo PATH]` | The orchestrator of your checkout, or of PATH |
@@ -229,7 +230,7 @@ version or platform without tasks.
 | `usage`, `system` | Plan usage and load of the selected host |
 | `processes [list] [--pane ID]` | The processes under a pane, with CPU and memory (no app needed) |
 | `processes kill PID --pane ID` | Send `SIGTERM` to a child process under pane `ID` (confirmed on a paired device with remote confirm on; locally use the Processes panel) |
-| `search symbol\|file QUERY` | Go to Symbol or Go to File over the current checkout, leaving out what the app excluded from search (no app needed) |
+| `search symbol\|file QUERY [--repo PATH]` | Go to Symbol or Go to File over the checkout (or `PATH`), leaving out what the app excluded from search (no app needed) |
 
 ### Settings and services
 

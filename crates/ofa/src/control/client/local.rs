@@ -52,7 +52,7 @@ pub(super) use remote::{pair_code, peer_answer, peer_listener_of, peers, reporte
 pub(super) use retry::retry;
 pub(super) use review::verdict;
 pub(super) use routine::routine;
-pub(super) use search::search;
+pub(super) use search::{code_read, search};
 pub(super) use services::{argocd, grafana, k8s};
 pub(super) use skills::skills;
 pub(super) use timeline::timeline;
