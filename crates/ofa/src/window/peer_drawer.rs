@@ -4,6 +4,7 @@
 //! prepared state. Destructive or outward peer actions open an in-drawer
 //! confirmation naming the peer host and the exact bounded, sanitized text;
 //! they are never confirmed through the control socket or CLI flags.
+mod cleanup;
 mod shell;
 mod tasks;
 
@@ -14,13 +15,15 @@ use crate::{
         self,
         secret::{Secret, Secrets},
         source::{
-            self, PeerClaudeCommand, PeerCleanup, PeerHealth, PeerOverview, PeerPr, PeerTasksView,
+            self, PeerClaudeCommand, PeerCleanup, PeerCleanupScan, PeerHealth, PeerOverview,
+            PeerPr, PeerTasksView,
         },
         store::Peer,
     },
 };
 use gpui::{prelude::*, *};
 use std::{
+    collections::HashSet,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -71,8 +74,8 @@ impl PeerSection {
 #[allow(dead_code)]
 pub(crate) enum ConfirmKind {
     CleanupRemove {
-        ids: Vec<String>,
-        scan_id: String,
+        ids: Vec<usize>,
+        scan: PeerCleanupScan,
     },
     ClaudeCommand {
         custom: Option<String>,
@@ -131,6 +134,7 @@ pub(crate) struct PeerDrawer {
     pub(crate) peers: Vec<Peer>,
     pub(crate) pending_confirm: Option<PendingConfirm>,
     pub(crate) section: PeerSection,
+    pub(crate) selected_cleanup_ids: HashSet<usize>,
     pub(crate) selected_host: Option<String>,
     pub(crate) snapshot: PeerSnapshot,
     _task: Option<Task<()>>,
@@ -151,6 +155,7 @@ impl PeerDrawer {
             peers,
             pending_confirm: None,
             section: PeerSection::default(),
+            selected_cleanup_ids: HashSet::new(),
             selected_host,
             snapshot: PeerSnapshot::default(),
             _task: None,
@@ -197,6 +202,7 @@ impl PeerDrawer {
         if changed {
             self.cancel_in_flight();
             self.snapshot = PeerSnapshot::default();
+            self.selected_cleanup_ids.clear();
             self.error = None;
             self.notice = None;
             self.pending_confirm = None;
@@ -215,6 +221,7 @@ impl PeerDrawer {
         self.cancel_in_flight();
         self.selected_host = Some(host);
         self.snapshot = PeerSnapshot::default();
+        self.selected_cleanup_ids.clear();
         self.error = None;
         self.notice = None;
         self.pending_confirm = None;
@@ -277,6 +284,22 @@ impl PeerDrawer {
         self.loading = false;
         match result {
             Ok(cleanup) => {
+                let prev_scan = self.snapshot.cleanup.as_ref().and_then(|c| c.scan.as_ref());
+                if prev_scan != cleanup.scan.as_ref() {
+                    self.selected_cleanup_ids = cleanup
+                        .items
+                        .iter()
+                        .filter(|item| item.ticked && item.phone && cleanup.host.is_none())
+                        .map(|item| item.id)
+                        .collect();
+                } else {
+                    self.selected_cleanup_ids.retain(|id| {
+                        cleanup
+                            .items
+                            .iter()
+                            .any(|item| item.id == *id && item.phone && cleanup.host.is_none())
+                    });
+                }
                 self.snapshot.cleanup = Some(cleanup);
                 self.error = None;
             }
@@ -347,7 +370,7 @@ fn fetch_section(
         }
         PeerSection::Cleanup => {
             FetchedSection::Cleanup(source::with_peer(peer, cancel, |client, token| {
-                source::fetch_cleanup(client, token, cancel)
+                source::fetch_cleanup(client, token, secret, cancel)
             }))
         }
         PeerSection::Claude => {
@@ -590,6 +613,11 @@ impl HerdrWindow {
             ConfirmKind::TaskAction(action) => {
                 self.run_peer_write(confirm.host, notice, cx, move |client, token, secret, cancel| {
                     source::send_task_action(client, token, secret, &action, cancel)
+                });
+            }
+            ConfirmKind::CleanupRemove { ids, scan } => {
+                self.run_peer_write(confirm.host, notice, cx, move |client, token, secret, cancel| {
+                    source::cleanup_remove(client, token, secret, &scan, &ids, cancel)
                 });
             }
             _ => {

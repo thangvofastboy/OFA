@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     remote::peer::{
-        source::{PeerTask, PeerTaskLimits, TaskAction},
+        source::{PeerCleanupItem, PeerCleanupScan, PeerTask, PeerTaskLimits, TaskAction},
         store::{PairedWith, Token},
     },
     sidebar::layout_tests::{fixture_window, full_draw},
@@ -9,6 +9,7 @@ use crate::{
 use core::prelude::v1::test;
 use std::num::NonZeroU16;
 
+mod cleanup;
 mod tasks;
 
 fn peer(host: &str, name: &str) -> Peer {
@@ -91,8 +92,11 @@ fn pending_confirm_sanitizes_control_chars_and_bounds_text() {
         "Delete\titems\r\nnow",
         &format!("rm\x00{long}"),
         ConfirmKind::CleanupRemove {
-            ids: vec!["1".into()],
-            scan_id: "scan-1".into(),
+            ids: vec![1],
+            scan: PeerCleanupScan {
+                id: 1,
+                window: "10".into(),
+            },
         },
     );
     assert!(!confirm.host.chars().any(char::is_control));

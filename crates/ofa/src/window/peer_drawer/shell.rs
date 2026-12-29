@@ -301,6 +301,9 @@ impl HerdrWindow {
         if drawer.section == PeerSection::Tasks {
             return col.child(self.render_peer_tasks(drawer, cx));
         }
+        if drawer.section == PeerSection::Cleanup {
+            return col.child(self.render_peer_cleanup(drawer, cx));
+        }
         let summary = match drawer.section {
             PeerSection::Status => drawer.snapshot.health.as_ref().map(|health| {
                 let state = if health.login_waiting {
@@ -312,12 +315,7 @@ impl HerdrWindow {
                 };
                 format!("{} — {}", health.host, state)
             }),
-            PeerSection::Tasks => None,
-            PeerSection::Cleanup => drawer
-                .snapshot
-                .cleanup
-                .as_ref()
-                .map(|cleanup| trf("{} items", &[&cleanup.items.len()])),
+            PeerSection::Tasks | PeerSection::Cleanup => None,
             PeerSection::Claude => (!drawer.snapshot.claude_commands.is_empty())
                 .then(|| trf("{} commands", &[&drawer.snapshot.claude_commands.len()])),
         };

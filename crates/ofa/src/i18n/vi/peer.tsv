@@ -90,3 +90,9 @@ No tasks.	Không có tác vụ.
 Awaiting approval	Chờ duyệt
 Retried	Đã thử lại
 Depth {}	Độ sâu {}
+Scan	Quét
+Remove selected	Xóa mục đã chọn
+No cleanup items.	Không có mục dọn dẹp.
+Computer only	Chỉ trên máy tính
+Setting: {}	Cài đặt: {}
+SSH device (confirm on PC)	Thiết bị SSH (xác nhận trên máy tính)
