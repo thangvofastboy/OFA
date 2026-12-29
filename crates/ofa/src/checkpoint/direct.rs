@@ -59,6 +59,20 @@ pub(crate) fn diff(
     run(checkout, &script::diff(checkout, from, to), DIFF_LIMITS)
 }
 
+/// Restore the checkout to checkpoint `id`, capturing the current working tree
+/// first so the restore can itself be undone.
+pub(crate) fn restore(
+    checkout: &Checkout,
+    id: &str,
+    run: impl FnOnce(&Checkout, &str, ScriptLimits) -> Result<String>,
+) -> Result<()> {
+    if !script::valid_id(id) {
+        return Err(CheckpointError::Missing.into());
+    }
+    let body = script::restore(checkout, id, "Before restoring a checkpoint", &stamp(), limit());
+    run(checkout, &body, LIMITS).map(drop)
+}
+
 /// The user's `checkpoint_limit`, read as the app reads it at startup:
 /// without writing anything. A capture that left it out would trim a
 /// checkout down to the default.

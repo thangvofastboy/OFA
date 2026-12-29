@@ -424,10 +424,7 @@ impl Backend for AppBackend {
         &self,
         action: crate::control::Action,
     ) -> Result<Result<super::confirmed::Resolved, super::confirmed::Unconfirmable>, Failure> {
-        match self.call(Op::ResolveConfirm(action))? {
-            Answer::Confirm(resolved) => Ok(resolved),
-            _ => Err(Failure::Unavailable),
-        }
+        jobs::resolve_confirm(self, action)
     }
 
     fn run_confirmed(
@@ -435,14 +432,7 @@ impl Backend for AppBackend {
         target: super::confirmed::Confirmed,
         device: &str,
     ) -> Result<Result<(), super::confirmed::Unconfirmable>, Failure> {
-        let op = Op::RunConfirmed {
-            device: device.to_owned(),
-            target,
-        };
-        match self.call(op)? {
-            Answer::RanConfirmed(ran) => Ok(ran),
-            _ => Err(Failure::Unavailable),
-        }
+        jobs::run_confirmed(self, target, device)
     }
 
     fn open_folders(&self) -> Result<Vec<PathBuf>, Failure> {

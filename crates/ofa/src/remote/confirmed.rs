@@ -2,6 +2,8 @@
 //! UI thread: what each names when a ticket is asked for, and, when one is
 //! redeemed, a fresh look that its target is still the one named before it
 //! runs. They run inside the app, never through the control socket.
+pub(crate) mod checkpoint;
+
 use crate::{control::Action, controls::Command, pull_request::Origin};
 use gpui::{App, WindowId};
 
@@ -16,6 +18,7 @@ pub(crate) enum Confirmed {
         window: WindowId,
     },
     Quit,
+    RestoreCheckpoint(checkpoint::Target),
 }
 
 /// What a ticket confirms: the target, and the text the confirm shows.
@@ -30,6 +33,10 @@ pub(crate) enum Unconfirmable {
     // keep-sorted start
     #[error("The window or host changed since the confirmation was asked for")]
     Changed,
+    #[error("That checkpoint no longer exists")]
+    MissingCheckpoint,
+    #[error("No local Git checkout on a branch is focused")]
+    NoCheckout,
     #[error("No OFA window shows a connected host to detach")]
     NoHost,
     #[error("This action is confirmed on the computer for now")]
@@ -51,7 +58,9 @@ pub(crate) fn resolve(action: Action, cx: &App) -> Result<Resolved, Unconfirmabl
                 text: format!("Detach OFA's window from {host}; its terminals keep running"),
             })
         }
-        Action::PrQueue | Action::RestoreCheckpoint => Err(Unconfirmable::NotYet),
+        Action::PrQueue => Err(Unconfirmable::NotYet),
+        // Handled off the UI thread in `pump::jobs::resolve_confirm`.
+        Action::RestoreCheckpoint { .. } => Err(Unconfirmable::NotYet),
     }
 }
 
@@ -63,6 +72,7 @@ pub(crate) fn run(target: &Confirmed, device: &str, cx: &mut App) -> Result<(), 
             quit(cx);
             Ok(())
         }
+        Confirmed::RestoreCheckpoint(_) => Err(Unconfirmable::Changed),
         Confirmed::Detach { window, .. } => {
             if detachable(cx).map(|(now, _)| now).as_ref() != Some(target) {
                 return Err(Unconfirmable::Changed);

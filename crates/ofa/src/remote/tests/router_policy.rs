@@ -54,6 +54,7 @@ const REVIEWED_ANY: &[&str] = &[
 const BEFORE_LOGIN_WRITES: &[&str] = &[
     "/api/agents/peek",
     "/api/agents/{pane}/prompt",
+    "/api/changes/scope",
     "/api/checkpoints/diff",
     "/api/claude/activity",
     "/api/claude/sub_agents",

@@ -211,7 +211,7 @@ agents in Herdr panes can use what only this client shows or keeps
   stay refused for remote callers. SSH port forwards, updates, agent message
   approval, fan-out beyond task limits, and root, Docker volume and container
   clean up still confirm on this computer. Before login every such action is
-  refused. Quitting and detaching are the first actions served this way; the
+  refused. Quitting, detaching and restoring a checkpoint are served this way; the
   others confirm on the computer until each lands with its own target check.
 - Exception (user decision 2026-12-25): another computer's OFA paired as a
   peer has the same rights as a paired phone, under the same settings. A

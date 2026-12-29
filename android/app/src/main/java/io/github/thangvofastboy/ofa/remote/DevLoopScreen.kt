@@ -66,6 +66,9 @@ fun DevLoopScreen(
     var activity by remember { mutableStateOf<ClaudeActivity?>(null) }
     var checkpoints by remember { mutableStateOf<CheckpointList?>(null) }
     var diffPreview by remember { mutableStateOf<CheckpointDiff?>(null) }
+    var confirmStep by remember { mutableStateOf<ConfirmStep>(ConfirmStep.Idle) }
+    var confirmBusy by remember { mutableStateOf(false) }
+    val restoredToast = stringResource(R.string.checkpoint_restored)
     var caffeine by remember { mutableStateOf(CaffeineMode.Off) }
     var cost by remember { mutableStateOf<CostSummary?>(null) }
     var notes by remember { mutableStateOf<List<NotebookItem>>(emptyList()) }
@@ -170,6 +173,15 @@ fun DevLoopScreen(
                         onViewDiff = { id ->
                             runAction { diffPreview = api.checkpointDiff(id, secret) }
                         },
+                        onRestore = { id ->
+                            checkpointRestoreArgs(id)?.let { words ->
+                                runAction {
+                                    val (next, note) = nextConfirmStep(words, runControl(api, words, secret))
+                                    confirmStep = next
+                                    note?.let(say)
+                                }
+                            }
+                        },
                     )
                     DevLoopSection.CostAndAwake -> CostAndAwakePanel(
                         caffeine = caffeine,
@@ -208,6 +220,12 @@ fun DevLoopScreen(
                         onPinLesson = { num, pin ->
                             runAction { lessons = api.pinLesson(num, pin, secret) }
                         },
+                        onEditLesson = { num, txt ->
+                            runAction { lessons = api.editLesson(num, txt, secret) }
+                        },
+                        onForgetLesson = { num ->
+                            runAction { lessons = api.forgetLesson(num, secret) }
+                        },
                     )
                     DevLoopSection.PrStack -> PrStackPanel(prStack)
                     DevLoopSection.SecurityAndGates -> SecurityAndGatesPanel(security, gates)
@@ -217,4 +235,40 @@ fun DevLoopScreen(
     }
 
     diffPreview?.let { DiffPreviewDialog(it) { diffPreview = null } }
+    RemoteConfirmDialog(
+        step = confirmStep,
+        busy = confirmBusy,
+        onConfirm = { ask ->
+            confirmBusy = true
+            runAction {
+                try {
+                    val reply = runControl(api, ask.words, secret, ask.confirm.ticket)
+                    if (reply is Relayed.Started) {
+                        confirmStep = ConfirmStep.Idle
+                        say(restoredToast)
+                        reloads += 1
+                    } else {
+                        val (next, note) = nextConfirmStep(ask.words, reply)
+                        confirmStep = next
+                        note?.let(say)
+                    }
+                } finally {
+                    confirmBusy = false
+                }
+            }
+        },
+        onReask = { reask ->
+            confirmBusy = true
+            runAction {
+                try {
+                    val (next, note) = nextConfirmStep(reask.words, runControl(api, reask.words, secret))
+                    confirmStep = next
+                    note?.let(say)
+                } finally {
+                    confirmBusy = false
+                }
+            }
+        },
+        onDismiss = { confirmStep = ConfirmStep.Idle },
+    )
 }

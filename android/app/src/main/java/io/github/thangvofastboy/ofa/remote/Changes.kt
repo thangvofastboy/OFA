@@ -95,6 +95,7 @@ fun ChangesScreen(
     secret: String?,
     say: (String?) -> Unit,
     load: suspend () -> Changes = { api.changes(secret) },
+    supportsScope: Boolean = true,
     // Null shows the changes read-only: no line notes and no send bar.
     onFeedback: (suspend (List<DiffLineComment>) -> Unit)? = { api.sendReviewFeedback(it, secret) },
     close: () -> Unit,
@@ -105,16 +106,23 @@ fun ChangesScreen(
     var loading by remember { mutableStateOf(true) }
     var sending by remember { mutableStateOf(false) }
     var reloads by remember { mutableIntStateOf(0) }
+    var diffScope by remember { mutableStateOf(ChangesScope()) }
+    var askScopeKind by remember { mutableStateOf<ChangesScopeKind?>(null) }
+    var scopeInput by remember { mutableStateOf("") }
     var open by rememberSaveable { mutableStateOf(setOf<String>()) }
     var draftNotes by remember { mutableStateOf<List<DiffLineComment>>(emptyList()) }
     var targetLine by remember { mutableStateOf<DiffLineComment?>(null) }
     var commentText by remember { mutableStateOf("") }
     val sentToast = stringResource(R.string.review_notes_sent)
 
-    LaunchedEffect(api, reloads) {
+    LaunchedEffect(api, reloads, diffScope) {
         loading = true
         try {
-            changes = load()
+            changes = when {
+                !supportsScope || diffScope.kind == ChangesScopeKind.Uncommitted -> load()
+                diffScope.kind == ChangesScopeKind.Against -> api.changes(secret, against = diffScope.revision)
+                else -> api.changes(secret, commit = diffScope.revision)
+            }
         } catch (failure: CancellationException) {
             throw failure
         } catch (failure: Exception) {
@@ -182,6 +190,44 @@ fun ChangesScreen(
                         GlassIconButton(Icons.Rounded.Close, stringResource(R.string.close), close, size = 36.dp)
                     }
                     if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                    if (supportsScope) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            GlassChip(
+                                stringResource(R.string.changes_scope_uncommitted),
+                                { diffScope = ChangesScope() },
+                                selected = diffScope.kind == ChangesScopeKind.Uncommitted,
+                            )
+                            val againstLabel = if (diffScope.kind == ChangesScopeKind.Against) {
+                                stringResource(R.string.changes_scope_against_rev, diffScope.revision)
+                            } else {
+                                stringResource(R.string.changes_scope_against)
+                            }
+                            GlassChip(
+                                againstLabel,
+                                {
+                                    scopeInput = if (diffScope.kind == ChangesScopeKind.Against) diffScope.revision else "main"
+                                    askScopeKind = ChangesScopeKind.Against
+                                },
+                                selected = diffScope.kind == ChangesScopeKind.Against,
+                            )
+                            val commitLabel = if (diffScope.kind == ChangesScopeKind.Commit) {
+                                stringResource(R.string.changes_scope_commit_rev, diffScope.revision)
+                            } else {
+                                stringResource(R.string.changes_scope_commit)
+                            }
+                            GlassChip(
+                                commitLabel,
+                                {
+                                    scopeInput = if (diffScope.kind == ChangesScopeKind.Commit) diffScope.revision else "HEAD"
+                                    askScopeKind = ChangesScopeKind.Commit
+                                },
+                                selected = diffScope.kind == ChangesScopeKind.Commit,
+                            )
+                        }
+                    }
                 }
                 if (current != null && current.files.isEmpty()) {
                     item(key = "empty") {
@@ -321,6 +367,45 @@ fun ChangesScreen(
                     },
                     enabled = commentText.isNotBlank(),
                 ) { Text(stringResource(R.string.review_add_note)) }
+            },
+        )
+    }
+
+    askScopeKind?.let { kind ->
+        val cleaned = validRevision(scopeInput)
+        AlertDialog(
+            onDismissRequest = { askScopeKind = null },
+            containerColor = Palette.raised,
+            shape = Popup.shape,
+            title = {
+                Text(
+                    stringResource(
+                        if (kind == ChangesScopeKind.Against) R.string.changes_scope_against_title
+                        else R.string.changes_scope_commit_title,
+                    ),
+                )
+            },
+            text = {
+                OutlinedTextField(
+                    value = scopeInput,
+                    onValueChange = { scopeInput = it.take(256) },
+                    label = { Text(stringResource(R.string.changes_scope_hint)) },
+                    singleLine = true,
+                    isError = scopeInput.isNotBlank() && cleaned == null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            dismissButton = { TextButton(onClick = { askScopeKind = null }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        cleaned?.let { rev ->
+                            diffScope = ChangesScope(kind, rev)
+                            askScopeKind = null
+                        }
+                    },
+                    enabled = cleaned != null,
+                ) { Text(stringResource(R.string.changes_scope_apply)) }
             },
         )
     }

@@ -46,9 +46,11 @@ pub(super) fn serve(
         TabOp::Devices => arrive::devices(&caller, incoming, watches, cx),
         TabOp::Grid => arrive::grid(&caller, incoming, watches, cx),
         TabOp::Orchestrator { repo } => arrive::orchestrator(&caller, repo, incoming, watches, cx),
-        TabOp::Review { against, commit } => {
-            arrive::review(&caller, incoming, watches, (against, commit), cx)
-        }
+        TabOp::Review {
+            against,
+            commit,
+            repo,
+        } => arrive::review(&caller, incoming, watches, (against, commit), repo, cx),
     }
 }
 

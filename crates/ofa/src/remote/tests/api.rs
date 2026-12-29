@@ -70,6 +70,22 @@ impl Backend for Stub {
                 target: Confirmed::Quit,
                 text: "Quit OFA\u{7}".to_owned(),
             }),
+            crate::control::Action::RestoreCheckpoint { id } => Ok(Resolved {
+                target: Confirmed::RestoreCheckpoint(
+                    crate::remote::confirmed::checkpoint::Target {
+                        checkout: crate::checkpoint::Checkout {
+                            host: crate::usage::Host::Local,
+                            repo_key: "/src/app/.git".to_owned(),
+                            branch: "main".to_owned(),
+                        },
+                        checkout_path: std::path::PathBuf::from("/src/app"),
+                        head: "0123456789abcdef0123456789abcdef01234567".to_owned(),
+                        id: id.clone(),
+                        label: "snap".to_owned(),
+                    },
+                ),
+                text: format!("Restore checkpoint {id} (snap) on branch main of app"),
+            }),
             _ => Err(Unconfirmable::NotYet),
         })
     }

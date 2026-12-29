@@ -12,7 +12,11 @@ pub const MAX_NOTE: usize = 2000;
 pub enum ReviewCommand {
     /// Open the review of the caller's workspace's changes, compared with
     /// what `shows` names.
-    Open(ReviewShows),
+    Open {
+        shows: ReviewShows,
+        /// A checkout whose workspace to open the review in.
+        repo: Option<PathBuf>,
+    },
     /// Record a verdict on a run, as the policy allows the caller.
     Verdict {
         verdict: Verdict,
@@ -59,12 +63,13 @@ pub(super) fn review(args: &mut Args) -> Result<ReviewCommand, CliError> {
     let against = args.text_option("--against")?;
     let commit = args.text_option("--commit")?;
     let Some(verb) = args.verb() else {
-        return open_only(run, repo, note).and(shows(against, commit).map(ReviewCommand::Open));
+        return open_only(run, note).and(
+            shows(against, commit).map(|shows| ReviewCommand::Open { shows, repo }),
+        );
     };
     match verb.to_str() {
-        Some("open") => {
-            open_only(run, repo, note).and(shows(against, commit).map(ReviewCommand::Open))
-        }
+        Some("open") => open_only(run, note)
+            .and(shows(against, commit).map(|shows| ReviewCommand::Open { shows, repo })),
         Some("verdict") if against.is_some() || commit.is_some() => {
             let flag = if against.is_some() {
                 "--against"
@@ -101,20 +106,12 @@ pub(super) fn review(args: &mut Args) -> Result<ReviewCommand, CliError> {
     }
 }
 
-/// `review [open]` takes none of the verdict's options.
-fn open_only(
-    run: Option<String>,
-    repo: Option<PathBuf>,
-    note: Option<String>,
-) -> Result<(), CliError> {
-    let flag = [
-        run.map(|_| "--run"),
-        repo.map(|_| "--repo"),
-        note.map(|_| "--note"),
-    ]
-    .into_iter()
-    .flatten()
-    .next();
+/// `review [open]` takes none of the verdict's options except `--repo`.
+fn open_only(run: Option<String>, note: Option<String>) -> Result<(), CliError> {
+    let flag = [run.map(|_| "--run"), note.map(|_| "--note")]
+        .into_iter()
+        .flatten()
+        .next();
     match flag {
         Some(flag) => Err(CliError::UnknownOption(flag.into())),
         None => Ok(()),

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Send
@@ -246,6 +247,7 @@ internal fun CheckpointsPanel(
     data: CheckpointList?,
     onCreate: (String) -> Unit,
     onViewDiff: (String) -> Unit,
+    onRestore: (String) -> Unit = {},
 ) {
     var askCreate by remember { mutableStateOf(false) }
     var label by remember { mutableStateOf("") }
@@ -277,6 +279,10 @@ internal fun CheckpointsPanel(
                         }
                         if (cp.files > 0L) {
                             Text("+${cp.additions} −${cp.deletions}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = Palette.accent)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(onClick = { onRestore(cp.id) }) {
+                            Text(stringResource(R.string.checkpoint_restore))
                         }
                     }
                 }
@@ -385,6 +391,8 @@ internal fun NotesAndLessonsPanel(
     onSendPrompt: (String) -> Unit,
     onAddLesson: (String, String) -> Unit,
     onPinLesson: (Int, Boolean) -> Unit,
+    onEditLesson: (Int, String) -> Unit = { _, _ -> },
+    onForgetLesson: (Int) -> Unit = {},
 ) {
     var showLessons by remember { mutableStateOf(false) }
     var askNote by remember { mutableStateOf(false) }
@@ -394,6 +402,8 @@ internal fun NotesAndLessonsPanel(
     var askLesson by remember { mutableStateOf(false) }
     var lessonKind by remember { mutableStateOf("fact") }
     var lessonText by remember { mutableStateOf("") }
+    var editingLesson by remember { mutableStateOf<LessonItem?>(null) }
+    var editLessonText by remember { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Wraps the Create button to its own line when the two chips' labels leave it no room.
@@ -447,6 +457,15 @@ internal fun NotesAndLessonsPanel(
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = { onPinLesson(lesson.number, !lesson.pinned) }, modifier = Modifier.size(28.dp)) {
                             Icon(if (lesson.pinned) Icons.Rounded.Star else Icons.Rounded.StarBorder, stringResource(if (lesson.pinned) R.string.dev_unpin_lesson else R.string.dev_pin_lesson), Modifier.size(18.dp), tint = if (lesson.pinned) Palette.warn else Palette.muted)
+                        }
+                        IconButton(onClick = {
+                            editingLesson = lesson
+                            editLessonText = lesson.text
+                        }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Rounded.Edit, stringResource(R.string.lesson_edit), Modifier.size(16.dp), tint = Palette.muted)
+                        }
+                        IconButton(onClick = { onForgetLesson(lesson.number) }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.remove), Modifier.size(16.dp), tint = Palette.muted)
                         }
                     }
                     Text(lesson.text, style = MaterialTheme.typography.bodyMedium, color = Palette.text)
@@ -510,6 +529,35 @@ internal fun NotesAndLessonsPanel(
                     askLesson = false
                     lessonText = ""
                 }) { Text(stringResource(R.string.dev_create)) }
+            },
+        )
+    }
+
+    editingLesson?.let { target ->
+        AlertDialog(
+            onDismissRequest = { editingLesson = null },
+            containerColor = Palette.raised,
+            shape = Popup.shape,
+            title = { Text(stringResource(R.string.lesson_edit_title)) },
+            text = {
+                OutlinedTextField(
+                    editLessonText,
+                    { editLessonText = it.take(240) },
+                    label = { Text(stringResource(R.string.dev_lesson_hint)) },
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            dismissButton = { TextButton(onClick = { editingLesson = null }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val cleaned = editLessonText.trim()
+                        if (cleaned.isNotEmpty()) onEditLesson(target.number, cleaned)
+                        editingLesson = null
+                    },
+                    enabled = editLessonText.isNotBlank(),
+                ) { Text(stringResource(R.string.save)) }
             },
         )
     }

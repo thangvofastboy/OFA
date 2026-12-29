@@ -72,6 +72,8 @@ pub(crate) enum TabOp {
         against: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         commit: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        repo: Option<String>,
     },
 }
 
