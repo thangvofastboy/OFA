@@ -31,7 +31,7 @@ pub(in crate::remote) const MAX_OUTPUT: usize = 256 * 1024;
 #[serde(deny_unknown_fields)]
 struct Body {
     args: Vec<String>,
-    /// A confirm ticket, never a command word; none is served yet.
+    /// The ticket a `confirm_required` answer gave, to run what it names.
     #[serde(default)]
     ticket: Option<String>,
 }
@@ -47,25 +47,36 @@ impl Api {
         if body.args.is_empty() || body.args.len() > MAX_WORDS {
             return error(400, "bad_request", "Send 1 to 64 words");
         }
-        if body.ticket.is_some() {
-            return error(
-                403,
-                "confirm_on_computer",
-                "Confirm this in the app on the computer",
-            );
-        }
         let command = match parse(&body.args) {
             Ok(command) => command,
             Err(message) => return error(400, "bad_command", &message),
         };
-        match classify(&command) {
+        let class = classify(&command);
+        if body.ticket.is_some() && !matches!(class, Class::RemoteConfirm(_)) {
+            return error(
+                400,
+                "bad_request",
+                "Only a command confirmed on the device takes a ticket",
+            );
+        }
+        match class {
             Class::Read | Class::Act => {}
             Class::Terminal => {
                 if let Err(refused) = self.terminal_gate(request, now) {
                     return refused;
                 }
             }
-            Class::RemoteConfirm(_) | Class::ComputerConfirm => {
+            Class::RemoteConfirm(action) => {
+                return self.remote_confirm(
+                    request,
+                    device,
+                    action,
+                    &format!("{command:?}"),
+                    body.ticket.as_deref(),
+                    now,
+                );
+            }
+            Class::ComputerConfirm => {
                 return error(
                     403,
                     "confirm_on_computer",

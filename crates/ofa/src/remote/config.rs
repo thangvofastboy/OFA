@@ -75,6 +75,11 @@ pub(crate) struct Settings {
     /// Whether a phone may merge the focused pull request, after its own
     /// confirm sheet. Off by default and set only in the file.
     pub(crate) allow_merge: bool,
+    /// Whether a paired device may confirm on itself the destructive or
+    /// outward actions it asks of this computer. It counts only with the
+    /// Settings dialog's confirmation (`remote_confirm_consent`) and while
+    /// `terminal_secret` is set.
+    pub(crate) allow_remote_confirm: bool,
     /// Whether a phone may see the focused terminal and type into it. Off by
     /// default: a paired phone then holds a shell, so it is served only on a
     /// loopback or Tailscale address (see [`tailnet_or_loopback`]).
@@ -105,6 +110,7 @@ impl Default for Settings {
         Self {
             allow_approve: false,
             allow_merge: false,
+            allow_remote_confirm: false,
             allow_terminal: false,
             allowed_hosts: Vec::new(),
             bind: IpAddr::V4(Ipv4Addr::LOCALHOST),
@@ -125,6 +131,7 @@ struct RawSettings {
     allow_approve: bool,
     allow_cleanup_request: Option<bool>,
     allow_merge: bool,
+    allow_remote_confirm: bool,
     allow_terminal: bool,
     allowed_hosts: Vec<String>,
     bind: IpAddr,
@@ -142,6 +149,7 @@ impl Default for RawSettings {
         let Settings {
             allow_approve,
             allow_merge,
+            allow_remote_confirm,
             allow_terminal,
             allowed_hosts,
             bind,
@@ -156,6 +164,7 @@ impl Default for RawSettings {
             allow_approve,
             allow_cleanup_request: None,
             allow_merge,
+            allow_remote_confirm,
             allow_terminal,
             allowed_hosts,
             bind,
@@ -175,6 +184,7 @@ impl From<RawSettings> for Settings {
             allow_approve,
             allow_cleanup_request,
             allow_merge,
+            allow_remote_confirm,
             allow_terminal,
             allowed_hosts,
             bind,
@@ -194,6 +204,7 @@ impl From<RawSettings> for Settings {
         Self {
             allow_approve,
             allow_merge,
+            allow_remote_confirm,
             allow_terminal,
             allowed_hosts,
             bind,
@@ -251,6 +262,9 @@ impl Settings {
         write_phone_cleanup(&mut document, self.phone_cleanup);
         // An older OFA refuses keys it does not know, so these are written
         // only once used.
+        if self.allow_remote_confirm || document.contains_key("allow_remote_confirm") {
+            document["allow_remote_confirm"] = value(self.allow_remote_confirm);
+        }
         if self.peer_link || document.contains_key("peer_link") {
             document["peer_link"] = value(self.peer_link);
         }

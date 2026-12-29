@@ -403,6 +403,31 @@ impl Backend for AppBackend {
         self.json(Op::Ports)
     }
 
+    fn resolve_confirm(
+        &self,
+        action: crate::control::Action,
+    ) -> Result<Result<super::confirmed::Resolved, super::confirmed::Unconfirmable>, Failure> {
+        match self.call(Op::ResolveConfirm(action))? {
+            Answer::Confirm(resolved) => Ok(resolved),
+            _ => Err(Failure::Unavailable),
+        }
+    }
+
+    fn run_confirmed(
+        &self,
+        target: super::confirmed::Confirmed,
+        device: &str,
+    ) -> Result<Result<(), super::confirmed::Unconfirmable>, Failure> {
+        let op = Op::RunConfirmed {
+            device: device.to_owned(),
+            target,
+        };
+        match self.call(op)? {
+            Answer::RanConfirmed(ran) => Ok(ran),
+            _ => Err(Failure::Unavailable),
+        }
+    }
+
     fn open_folders(&self) -> Result<Vec<PathBuf>, Failure> {
         let value = self.json(Op::OpenFolders)?;
         serde_json::from_value(value).map_err(|_| Failure::Unavailable)
@@ -487,7 +512,10 @@ pub(crate) fn install(cx: &mut App) {
             None => Ok(Settings::default()),
         };
         let confirmed = match (&settings, &state) {
-            (Ok(settings), Some(dir)) => peer_consent::reconcile(settings, dir),
+            (Ok(settings), Some(dir)) => {
+                super::remote_confirm_consent::reconcile(settings, dir);
+                peer_consent::reconcile(settings, dir)
+            }
             _ => false,
         };
         (settings, confirmed, Store::open(state))
@@ -570,6 +598,10 @@ pub(crate) fn apply(next: Settings, cx: &mut App) {
         let confirmed = state
             .as_deref()
             .is_some_and(|dir| peer_consent::reconcile(&to_save, dir));
+        // A turn-off, or an unset secret, clears the remote confirm consent.
+        if let Some(dir) = state.as_deref() {
+            super::remote_confirm_consent::reconcile(&to_save, dir);
+        }
         (saved, confirmed)
     });
     cx.spawn(async move |cx| {
@@ -582,6 +614,34 @@ pub(crate) fn apply(next: Settings, cx: &mut App) {
 /// The Settings dialog's confirm of the peer link: keeps the confirmation
 /// off the UI thread, then applies `next`. A config edit alone never turns
 /// the peer listener on, as only this writes the confirmation.
+/// Keeps the Settings dialog's confirmation of `allow_remote_confirm` off
+/// the UI thread, then applies `next`. Only this writes it, so a config edit
+/// alone never turns remote confirms on.
+pub(crate) fn confirm_remote_confirm(next: Settings, cx: &mut App) {
+    let Some(dir) = crate::preferences::state_dir() else {
+        if cx.has_global::<Remote>() {
+            cx.global_mut::<Remote>().error = Some(super::Error::NoStateDirectory.to_string());
+        }
+        return;
+    };
+    let kept = cx
+        .background_executor()
+        .spawn(async move { super::remote_confirm_consent::set_confirmed(&dir, true) });
+    cx.spawn(async move |cx| {
+        let kept = kept.await;
+        cx.update(|cx| match kept {
+            Ok(()) => apply(next, cx),
+            Err(error) => {
+                tracing::warn!(%error, "The remote confirm switch's confirmation was not kept");
+                if cx.has_global::<Remote>() {
+                    cx.global_mut::<Remote>().error = Some(error.to_string());
+                }
+            }
+        });
+    })
+    .detach();
+}
+
 pub(crate) fn confirm_peer_link(next: Settings, cx: &mut App) {
     let Some(dir) = crate::preferences::state_dir() else {
         if cx.has_global::<Remote>() {

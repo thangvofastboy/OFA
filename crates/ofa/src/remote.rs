@@ -34,6 +34,8 @@ mod cleanup;
 mod cleanup_auto;
 mod cleanup_junk;
 mod config;
+mod confirm_ticket;
+mod confirmed;
 mod desk;
 mod devices;
 mod devloop;
@@ -59,6 +61,7 @@ mod prelogin_history;
 mod processes;
 mod pump;
 mod qr;
+mod remote_confirm_consent;
 mod report;
 mod screen;
 mod share;
@@ -93,7 +96,9 @@ pub(crate) use panel::open as open_panel;
 pub(crate) use peer_consent::{BindFailure, PeerListener};
 #[cfg(target_os = "linux")]
 pub(crate) use prelogin_history::{line as prelogin_line, summary as prelogin_summary};
-pub(crate) use pump::{Remote, apply, confirm_peer_link, install, retry_peer, settings_path};
+pub(crate) use pump::{
+    Remote, apply, confirm_peer_link, confirm_remote_confirm, install, retry_peer, settings_path,
+};
 pub(crate) use report::Report;
 pub(crate) use screen::crop;
 

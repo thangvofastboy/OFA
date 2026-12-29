@@ -121,7 +121,8 @@ agents in Herdr panes can use what only this client shows or keeps
 - Exception (user decision 2026-12-22): the phone may confirm raising the
   limits of a running agent task tree (running and total agents, depth,
   budget, and widening its allowed claude-swap profiles); cleaning up task
-  worktrees still confirms on the computer.
+  worktrees still confirms on the computer, except as the 2026-12-27
+  remote confirm exception allows.
 - Exception (user decision 2026-12-22): the phone may confirm restarting a
   running agent task under another claude-swap profile of this computer,
   which stops its current step and resumes its conversation; its worktree
@@ -187,6 +188,31 @@ agents in Herdr panes can use what only this client shows or keeps
   Custom row, into the selected Claude pane, on this computer or an SSH
   host, behind the terminal gate; the confirm names the host, the tab and
   the exact text, and commands that carry secrets stay excluded.
+- Exception (user decision 2026-12-27): a paired phone, or a paired PC
+  reached over an SSH forward to this computer's loopback, may confirm on
+  itself these destructive or outward actions it asks of this computer:
+  closing a workspace or window, detaching or quitting, removing a worktree
+  (including a task worktree clean up), restoring a checkpoint, killing a
+  process, pushing, creating, commenting on, reviewing or queueing a pull
+  request, and changing Kubernetes or Argo CD resources.
+  It holds only for an approved device paired with a token (a pairing made
+  with an SSH-issued code is approved in a dialog on this computer after
+  login), while `terminal_secret` is set and sent, and while
+  `allow_remote_confirm` is on. That setting is off by default and is turned
+  on only in a dialog on this computer; OFA keeps that confirmation in its
+  state file, and any turn-off clears it, so a config edit does not turn it
+  on. The computer answers with a single-use, short-lived confirmation that
+  names this host and the exact action, bound to the target it resolved; the
+  caller's confirm (the phone's own dialog, or the controlling PC's window
+  dialog) shows that text. The computer checks every gate and the target
+  again before acting, and runs it inside the app, not through the control
+  socket. It is never given through an `ofa` flag, a file, the control
+  socket or an MCP call. Credentials, pairing, permission flags and host keys
+  stay refused for remote callers. SSH port forwards, updates, agent message
+  approval, fan-out beyond task limits, and root, Docker volume and container
+  clean up still confirm on this computer. Before login every such action is
+  refused. Quitting and detaching are the first actions served this way; the
+  others confirm on the computer until each lands with its own target check.
 - Exception (user decision 2026-12-25): another computer's OFA paired as a
   peer has the same rights as a paired phone, under the same settings. A
   device is a peer only when it paired through the dedicated peer listener on

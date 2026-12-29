@@ -15,6 +15,7 @@ mod notes;
 pub(in crate::settings_window) mod notifications;
 mod numbers;
 pub(in crate::settings_window) mod remote;
+mod remote_confirm;
 mod sidebar;
 mod status_bar;
 mod tabs;

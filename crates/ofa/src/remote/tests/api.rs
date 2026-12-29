@@ -24,6 +24,10 @@ pub(super) struct Stub {
     /// Automatic clean up's config and state, kept in memory.
     pub(super) auto: super::cleanup_auto::Fake,
     pub(super) calls: Mutex<Vec<String>>,
+    /// The remote confirms run, by the device that confirmed them.
+    pub(super) confirmed: Mutex<Vec<String>>,
+    /// The next confirm's fresh look finds its target changed.
+    pub(super) confirm_changed: Mutex<bool>,
     /// What `/api/control` ran: the command, its folder and caller, and who.
     pub(super) controls: Mutex<Vec<Relayed>>,
     pub(super) failure: Mutex<Option<Failure>>,
@@ -53,6 +57,35 @@ pub(super) struct Relayed {
 }
 
 impl Backend for Stub {
+    fn resolve_confirm(
+        &self,
+        action: crate::control::Action,
+    ) -> Result<
+        Result<crate::remote::confirmed::Resolved, crate::remote::confirmed::Unconfirmable>,
+        Failure,
+    > {
+        use crate::remote::confirmed::{Confirmed, Resolved, Unconfirmable};
+        Ok(match action {
+            crate::control::Action::Quit => Ok(Resolved {
+                target: Confirmed::Quit,
+                text: "Quit OFA\u{7}".to_owned(),
+            }),
+            _ => Err(Unconfirmable::NotYet),
+        })
+    }
+
+    fn run_confirmed(
+        &self,
+        _target: crate::remote::confirmed::Confirmed,
+        device: &str,
+    ) -> Result<Result<(), crate::remote::confirmed::Unconfirmable>, Failure> {
+        if std::mem::take(&mut *self.confirm_changed.lock().unwrap()) {
+            return Ok(Err(crate::remote::confirmed::Unconfirmable::Changed));
+        }
+        self.confirmed.lock().unwrap().push(device.to_owned());
+        Ok(Ok(()))
+    }
+
     fn open_folders(&self) -> Result<Vec<std::path::PathBuf>, Failure> {
         Ok(self.open.lock().unwrap().clone())
     }

@@ -63,3 +63,9 @@ Off.	Tắt.
 The service starts {}, which no longer exists. Turn start at boot on again.	Dịch vụ chạy {}, tệp này không còn nữa. Hãy bật lại khởi động cùng máy.
 Turned on outside Settings: remote control waits for login until you turn it on here.	Được bật ngoài Settings: điều khiển từ xa chờ đăng nhập cho tới khi bạn bật ở đây.
 Without lingering, logging out ends Herdr and its terminals. To keep them running, run: {}	Không bật linger thì đăng xuất sẽ tắt Herdr và các terminal. Để chúng tiếp tục chạy, hãy chạy: {}
+{} confirmed detaching this window's host	{} đã xác nhận tách host của cửa sổ này
+A paired phone or computer may confirm on itself quitting OFA and detaching a window's host. It shows this computer's name and the exact action, sends the terminal secret key again, and the action runs only if nothing changed since.	Điện thoại hoặc máy tính đã ghép đôi có thể tự xác nhận việc thoát OFA và tách host của một cửa sổ. Nó hiện tên máy này và đúng hành động, gửi lại mã bí mật terminal, và hành động chỉ chạy nếu không có gì thay đổi từ lúc hỏi.
+Needs terminal_secret in ofa-remote.toml first.	Cần đặt terminal_secret trong ofa-remote.toml trước.
+Let paired devices confirm actions on themselves	Cho thiết bị đã ghép đôi tự xác nhận hành động
+Let paired devices confirm?	Cho thiết bị đã ghép đôi tự xác nhận?
+Anyone holding a paired, approved device and the terminal secret key could then quit OFA or detach a host without anyone at this computer. Nothing is confirmed from a device before someone logs in here.	Khi đó ai cầm một thiết bị đã ghép và đã duyệt cùng mã bí mật terminal có thể thoát OFA hoặc tách một host mà không cần ai ngồi ở máy này. Trước khi có người đăng nhập ở đây, thiết bị không xác nhận được gì.

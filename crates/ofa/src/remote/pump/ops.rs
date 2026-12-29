@@ -78,6 +78,13 @@ pub(in crate::remote) enum Op {
     Peek(Vec<Entry>),
     /// The folders this machine's own panes are in, for a relayed `--repo`.
     OpenFolders,
+    /// A remote confirm's target and text, when a device asks for a ticket.
+    ResolveConfirm(crate::control::Action),
+    /// A redeemed remote confirm, run once its target is found unchanged.
+    RunConfirmed {
+        device: String,
+        target: crate::remote::confirmed::Confirmed,
+    },
     Picture(Image),
     Ports,
     /// Which job check `index` of the phone's list is.
@@ -130,6 +137,10 @@ pub(in crate::remote) enum Answer {
     /// Whether a phone's junk run now began looking, or why it did not.
     JunkStarted(Result<(), SkipReason>),
     Claude(Result<ClaudeAnswer, ClaudeFailure>),
+    /// A remote confirm's target and text, or why there is none.
+    Confirm(Result<crate::remote::confirmed::Resolved, crate::remote::confirmed::Unconfirmable>),
+    /// Whether a redeemed remote confirm ran.
+    RanConfirmed(Result<(), crate::remote::confirmed::Unconfirmable>),
     /// Whether a phone's cancel stopped a clean up's countdown.
     Cancelled(Result<(), PhoneRefusal>),
     /// The focused workspace's checkout, when this client may run Git in it.
@@ -222,6 +233,12 @@ pub(super) fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::Peek(entries) => super::peek::resolve(cx, &entries).map(Answer::Peek),
         Op::Picture(image) => desk::send_image(cx, image).map(Answer::Json),
         Op::Ports => Ok(Answer::Json(screen::ports(cx))),
+        Op::ResolveConfirm(action) => Ok(Answer::Confirm(crate::remote::confirmed::resolve(
+            action, cx,
+        ))),
+        Op::RunConfirmed { device, target } => Ok(Answer::RanConfirmed(
+            crate::remote::confirmed::run(&target, &device, cx),
+        )),
         Op::OpenFolders => Ok(Answer::Json(serde_json::json!(
             crate::window::local_pane_folders(cx)
         ))),

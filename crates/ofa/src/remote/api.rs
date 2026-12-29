@@ -19,6 +19,7 @@ mod peer_hello;
 mod pr_log;
 mod pr_merge;
 mod prompt;
+mod remote_confirm;
 pub(in crate::remote) mod route_spec;
 pub(in crate::remote) mod router;
 mod transfer;
@@ -172,6 +173,23 @@ pub(crate) trait Backend: Send + Sync {
     /// The focused checkout's uncommitted changes, as `review::changes`
     /// lists them; a code change is as private as the terminal.
     fn changes(&self) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
+    }
+
+    /// The target `action` names now, and what its confirm shows.
+    fn resolve_confirm(
+        &self,
+        _action: crate::control::Action,
+    ) -> Result<Result<super::confirmed::Resolved, super::confirmed::Unconfirmable>, Failure> {
+        Err(Failure::Unavailable)
+    }
+
+    /// Runs a redeemed confirm for `device`, after a fresh look at its target.
+    fn run_confirmed(
+        &self,
+        _target: super::confirmed::Confirmed,
+        _device: &str,
+    ) -> Result<Result<(), super::confirmed::Unconfirmable>, Failure> {
         Err(Failure::Unavailable)
     }
 
@@ -372,6 +390,8 @@ pub(crate) struct Api {
     store: Arc<Store>,
     streams: Arc<AtomicUsize>,
     shares: share::Shares,
+    /// Remote confirms asked for and not yet redeemed.
+    tickets: super::confirm_ticket::Tickets,
     /// Reads the wake details of the card OFA listens on, at the moment a
     /// phone asks; tests replace it.
     wake: fn(IpAddr) -> Option<wake::Wake>,
@@ -467,6 +487,7 @@ impl Api {
             store,
             streams: Arc::new(AtomicUsize::new(0)),
             shares,
+            tickets: super::confirm_ticket::Tickets::default(),
             wake: wake::detect,
         }
     }

@@ -2,6 +2,7 @@ use super::*;
 
 #[cfg(target_os = "linux")]
 mod app_show;
+mod no_confirmed_field;
 mod tick;
 
 #[test]
