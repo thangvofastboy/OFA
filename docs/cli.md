@@ -258,6 +258,10 @@ version or platform without tasks.
 | `lessons edit NUMBER TEXT` | Rewrite a lesson by its number in `list`, under the same checks, keeping its kind, confidence, and pin |
 | `lessons forget NUMBER\|--all` | Drop a lesson by its number in `list`, or all of them |
 | `skills [list]` | The bundled skills with their category and whether each is on (no app needed) |
+| `k8s [contexts]`, `k8s namespaces [--context CTX]`, `k8s pods [--context CTX] --namespace NS` | Read Kubernetes contexts, namespaces, and pods via `kubectl` (bounded, no shell) |
+| `k8s scale\|restart --context CTX --namespace NS --deployment NAME [--replicas N]` | Scale (`0..=100`) or restart a deployment (confirmed on a paired device with remote confirm on; never a socket call) |
+| `argocd [apps]`, `argocd sync APP`, `argocd rollback APP [--revision REV]` | List Argo CD apps, or sync / roll back (confirmed on a paired device with remote confirm on; never a socket call) |
+| `grafana [alerts]`, `grafana dashboards [QUERY]` | Read firing Grafana alerts and search dashboards using `[grafana] url` and `GRAFANA_TOKEN` / keyring |
 | `skills enable\|disable SKILL` | Install or remove one bundled skill under `~/.claude/skills` and `~/.agents/skills` (no app needed) |
 | `skills packs` | The packs, each a set of categories for one kind of work: `developer`, `web`, `marketing`, `business`, `data` (no app needed) |
 | `skills enable\|disable --pack ID` | The same for every category of a pack |

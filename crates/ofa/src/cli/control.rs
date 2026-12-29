@@ -25,6 +25,7 @@ mod remote;
 mod review;
 mod routine;
 mod security;
+mod services;
 mod settings;
 mod skills;
 mod tabs;
@@ -61,6 +62,7 @@ pub use review::MAX_NOTE;
 pub use review::{ReviewCommand, ReviewShows};
 pub use routine::RoutineCommand;
 pub use security::SecurityCommand;
+pub use services::{ArgoCdCommand, GrafanaCommand, K8sCommand};
 pub use settings::{
     CaffeineCommand, ConfigCommand, IntegrationsCommand, KeybindsCommand, SoundCommand,
     ThemeCommand, UpdateCommand,
@@ -220,6 +222,9 @@ pub enum ControlCommand {
     },
     Integrations(IntegrationsCommand),
     Skills(SkillsCommand),
+    K8s(K8sCommand),
+    ArgoCd(ArgoCdCommand),
+    Grafana(GrafanaCommand),
     Lessons(LessonsCommand),
     Docs(DocsCommand),
     Message(MessageCommand),
@@ -397,6 +402,9 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "skills",
         "Bundled skills: list, turn on or off by skill or category",
     ),
+    ("k8s", "Kubernetes contexts, namespaces, pods, and deployments"),
+    ("argocd", "Argo CD applications, sync, and rollback"),
+    ("grafana", "Grafana firing alerts and dashboard search"),
     (
         "retry",
         "Dispatch the issue of an ended run again; the user confirms in the app",
@@ -673,6 +681,9 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "docs" => ControlCommand::Docs(docs::docs(args)?),
         "lessons" => ControlCommand::Lessons(lessons::lessons(args)?),
         "skills" => ControlCommand::Skills(skills::skills(args)?),
+        "k8s" => ControlCommand::K8s(services::k8s(args)?),
+        "argocd" => ControlCommand::ArgoCd(services::argocd(args)?),
+        "grafana" => ControlCommand::Grafana(services::grafana(args)?),
         "message" => ControlCommand::Message(message::message(args)?),
         "mcp" => ControlCommand::Mcp(mcp::mcp(args)?),
         _ => return Err(CliError::UnknownOption(family.into())),

@@ -1315,4 +1315,23 @@
     <string name="pc_settings_check_keybinds">Check conflicts</string>
     <string name="pc_settings_integrations_note">Integration secrets stay on the computer. Installing the skill confirms there.</string>
     <string name="pc_settings_install_skill">Install skill</string>
+    <string name="services_title">Services</string>
+    <string name="services_tab_k8s">Kubernetes</string>
+    <string name="services_tab_argocd">Argo CD</string>
+    <string name="services_tab_grafana">Grafana</string>
+    <string name="services_tab_skills">Skills</string>
+    <string name="services_k8s_context">Context</string>
+    <string name="services_k8s_namespace">Namespace</string>
+    <string name="services_k8s_deployment">Deployment</string>
+    <string name="services_k8s_replicas">Replicas (0–100)</string>
+    <string name="services_k8s_pods">Pods</string>
+    <string name="services_scale">Scale</string>
+    <string name="services_restart">Restart</string>
+    <string name="services_sync">Sync</string>
+    <string name="services_rollback">Rollback</string>
+    <string name="services_grafana_dashboards">Dashboards</string>
+    <string name="services_grafana_search">Search dashboards</string>
+    <string name="services_enable">Enable</string>
+    <string name="services_disable">Disable</string>
+    <string name="services_mutation_started">Service change started on the computer.</string>
 </resources>

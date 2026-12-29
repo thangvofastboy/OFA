@@ -11,7 +11,7 @@ mod launch;
 mod parse;
 mod tab;
 
-pub(crate) use cli::apps;
+pub(crate) use cli::{app_revision, apps, rollback_app, sync_app};
 pub(crate) use launch::{Action, Launch};
 pub(crate) use parse::{App, Health, SyncState};
 

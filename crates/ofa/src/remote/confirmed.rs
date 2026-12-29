@@ -4,6 +4,7 @@
 //! runs. They run inside the app, never through the control socket.
 pub(crate) mod checkpoint;
 pub(crate) mod git;
+pub(crate) mod k8s;
 pub(crate) mod process;
 
 use crate::{control::Action, controls::Command, pull_request::Origin};
@@ -12,6 +13,8 @@ use gpui::{App, WindowId};
 /// An action with the target it was resolved to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Confirmed {
+    ArgoRollback(k8s::ArgoRollbackTarget),
+    ArgoSync(k8s::ArgoSyncTarget),
     /// Detach the selected host of that window, while it is still the same
     /// connection.
     Detach {
@@ -19,6 +22,8 @@ pub(crate) enum Confirmed {
         generation: u64,
         window: WindowId,
     },
+    K8sRestart(k8s::K8sRestartTarget),
+    K8sScale(k8s::K8sScaleTarget),
     KillProcess(process::Target),
     PrComment(git::PrCommentTarget),
     PrCreate(git::PrCreateTarget),
@@ -45,6 +50,8 @@ pub(crate) enum Unconfirmable {
     MissingCheckpoint,
     #[error("That process is no longer running under that pane")]
     MissingProcess,
+    #[error("That Kubernetes or Argo CD resource could not be read")]
+    MissingResource,
     #[error("No local Git checkout on a branch is focused")]
     NoCheckout,
     #[error("No OFA window shows a connected host to detach")]
@@ -73,7 +80,11 @@ pub(crate) fn resolve(action: Action, cx: &App) -> Result<Resolved, Unconfirmabl
             })
         }
         // Handled off the UI thread in `pump::jobs::resolve_confirm`.
-        Action::KillProcess { .. }
+        Action::ArgoRollback { .. }
+        | Action::ArgoSync { .. }
+        | Action::K8sRestart { .. }
+        | Action::K8sScale { .. }
+        | Action::KillProcess { .. }
         | Action::PrComment { .. }
         | Action::PrCreate { .. }
         | Action::PrQueue
@@ -91,7 +102,11 @@ pub(crate) fn run(target: &Confirmed, device: &str, cx: &mut App) -> Result<(), 
             quit(cx);
             Ok(())
         }
-        Confirmed::KillProcess(_)
+        Confirmed::ArgoRollback(_)
+        | Confirmed::ArgoSync(_)
+        | Confirmed::K8sRestart(_)
+        | Confirmed::K8sScale(_)
+        | Confirmed::KillProcess(_)
         | Confirmed::PrComment(_)
         | Confirmed::PrCreate(_)
         | Confirmed::PrQueue(_)

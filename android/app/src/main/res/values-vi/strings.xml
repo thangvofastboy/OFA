@@ -1304,4 +1304,23 @@
     <string name="pc_settings_check_keybinds">Kiểm tra xung đột</string>
     <string name="pc_settings_integrations_note">Bí mật tích hợp luôn ở trên máy tính. Cài skill xác nhận tại đó.</string>
     <string name="pc_settings_install_skill">Cài skill</string>
+    <string name="services_title">Dịch vụ</string>
+    <string name="services_tab_k8s">Kubernetes</string>
+    <string name="services_tab_argocd">Argo CD</string>
+    <string name="services_tab_grafana">Grafana</string>
+    <string name="services_tab_skills">Skill</string>
+    <string name="services_k8s_context">Context</string>
+    <string name="services_k8s_namespace">Namespace</string>
+    <string name="services_k8s_deployment">Deployment</string>
+    <string name="services_k8s_replicas">Số replica (0–100)</string>
+    <string name="services_k8s_pods">Pod</string>
+    <string name="services_scale">Scale</string>
+    <string name="services_restart">Khởi động lại</string>
+    <string name="services_sync">Đồng bộ</string>
+    <string name="services_rollback">Rollback</string>
+    <string name="services_grafana_dashboards">Dashboard</string>
+    <string name="services_grafana_search">Tìm dashboard</string>
+    <string name="services_enable">Bật</string>
+    <string name="services_disable">Tắt</string>
+    <string name="services_mutation_started">Đã bắt đầu thao tác dịch vụ trên máy tính.</string>
 </resources>

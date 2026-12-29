@@ -23,6 +23,7 @@ mod retry;
 mod review;
 mod routine;
 mod search;
+mod services;
 mod skills;
 mod timeline;
 
@@ -52,6 +53,7 @@ pub(super) use retry::retry;
 pub(super) use review::verdict;
 pub(super) use routine::routine;
 pub(super) use search::search;
+pub(super) use services::{argocd, grafana, k8s};
 pub(super) use skills::skills;
 pub(super) use timeline::timeline;
 

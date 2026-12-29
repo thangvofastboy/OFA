@@ -19,6 +19,7 @@ mod config_save;
 mod confirm_ticket;
 mod confirmed_checkpoint;
 mod confirmed_git;
+mod confirmed_k8s;
 mod confirmed_process;
 mod control_relay;
 mod cross_host;
