@@ -302,9 +302,12 @@ hộp thoại ở đó và chỉ khi đã đặt `terminal_secret`. Lời xác n
 thư mục trạng thái; sửa tệp cấu hình một mình không bật được, và tắt bằng bất cứ cách nào (hay bỏ
 `terminal_secret`) đều xóa nó. Hiện tự xác nhận được: `app quit` (dưới service thì về headless) và
 `window detach` (host đang chọn của cửa sổ trên cùng), `checkpoint restore ID` (kiểm tra lại
-checkout, nhánh và `HEAD` dưới khoá riêng, lưu checkpoint hiện tại trước khi khôi phục), `git push`,
-`pr create`, `pr comment`, `pr review`, và `pr queue` (ràng buộc theo đúng commit SHA hoặc `head` của PR).
-`git commit` chạy trực tiếp như thao tác nội bộ; các hành động còn lại xác nhận trên máy tính.
+checkout, nhánh và `HEAD` dưới khoá riêng, lưu checkpoint hiện tại trước khi khôi phục),
+`processes kill PID --pane ID` (kiểm tra lại PID + thời điểm khởi chạy và cây con của pane dưới khoá
+riêng trước khi gửi `SIGTERM`), `git push`, `pr create`, `pr comment`, `pr review`, và `pr queue`
+(ràng buộc theo đúng commit SHA hoặc `head` của PR). `git commit` chạy trực tiếp như thao tác nội
+bộ; `ports forward` và `teleport` xác nhận trên máy tính. Dọn dẹp thiết bị SSH từ điện thoại vẫn
+để lại trên máy tính (chưa mở rộng ngoại lệ 2026-11-29 theo Q11b).
 
 1. Thiết bị gửi lệnh như thường, kèm `X-OFA-Terminal-Secret`. Máy tính kiểm tra thiết bị đã duyệt,
    đã có người đăng nhập, đúng mã bí mật, rồi trả `428 {"error": "confirm_required", "ticket",

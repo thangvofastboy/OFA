@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Handyman
 import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Lan
 import androidx.compose.material.icons.rounded.Loop
 import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.Palette
@@ -88,6 +89,7 @@ enum class DrawerEntry(val label: Int, val icon: ImageVector, val commands: Stri
     Reports(R.string.reports_title, Icons.Rounded.BarChart),
     DevTools(R.string.dev_tools_title, Icons.Rounded.Build),
     Computers(R.string.servers_title, Icons.Rounded.Hub),
+    HostsAndPorts(R.string.devices_hosts_title, Icons.Rounded.Lan),
     Studio(R.string.hub_tab_studio, Icons.Rounded.Tune),
     Theme(R.string.theme, Icons.Rounded.Palette),
     ChatBubble(R.string.chat_bubble, Icons.Rounded.ChatBubble),
@@ -103,7 +105,7 @@ enum class DrawerGroupKind(val title: Int, val icon: ImageVector, val entries: L
     ClaudeTutien(R.string.drawer_group_claude_tutien, Icons.Rounded.SelfImprovement, listOf(DrawerEntry.TutienCommands)),
     Tools(R.string.drawer_group_tools, Icons.Rounded.Handyman, listOf(DrawerEntry.Browser, DrawerEntry.Changes, DrawerEntry.Cleanup, DrawerEntry.PcControl, DrawerEntry.Devices)),
     DevLoop(R.string.drawer_group_dev, Icons.Rounded.Loop, listOf(DrawerEntry.Reports, DrawerEntry.DevTools)),
-    System(R.string.drawer_group_system, Icons.Rounded.Dns, listOf(DrawerEntry.Computers, DrawerEntry.Studio)),
+    System(R.string.drawer_group_system, Icons.Rounded.Dns, listOf(DrawerEntry.Computers, DrawerEntry.HostsAndPorts, DrawerEntry.Studio)),
     App(R.string.drawer_group_app, Icons.Rounded.Apps, listOf(DrawerEntry.Theme, DrawerEntry.ChatBubble, DrawerEntry.Settings)),
 }
 
@@ -139,7 +141,7 @@ private fun DrawerEntry.offered(available: DrawerAvailability): Boolean = when (
     DrawerEntry.Devices -> available.devices
     DrawerEntry.AgentsGrid -> available.agentsGrid
     DrawerEntry.Tasks, DrawerEntry.FleetAgents, DrawerEntry.Studio, DrawerEntry.Computers -> available.hub
-    DrawerEntry.AssignTask, DrawerEntry.Orchestrator, DrawerEntry.Workspaces, DrawerEntry.Theme, DrawerEntry.Settings -> true
+    DrawerEntry.AssignTask, DrawerEntry.Orchestrator, DrawerEntry.HostsAndPorts, DrawerEntry.Workspaces, DrawerEntry.Theme, DrawerEntry.Settings -> true
     // The computer answers for the pane; the sheet says when nothing can take a command.
     DrawerEntry.ProfileCommands, DrawerEntry.ModsCommands, DrawerEntry.TutienCommands -> true
 }

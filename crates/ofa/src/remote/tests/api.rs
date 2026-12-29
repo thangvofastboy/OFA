@@ -123,6 +123,18 @@ impl Backend for Stub {
                 }),
                 text: format!("Review ({}) pull request #42", kind.key()),
             }),
+            crate::control::Action::KillProcess { pane, pid } => Ok(Resolved {
+                target: Confirmed::KillProcess(crate::remote::confirmed::process::Target {
+                    name: "sleep".to_owned(),
+                    pane: pane.clone(),
+                    root: crate::processes::Identity {
+                        pid: 100,
+                        started: 1,
+                    },
+                    victim: crate::processes::Identity { pid, started: 2 },
+                }),
+                text: format!("Send SIGTERM to process sleep (PID {pid}) under pane {pane}"),
+            }),
             crate::control::Action::PrQueue => Ok(Resolved {
                 target: Confirmed::PrQueue(crate::remote::confirmed::git::PrQueueTarget {
                     head: "0123456789abcdef0123456789abcdef01234567".to_owned(),

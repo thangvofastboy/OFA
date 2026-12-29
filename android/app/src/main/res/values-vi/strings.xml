@@ -1261,4 +1261,26 @@
     <string name="pr_comment_hint">Nội dung bình luận</string>
     <string name="pr_review_note_hint">Ghi chú đánh giá (tuỳ chọn)</string>
     <string name="pr_body_hint">Nội dung (tuỳ chọn)</string>
+    <string name="devices_hosts_title">Host &amp; Cổng</string>
+    <string name="devices_tab_hosts">Host</string>
+    <string name="devices_tab_ports">Cổng</string>
+    <string name="devices_tab_processes">Tiến trình</string>
+    <string name="devices_system_load">Tải hệ thống</string>
+    <string name="devices_no_data">Chưa có dữ liệu.</string>
+    <string name="devices_select">Chọn</string>
+    <string name="devices_teleport">Teleport</string>
+    <string name="devices_teleport_host_hint">Host đích</string>
+    <string name="devices_teleport_worktree_hint">Worktree (tuỳ chọn)</string>
+    <string name="devices_pc_confirm_note">Xác nhận trên máy tính.</string>
+    <string name="devices_cleanup_local_note">Chỉ trên máy này; dọn dẹp thiết bị SSH vẫn thực hiện trên máy tính.</string>
+    <string name="devices_forward_port">Chuyển tiếp cổng</string>
+    <string name="devices_forward">Chuyển tiếp</string>
+    <string name="devices_stop_forward">Dừng</string>
+    <string name="devices_open">Mở</string>
+    <string name="devices_listening">Đang lắng nghe</string>
+    <string name="devices_forwards">Đang chuyển tiếp</string>
+    <string name="devices_pane_hint">ID pane</string>
+    <string name="devices_load_processes">Tải</string>
+    <string name="devices_kill">Kết thúc</string>
+    <string name="devices_kill_started">Đã gửi SIGTERM tới tiến trình.</string>
 </resources>

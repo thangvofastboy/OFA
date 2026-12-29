@@ -547,7 +547,17 @@ pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Res
         ControlCommand::Pr(command) => hosts::pr(command, context),
         ControlCommand::Host(command) => hosts::host(command, context),
         ControlCommand::Ports(command) => hosts::ports(command, context),
-        ControlCommand::Processes { pane } => local::processes(pane.as_deref(), context),
+        ControlCommand::Processes(command) => match command {
+            crate::cli::control::ProcessesCommand::List { pane } => {
+                local::processes(pane.as_deref(), context)
+            }
+            crate::cli::control::ProcessesCommand::Kill { .. } => {
+                Err(crate::Error::ControlRejected {
+                    code: ErrorCode::InvalidRequest,
+                    message: "Kill a process from OFA's Processes panel, or from a paired device with remote confirm enabled".into(),
+                })
+            }
+        },
         ControlCommand::Usage => hosts::usage(context),
         ControlCommand::System => hosts::system(context),
         ControlCommand::Search {

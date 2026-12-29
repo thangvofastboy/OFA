@@ -173,7 +173,7 @@ fn family(name: &str) -> &'static str {
             "ofa ports [list]\n    Ports the caller's workspace's processes listen on, and forwards.\n    Listening ports are known only while show_listening_ports is on.\nofa ports forward|unforward PORT\n    Forward a port of the workspace's SSH host to this machine, or stop.\nofa ports open PORT\n    Show localhost:PORT in a browser tab, forwarding it first if remote."
         }
         "processes" => {
-            "ofa processes [--pane ID]\n    The processes under a pane (default HERDR_PANE_ID), with CPU and\n    memory. Runs here; OFA need not run."
+            "ofa processes [list] [--pane ID]\n    The processes under a pane (default HERDR_PANE_ID), with CPU and\n    memory. Runs here; OFA need not run.\nofa processes kill PID --pane ID\n    Send SIGTERM to a child process under pane ID (confirmed on a paired\n    device when remote confirm is on; locally use the Processes panel)."
         }
         "usage" => "ofa usage\n    AI plan usage on the window's selected host.",
         "system" => "ofa system\n    The window's selected host's load, when OFA samples it.",

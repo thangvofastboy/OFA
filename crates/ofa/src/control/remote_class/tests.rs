@@ -69,6 +69,14 @@ fn destructive_and_outward_commands_never_just_run() {
 fn caller_pane_follow_and_implicit_cwd_commands_are_refused() {
     assert_eq!(class("processes"), Refused(Reason::NeedsPane));
     assert_eq!(class("processes --pane 2"), Read);
+    assert_eq!(class("processes kill 42"), Refused(Reason::NeedsPane));
+    assert_eq!(
+        class("processes kill 42 --pane p1"),
+        RemoteConfirm(Action::KillProcess {
+            pane: "p1".into(),
+            pid: 42,
+        })
+    );
     assert_eq!(class("events --follow"), Refused(Reason::Follows));
     assert_eq!(class("search file foo"), Refused(Reason::NeedsRepo));
     assert_eq!(class("lessons list"), Refused(Reason::NeedsRepo));
