@@ -170,9 +170,10 @@ pub(super) const TOOLS: &[Spec] = &[
         properties: || json!({ "text": string("The note.", MAX_TEXT) }),
         required: &["text"],
         build: |arguments| {
-            Ok(ControlCommand::Notes(NotesCommand::Set(
-                arguments.required_text("text", MAX_TEXT)?,
-            )))
+            Ok(ControlCommand::Notes(NotesCommand::Set {
+                text: arguments.required_text("text", MAX_TEXT)?,
+                workspace: None,
+            }))
         },
     },
     // keep-sorted end

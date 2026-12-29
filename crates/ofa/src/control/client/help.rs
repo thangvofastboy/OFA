@@ -101,7 +101,7 @@ fn family(name: &str) -> &'static str {
             "ofa budget [status]\n    The chosen company's estimated spend in its budget period (day, week,\n    or month, from local midnight), against its soft and hard budgets.\n    Past the hard budget agents may not start new work. Runs here;\n    OFA need not run. Exits 4 when the company sets no budget."
         }
         "notes" => {
-            "ofa notes [list]\n    Every worktree note, most recently edited first.\nofa notes get|clear\nofa notes set TEXT...\n    The note on the caller's checkout (its repository and branch), or the\n    focused workspace's outside a Herdr pane. Notes are one line of at most\n    500 characters. `list` and `get` exit 4 when there is none."
+            "ofa notes [list]\n    Every worktree note, most recently edited first.\nofa notes get|clear [--workspace ID]\nofa notes set [--workspace ID] TEXT...\n    The note on the caller's checkout (its repository and branch), or the\n    focused workspace's outside a Herdr pane, or workspace ID's checkout. Notes are one line of at most\n    500 characters. `list` and `get` exit 4 when there is none."
         }
         "feedback" => {
             "ofa feedback [--wait SECONDS]\n    Notes the user sent this pane: page, review, and terminal notes that\n    were not typed into it. Exits 4 when there are none."

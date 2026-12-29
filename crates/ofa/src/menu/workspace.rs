@@ -227,7 +227,7 @@ impl WorkspaceTarget {
 
 /// Why the new worktree shortcut found no workspace to branch from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum NewWorktreeUnavailable {
+pub enum NewWorktreeUnavailable {
     Disconnected,
     NoWorkspace,
     NotGit,

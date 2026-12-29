@@ -620,6 +620,13 @@ class Api(val origin: String, private val token: String?) {
         post("/api/workspaces/rename", body, secretHeader(secret))
     }
 
+    /** Starts a worktree from workspace `workspaceId`'s repository on `branch` ([branchName]-checked, empty for Herdr's). */
+    suspend fun newWorktree(workspaceId: String, branch: String, secret: String?) {
+        val body = JSONObject().put("workspace_id", workspaceId)
+        if (branch.isNotEmpty()) body.put("branch", branch)
+        post("/api/worktrees/new", body, secretHeader(secret))
+    }
+
     /** Opens a workspace, tab or split on the computer: one of `Desk`'s commands. */
     /** Runs an `ofa` command on the computer; see [runControl]. */
     suspend fun control(body: JSONObject, secret: String?): JSONObject =

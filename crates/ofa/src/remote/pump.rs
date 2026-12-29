@@ -376,6 +376,13 @@ impl Backend for AppBackend {
         jobs::rename_tab_on(self, tab_id, name, host)
     }
 
+    fn new_worktree(&self, workspace: &str, branch: &str) -> Result<Value, Failure> {
+        self.json(Op::NewWorktree {
+            branch: branch.to_owned(),
+            workspace: workspace.to_owned(),
+        })
+    }
+
     fn rename_on(
         &self,
         what: super::tab_rename::Renamed,

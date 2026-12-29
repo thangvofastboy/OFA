@@ -130,6 +130,7 @@ const ROUTES: &[RouteSpec] = &[
         .any_device()
         .before_login(Allow),
     RouteSpec::post("/api/workspaces/rename").any_device(),
+    RouteSpec::post("/api/worktrees/new").any_device(),
     RouteSpec::post(FILE_PATH).any_device().before_login(Allow),
     RouteSpec::post(IMAGE_PATH).any_device().before_login(Allow),
     // keep-sorted end
@@ -346,6 +347,7 @@ impl Api {
             "/api/tabs/rename" => return self.rename_tab(request, now),
             "/api/panes/rename" => return self.rename(request, now, Renamed::Pane),
             "/api/workspaces/rename" => return self.rename(request, now, Renamed::Workspace),
+            "/api/worktrees/new" => return self.new_worktree(request, now),
             IMAGE_PATH => return self.image(request, now),
             FILE_PATH => return self.file(request, now),
             "/api/ports" => return self.ports(request, device, now),

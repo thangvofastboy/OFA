@@ -105,6 +105,10 @@ pub(in crate::remote) enum Op {
     Prompt(String),
     PullRequest,
     RefreshUsage,
+    NewWorktree {
+        branch: String,
+        workspace: String,
+    },
     /// Renames a pane, tab or workspace, optionally on that host.
     Rename {
         host: Option<String>,
@@ -217,6 +221,9 @@ pub(super) fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
             crate::window::start_automatic_cleanup(Trigger::PhoneRunNow { device_id }, cx),
         )),
         Op::JunkCleanupRun(device_id) => Ok(Answer::JunkStarted(start_junk(device_id, cx))),
+        Op::NewWorktree { branch, workspace } => {
+            desk::new_worktree(cx, &workspace, &branch).map(Answer::Json)
+        }
         Op::Rename {
             host,
             id,

@@ -437,7 +437,8 @@ impl HerdrWindow {
                 // closes now and the sidebar follows the creation.
                 if action == WorkspaceAction::NewWorktree {
                     let boot = target.boot_id.clone();
-                    self.create_in_background(&boot, params)?;
+                    let target = target.clone();
+                    self.create_in_background(&boot, params, target)?;
                     return Ok(Submission::Queued {
                         focus_changed: false,
                     });

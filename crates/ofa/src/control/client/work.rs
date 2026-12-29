@@ -59,15 +59,18 @@ pub(super) fn describe_note(note: &NoteInfo) -> String {
 }
 
 pub(super) fn notes(command: NotesCommand, context: &Context) -> crate::Result<Output> {
-    let op = match command {
-        NotesCommand::List => WorkOp::Notes,
-        NotesCommand::Get => WorkOp::Note,
-        NotesCommand::Set(text) => WorkOp::SetNote { text },
-        NotesCommand::Clear => WorkOp::SetNote {
-            text: String::new(),
-        },
+    let (op, workspace) = match command {
+        NotesCommand::List => (WorkOp::Notes, None),
+        NotesCommand::Get { workspace } => (WorkOp::Note, workspace),
+        NotesCommand::Set { text, workspace } => (WorkOp::SetNote { text }, workspace),
+        NotesCommand::Clear { workspace } => (
+            WorkOp::SetNote {
+                text: String::new(),
+            },
+            workspace,
+        ),
     };
-    match context.call(Request::Work, op)? {
+    match context.call_in(workspace, Request::Work, op)? {
         Response::Done { message } => Ok(Output::message(message)),
         Response::Work {
             reply: Reply::Notes { notes, omitted },

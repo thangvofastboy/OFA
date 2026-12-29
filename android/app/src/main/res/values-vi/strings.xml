@@ -325,6 +325,12 @@
     <string name="widget_empty">Chưa ghép máy nào. Chạm để mở OFA.</string>
     <string name="tab_rename_title">Đổi tên tab</string>
     <string name="workspace_rename_title">Đổi tên workspace</string>
+    <string name="new_worktree_action">Worktree mới</string>
+    <string name="new_worktree_title">Worktree mới từ %1$s</string>
+    <string name="new_worktree_branch">Nhánh</string>
+    <string name="new_worktree_hint">Để trống để Herdr tự đặt tên</string>
+    <string name="new_worktree_bad">Không phải tên nhánh Git hợp lệ</string>
+    <string name="new_worktree_create">Tạo</string>
     <string name="tab_rename_limit">Tối đa %1$d ký tự</string>
     <string name="pr_no_checks">chưa có check</string>
     <string name="pr_more_checks">Chỉ liệt kê các check đầu tiên</string>

@@ -114,10 +114,30 @@ fn files_take_an_optional_line() {
 }
 
 #[test]
+fn a_note_may_name_its_workspace() {
+    assert_eq!(
+        command(&["notes", "set", "--workspace", "w_1", "ship", "it"]),
+        ControlCommand::Notes(NotesCommand::Set {
+            text: "ship it".into(),
+            workspace: Some("w_1".into())
+        })
+    );
+    assert_eq!(
+        command(&["notes", "clear", "--workspace", "w_2"]),
+        ControlCommand::Notes(NotesCommand::Clear {
+            workspace: Some("w_2".into())
+        })
+    );
+}
+
+#[test]
 fn work_commands() {
     assert_eq!(
         command(&["notes", "set", "waiting", "on", "review"]),
-        ControlCommand::Notes(NotesCommand::Set("waiting on review".into()))
+        ControlCommand::Notes(NotesCommand::Set {
+            text: "waiting on review".into(),
+            workspace: None
+        })
     );
     assert_eq!(
         command(&["checkpoint", "diff", "0001700000000000"]),

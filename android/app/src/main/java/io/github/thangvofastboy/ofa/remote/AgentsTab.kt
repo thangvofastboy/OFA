@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
@@ -81,6 +82,8 @@ class DeskActions(
     val rename: (Tab, String) -> Unit,
     /** Renames a workspace, given as [renamable]'s tab; `name` is already [tabName]-checked. */
     val renameWorkspace: (Tab, String) -> Unit = { _, _ -> },
+    /** Starts a worktree from a workspace's repository; the branch is [branchName]-checked, empty for Herdr's. */
+    val newWorktree: (Workspace, String) -> Unit = { _, _ -> },
     val run: (Desk) -> Unit,
     /** Opens the dialog to create and focus a new tab (optionally named). */
     val newTab: () -> Unit,
@@ -164,6 +167,13 @@ private fun WorkspaceCard(
     prompt: (Agent) -> Unit,
 ) {
     val renameLabel = stringResource(R.string.workspace_rename_title)
+    var branching by remember { mutableStateOf(false) }
+    if (branching) {
+        NewWorktreeDialog(workspace, dismiss = { branching = false }) { branch ->
+            branching = false
+            actions.newWorktree(workspace, branch)
+        }
+    }
     Panel {
         Row(
             Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).combinedClickable(
@@ -186,6 +196,11 @@ private fun WorkspaceCard(
                     if (showHost) workspace.hostLabel?.let { StatusPill(it, Palette.accent) }
                 }
                 workspace.branch?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+            if (canBranch(workspace)) {
+                IconButton({ branching = true }) {
+                    Icon(Icons.Rounded.AccountTree, stringResource(R.string.new_worktree_action), tint = Palette.muted)
+                }
             }
             Badge(workspace.status)
         }

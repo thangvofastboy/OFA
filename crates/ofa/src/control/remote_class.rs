@@ -156,8 +156,15 @@ pub(crate) fn classify(command: &C) -> Class {
             c::GuardCommand::CheckPush { .. } => Refused(Reason::WritesPath),
         },
         C::Notes(command) => match command {
-            c::NotesCommand::List | c::NotesCommand::Get => Read,
-            c::NotesCommand::Set { .. } | c::NotesCommand::Clear => Act,
+            c::NotesCommand::List => Read,
+            // A relay has no pane, so the checkout is named by its workspace.
+            c::NotesCommand::Get { workspace: None }
+            | c::NotesCommand::Set {
+                workspace: None, ..
+            }
+            | c::NotesCommand::Clear { workspace: None } => Refused(Reason::CallerPane),
+            c::NotesCommand::Get { .. } => Read,
+            c::NotesCommand::Set { .. } | c::NotesCommand::Clear { .. } => Act,
         },
         C::Feedback { .. } => Refused(Reason::CallerPane),
         C::Checkpoint(command) => match command {

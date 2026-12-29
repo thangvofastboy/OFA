@@ -108,3 +108,18 @@ fn refusal_codes_are_unique() {
     let codes: std::collections::BTreeSet<_> = reasons.iter().map(|reason| reason.code()).collect();
     assert_eq!(codes.len(), reasons.len());
 }
+
+#[test]
+fn a_relayed_note_names_its_workspace() {
+    assert_eq!(class("notes"), Read);
+    assert_eq!(class("notes get --workspace w_1"), Read);
+    for words in [
+        "notes set --workspace w_1 ship it",
+        "notes clear --workspace w_1",
+    ] {
+        assert_eq!(class(words), Act, "{words}");
+    }
+    for words in ["notes get", "notes set ship it", "notes clear"] {
+        assert_eq!(class(words), Refused(Reason::CallerPane), "{words}");
+    }
+}
