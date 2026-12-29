@@ -77,6 +77,13 @@ mod tests;
 pub(crate) use api::{ClaudeAnswer, ClaudeCall, ClaudeFailure, ClaudePane, Failure as ApiFailure};
 pub(crate) use config::{PhoneCleanup, Settings, permitted};
 pub(crate) use desk::claude_step;
+
+/// Whether `ofa run NAME` names a command a phone may run, by the same table.
+/// Used by the relay classifier, which serves only tests until the relay lands.
+#[cfg(test)]
+pub(crate) fn desk_allows(name: &str) -> bool {
+    desk::command(name).is_some()
+}
 pub(crate) use devices::{Device, Kind, Origin, Store};
 #[cfg(target_os = "linux")]
 pub(crate) use headless::{Login, LoginState};

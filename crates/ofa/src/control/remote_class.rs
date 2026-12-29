@@ -1,0 +1,351 @@
+//! What a command relayed from a paired device may do: the class of every
+//! `ofa` command, by an exhaustive `match`, so a new command does not
+//! compile until it is classified here. Pure: it reads the parsed command
+//! only. The relay checks the rest (that a `--repo` names an open checkout,
+//! the device's approval, login, and the terminal gate).
+use crate::cli::control::{self as c, ControlCommand as C};
+
+#[cfg(test)]
+mod tests;
+
+/// How the relay treats a command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Class {
+    /// Shows something the app holds or works out; changes nothing.
+    Read,
+    /// Changes something on the computer that is easily undone.
+    Act,
+    /// Types into terminals or starts agents or commands: the terminal gate.
+    Terminal,
+    /// Destructive or outward: the caller confirms a ticket naming it.
+    RemoteConfirm(Action),
+    /// Confirmed only in the app's own dialog on this computer.
+    ComputerConfirm,
+    Refused(Reason),
+}
+
+/// The destructive or outward actions a caller may confirm itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Action {
+    // keep-sorted start
+    Detach,
+    PrQueue,
+    Quit,
+    RestoreCheckpoint,
+    // keep-sorted end
+}
+
+/// Why a command is not relayed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reason {
+    // keep-sorted start
+    /// It reads or changes the caller's own pane, which a relay has none of.
+    CallerPane,
+    /// It carries or changes a credential or a permission.
+    Credentials,
+    /// It follows events or waits; a relay answers once.
+    Follows,
+    /// Help, the skill and the MCP server are served by the caller's own `ofa`.
+    Local,
+    /// It names a process only by the caller's pane.
+    NeedsPane,
+    /// It works in a checkout and needs `--repo` naming one the app has open.
+    NeedsRepo,
+    /// `ofa run` names a command not in the phone's table.
+    NotAllowed,
+    /// It reads a file outside the checkout.
+    OutsideRepo,
+    /// The `remote` family stays on the computer itself.
+    RemoteFamily,
+    /// A typed route with its own confirm covers it.
+    UseTypedRoute,
+    /// It writes a path on this computer.
+    WritesPath,
+    // keep-sorted end
+}
+
+impl Reason {
+    /// The `error` code a relayed refusal answers with.
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            Self::CallerPane => "caller_pane",
+            Self::Credentials => "credentials",
+            Self::Follows => "follows",
+            Self::Local => "local",
+            Self::NeedsPane => "needs_pane",
+            Self::NeedsRepo => "needs_repo",
+            Self::NotAllowed => "not_allowed",
+            Self::OutsideRepo => "outside_repo",
+            Self::RemoteFamily => "remote_family",
+            Self::UseTypedRoute => "use_typed_route",
+            Self::WritesPath => "writes_path",
+        }
+    }
+}
+
+use Class::{Act, ComputerConfirm, Read, Refused, RemoteConfirm, Terminal};
+
+/// `class` when `repo` is given, else refused for want of one.
+fn in_repo(repo: Option<&std::path::Path>, class: Class) -> Class {
+    match repo {
+        Some(_) => class,
+        None => Refused(Reason::NeedsRepo),
+    }
+}
+
+/// Paths a relayed command reads inside the checkout: relative, never up.
+fn inside(path: &std::path::Path) -> bool {
+    use std::path::Component;
+    path.components()
+        .all(|part| matches!(part, Component::Normal(_) | Component::CurDir))
+}
+
+pub(crate) fn classify(command: &C) -> Class {
+    match command {
+        C::Help(_) | C::Skill | C::Mcp(_) => Refused(Reason::Local),
+        C::Status | C::Budget | C::Usage | C::System | C::Commands | C::Digest { .. } => Read,
+        C::Logs { .. } => Read,
+        C::Bell => Act,
+        C::Browser(command) => browser(command),
+        C::App(command) => match command {
+            c::AppCommand::Focus | c::AppCommand::Hide => Act,
+            c::AppCommand::Quit => RemoteConfirm(Action::Quit),
+        },
+        C::Autostart(command) => match command {
+            c::AutostartCommand::Status => Read,
+            c::AutostartCommand::Enable | c::AutostartCommand::Disable => {
+                Refused(Reason::Credentials)
+            }
+        },
+        C::Window(command) => match command {
+            c::WindowCommand::List => Read,
+            c::WindowCommand::Detach => RemoteConfirm(Action::Detach),
+            c::WindowCommand::New { .. }
+            | c::WindowCommand::Focus { .. }
+            | c::WindowCommand::Fullscreen(_)
+            | c::WindowCommand::Size(_)
+            | c::WindowCommand::Reconnect => Act,
+        },
+        C::Ui(_) | C::Devices | C::Grid => Act,
+        C::Tab(command) => match command {
+            c::TabCommand::List => Read,
+            c::TabCommand::Focus { .. } => Act,
+            c::TabCommand::Close { .. } => Refused(Reason::UseTypedRoute),
+        },
+        C::Code(command) => match command {
+            c::CodeCommand::Open { .. } => Act,
+            c::CodeCommand::Edit { .. } => Terminal,
+        },
+        C::Orchestrator(command) => match command {
+            c::OrchestratorCommand::Open { .. } => Act,
+            c::OrchestratorCommand::Items { .. } => Read,
+        },
+        C::Timeline { repo, .. } | C::Cost { repo, .. } => in_repo(repo.as_deref(), Read),
+        C::Retry { repo, .. } => in_repo(repo.as_deref(), Terminal),
+        // It diffs the working directory, which a relay names no other way.
+        C::Review(command) => match command {
+            c::ReviewCommand::Open(_) => Refused(Reason::NeedsRepo),
+            c::ReviewCommand::Verdict { repo, .. } => in_repo(repo.as_deref(), Act),
+        },
+        C::Gate(command) => match command {
+            c::GateCommand::Status { .. } => Read,
+            c::GateCommand::Run { .. } => Terminal,
+        },
+        C::Guard(command) => match command {
+            c::GuardCommand::Status { repo } => in_repo(repo.as_deref(), Read),
+            c::GuardCommand::CheckPush { .. } => Refused(Reason::WritesPath),
+        },
+        C::Notes(command) => match command {
+            c::NotesCommand::List | c::NotesCommand::Get => Read,
+            c::NotesCommand::Set { .. } | c::NotesCommand::Clear => Act,
+        },
+        C::Feedback { .. } => Refused(Reason::CallerPane),
+        C::Checkpoint(command) => match command {
+            c::CheckpointCommand::List | c::CheckpointCommand::Diff { .. } => Read,
+            c::CheckpointCommand::Create { .. } => Act,
+            c::CheckpointCommand::Restore { .. } => RemoteConfirm(Action::RestoreCheckpoint),
+        },
+        C::Scripts { kind } => match kind {
+            None => Read,
+            Some(_) => Terminal,
+        },
+        // It copies a checkout to another host.
+        C::Teleport { .. } => ComputerConfirm,
+        C::FanOut(_) | C::Assist(_) => Terminal,
+        C::Persona(_) | C::Org(_) | C::Security(_) => Read,
+        C::Company(command) => match command {
+            c::CompanyCommand::List
+            | c::CompanyCommand::Show { .. }
+            | c::CompanyCommand::Templates => Read,
+            c::CompanyCommand::Init { .. } | c::CompanyCommand::Use { .. } => Act,
+            c::CompanyCommand::Generate { .. } => Terminal,
+        },
+        C::Routine(command) => match command {
+            c::RoutineCommand::List { .. } => Read,
+            c::RoutineCommand::Run { .. } => Terminal,
+        },
+        C::Autopilot(command) => match command {
+            c::AutopilotCommand::Status => Read,
+            c::AutopilotCommand::Queue | c::AutopilotCommand::Stop => Act,
+        },
+        C::Cleanup(command) => match command {
+            c::CleanupCommand::Auto
+            | c::CleanupCommand::Junk { .. }
+            | c::CleanupCommand::Status { .. } => Read,
+            c::CleanupCommand::Open => Act,
+        },
+        C::Claude(command) => match command {
+            c::ClaudeCommand::Activity { .. } | c::ClaudeCommand::Status { .. } => Read,
+            c::ClaudeCommand::Open => Act,
+        },
+        C::Task(command) => task(command),
+        C::Favorite(command) => match command {
+            c::FavoriteCommand::Status => Read,
+            c::FavoriteCommand::Set { .. } => Act,
+        },
+        C::Remote(_) => Refused(Reason::RemoteFamily),
+        C::Db(command) => match command {
+            c::DbCommand::List => Read,
+            c::DbCommand::Open { .. } | c::DbCommand::Test { .. } => Act,
+        },
+        C::Discord(command) => match command {
+            c::DiscordCommand::Status => Read,
+            c::DiscordCommand::Allow { .. }
+            | c::DiscordCommand::Disable
+            | c::DiscordCommand::Disallow { .. }
+            | c::DiscordCommand::Enable
+            | c::DiscordCommand::Forget
+            | c::DiscordCommand::Link { .. }
+            | c::DiscordCommand::Token
+            | c::DiscordCommand::Unlink => Refused(Reason::Credentials),
+        },
+        C::Notebook(command) => match command {
+            c::NotebookCommand::List { .. }
+            | c::NotebookCommand::Show { .. }
+            | c::NotebookCommand::Path { .. } => Read,
+            c::NotebookCommand::Add { .. }
+            | c::NotebookCommand::Done { .. }
+            | c::NotebookCommand::Pin { .. }
+            | c::NotebookCommand::Remove { .. } => Act,
+        },
+        C::Pr(command) => match command {
+            c::PrCommand::Status
+            | c::PrCommand::Checks
+            | c::PrCommand::Comments
+            | c::PrCommand::Log(_) => Read,
+            c::PrCommand::Open => Act,
+            c::PrCommand::Queue => RemoteConfirm(Action::PrQueue),
+            c::PrCommand::Merge(_) => ComputerConfirm,
+        },
+        C::Host(command) => match command {
+            c::HostCommand::List => Read,
+            c::HostCommand::Select { .. } => Act,
+        },
+        C::Ports(command) => match command {
+            c::PortsCommand::List => Read,
+            c::PortsCommand::Unforward(_) | c::PortsCommand::Open(_) => Act,
+            c::PortsCommand::Forward(_) => ComputerConfirm,
+        },
+        C::Processes { pane } => match pane {
+            Some(_) => Read,
+            None => Refused(Reason::NeedsPane),
+        },
+        // It searches the working directory, which a relay has none of.
+        C::Search { .. } => Refused(Reason::NeedsRepo),
+        C::Config(command) => match command {
+            c::ConfigCommand::Path
+            | c::ConfigCommand::Get { .. }
+            | c::ConfigCommand::Check => Read,
+            c::ConfigCommand::Reload => Act,
+            // A setting can widen what a device may do.
+            c::ConfigCommand::Set { .. } | c::ConfigCommand::Unset { .. } => {
+                Refused(Reason::Credentials)
+            }
+        },
+        C::Theme(command) | C::Font(command) => match command {
+            c::ThemeCommand::List => Read,
+            c::ThemeCommand::Set { .. } => Act,
+        },
+        C::Keybinds(_) => Read,
+        C::Caffeine(command) => match command {
+            c::CaffeineCommand::Status => Read,
+            c::CaffeineCommand::Set { .. } => Act,
+        },
+        C::Sound(command) => match command {
+            c::SoundCommand::List => Read,
+            c::SoundCommand::Play { .. } => Act,
+        },
+        C::Events { follow, .. } => match follow {
+            true => Refused(Reason::Follows),
+            false => Read,
+        },
+        C::Wait { .. } => Refused(Reason::Follows),
+        C::Run { name } => match crate::remote::desk_allows(name) {
+            true => Act,
+            false => Refused(Reason::NotAllowed),
+        },
+        C::Update(_) => Read,
+        C::Diagnostics { .. } => Refused(Reason::WritesPath),
+        C::Integrations(command) => match command {
+            c::IntegrationsCommand::List => Read,
+            c::IntegrationsCommand::InstallSkill => ComputerConfirm,
+        },
+        C::Skills(command) => match command {
+            c::SkillsCommand::List | c::SkillsCommand::Packs => Read,
+            c::SkillsCommand::Set { .. } => Act,
+        },
+        C::Lessons(command) => match command {
+            c::LessonsCommand::List { repo } | c::LessonsCommand::Search { repo, .. } => {
+                in_repo(repo.as_deref(), Read)
+            }
+            c::LessonsCommand::Add { repo, .. }
+            | c::LessonsCommand::Edit { repo, .. }
+            | c::LessonsCommand::Forget { repo, .. } => in_repo(repo.as_deref(), Act),
+        },
+        C::Docs(command) => match command {
+            c::DocsCommand::Outline { files, repo } if files.iter().all(|file| inside(file)) => {
+                in_repo(repo.as_deref(), Read)
+            }
+            c::DocsCommand::Section { file, repo, .. } if inside(file) => {
+                in_repo(repo.as_deref(), Read)
+            }
+            c::DocsCommand::Outline { .. } | c::DocsCommand::Section { .. } => {
+                Refused(Reason::OutsideRepo)
+            }
+        },
+        C::Message(command) => match command {
+            c::MessageCommand::Log { .. } => Read,
+            c::MessageCommand::Revoke => Act,
+            // It types into another agent's pane.
+            c::MessageCommand::Send { .. } => Terminal,
+        },
+    }
+}
+
+fn browser(command: &c::BrowserCommand) -> Class {
+    use c::BrowserCommand as B;
+    match command {
+        B::Skill | B::Example | B::Help => Refused(Reason::Local),
+        B::Feedback { .. } => Refused(Reason::CallerPane),
+        B::Screenshot { .. } => Refused(Reason::WritesPath),
+        B::List | B::Text { .. } => Read,
+        B::Open { .. }
+        | B::Reload
+        | B::Close { .. }
+        | B::Navigate { .. }
+        | B::Back { .. }
+        | B::Forward { .. } => Act,
+    }
+}
+
+fn task(command: &c::TaskCommand) -> Class {
+    use c::TaskCommand as T;
+    match command {
+        T::List { .. } | T::Show { .. } => Read,
+        T::Open { .. } => Act,
+        T::Start { .. } => Terminal,
+        T::Cancel { .. } => Refused(Reason::UseTypedRoute),
+        T::Report { .. } | T::Spawn { .. } => Refused(Reason::CallerPane),
+        T::Wait { .. } => Refused(Reason::Follows),
+    }
+}

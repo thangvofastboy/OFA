@@ -8,6 +8,9 @@
 
 mod client;
 mod protocol;
+// Inert until the `/api/control` relay (P3.T2b) uses it.
+#[cfg(test)]
+mod remote_class;
 #[cfg(unix)]
 mod server;
 #[cfg(unix)]
