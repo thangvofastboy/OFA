@@ -148,7 +148,7 @@ pub(super) const TOOLS: &[Spec] = &[
         effect: Effect::Reads,
         properties: none,
         required: &[],
-        build: |_| Ok(ControlCommand::Notes(NotesCommand::Get)),
+        build: |_| Ok(ControlCommand::Notes(NotesCommand::Get { workspace: None })),
     },
     Spec {
         name: "notes_list",

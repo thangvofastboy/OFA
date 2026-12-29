@@ -113,7 +113,7 @@ where the user confirms.
 | Command | What it does |
 | --- | --- |
 | `notes [list]` | Every worktree note |
-| `notes get\|clear`, `notes set TEXT` | The note on your checkout (its repository and branch) |
+| `notes get\|clear [--workspace ID]`, `notes set [--workspace ID] TEXT` | The note on your checkout (its repository and branch), or workspace ID's; a paired device names the workspace |
 | `feedback [--wait S]` | Notes the user sent your pane from pages, reviews, or terminals |
 | `checkpoint [list]` | Checkpoints of the current directory's checkout, newest first (no app needed) |
 | `checkpoint create [LABEL]` | Take one now (no app needed) |

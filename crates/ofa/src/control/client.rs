@@ -211,8 +211,18 @@ impl Context {
         family: impl FnOnce(Call<T>) -> Request,
         op: T,
     ) -> crate::Result<Response> {
+        self.call_in(None, family, op)
+    }
+
+    /// [`Self::call`], as a caller in `workspace` when it names one.
+    pub(crate) fn call_in<T>(
+        &self,
+        workspace: Option<String>,
+        family: impl FnOnce(Call<T>) -> Request,
+        op: T,
+    ) -> crate::Result<Response> {
         let request = family(Call {
-            caller: self.caller()?,
+            caller: self.caller_in(workspace)?,
             op,
         });
         match send(&request)? {

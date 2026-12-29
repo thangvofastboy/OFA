@@ -10,8 +10,9 @@
 //! Herdr to leave its focus alone, and this window moves to the new checkout
 //! only if the user is still on the tab and pane they asked from.
 
-use super::WorkspaceTarget;
+use super::{NewWorktreeUnavailable, WorkspaceTarget};
 use crate::i18n::{tr, trf};
+use crate::menu::page::WorkspaceAction;
 use crate::state::{DialogResponse, LiveState};
 use crate::{HerdrWindow, NavigationTarget, menu::endpoint_error};
 use gpui::Context;
@@ -23,6 +24,8 @@ use std::time::{Duration, Instant};
 pub enum Error {
     #[error("A worktree is already being created on this device. Wait for it to finish.")]
     Busy,
+    #[error("{}", .0.message())]
+    Unavailable(NewWorktreeUnavailable),
 }
 
 /// The window's creations, oldest first.
@@ -199,18 +202,48 @@ impl HerdrWindow {
         }
     }
 
+    /// Asks the selected Herdr for a new worktree of the repository open in
+    /// `workspace_id`, on `branch` (Herdr names one when it is empty), as the
+    /// New worktree dialog would for that workspace, for a paired device. The
+    /// window keeps its focus; the sidebar shows the creation. Answers the
+    /// label the sidebar shows.
+    pub(crate) fn new_worktree_from(
+        &mut self,
+        workspace_id: &str,
+        branch: &str,
+    ) -> crate::Result<String> {
+        if !self.input_ready() {
+            return Err(Error::Unavailable(NewWorktreeUnavailable::Disconnected).into());
+        }
+        let snapshot = self
+            .live
+            .snapshot
+            .as_deref()
+            .ok_or(Error::Unavailable(NewWorktreeUnavailable::Disconnected))?;
+        let workspace = snapshot
+            .workspaces
+            .iter()
+            .find(|workspace| workspace.workspace_id == workspace_id)
+            .ok_or(Error::Unavailable(NewWorktreeUnavailable::NoWorkspace))?;
+        let target =
+            WorkspaceTarget::for_new_worktree(snapshot, workspace).map_err(Error::Unavailable)?;
+        let (_, params) = target.request(snapshot, WorkspaceAction::NewWorktree, branch.trim())?;
+        let boot = target.boot_id.clone();
+        self.create_in_background(&boot, params, target)?;
+        Ok(match branch.trim() {
+            "" => tr("New worktree").to_owned(),
+            branch => branch.to_owned(),
+        })
+    }
+
     /// Ask the selected Herdr for the new checkout the dialog's `target`
     /// names. The caller closes the dialog: the sidebar follows from here.
     pub(in crate::menu) fn create_in_background(
         &mut self,
         boot: &str,
         mut params: serde_json::Value,
+        target: WorkspaceTarget,
     ) -> crate::Result<()> {
-        let target = self
-            .menu
-            .target
-            .clone()
-            .ok_or(crate::Error::StaleWorkspace)?;
         let endpoint = &self.endpoints[self.selected_endpoint];
         if self.creations.busy(&endpoint.id) {
             return Err(Error::Busy.into());

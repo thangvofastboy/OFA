@@ -4,9 +4,17 @@ use super::{Args, CliError, Script, unknown};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotesCommand {
     List,
-    Get,
-    Set(String),
-    Clear,
+    /// The note on the caller's checkout, or `--workspace`'s.
+    Get {
+        workspace: Option<String>,
+    },
+    Set {
+        text: String,
+        workspace: Option<String>,
+    },
+    Clear {
+        workspace: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,16 +64,28 @@ pub(super) fn notes(args: &mut Args) -> Result<NotesCommand, CliError> {
     let Some(verb) = args.verb() else {
         return Ok(NotesCommand::List);
     };
-    Ok(match verb.to_str() {
+    let name = verb.to_str();
+    let workspace = match name {
+        Some("get" | "set" | "clear") => args
+            .option("--workspace")?
+            .map(|id| {
+                id.into_string()
+                    .map_err(|_| CliError::InvalidValue("--workspace"))
+            })
+            .transpose()?,
+        _ => None,
+    };
+    Ok(match name {
         Some("list") => NotesCommand::List,
-        Some("get") => NotesCommand::Get,
-        Some("set") => NotesCommand::Set(bounded(args.words()?.ok_or(
-            CliError::MissingArgument {
+        Some("get") => NotesCommand::Get { workspace },
+        Some("set") => NotesCommand::Set {
+            text: bounded(args.words()?.ok_or(CliError::MissingArgument {
                 command: "notes set",
                 what: "TEXT",
-            },
-        )?)?),
-        Some("clear") => NotesCommand::Clear,
+            })?)?,
+            workspace,
+        },
+        Some("clear") => NotesCommand::Clear { workspace },
         _ => return Err(unknown("notes", verb)),
     })
 }

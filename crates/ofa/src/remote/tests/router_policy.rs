@@ -46,6 +46,7 @@ const REVIEWED_ANY: &[&str] = &[
     "/api/unpair",
     "/api/usage/refresh",
     "/api/workspaces/rename",
+    "/api/worktrees/new",
 ];
 
 /// The writes that answer before login: terminal typing, dispatch, the

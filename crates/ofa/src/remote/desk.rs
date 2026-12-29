@@ -292,6 +292,21 @@ pub(crate) fn rename_on(
     })
 }
 
+/// Starts a new worktree of `workspace`'s repository, as the New worktree
+/// dialog would, on the window's selected host.
+pub(crate) fn new_worktree(cx: &mut App, workspace: &str, branch: &str) -> Result<Value, Failure> {
+    with_window(cx, |view, _, cx| {
+        let label = view
+            .new_worktree_from(workspace, branch)
+            .map_err(|error| match error {
+                crate::Error::WorktreeCreation(crate::menu::CreationError::Busy) => Failure::Busy,
+                error => Failure::Refused(error.to_string()),
+            })?;
+        cx.notify();
+        Ok(json!({ "started": label }))
+    })
+}
+
 /// Asks the window for its Clean up drawer, for the person at the computer to
 /// review. See [`open_cleanup`] for what is checked.
 pub(crate) fn ask_cleanup(cx: &mut App) -> Result<Value, Failure> {

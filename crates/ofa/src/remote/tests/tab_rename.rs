@@ -28,6 +28,7 @@ struct Renames {
     calls: Mutex<Vec<(String, String)>>,
     failure: Mutex<Option<Failure>>,
     others: Mutex<Vec<Other>>,
+    worktrees: Mutex<Vec<(String, String)>>,
 }
 
 impl Backend for Renames {
@@ -55,6 +56,13 @@ impl Backend for Renames {
             host.map(str::to_owned),
         ));
         Ok(json!({ "queued": true }))
+    }
+    fn new_worktree(&self, workspace: &str, branch: &str) -> Result<Value, Failure> {
+        self.worktrees
+            .lock()
+            .unwrap()
+            .push((workspace.to_owned(), branch.to_owned()));
+        Ok(json!({ "started": branch }))
     }
     fn agents(&self) -> Result<Value, Failure> {
         Ok(json!({}))
@@ -365,4 +373,58 @@ fn a_pane_or_workspace_rename_is_behind_the_terminals_gate() {
         assert_eq!(status, 403, "{path}");
     }
     assert!(phone.renames.others.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_new_worktree_reaches_the_app_with_a_checked_branch() {
+    let phone = phone(true);
+    let send = |body: Value| {
+        phone
+            .send(request(
+                Method::Post,
+                Some(&phone.token),
+                Some(&body),
+                "/api/worktrees/new",
+            ))
+            .0
+    };
+    assert_eq!(
+        send(json!({ "workspace_id": "w_1", "branch": " fix/login " })),
+        202
+    );
+    assert_eq!(send(json!({ "workspace_id": "w_1" })), 202);
+    for bad in ["-x", "a..b", "a b", "HEAD", "x.lock"] {
+        assert_eq!(
+            send(json!({ "workspace_id": "w_1", "branch": bad })),
+            400,
+            "{bad}"
+        );
+    }
+    assert_eq!(
+        send(json!({ "workspace_id": "w_1", "branch": "a".repeat(201) })),
+        400
+    );
+    assert_eq!(send(json!({ "workspace_id": "w_1", "branch": 3 })), 400);
+    assert_eq!(send(json!({ "branch": "x" })), 400);
+    assert_eq!(
+        *phone.renames.worktrees.lock().unwrap(),
+        [
+            ("w_1".to_owned(), "fix/login".to_owned()),
+            ("w_1".to_owned(), String::new()),
+        ]
+    );
+}
+
+#[test]
+fn a_new_worktree_is_behind_the_terminals_gate() {
+    let phone = phone(false);
+    let body = json!({ "workspace_id": "w_1", "branch": "x" });
+    let (status, _) = phone.send(request(
+        Method::Post,
+        Some(&phone.token),
+        Some(&body),
+        "/api/worktrees/new",
+    ));
+    assert_eq!(status, 403);
+    assert!(phone.renames.worktrees.lock().unwrap().is_empty());
 }

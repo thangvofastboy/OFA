@@ -23,6 +23,7 @@ mod remote_confirm;
 pub(in crate::remote) mod route_spec;
 pub(in crate::remote) mod router;
 mod transfer;
+mod worktree;
 
 pub(crate) use claude_commands::{ClaudeAnswer, ClaudeCall, ClaudeFailure, ClaudePane, Typed};
 #[cfg(test)]
@@ -232,6 +233,11 @@ pub(crate) trait Backend: Send + Sync {
         _host: Option<&str>,
     ) -> Result<Value, Failure> {
         self.rename_tab(tab_id, name)
+    }
+    /// Starts a new worktree of `workspace`'s repository on `branch` (Herdr
+    /// names one when it is empty), on this window's selected host.
+    fn new_worktree(&self, _workspace: &str, _branch: &str) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
     }
     /// Renames the pane or workspace `id` (optionally on `host`) to `name`.
     fn rename_on(

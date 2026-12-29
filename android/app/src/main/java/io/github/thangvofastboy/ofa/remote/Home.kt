@@ -665,6 +665,9 @@ fun HomeScreen(
         focusTab = { target -> scope.launch { guarded { api.focusTab(target.id, secret.value, target.hostId) } } },
         rename = { target, name -> scope.launch { guarded { api.renameTab(target.id, name, secret.value, target.hostId) } } },
         renameWorkspace = { target, name -> scope.launch { guarded { api.renameWorkspace(target.id, name, secret.value, target.hostId) } } },
+        newWorktree = { workspace, branch ->
+            workspace.id?.let { id -> scope.launch { guarded { api.newWorktree(id, branch, secret.value) } } }
+        },
         run = { command -> scope.launch { guarded { api.command(command, secret.value) } } },
         newTab = openNewTab,
         newAgent = {
