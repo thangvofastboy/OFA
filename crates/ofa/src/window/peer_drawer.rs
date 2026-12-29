@@ -7,6 +7,7 @@
 mod claude;
 mod cleanup;
 mod shell;
+mod status;
 mod tasks;
 
 use super::HerdrWindow;
@@ -70,9 +71,7 @@ impl PeerSection {
 }
 
 /// Which confirmed write action waits for the user's click inside the drawer.
-/// Sub-panels introduced in P5.T3–T6 construct these variants.
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[allow(dead_code)]
 pub(crate) enum ConfirmKind {
     CleanupRemove {
         ids: Vec<usize>,
@@ -83,6 +82,7 @@ pub(crate) enum ConfirmKind {
         token: String,
     },
     PrMerge {
+        head_oid: String,
         method: String,
     },
     TaskAction(source::TaskAction),
@@ -249,7 +249,7 @@ impl PeerDrawer {
     pub(crate) fn apply_status(
         &mut self,
         serial: u64,
-        result: peer::Result<(PeerHealth, PeerOverview, Option<PeerPr>)>,
+        result: peer::Result<(Option<PeerHealth>, PeerOverview, Option<PeerPr>)>,
     ) {
         if serial != self.generation {
             return;
@@ -257,7 +257,7 @@ impl PeerDrawer {
         self.loading = false;
         match result {
             Ok((health, overview, pr)) => {
-                self.snapshot.health = Some(health);
+                self.snapshot.health = health;
                 self.snapshot.overview = Some(overview);
                 self.snapshot.pr = pr;
                 self.error = None;
@@ -340,7 +340,6 @@ impl PeerDrawer {
         }
     }
 
-    #[allow(dead_code)]
     pub(crate) fn request_confirm(&mut self, confirm: PendingConfirm) {
         self.pending_confirm = Some(confirm);
     }
@@ -361,7 +360,7 @@ fn error_text(error: &peer::Error) -> String {
 enum FetchedSection {
     Claude(peer::Result<(Vec<PeerAgentPane>, Vec<PeerClaudeCommand>)>),
     Cleanup(peer::Result<PeerCleanup>),
-    Status(peer::Result<(PeerHealth, PeerOverview, Option<PeerPr>)>),
+    Status(peer::Result<(Option<PeerHealth>, PeerOverview, Option<PeerPr>)>),
     Tasks(peer::Result<PeerTasksView>),
 }
 
@@ -374,7 +373,11 @@ fn fetch_section(
     match section {
         PeerSection::Status => {
             FetchedSection::Status(source::with_peer(peer, cancel, |client, token| {
-                let health = source::fetch_health(client, token, cancel)?;
+                let health = match source::fetch_health(client, token, cancel) {
+                    Ok(health) => Some(health),
+                    Err(peer::Error::Refused { status: 503 }) => None,
+                    Err(error) => return Err(error),
+                };
                 let overview = source::fetch_overview(client, token, cancel)?;
                 let pr = source::fetch_pr(client, token, cancel)?;
                 Ok((health, overview, pr))
@@ -644,23 +647,8 @@ impl HerdrWindow {
                     source::claude_command_send(client, peer_token, secret, &token, confirmed, cancel)
                 });
             }
-            _ => {
-                // Remaining ConfirmKind variants are wired in P5.T4–T6.
-                let has_secret = cx
-                    .try_global::<Secrets>()
-                    .and_then(|secrets| secrets.get(&confirm.host))
-                    .is_some();
-                if let Some(drawer) = &mut self.peer_drawer {
-                    if !has_secret {
-                        drawer.error = Some(
-                            tr("Enter this peer's terminal secret in Settings before running confirmed actions.")
-                                .to_owned(),
-                        );
-                    } else {
-                        drawer.notice = Some(notice);
-                    }
-                    cx.notify();
-                }
+            ConfirmKind::PrMerge { head_oid, method } => {
+                self.run_peer_pr_merge(confirm.host, head_oid, method, notice, cx);
             }
         }
     }

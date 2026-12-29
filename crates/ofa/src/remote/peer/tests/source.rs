@@ -121,23 +121,37 @@ impl MockPeer {
 
 fn route_answer(path: &str) -> Value {
     match path {
-        "/api/health" => json!({ "ok": true, "version": "0.1.0", "host": "box\n1" }),
+        "/api/health" => json!({
+            "cpu": 12.5,
+            "memory": { "used": 1024, "total": 4096, "percent": 25.0 },
+            "disk": { "available": 2048, "total": 8192, "percent": 75.0 },
+            "cores": 8,
+            "load": [1.25, 0.75, 0.5],
+            "uptime": 3600
+        }),
         "/api/overview" => json!({
-            "host": "box",
-            "company": "Acme\tCo",
+            "device": "box\n1",
+            "phone_cleanup": "confirm_on_phone",
             "login": "waiting",
-            "usage": [{ "provider": "claude", "plan": "pro", "used_percent": 42.5 }]
+            "usage": {
+                "providers": [{
+                    "name": "claude",
+                    "plan": "pro",
+                    "windows": [{ "title": "5h", "used": 42.5 }]
+                }]
+            }
         }),
         "/api/pr" => json!({
-            "pr": {
-                "number": 99,
-                "title": "Add\npeer\tsource",
-                "state": "OPEN",
-                "head": "feat/x",
-                "base": "develop",
-                "mergeable": true,
-                "checks": [{ "name": "ci", "outcome": "passed" }]
-            }
+            "allow_merge": true,
+            "number": 99,
+            "title": "Add\npeer\tsource",
+            "state": "OPEN",
+            "head": "feat/x",
+            "head_oid": "0123456789abcdef0123456789abcdef01234567",
+            "base": "develop",
+            "mergeable": true,
+            "merge_methods": ["squash", "merge"],
+            "checks": [{ "name": "ci", "outcome": "passed" }]
         }),
         "/api/tasks" => json!({
             "tasks": [{
@@ -263,20 +277,31 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
     let cancelled = AtomicBool::new(false);
 
     let health = source::fetch_health(&client, &token, &cancelled).unwrap();
-    assert!(health.ok);
-    assert_eq!(health.host, "box 1");
+    assert_eq!(health.cpu, Some(12.5));
+    assert_eq!(health.memory_percent, Some(25.0));
+    assert_eq!(health.disk_percent, Some(75.0));
+    assert_eq!(health.cores, Some(8));
+    assert_eq!(health.load, Some([1.25, 0.75, 0.5]));
+    assert_eq!(health.uptime_secs, Some(3600));
 
     let overview = source::fetch_overview(&client, &token, &cancelled).unwrap();
-    assert_eq!(overview.company, "Acme Co");
+    assert_eq!(overview.device, "box 1");
+    assert_eq!(overview.phone_cleanup, "confirm_on_phone");
     assert!(overview.login_waiting);
     assert_eq!(overview.usage.len(), 1);
+    assert_eq!(overview.usage[0].provider, "claude");
+    assert_eq!(overview.usage[0].window_title, "5h");
+    assert_eq!(overview.usage[0].used_percent, Some(42.5));
 
     let pr = source::fetch_pr(&client, &token, &cancelled)
         .unwrap()
         .unwrap();
     assert_eq!(pr.number, 99);
     assert_eq!(pr.title, "Add peer source");
+    assert!(pr.allow_merge);
     assert!(pr.mergeable);
+    assert_eq!(pr.merge_methods, vec!["squash", "merge"]);
+    assert_eq!(pr.head_oid.len(), 40);
 
     let tasks = source::fetch_tasks(&client, &token, Some(&secret), &cancelled).unwrap();
     assert_eq!(tasks.tasks[0].id, 7);
@@ -396,7 +421,11 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
     source::cleanup_remove(&client, &token, &secret, scan, &[0], &cancelled).unwrap();
     source::claude_command_send(&client, &token, &secret, &preview.token, true, &cancelled)
         .unwrap();
-    source::pr_merge(&client, &token, &secret, "squash", &cancelled).unwrap();
+    assert!(matches!(
+        source::pr_merge(&client, &token, "not-a-sha", "squash", &cancelled),
+        Err(Error::Refused { status: 400 })
+    ));
+    source::pr_merge(&client, &token, &pr.head_oid, "squash", &cancelled).unwrap();
 
     let seen = mock.seen();
     for expected in [
@@ -409,7 +438,6 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
         "/api/claude/commands",
         "/api/claude/commands/preview",
         "/api/claude/commands/send",
-        "/api/pr/merge",
     ] {
         let req = seen.iter().find(|s| s.path == expected).unwrap();
         assert_eq!(req.header("x-ofa-terminal-secret"), Some(SECRET));
@@ -418,6 +446,14 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
             Some(format!("Bearer {TOKEN}").as_str())
         );
     }
+    let merge_req = seen.iter().find(|s| s.path == "/api/pr/merge").unwrap();
+    assert_eq!(
+        merge_req.header("authorization"),
+        Some(format!("Bearer {TOKEN}").as_str())
+    );
+    let merge_body: Value = serde_json::from_str(&merge_req.body).unwrap();
+    assert_eq!(merge_body["head"], pr.head_oid);
+    assert_eq!(merge_body["method"], "squash");
     let limits_req = seen.iter().find(|s| s.path == "/api/tasks/7/limits").unwrap();
     let limits_body: Value = serde_json::from_str(&limits_req.body).unwrap();
     assert_eq!(limits_body["was"]["max_running"], 2);

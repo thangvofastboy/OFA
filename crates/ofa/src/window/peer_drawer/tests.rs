@@ -11,6 +11,7 @@ use std::num::NonZeroU16;
 
 mod claude;
 mod cleanup;
+mod status;
 mod tasks;
 
 fn peer(host: &str, name: &str) -> Peer {
@@ -52,12 +53,10 @@ fn selecting_peer_or_section_cancels_prior_fetch_and_resets_confirm() {
     drawer.apply_status(
         gen1,
         Ok((
-            PeerHealth {
-                host: "Alpha".into(),
-                login_waiting: false,
-                ok: true,
-                version: "1".into(),
-            },
+            Some(PeerHealth {
+                cpu: Some(15.0),
+                ..PeerHealth::default()
+            }),
             PeerOverview::default(),
             None,
         )),
@@ -135,16 +134,16 @@ fn drawer_renders_prepared_state_and_confirm_modal(cx: &mut TestAppContext) {
     view.update(cx, |this, cx| {
         let mut drawer = PeerDrawer::new(vec![peer("a", "Alpha"), peer("b", "Beta")], None);
         drawer.snapshot.health = Some(PeerHealth {
-            host: "Alpha".into(),
-            login_waiting: false,
-            ok: true,
-            version: "0.9".into(),
+            cpu: Some(12.5),
+            cores: Some(8),
+            ..PeerHealth::default()
         });
         drawer.request_confirm(PendingConfirm::new(
             "a",
             "Merge PR #7",
             "merge pull request 7 (squash)",
             ConfirmKind::PrMerge {
+                head_oid: "0123456789abcdef0123456789abcdef01234567".into(),
                 method: "squash".into(),
             },
         ));
@@ -162,7 +161,7 @@ fn drawer_renders_prepared_state_and_confirm_modal(cx: &mut TestAppContext) {
         "peer-section-tasks",
         "peer-section-cleanup",
         "peer-section-claude",
-        "peer-drawer-section-summary",
+        "peer-status-panel",
         "peer-drawer-confirm",
         "peer-drawer-confirm-detail",
     ];
