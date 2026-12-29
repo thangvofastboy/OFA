@@ -167,13 +167,25 @@ pub(super) fn orchestrator(
     }
 }
 
-pub(super) fn review(shows: ReviewShows, context: &Context) -> crate::Result<Output> {
+pub(super) fn review(
+    shows: ReviewShows,
+    repo: Option<&Path>,
+    context: &Context,
+) -> crate::Result<Output> {
+    let repo = repo.map(local_folder).transpose()?;
     let (against, commit) = match shows {
         ReviewShows::Kept => (None, None),
         ReviewShows::Against(against) => (Some(against), None),
         ReviewShows::Commit(commit) => (None, Some(commit)),
     };
-    let response = context.call(Request::Tab, TabOp::Review { against, commit })?;
+    let response = context.call(
+        Request::Tab,
+        TabOp::Review {
+            against,
+            commit,
+            repo,
+        },
+    )?;
     opened("the review", response)
 }
 

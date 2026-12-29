@@ -1242,4 +1242,22 @@
     <string name="orch_message_text">Message</string>
     <string name="orch_message_ask">Ask PC to send</string>
     <string name="orch_message_revoke">Revoke</string>
+    <string name="checkpoint_restore">Restore</string>
+    <string name="checkpoint_restored">Checkpoint restore started on the computer.</string>
+    <string name="remote_confirm_title">Confirm action on computer</string>
+    <string name="remote_confirm_hint">On %1$s. This confirmation expires in %2$d s and runs only if nothing changed.</string>
+    <string name="remote_confirm_yes">Confirm</string>
+    <string name="remote_confirm_retry_title">Ask for a new confirmation?</string>
+    <string name="remote_confirm_retry">Ask again</string>
+    <string name="changes_scope_uncommitted">Uncommitted</string>
+    <string name="changes_scope_against">Against…</string>
+    <string name="changes_scope_against_rev">Against %1$s</string>
+    <string name="changes_scope_commit">Commit…</string>
+    <string name="changes_scope_commit_rev">Commit %1$s</string>
+    <string name="changes_scope_against_title">Compare working tree against revision</string>
+    <string name="changes_scope_commit_title">Show one commit</string>
+    <string name="changes_scope_hint">Branch, tag, or commit (e.g. main, HEAD~1)</string>
+    <string name="changes_scope_apply">Show</string>
+    <string name="lesson_edit">Edit</string>
+    <string name="lesson_edit_title">Edit lesson</string>
 </resources>

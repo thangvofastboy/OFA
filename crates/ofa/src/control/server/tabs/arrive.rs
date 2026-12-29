@@ -328,6 +328,31 @@ pub(super) fn orchestrator(
     );
 }
 
+/// Finds a workspace whose panes sit inside `repo` across the window's endpoints.
+/// Pure path comparison so no disk I/O runs on the UI thread.
+fn workspace_for_repo(repo: &Path, cx: &App) -> Option<String> {
+    for handle in crate::autopilot::windows(cx) {
+        let Ok(view) = handle.read(cx) else {
+            continue;
+        };
+        for index in 0..view.endpoints.len() {
+            let Some(snapshot) = view.endpoint_snapshot(index) else {
+                continue;
+            };
+            for pane in &snapshot.panes {
+                let in_repo = [&pane.cwd, &pane.foreground_cwd]
+                    .into_iter()
+                    .flatten()
+                    .any(|folder| Path::new(folder).starts_with(repo));
+                if in_repo {
+                    return Some(pane.workspace_id.clone());
+                }
+            }
+        }
+    }
+    None
+}
+
 /// The review of the workspace's checkout, once the window's Git worker
 /// follows that checkout rather than the one shown before the switch.
 pub(super) fn review(
@@ -335,8 +360,21 @@ pub(super) fn review(
     incoming: socket::Incoming,
     watches: &mut Watches,
     (against, commit): (Option<String>, Option<String>),
+    repo: Option<String>,
     cx: &mut App,
 ) {
+    if let Some(repo) = &repo {
+        let valid = !repo.is_empty()
+            && repo.len() <= MAX_PATH
+            && !repo.chars().any(char::is_control)
+            && Path::new(repo).is_absolute();
+        if !valid {
+            return incoming.respond(Response::error(
+                ErrorCode::InvalidRequest,
+                "The repository must be an absolute path without control characters",
+            ));
+        }
+    }
     // Checked here too: the request is a peer's text.
     let scope = match (against, commit) {
         (None, None) => Ok(None),
@@ -358,8 +396,18 @@ pub(super) fn review(
             return;
         }
     };
+    let routed = match (&caller.workspace_id, repo.as_deref()) {
+        (None, Some(path)) => match workspace_for_repo(Path::new(path), cx) {
+            Some(workspace_id) => Caller {
+                workspace_id: Some(workspace_id),
+                ..caller.clone()
+            },
+            None => caller.clone(),
+        },
+        _ => caller.clone(),
+    };
     open_there(
-        caller,
+        &routed,
         incoming,
         watches,
         cx,

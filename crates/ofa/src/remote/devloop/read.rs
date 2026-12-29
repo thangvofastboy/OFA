@@ -30,6 +30,7 @@ pub(super) fn execute(
         Call::ClaudeActivity { pane } => claude_activity(pane, ui_call),
         Call::ClaudeSubAgents { panes } => super::sub_agents::read(panes, ui_call),
         Call::Cost { refresh } => Ok(cost_summary(refresh)),
+        Call::ChangesScope { scope } => changes_scope(scope, ui_call),
         Call::CheckpointsList => checkpoints_list(ui_call),
         Call::CheckpointsCreate { label } => checkpoints_create(&label, ui_call),
         Call::CheckpointsDiff { from } => checkpoints_diff(&from, ui_call),
@@ -39,6 +40,8 @@ pub(super) fn execute(
         Call::NotebookDelete { id } => notebook_delete(&id),
         Call::LessonsList => lessons_list(ui_call),
         Call::LessonsAdd { kind, text } => lessons_add(&kind, &text, ui_call),
+        Call::LessonsEdit { number, text } => lessons_edit(number, &text, ui_call),
+        Call::LessonsForget { number } => lessons_forget(number, ui_call),
         Call::LessonsPin { number, pinned } => lessons_pin(number, pinned, ui_call),
         Call::Gates => gates_overview(ui_call),
         _ => Err(Failure::Unavailable),
@@ -304,6 +307,50 @@ fn lessons_add(
     let parsed_kind = parse_lesson_kind(kind);
     let updated = lessons::modify(repo, |found| {
         found.add(text, parsed_kind)?;
+        Ok(())
+    })
+    .map_err(|err| Failure::Refused(err.to_string()))?;
+    Ok(lessons_json(repo, &updated))
+}
+
+fn changes_scope(
+    scope: crate::review::Scope,
+    ui_call: &dyn Fn(Op) -> Result<Answer, Failure>,
+) -> Result<Value, Failure> {
+    let Answer::CheckoutInfo { checkout, .. } = ui_call(Op::CheckoutInfo)? else {
+        return Err(Failure::Unavailable);
+    };
+    let Some(input) = checkout else {
+        return Err(Failure::Refused(
+            "No local Git checkout is focused.".to_owned(),
+        ));
+    };
+    let changes =
+        crate::review::changes_in(&input, scope).map_err(|err| Failure::Refused(err.to_string()))?;
+    serde_json::to_value(changes).map_err(|_| Failure::Unavailable)
+}
+
+fn lessons_edit(
+    number: usize,
+    text: &str,
+    ui_call: &dyn Fn(Op) -> Result<Answer, Failure>,
+) -> Result<Value, Failure> {
+    let repo = focused_repo_id(ui_call)?;
+    let updated = lessons::modify(repo, |found| {
+        found.edit(number, text)?;
+        Ok(())
+    })
+    .map_err(|err| Failure::Refused(err.to_string()))?;
+    Ok(lessons_json(repo, &updated))
+}
+
+fn lessons_forget(
+    number: usize,
+    ui_call: &dyn Fn(Op) -> Result<Answer, Failure>,
+) -> Result<Value, Failure> {
+    let repo = focused_repo_id(ui_call)?;
+    let updated = lessons::modify(repo, |found| {
+        found.forget(number)?;
         Ok(())
     })
     .map_err(|err| Failure::Refused(err.to_string()))?;

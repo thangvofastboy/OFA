@@ -240,6 +240,7 @@ internal fun AgentTaskDetailSheet(
                     secret = secret,
                     say = { it?.let(onSay) },
                     load = { api.taskChanges(id, secret) },
+                    supportsScope = false,
                     onFeedback = null,
                     close = { changesOpen = false },
                 )

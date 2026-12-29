@@ -9,7 +9,7 @@ use crate::cli::control::{self as c, ControlCommand as C};
 mod tests;
 
 /// How the relay treats a command.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Class {
     /// Shows something the app holds or works out; changes nothing.
     Read,
@@ -25,13 +25,13 @@ pub(crate) enum Class {
 }
 
 /// The destructive or outward actions a caller may confirm itself.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Action {
     // keep-sorted start
     Detach,
     PrQueue,
     Quit,
-    RestoreCheckpoint,
+    RestoreCheckpoint { id: String },
     // keep-sorted end
 }
 
@@ -142,9 +142,8 @@ pub(crate) fn classify(command: &C) -> Class {
         },
         C::Timeline { .. } | C::Cost { .. } => Read,
         C::Retry { .. } => Terminal,
-        // It diffs the working directory, which a relay names no other way.
         C::Review(command) => match command {
-            c::ReviewCommand::Open(_) => Refused(Reason::NeedsRepo),
+            c::ReviewCommand::Open { repo, .. } => in_repo(repo.as_deref(), Act),
             c::ReviewCommand::Verdict { repo, .. } => in_repo(repo.as_deref(), Act),
         },
         C::Gate(command) => match command {
@@ -170,7 +169,10 @@ pub(crate) fn classify(command: &C) -> Class {
         C::Checkpoint(command) => match command {
             c::CheckpointCommand::List | c::CheckpointCommand::Diff { .. } => Read,
             c::CheckpointCommand::Create { .. } => Act,
-            c::CheckpointCommand::Restore { .. } => RemoteConfirm(Action::RestoreCheckpoint),
+            c::CheckpointCommand::Restore { id: Some(id) } => {
+                RemoteConfirm(Action::RestoreCheckpoint { id: id.clone() })
+            }
+            c::CheckpointCommand::Restore { id: None } => ComputerConfirm,
         },
         C::Scripts { kind } => match kind {
             None => Read,
@@ -333,7 +335,9 @@ pub(crate) fn classify(command: &C) -> Class {
 pub(crate) fn repo_of(command: &C) -> Option<&std::path::Path> {
     let repo = match command {
         C::Timeline { repo, .. } | C::Cost { repo, .. } | C::Retry { repo, .. } => repo,
-        C::Review(c::ReviewCommand::Verdict { repo, .. })
+        C::Review(
+            c::ReviewCommand::Open { repo, .. } | c::ReviewCommand::Verdict { repo, .. },
+        )
         | C::Gate(c::GateCommand::Status { repo, .. })
         | C::Guard(c::GuardCommand::Status { repo })
         | C::Orchestrator(c::OrchestratorCommand::Items { repo, .. })

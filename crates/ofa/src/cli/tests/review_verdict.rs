@@ -14,7 +14,10 @@ fn review_alone_still_opens_the_review() {
     for args in [&["review"][..], &["review", "open"]] {
         assert_eq!(
             parse(args).unwrap().command,
-            ControlCommand::Review(ReviewCommand::Open(ReviewShows::Kept))
+            ControlCommand::Review(ReviewCommand::Open {
+                shows: ReviewShows::Kept,
+                repo: None,
+            })
         );
     }
     assert!(parse(&["review", "open", "--run", "r"]).is_err());

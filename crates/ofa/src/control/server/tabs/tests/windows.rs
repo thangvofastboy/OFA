@@ -188,6 +188,7 @@ fn requests_for_unknown_workspaces_and_bad_paths_are_refused(cx: &mut gpui::Test
             TabOp::Review {
                 against: None,
                 commit: None,
+                repo: None,
             },
             missing,
             ErrorCode::WorkspaceNotFound,
@@ -196,6 +197,7 @@ fn requests_for_unknown_workspaces_and_bad_paths_are_refused(cx: &mut gpui::Test
             TabOp::Review {
                 against: Some("a..b".into()),
                 commit: None,
+                repo: None,
             },
             Caller::default(),
             ErrorCode::InvalidRequest,

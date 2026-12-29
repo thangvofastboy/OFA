@@ -500,6 +500,12 @@ class Api(val origin: String, private val token: String?) {
     suspend fun pinLesson(number: Int, pinned: Boolean, secret: String? = null): LessonsList =
         post("/api/lessons", JSONObject().put("number", number).put("pinned", pinned), secretHeader(secret)).toLessonsList()
 
+    suspend fun editLesson(number: Int, text: String, secret: String? = null): LessonsList =
+        post("/api/lessons", JSONObject().put("number", number).put("text", text), secretHeader(secret)).toLessonsList()
+
+    suspend fun forgetLesson(number: Int, secret: String? = null): LessonsList =
+        post("/api/lessons", JSONObject().put("number", number).put("forget", true), secretHeader(secret)).toLessonsList()
+
     suspend fun securityAlerts(): SecurityOverview =
         get("/api/security").let { withContext(Dispatchers.Default) { it.toSecurityOverview() } }
 
@@ -823,8 +829,18 @@ class Api(val origin: String, private val token: String?) {
     }
 
     /** The focused workspace's uncommitted changes, with their diff, parsed off the main thread. */
-    suspend fun changes(secret: String?): Changes = withContext(Dispatchers.IO) {
-        get("/api/changes", secretHeader(secret)).toChanges()
+    suspend fun changes(secret: String?, against: String? = null, commit: String? = null): Changes = withContext(Dispatchers.IO) {
+        val againstClean = against?.trim()?.takeIf { it.isNotEmpty() }
+        val commitClean = commit?.trim()?.takeIf { it.isNotEmpty() }
+        if (againstClean == null && commitClean == null) {
+            get("/api/changes", secretHeader(secret)).toChanges()
+        } else {
+            val body = JSONObject().apply {
+                againstClean?.let { put("against", it) }
+                commitClean?.let { put("commit", it) }
+            }
+            post("/api/changes/scope", body, secretHeader(secret)).toChanges()
+        }
     }
 
     /** Opens `port` of the computer to this phone; the page's address on the computer's host. */

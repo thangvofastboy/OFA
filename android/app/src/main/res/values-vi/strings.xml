@@ -1231,4 +1231,22 @@
     <string name="orch_message_text">Tin nhắn</string>
     <string name="orch_message_ask">Nhờ PC gửi</string>
     <string name="orch_message_revoke">Thu hồi</string>
+    <string name="checkpoint_restore">Khôi phục</string>
+    <string name="checkpoint_restored">Đã bắt đầu khôi phục checkpoint trên máy tính.</string>
+    <string name="remote_confirm_title">Xác nhận thao tác trên máy tính</string>
+    <string name="remote_confirm_hint">Trên %1$s. Phiếu xác nhận hết hạn sau %2$d giây và chỉ chạy khi đích chưa đổi.</string>
+    <string name="remote_confirm_yes">Xác nhận</string>
+    <string name="remote_confirm_retry_title">Yêu cầu xác nhận mới?</string>
+    <string name="remote_confirm_retry">Hỏi lại</string>
+    <string name="changes_scope_uncommitted">Chưa commit</string>
+    <string name="changes_scope_against">So với…</string>
+    <string name="changes_scope_against_rev">So với %1$s</string>
+    <string name="changes_scope_commit">Commit…</string>
+    <string name="changes_scope_commit_rev">Commit %1$s</string>
+    <string name="changes_scope_against_title">So sánh thư mục làm việc với revision</string>
+    <string name="changes_scope_commit_title">Xem một commit</string>
+    <string name="changes_scope_hint">Nhánh, tag hoặc commit (vd: main, HEAD~1)</string>
+    <string name="changes_scope_apply">Xem</string>
+    <string name="lesson_edit">Sửa</string>
+    <string name="lesson_edit_title">Sửa bài học</string>
 </resources>

@@ -62,6 +62,9 @@ pub(crate) enum Call {
     AppTheme(String),
     CaffeineGet,
     CaffeineSet(Option<String>),
+    ChangesScope {
+        scope: crate::review::Scope,
+    },
     CheckpointsDiff {
         from: String,
     },
@@ -100,6 +103,13 @@ pub(crate) enum Call {
     LessonsAdd {
         kind: String,
         text: String,
+    },
+    LessonsEdit {
+        number: usize,
+        text: String,
+    },
+    LessonsForget {
+        number: usize,
     },
     LessonsList,
     LessonsPin {
@@ -211,6 +221,7 @@ pub(super) const ROUTES: &[RouteSpec] = &[
     RouteSpec::get("/api/cost").before_login(Allow),
     RouteSpec::post("/api/cost/refresh").before_login(Allow),
     RouteSpec::get("/api/checkpoints").before_login(Allow),
+    RouteSpec::post("/api/changes/scope").before_login(Allow),
     RouteSpec::post("/api/checkpoints"),
     RouteSpec::post("/api/checkpoints/diff").before_login(Allow),
     RouteSpec::get("/api/pr/stack").before_login(Allow),
@@ -290,6 +301,41 @@ pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Respon
                 return Some(error(400, "bad_request", "Send {\"panes\": [..]}"));
             };
             Call::ClaudeSubAgents { panes }
+        }
+        ("/api/changes/scope", false) => {
+            if let Err(denied) = api.terminal_gate(request, now) {
+                return Some(denied);
+            }
+            let body = parse_body(request).unwrap_or_else(|| json!({}));
+            let against = body
+                .get("against")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            let commit = body
+                .get("commit")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            let scope = match (against, commit) {
+                (Some(_), Some(_)) => {
+                    return Some(error(
+                        400,
+                        "bad_request",
+                        "Pass either against or commit, not both",
+                    ));
+                }
+                (Some(rev), None) => match crate::review::Revision::parse(rev) {
+                    Ok(parsed) => crate::review::Scope::Against(parsed),
+                    Err(err) => return Some(error(400, "bad_request", &err.to_string())),
+                },
+                (None, Some(rev)) => match crate::review::Revision::parse(rev) {
+                    Ok(parsed) => crate::review::Scope::Commit(parsed),
+                    Err(err) => return Some(error(400, "bad_request", &err.to_string())),
+                },
+                (None, None) => crate::review::Scope::Uncommitted,
+            };
+            Call::ChangesScope { scope }
         }
         ("/api/cost", true) => Call::Cost { refresh: false },
         ("/api/cost/refresh", false) => Call::Cost { refresh: true },
@@ -401,10 +447,17 @@ pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Respon
                 return Some(error(400, "bad_request", "Expected JSON body"));
             };
             if let Some(number) = body.get("number").and_then(Value::as_u64) {
-                let pinned = body.get("pinned").and_then(Value::as_bool).unwrap_or(true);
-                Call::LessonsPin {
-                    number: usize::try_from(number).unwrap_or(usize::MAX),
-                    pinned,
+                let number = usize::try_from(number).unwrap_or(usize::MAX);
+                if let Some(text) = body.get("text").and_then(Value::as_str) {
+                    Call::LessonsEdit {
+                        number,
+                        text: text.to_owned(),
+                    }
+                } else if body.get("forget").and_then(Value::as_bool) == Some(true) {
+                    Call::LessonsForget { number }
+                } else {
+                    let pinned = body.get("pinned").and_then(Value::as_bool).unwrap_or(true);
+                    Call::LessonsPin { number, pinned }
                 }
             } else if let Some(text) = body.get("text").and_then(Value::as_str) {
                 let kind = body
@@ -462,7 +515,8 @@ pub(super) fn route(api: &Api, request: &Request, now: Instant) -> Option<Respon
             return Some(error(405, "method", "Use GET"));
         }
         (
-            "/api/cost/refresh"
+            "/api/changes/scope"
+            | "/api/cost/refresh"
             | "/api/claude/sub_agents"
             | "/api/checkpoints/diff"
             | "/api/notebook/toggle"

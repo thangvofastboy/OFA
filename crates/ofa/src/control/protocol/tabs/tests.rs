@@ -44,14 +44,17 @@ fn tab_operations_round_trip() {
         TabOp::Review {
             against: None,
             commit: None,
+            repo: None,
         },
         TabOp::Review {
             against: Some("main".into()),
             commit: None,
+            repo: Some("/src/app".into()),
         },
         TabOp::Review {
             against: None,
             commit: Some("HEAD~1".into()),
+            repo: None,
         },
     ] {
         round_trip(op);
@@ -108,7 +111,8 @@ fn page_and_arrival_operations_extend_the_answer_timeout() {
     assert_eq!(
         wait(TabOp::Review {
             against: None,
-            commit: None
+            commit: None,
+            repo: None,
         }),
         ARRIVE_WAIT_SECONDS
     );
@@ -175,6 +179,7 @@ fn a_plain_review_keeps_its_wire_form() {
     let plain = TabOp::Review {
         against: None,
         commit: None,
+        repo: None,
     };
     assert_eq!(serde_json::to_string(&plain).unwrap(), r#"{"op":"review"}"#);
     let op: TabOp = serde_json::from_str(r#"{"op":"review","commit":"abc1234"}"#).unwrap();
@@ -183,6 +188,7 @@ fn a_plain_review_keeps_its_wire_form() {
         TabOp::Review {
             against: None,
             commit: Some("abc1234".into()),
+            repo: None,
         }
     );
 }

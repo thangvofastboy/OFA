@@ -497,7 +497,9 @@ pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Res
             limit,
             find,
         } => local::timeline(&run, repo.as_deref(), after, limit, find.as_deref()),
-        ControlCommand::Review(ReviewCommand::Open(shows)) => tabs::review(shows, context),
+        ControlCommand::Review(ReviewCommand::Open { shows, repo }) => {
+            tabs::review(shows, repo.as_deref(), context)
+        }
         ControlCommand::Review(ReviewCommand::Verdict {
             verdict,
             run,

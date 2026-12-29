@@ -454,6 +454,54 @@ pub(super) fn changes(app: &AppBackend) -> Result<Value, Failure> {
     serde_json::to_value(changes).map_err(|_| Failure::Unavailable)
 }
 
+pub(super) fn resolve_confirm(
+    app: &AppBackend,
+    action: crate::control::Action,
+) -> Result<Result<crate::remote::confirmed::Resolved, crate::remote::confirmed::Unconfirmable>, Failure>
+{
+    if let crate::control::Action::RestoreCheckpoint { id } = action {
+        let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
+            return Ok(Err(crate::remote::confirmed::Unconfirmable::NoCheckout));
+        };
+        return Ok(crate::remote::confirmed::checkpoint::resolve(&input, &id));
+    }
+    match app.call(Op::ResolveConfirm(action))? {
+        Answer::Confirm(resolved) => Ok(resolved),
+        _ => Err(Failure::Unavailable),
+    }
+}
+
+pub(super) fn run_confirmed(
+    app: &AppBackend,
+    target: crate::remote::confirmed::Confirmed,
+    device: &str,
+) -> Result<Result<(), crate::remote::confirmed::Unconfirmable>, Failure> {
+    if let crate::remote::confirmed::Confirmed::RestoreCheckpoint(target) = target {
+        let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
+            return Ok(Err(crate::remote::confirmed::Unconfirmable::Changed));
+        };
+        let still_same = input
+            .checkout
+            .as_deref()
+            .and_then(|path| std::path::Path::new(path).canonicalize().ok())
+            .as_deref()
+            == Some(target.checkout_path.as_path())
+            && input.branch == target.checkout.branch;
+        if !still_same {
+            return Ok(Err(crate::remote::confirmed::Unconfirmable::Changed));
+        }
+        return Ok(crate::remote::confirmed::checkpoint::run(&target, device));
+    }
+    let op = Op::RunConfirmed {
+        device: device.to_owned(),
+        target,
+    };
+    match app.call(op)? {
+        Answer::RanConfirmed(ran) => Ok(ran),
+        _ => Err(Failure::Unavailable),
+    }
+}
+
 /// Runs claude-swap here, off the UI thread: it starts a process and waits.
 pub(super) fn switch_profile(app: &AppBackend, name: &str) -> Result<Value, Failure> {
     let home = crate::config::home().map_err(|error| Failure::Refused(error.to_string()))?;
