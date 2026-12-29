@@ -1343,4 +1343,20 @@
     <string name="browser_screenshot">Screenshot</string>
     <string name="browser_screenshot_empty">No screenshot available on this platform.</string>
     <string name="browser_url_hint">URL (e.g. https://example.com)</string>
+    <string name="code_view_title">Code</string>
+    <string name="code_tab_search">Search</string>
+    <string name="code_tab_read">Read</string>
+    <string name="code_tab_scripts">Scripts</string>
+    <string name="code_tab_explain">Explain</string>
+    <string name="code_repo_label">Repository</string>
+    <string name="code_repo_hint">Open checkout path</string>
+    <string name="code_files">Files</string>
+    <string name="code_symbols">Symbols</string>
+    <string name="code_query_hint">Query</string>
+    <string name="code_file_hint">Relative file path</string>
+    <string name="code_open_pc">Open on PC</string>
+    <string name="code_edit_pc">Edit on PC</string>
+    <string name="code_run_setup">Run setup</string>
+    <string name="code_run_script">Run script</string>
+    <string name="code_explain_hint">Company slug (optional; reads stdin)</string>
 </resources>

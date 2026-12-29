@@ -256,6 +256,10 @@ pub(crate) fn classify(command: &C) -> Class {
         C::Code(command) => match command {
             c::CodeCommand::Open { .. } => Act,
             c::CodeCommand::Edit { .. } => Terminal,
+            c::CodeCommand::Read { path, repo, .. } if inside(path) => {
+                in_repo(repo.as_deref(), Read)
+            }
+            c::CodeCommand::Read { .. } => Refused(Reason::OutsideRepo),
         },
         C::Orchestrator(command) => match command {
             c::OrchestratorCommand::Open { .. } => Act,
@@ -403,8 +407,8 @@ pub(crate) fn classify(command: &C) -> Class {
             }),
             c::ProcessesCommand::Kill { pane: None, .. } => Refused(Reason::NeedsPane),
         },
-        // It searches the working directory, which a relay has none of.
-        C::Search { .. } => Refused(Reason::NeedsRepo),
+        // Needs `--repo` when relayed so it searches an open checkout.
+        C::Search { repo, .. } => in_repo(repo.as_deref(), Read),
         C::Config(command) => match command {
             c::ConfigCommand::Path | c::ConfigCommand::Check => Read,
             c::ConfigCommand::Get(key) => {
@@ -536,7 +540,9 @@ pub(crate) fn repo_of(command: &C) -> Option<&std::path::Path> {
             | c::LessonsCommand::List { repo }
             | c::LessonsCommand::Search { repo, .. },
         )
-        | C::Docs(c::DocsCommand::Outline { repo, .. } | c::DocsCommand::Section { repo, .. }) => {
+        | C::Docs(c::DocsCommand::Outline { repo, .. } | c::DocsCommand::Section { repo, .. })
+        | C::Code(c::CodeCommand::Read { repo, .. })
+        | C::Search { repo, .. } => {
             repo
         }
         _ => return None,

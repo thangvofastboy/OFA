@@ -9,6 +9,7 @@ mod checkpoint_relay;
 mod claude_commands;
 mod cleanup_commands;
 mod cleanup_junk;
+mod code_relay;
 mod company_commands;
 mod control_commands;
 mod cost;

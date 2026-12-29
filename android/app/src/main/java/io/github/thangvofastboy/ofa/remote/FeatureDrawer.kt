@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Difference
@@ -90,6 +91,7 @@ enum class DrawerEntry(val label: Int, val icon: ImageVector, val commands: Stri
     PcControl(R.string.pc_control_title, Icons.Rounded.Computer),
     Devices(R.string.tailnet_devices_title, Icons.Rounded.Devices),
     Reports(R.string.reports_title, Icons.Rounded.BarChart),
+    CodeView(R.string.code_view_title, Icons.Rounded.Code),
     DevTools(R.string.dev_tools_title, Icons.Rounded.Build),
     Computers(R.string.servers_title, Icons.Rounded.Hub),
     HostsAndPorts(R.string.devices_hosts_title, Icons.Rounded.Lan),
@@ -102,7 +104,7 @@ enum class DrawerEntry(val label: Int, val icon: ImageVector, val commands: Stri
 
 /** A titled group of the side panel, in the order shown. */
 enum class DrawerGroupKind(val title: Int, val icon: ImageVector, val entries: List<DrawerEntry>) {
-    Work(R.string.drawer_group_work, Icons.Rounded.Work, listOf(DrawerEntry.AssignTask, DrawerEntry.Orchestrator, DrawerEntry.Tasks, DrawerEntry.Workspaces, DrawerEntry.AgentsGrid, DrawerEntry.FleetAgents)),
+    Work(R.string.drawer_group_work, Icons.Rounded.Work, listOf(DrawerEntry.AssignTask, DrawerEntry.Orchestrator, DrawerEntry.CodeView, DrawerEntry.Tasks, DrawerEntry.Workspaces, DrawerEntry.AgentsGrid, DrawerEntry.FleetAgents)),
     Claude(R.string.drawer_group_claude, Icons.Rounded.AutoAwesome, listOf(DrawerEntry.Profiles)),
     ClaudeProfile(R.string.drawer_group_claude_profile, Icons.Rounded.ManageAccounts, listOf(DrawerEntry.ProfileCommands)),
     ClaudeMods(R.string.drawer_group_claude_mods, Icons.Rounded.Extension, listOf(DrawerEntry.ModsCommands)),
@@ -145,7 +147,7 @@ private fun DrawerEntry.offered(available: DrawerAvailability): Boolean = when (
     DrawerEntry.Devices -> available.devices
     DrawerEntry.AgentsGrid -> available.agentsGrid
     DrawerEntry.Tasks, DrawerEntry.FleetAgents, DrawerEntry.Studio, DrawerEntry.Computers -> available.hub
-    DrawerEntry.AssignTask, DrawerEntry.Orchestrator, DrawerEntry.Services, DrawerEntry.HostsAndPorts, DrawerEntry.PcSettings, DrawerEntry.Workspaces, DrawerEntry.Theme, DrawerEntry.Settings -> true
+    DrawerEntry.AssignTask, DrawerEntry.Orchestrator, DrawerEntry.Services, DrawerEntry.CodeView, DrawerEntry.HostsAndPorts, DrawerEntry.PcSettings, DrawerEntry.Workspaces, DrawerEntry.Theme, DrawerEntry.Settings -> true
     // The computer answers for the pane; the sheet says when nothing can take a command.
     DrawerEntry.ProfileCommands, DrawerEntry.ModsCommands, DrawerEntry.TutienCommands -> true
 }

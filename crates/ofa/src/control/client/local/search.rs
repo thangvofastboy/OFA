@@ -111,13 +111,133 @@ pub(super) fn search_in(
     Output::data(text(&results.matches), &results)
 }
 
+const MAX_CODE_READ_BYTES: usize = 32 * 1024;
+const MAX_CODE_READ_LINES: usize = 400;
+
+/// Reads a bounded UTF-8 slice of `path` inside `root` (or the caller's
+/// checkout), rejecting absolute paths, `..`, symlinks escaping the checkout,
+/// and binary NUL content.
+pub(crate) fn code_read_in(
+    root: &Path,
+    path: &Path,
+    start: usize,
+    lines: usize,
+) -> crate::Result<Output> {
+    use std::{io::Read as _, path::Component};
+    if !path
+        .components()
+        .all(|part| matches!(part, Component::Normal(_) | Component::CurDir))
+    {
+        return Err(crate::Error::ControlRejected {
+            code: ErrorCode::InvalidRequest,
+            message: "Path must stay inside the checkout".into(),
+        });
+    }
+    let root = root.canonicalize().map_err(|error| crate::Error::ControlRejected {
+        code: ErrorCode::NotFound,
+        message: format!("Checkout not found: {error}"),
+    })?;
+    let full = root
+        .join(path)
+        .canonicalize()
+        .map_err(|error| crate::Error::ControlRejected {
+            code: ErrorCode::NotFound,
+            message: format!("Cannot open {}: {error}", path.display()),
+        })?;
+    if !full.starts_with(&root) {
+        return Err(crate::Error::ControlRejected {
+            code: ErrorCode::InvalidRequest,
+            message: "Path escapes the checkout".into(),
+        });
+    }
+    if !full.is_file() {
+        return Err(crate::Error::ControlRejected {
+            code: ErrorCode::InvalidRequest,
+            message: "Path is not a regular file".into(),
+        });
+    }
+    let file = std::fs::File::open(&full).map_err(|error| crate::Error::ControlRejected {
+        code: ErrorCode::Failed,
+        message: format!("Cannot read {}: {error}", path.display()),
+    })?;
+    let mut bytes = Vec::new();
+    file.take((MAX_CODE_READ_BYTES * 4) as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|error| crate::Error::ControlRejected {
+            code: ErrorCode::Failed,
+            message: format!("Cannot read {}: {error}", path.display()),
+        })?;
+    if bytes.contains(&0) {
+        return Err(crate::Error::ControlRejected {
+            code: ErrorCode::InvalidRequest,
+            message: "Binary files cannot be displayed".into(),
+        });
+    }
+    let text = String::from_utf8(bytes).map_err(|_| crate::Error::ControlRejected {
+        code: ErrorCode::InvalidRequest,
+        message: "File is not valid UTF-8".into(),
+    })?;
+    let start_line = start.max(1);
+    let max_lines = lines.clamp(1, MAX_CODE_READ_LINES);
+    let mut content = String::new();
+    let mut count = 0usize;
+    let mut truncated = false;
+    for (idx, line) in text.lines().enumerate() {
+        let line_no = idx + 1;
+        if line_no < start_line {
+            continue;
+        }
+        if count >= max_lines {
+            truncated = true;
+            break;
+        }
+        if content.len() + line.len() + 1 > MAX_CODE_READ_BYTES {
+            truncated = true;
+            break;
+        }
+        if !content.is_empty() {
+            content.push('\n');
+        }
+        content.push_str(line);
+        count += 1;
+    }
+    let shown = path.display().to_string();
+    let json = serde_json::json!({
+        "path": shown,
+        "start": start_line,
+        "lines": count,
+        "truncated": truncated,
+        "content": content,
+    });
+    Output::data(json["content"].as_str().unwrap_or_default(), &json)
+}
+
+pub(crate) fn code_read(
+    path: &Path,
+    repo: Option<&Path>,
+    start: usize,
+    lines: usize,
+    context: &crate::control::Context,
+) -> crate::Result<Output> {
+    let base = match repo {
+        Some(repo) => repo.to_path_buf(),
+        None => context.base_dir()?,
+    };
+    code_read_in(&base, path, start, lines)
+}
+
 pub(crate) fn search(
     files: bool,
     query: &str,
     limit: usize,
+    repo: Option<&Path>,
     context: &crate::control::Context,
 ) -> crate::Result<Output> {
-    search_in(&context.base_dir()?, files, query, limit)
+    let base = match repo {
+        Some(repo) => repo.to_path_buf(),
+        None => context.base_dir()?,
+    };
+    search_in(&base, files, query, limit)
 }
 
 #[cfg(test)]

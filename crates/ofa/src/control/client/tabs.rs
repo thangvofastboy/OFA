@@ -140,6 +140,12 @@ pub(super) fn code(command: CodeCommand, context: &Context) -> crate::Result<Out
             let path = local_file(&path)?;
             context.act(Request::Tab, TabOp::Edit { path, line })
         }
+        CodeCommand::Read {
+            path,
+            repo,
+            start,
+            lines,
+        } => super::local::code_read(&path, repo.as_deref(), start, lines, context),
     }
 }
 

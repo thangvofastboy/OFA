@@ -86,3 +86,28 @@ fn a_directory_outside_any_checkout_is_an_error() {
     let dir = tempfile::tempdir().unwrap();
     assert!(search_in(dir.path(), true, "x", 5).is_err());
 }
+
+#[test]
+fn code_read_slices_utf8_and_blocks_escapes_and_binaries() {
+    let root = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("a.txt"), "l1\nl2\nl3\nl4\nl5").unwrap();
+    std::fs::write(root.path().join("bin.dat"), b"hi\0there").unwrap();
+    std::fs::write(outside.path().join("secret.txt"), "nope").unwrap();
+
+    let slice = code_read_in(root.path(), Path::new("a.txt"), 2, 2).unwrap();
+    assert_eq!(slice.json["content"], "l2\nl3");
+    assert_eq!(slice.json["lines"], 2);
+    assert_eq!(slice.json["truncated"], true);
+
+    assert!(code_read_in(root.path(), Path::new("../x"), 1, 10).is_err());
+    assert!(code_read_in(root.path(), Path::new("/etc/passwd"), 1, 10).is_err());
+    assert!(code_read_in(root.path(), Path::new("bin.dat"), 1, 10).is_err());
+
+    #[cfg(unix)]
+    {
+        let link = root.path().join("escape.txt");
+        std::os::unix::fs::symlink(outside.path().join("secret.txt"), &link).unwrap();
+        assert!(code_read_in(root.path(), Path::new("escape.txt"), 1, 10).is_err());
+    }
+}
