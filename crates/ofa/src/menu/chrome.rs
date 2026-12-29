@@ -524,6 +524,7 @@ impl HerdrWindow {
                         | Page::AgentSkill
                         | Page::VersionMismatch
                         | Page::OpenLink
+                        | Page::PeerConfirm
                 ),
                 |panel| {
                     panel
@@ -715,6 +716,8 @@ impl HerdrWindow {
             panel = panel.child(self.render_discord_link(cx));
         } else if page == Page::OpenLink {
             panel = panel.child(self.render_open_link(cx));
+        } else if page == Page::PeerConfirm {
+            panel = panel.child(self.render_peer_confirm(cx));
         } else if page == Page::Install {
             panel = panel
                 .child(div().p(px(8.)).child(tr("Herdr must be installed")))

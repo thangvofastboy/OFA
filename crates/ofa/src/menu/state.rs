@@ -77,6 +77,8 @@ pub(crate) struct MenuState {
     pub(super) app_process_view: super::app_processes::Remembered,
     /// The address the open-link question is about.
     pub(super) open_link: Option<crate::terminal::ExternalUrl>,
+    /// What another computer asked this one's user to confirm.
+    pub(super) peer_confirm: Option<super::peer_confirm::PeerConfirm>,
     pub(super) devices_scroll: ScrollHandle,
     /// The sessions list scrolls its own way; the two popups never share one.
     pub(crate) sessions_scroll: ScrollHandle,
@@ -337,6 +339,7 @@ impl MenuState {
             app_processes: None,
             app_process_view: Default::default(),
             open_link: None,
+            peer_confirm: None,
             devices_scroll: ScrollHandle::new(),
             sessions_scroll: ScrollHandle::new(),
             usage_scroll: ScrollHandle::new(),
@@ -414,6 +417,7 @@ impl MenuState {
         self.discord_link = None;
         self.sidebar_group = None;
         self.open_link = None;
+        self.peer_confirm = None;
         self.devices_scroll.set_offset(Point::default());
         self.sessions_scroll.set_offset(Point::default());
         self.usage_scroll.set_offset(Point::default());

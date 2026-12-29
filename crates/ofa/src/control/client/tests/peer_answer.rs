@@ -47,3 +47,12 @@ fn a_refusal_keeps_its_reason_and_says_which_computer() {
         }
     }
 }
+
+#[test]
+fn a_confirm_asked_in_the_window_is_not_a_failure() {
+    let answer = json!({ "confirm": "in_window", "host": "desk", "text": "On desk: Quit OFA" });
+    let output = local::peer_answer("desk", 428, answer.clone()).unwrap();
+    assert_eq!(output.parts().1, &answer);
+    // Any other 428 is still a refusal.
+    assert!(local::peer_answer("desk", 428, json!({ "error": "confirm_required" })).is_err());
+}
