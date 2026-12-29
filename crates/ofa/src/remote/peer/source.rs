@@ -144,18 +144,27 @@ pub(crate) struct PeerTasksView {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PeerCleanupScan {
+    pub(crate) id: u64,
+    pub(crate) window: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct PeerCleanupItem {
     pub(crate) bytes: u64,
     pub(crate) group: String,
-    pub(crate) id: String,
-    pub(crate) label: String,
-    pub(crate) safe: bool,
+    pub(crate) id: usize,
+    pub(crate) name: String,
+    pub(crate) phone: bool,
+    pub(crate) ticked: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct PeerCleanup {
+    pub(crate) host: Option<String>,
     pub(crate) items: Vec<PeerCleanupItem>,
-    pub(crate) scan_id: String,
+    pub(crate) scan: Option<PeerCleanupScan>,
+    pub(crate) setting: String,
     pub(crate) state: String,
     pub(crate) total_bytes: u64,
 }
@@ -368,37 +377,98 @@ pub(crate) fn parse_tasks(value: &Value) -> PeerTasksView {
     }
 }
 
+fn parse_size_bytes(value: Option<&Value>) -> u64 {
+    let Some(value) = value else { return 0 };
+    if let Some(n) = value.as_u64() {
+        return n;
+    }
+    if let Some(obj) = value.as_object() {
+        for key in ["bytes", "Exact", "AtLeast", "Bytes"] {
+            if let Some(n) = obj.get(key).and_then(Value::as_u64) {
+                return n;
+            }
+        }
+    }
+    0
+}
+
+fn parse_cleanup_state(value: Option<&Value>) -> String {
+    let Some(value) = value else {
+        return String::new();
+    };
+    if let Some(s) = value.as_str() {
+        return sanitize_text(s, 64);
+    }
+    if let Some(key) = value.as_object().and_then(|map| map.keys().next()) {
+        return sanitize_text(key, 64);
+    }
+    String::new()
+}
+
 pub(crate) fn parse_cleanup(value: &Value) -> PeerCleanup {
-    let items = value
-        .get("items")
+    let scan = value.get("scan").and_then(|scan| {
+        let id = scan.get("id").and_then(Value::as_u64)?;
+        let window = match scan.get("window")? {
+            Value::String(s) => sanitize_text(s, 64),
+            Value::Number(n) => n.to_string(),
+            _ => return None,
+        };
+        if window.is_empty() {
+            return None;
+        }
+        Some(PeerCleanupScan { id, window })
+    });
+    let items: Vec<PeerCleanupItem> = value
+        .get("lines")
+        .or_else(|| value.get("items"))
         .and_then(Value::as_array)
         .map(|rows| {
             rows.iter()
-                .take(MAX_ITEMS)
+                .take(crate::cleanup::MAX_PHONE_IDS)
                 .filter_map(|row| {
-                    let id = str_field(row, "id", 128);
-                    if id.is_empty() {
-                        return None;
-                    }
+                    let id = usize::try_from(row.get("id").and_then(Value::as_u64)?).ok()?;
+                    let name = {
+                        let n = str_field(row, "name", MAX_LABEL);
+                        if n.is_empty() {
+                            str_field(row, "label", MAX_LABEL)
+                        } else {
+                            n
+                        }
+                    };
+                    let bytes = row
+                        .get("bytes")
+                        .and_then(Value::as_u64)
+                        .unwrap_or_else(|| parse_size_bytes(row.get("size")));
+                    let phone = row
+                        .get("phone")
+                        .or_else(|| row.get("safe"))
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false);
                     Some(PeerCleanupItem {
-                        bytes: row.get("bytes").and_then(Value::as_u64).unwrap_or(0),
+                        bytes,
                         group: str_field(row, "group", 64),
                         id,
-                        label: str_field(row, "label", MAX_LABEL),
-                        safe: row.get("safe").and_then(Value::as_bool).unwrap_or(false),
+                        name,
+                        phone,
+                        ticked: row.get("ticked").and_then(Value::as_bool).unwrap_or(false),
                     })
                 })
                 .collect()
         })
         .unwrap_or_default();
+    let total_bytes = items.iter().fold(0u64, |acc, item| acc.saturating_add(item.bytes));
+    let host = value
+        .get("host")
+        .and_then(Value::as_str)
+        .map(|h| sanitize_text(h, 80))
+        .filter(|h| !h.is_empty());
     PeerCleanup {
+        host,
         items,
-        scan_id: str_field(value, "scan_id", 128),
-        state: str_field(value, "state", 64),
-        total_bytes: value
-            .get("total_bytes")
-            .and_then(Value::as_u64)
-            .unwrap_or(0),
+        scan,
+        setting: str_field(value, "setting", 64),
+        state: parse_cleanup_state(value.get("state")),
+        total_bytes,
     }
 }
 
@@ -461,9 +531,14 @@ pub(crate) fn fetch_tasks(
     Ok(parse_tasks(&value))
 }
 
-pub(crate) fn fetch_cleanup(client: &Client, token: &Token, cancelled: &AtomicBool) -> Result<PeerCleanup> {
+pub(crate) fn fetch_cleanup(
+    client: &Client,
+    token: &Token,
+    secret: Option<&Secret>,
+    cancelled: &AtomicBool,
+) -> Result<PeerCleanup> {
     check_cancelled(cancelled)?;
-    let value = client.send("/api/cleanup", None, Credential::Token { token, secret: None })?;
+    let value = client.send("/api/cleanup", None, Credential::Token { token, secret })?;
     Ok(parse_cleanup(&value))
 }
 
@@ -521,19 +596,14 @@ pub(crate) fn send_task_action(
     )
 }
 
-pub(crate) fn cleanup_open(
-    client: &Client,
-    token: &Token,
-    secret: &Secret,
-    cancelled: &AtomicBool,
-) -> Result<Value> {
+pub(crate) fn cleanup_open(client: &Client, token: &Token, cancelled: &AtomicBool) -> Result<Value> {
     check_cancelled(cancelled)?;
     client.send(
         "/api/cleanup/open",
         Some(json!({})),
         Credential::Token {
             token,
-            secret: Some(secret),
+            secret: None,
         },
     )
 }
@@ -542,18 +612,17 @@ pub(crate) fn cleanup_remove(
     client: &Client,
     token: &Token,
     secret: &Secret,
-    scan_id: &str,
-    ids: &[String],
+    scan: &PeerCleanupScan,
+    ids: &[usize],
     cancelled: &AtomicBool,
 ) -> Result<Value> {
     check_cancelled(cancelled)?;
-    if !valid_id(scan_id) || ids.is_empty() || ids.len() > MAX_ITEMS {
+    if scan.window.is_empty() || ids.is_empty() || ids.len() > crate::cleanup::MAX_PHONE_IDS {
         return Err(Error::Refused { status: 400 });
     }
-    let ids: Vec<String> = ids.iter().map(|id| sanitize_text(id, 128)).collect();
     client.send(
         "/api/cleanup/remove",
-        Some(json!({ "scan_id": scan_id, "ids": ids })),
+        Some(json!({ "scan": scan.id, "window": scan.window, "ids": ids })),
         Credential::Token {
             token,
             secret: Some(secret),

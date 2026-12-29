@@ -176,10 +176,13 @@ fn route_answer(path: &str) -> Value {
             }
         }),
         "/api/cleanup" => json!({
-            "scan_id": "s1",
-            "state": "report",
-            "total_bytes": 1024,
-            "items": [{ "id": "i1", "group": "caches", "label": "target\n", "bytes": 1024, "safe": true }]
+            "setting": "confirm_on_phone",
+            "scan": { "id": 12, "window": "42" },
+            "state": { "report": {} },
+            "lines": [
+                { "id": 0, "group": "caches", "name": "target\n", "size": { "bytes": 1024, "exact": true }, "phone": true, "ticked": true },
+                { "id": 1, "group": "system", "name": "apt", "size": { "bytes": 2048, "exact": false }, "phone": false, "ticked": false }
+            ]
         }),
         "/api/claude/commands" => json!({
             "commands": [{ "id": "c1", "group": "profile", "label": "Status", "preview": "/status", "destructive": false }]
@@ -254,11 +257,31 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
     raised.max_running += 1;
     raised.max_total += 2;
 
-    let cleanup = source::fetch_cleanup(&client, &token, &cancelled).unwrap();
-    assert_eq!(cleanup.items[0].label, "target ");
+    let cleanup = source::fetch_cleanup(&client, &token, Some(&secret), &cancelled).unwrap();
+    assert_eq!(cleanup.setting, "confirm_on_phone");
+    assert_eq!(
+        cleanup.scan,
+        Some(source::PeerCleanupScan {
+            id: 12,
+            window: "42".into(),
+        })
+    );
+    assert_eq!(cleanup.state, "report");
+    assert_eq!(cleanup.items[0].name, "target ");
+    assert!(cleanup.items[0].phone);
+    assert!(cleanup.items[0].ticked);
+    assert!(!cleanup.items[1].phone);
+    assert_eq!(cleanup.total_bytes, 3072);
 
     let cmds = source::fetch_claude_commands(&client, &token, &cancelled).unwrap();
     assert_eq!(cmds[0].id, "c1");
+
+    source::cleanup_open(&client, &token, &cancelled).unwrap();
+    let scan = cleanup.scan.as_ref().unwrap();
+    assert!(matches!(
+        source::cleanup_remove(&client, &token, &secret, scan, &[], &cancelled),
+        Err(Error::Refused { status: 400 })
+    ));
 
     source::send_task_action(
         &client,
@@ -314,15 +337,7 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
         ),
         Err(Error::Refused { status: 400 })
     ));
-    source::cleanup_remove(
-        &client,
-        &token,
-        &secret,
-        "s1",
-        &["i1".to_owned()],
-        &cancelled,
-    )
-    .unwrap();
+    source::cleanup_remove(&client, &token, &secret, scan, &[0], &cancelled).unwrap();
     source::claude_command_send(&client, &token, &secret, "profile", "c1", None, &cancelled)
         .unwrap();
     source::pr_merge(&client, &token, &secret, "squash", &cancelled).unwrap();
@@ -349,6 +364,13 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
     assert_eq!(limits_body["was"]["max_running"], 2);
     assert_eq!(limits_body["limits"]["max_running"], 3);
     assert_eq!(limits_body["limits"]["max_total"], 8);
+
+    let rm_req = seen.iter().find(|s| s.path == "/api/cleanup/remove").unwrap();
+    let rm_body: Value = serde_json::from_str(&rm_req.body).unwrap();
+    assert_eq!(rm_body["scan"], 12);
+    assert_eq!(rm_body["window"], "42");
+    assert_eq!(rm_body["ids"], json!([0]));
+    assert!(seen.iter().any(|s| s.path == "/api/cleanup/open"));
 
     assert!(source::format_confirm("box\n1", "Cancel\ttask").contains("box 1: Cancel task"));
 }
