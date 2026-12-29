@@ -307,26 +307,7 @@ impl HerdrWindow {
         if drawer.section == PeerSection::Claude {
             return col.child(self.render_peer_claude(drawer, cx));
         }
-        let summary = match drawer.section {
-            PeerSection::Status => drawer.snapshot.health.as_ref().map(|health| {
-                let state = if health.login_waiting {
-                    tr("Waiting for login")
-                } else if health.ok {
-                    tr("Online")
-                } else {
-                    tr("Unavailable")
-                };
-                format!("{} — {}", health.host, state)
-            }),
-            PeerSection::Tasks | PeerSection::Cleanup | PeerSection::Claude => None,
-        };
-        col.child(
-            div()
-                .debug_selector(|| "peer-drawer-section-summary".into())
-                .text_xs()
-                .text_color(rgb(theme.subtext()))
-                .child(summary.unwrap_or_else(|| tr("No data yet.").to_owned())),
-        )
+        col.child(self.render_peer_status(drawer, cx))
     }
 
     fn render_peer_drawer_confirm(
