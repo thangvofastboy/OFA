@@ -919,6 +919,7 @@ impl Render for HerdrWindow {
             .children(self.render_orchestrator_popup(cx))
             .children(self.cached_cleanup_drawer())
             .children(self.cached_claude_drawer())
+            .children(self.render_peer_drawer(cx))
             .when(self.menu.page.is_some(), |root| {
                 root.child(self.render_menu(window, cx))
             });

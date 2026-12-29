@@ -527,6 +527,7 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         detached_orchestrators: Default::default(),
         orchestrator_events: Vec::new(),
         orchestrator_sampling: false,
+        peer_drawer: None,
         viewport_width: 0.,
         pr_actions: Default::default(),
         usage: Default::default(),
