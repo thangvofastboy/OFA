@@ -1272,4 +1272,26 @@
     <string name="pr_comment_hint">Comment text</string>
     <string name="pr_review_note_hint">Review note (optional)</string>
     <string name="pr_body_hint">Body (optional)</string>
+    <string name="devices_hosts_title">Hosts &amp; Ports</string>
+    <string name="devices_tab_hosts">Hosts</string>
+    <string name="devices_tab_ports">Ports</string>
+    <string name="devices_tab_processes">Processes</string>
+    <string name="devices_system_load">System load</string>
+    <string name="devices_no_data">No data yet.</string>
+    <string name="devices_select">Select</string>
+    <string name="devices_teleport">Teleport</string>
+    <string name="devices_teleport_host_hint">Target host</string>
+    <string name="devices_teleport_worktree_hint">Worktree (optional)</string>
+    <string name="devices_pc_confirm_note">Confirmed on the computer.</string>
+    <string name="devices_cleanup_local_note">Local machine only; SSH device clean up stays on the computer.</string>
+    <string name="devices_forward_port">Forward port</string>
+    <string name="devices_forward">Forward</string>
+    <string name="devices_stop_forward">Stop</string>
+    <string name="devices_open">Open</string>
+    <string name="devices_listening">Listening</string>
+    <string name="devices_forwards">Forwarded</string>
+    <string name="devices_pane_hint">Pane ID</string>
+    <string name="devices_load_processes">Load</string>
+    <string name="devices_kill">Kill</string>
+    <string name="devices_kill_started">Sent SIGTERM to the process.</string>
 </resources>

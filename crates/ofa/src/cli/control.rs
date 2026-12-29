@@ -180,9 +180,7 @@ pub enum ControlCommand {
     Pr(PrCommand),
     Host(HostCommand),
     Ports(PortsCommand),
-    Processes {
-        pane: Option<String>,
-    },
+    Processes(ProcessesCommand),
     Usage,
     System,
     Search {
@@ -365,7 +363,7 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "ports",
         "Listening ports, and forwarding them to this machine",
     ),
-    ("processes", "The processes running under a pane"),
+    ("processes", "List or kill processes running under a pane"),
     ("usage", "AI plan usage on the selected host"),
     ("system", "The selected host's load"),
     ("search", "Find a symbol or a file in the focused checkout"),
@@ -598,9 +596,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "pr" => ControlCommand::Pr(hosts::pr(args)?),
         "host" => ControlCommand::Host(hosts::host(args)?),
         "ports" => ControlCommand::Ports(hosts::ports(args)?),
-        "processes" => ControlCommand::Processes {
-            pane: args.text_option("--pane")?,
-        },
+        "processes" => ControlCommand::Processes(processes(args)?),
         "usage" => ControlCommand::Usage,
         "system" => ControlCommand::System,
         "search" => {
@@ -681,6 +677,34 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "mcp" => ControlCommand::Mcp(mcp::mcp(args)?),
         _ => return Err(CliError::UnknownOption(family.into())),
     })
+}
+
+/// The `processes` command: list the tree under a pane, or ask to kill one
+/// child PID (confirmed remotely on a paired device; never a socket call).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProcessesCommand {
+    List { pane: Option<String> },
+    Kill { pane: Option<String>, pid: u32 },
+}
+
+fn processes(args: &mut Args) -> Result<ProcessesCommand, CliError> {
+    let pane = args.text_option("--pane")?;
+    let Some(verb) = args.verb() else {
+        return Ok(ProcessesCommand::List { pane });
+    };
+    match verb.to_str() {
+        Some("list") => Ok(ProcessesCommand::List { pane }),
+        Some("kill") => {
+            let pid_text = args.required_text("PID")?;
+            let pid = pid_text
+                .parse::<u32>()
+                .ok()
+                .filter(|pid| *pid > 0)
+                .ok_or(CliError::InvalidValue("PID"))?;
+            Ok(ProcessesCommand::Kill { pane, pid })
+        }
+        _ => Err(unknown("processes", verb)),
+    }
 }
 
 /// `--for 90m`: seconds, minutes, or hours.

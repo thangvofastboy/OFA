@@ -29,6 +29,10 @@ pub(crate) enum Class {
 pub(crate) enum Action {
     // keep-sorted start
     Detach,
+    KillProcess {
+        pane: String,
+        pid: u32,
+    },
     PrComment { body: String },
     PrCreate { title: Option<String>, body: String },
     PrQueue,
@@ -274,9 +278,17 @@ pub(crate) fn classify(command: &C) -> Class {
             c::PortsCommand::Unforward(_) | c::PortsCommand::Open(_) => Act,
             c::PortsCommand::Forward(_) => ComputerConfirm,
         },
-        C::Processes { pane } => match pane {
-            Some(_) => Read,
-            None => Refused(Reason::NeedsPane),
+        C::Processes(command) => match command {
+            c::ProcessesCommand::List { pane: Some(_) } => Read,
+            c::ProcessesCommand::List { pane: None } => Refused(Reason::NeedsPane),
+            c::ProcessesCommand::Kill {
+                pane: Some(pane),
+                pid,
+            } => RemoteConfirm(Action::KillProcess {
+                pane: pane.clone(),
+                pid: *pid,
+            }),
+            c::ProcessesCommand::Kill { pane: None, .. } => Refused(Reason::NeedsPane),
         },
         // It searches the working directory, which a relay has none of.
         C::Search { .. } => Refused(Reason::NeedsRepo),

@@ -4,6 +4,7 @@
 //! runs. They run inside the app, never through the control socket.
 pub(crate) mod checkpoint;
 pub(crate) mod git;
+pub(crate) mod process;
 
 use crate::{control::Action, controls::Command, pull_request::Origin};
 use gpui::{App, WindowId};
@@ -18,6 +19,7 @@ pub(crate) enum Confirmed {
         generation: u64,
         window: WindowId,
     },
+    KillProcess(process::Target),
     PrComment(git::PrCommentTarget),
     PrCreate(git::PrCreateTarget),
     PrQueue(git::PrQueueTarget),
@@ -41,6 +43,8 @@ pub(crate) enum Unconfirmable {
     Changed,
     #[error("That checkpoint no longer exists")]
     MissingCheckpoint,
+    #[error("That process is no longer running under that pane")]
+    MissingProcess,
     #[error("No local Git checkout on a branch is focused")]
     NoCheckout,
     #[error("No OFA window shows a connected host to detach")]
@@ -49,6 +53,8 @@ pub(crate) enum Unconfirmable {
     NoPullRequest,
     #[error("This action is confirmed on the computer for now")]
     NotYet,
+    #[error("The pane's root process and OFA itself cannot be killed remotely")]
+    ProtectedProcess,
     // keep-sorted end
 }
 
@@ -67,7 +73,8 @@ pub(crate) fn resolve(action: Action, cx: &App) -> Result<Resolved, Unconfirmabl
             })
         }
         // Handled off the UI thread in `pump::jobs::resolve_confirm`.
-        Action::PrComment { .. }
+        Action::KillProcess { .. }
+        | Action::PrComment { .. }
         | Action::PrCreate { .. }
         | Action::PrQueue
         | Action::PrReview { .. }
@@ -84,7 +91,8 @@ pub(crate) fn run(target: &Confirmed, device: &str, cx: &mut App) -> Result<(), 
             quit(cx);
             Ok(())
         }
-        Confirmed::PrComment(_)
+        Confirmed::KillProcess(_)
+        | Confirmed::PrComment(_)
         | Confirmed::PrCreate(_)
         | Confirmed::PrQueue(_)
         | Confirmed::PrReview(_)

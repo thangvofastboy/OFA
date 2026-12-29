@@ -466,3 +466,77 @@ fn signal(system: &System, pid: u32) -> Outcome {
         Outcome::Failed
     }
 }
+
+/// Resolves `(root, victim, display_name)` for a process under `root_pid`,
+/// refusing the root itself, this OFA process, missing PIDs, and PIDs outside
+/// the root's subtree.
+pub(crate) fn resolve_under_root(
+    root_pid: u32,
+    victim_pid: u32,
+) -> std::result::Result<(Identity, Identity, String), Refusal> {
+    if victim_pid == root_pid || victim_pid == std::process::id() {
+        return Err(Refusal::Root);
+    }
+    let mut system = System::new().map_err(|_| Refusal::RootExited)?;
+    refresh(&mut system);
+    let table = snapshot_table(&system);
+    let Some((_, root_started)) = table.get(&root_pid).copied() else {
+        return Err(Refusal::RootExited);
+    };
+    let Some((_, victim_started)) = table.get(&victim_pid).copied() else {
+        return Err(Refusal::Exited);
+    };
+    let root = Identity {
+        pid: root_pid,
+        started: root_started,
+    };
+    let victim = Identity {
+        pid: victim_pid,
+        started: victim_started,
+    };
+    tree::check(&table, root, victim)?;
+    let name = system
+        .process(Pid::from_u32(victim_pid))
+        .map(|process| display(process.name().to_string_lossy().chars()))
+        .unwrap_or_else(|| "process".to_owned());
+    Ok((root, victim, name))
+}
+
+/// Re-checks `(root, victim)` against a fresh process table and sends
+/// `SIGTERM` to that exact PID only.
+pub(crate) fn kill_exact(root: Identity, victim: Identity) -> Outcome {
+    if victim.pid == root.pid || victim.pid == std::process::id() {
+        return Outcome::Refused(Refusal::Root);
+    }
+    let Ok(mut system) = System::new() else {
+        return Outcome::Failed;
+    };
+    refresh(&mut system);
+    let table = snapshot_table(&system);
+    match tree::check(&table, root, victim) {
+        Ok(()) => signal(&system, victim.pid),
+        Err(refusal) => Outcome::Refused(refusal),
+    }
+}
+
+fn snapshot_table(system: &System) -> HashMap<u32, (Option<u32>, u64)> {
+    system
+        .processes()
+        .values()
+        .filter(|process| process.thread_kind().is_none())
+        .map(|process| {
+            (
+                process.pid().as_u32(),
+                (process.parent().map(Pid::as_u32), process.start_time()),
+            )
+        })
+        .collect()
+}
+
+impl Daemon {
+    /// Blocking: asks Herdr for the pane's shell PID.
+    pub(crate) fn shell_pid(&self, pane: &str, cancelled: &AtomicBool) -> Result<u32> {
+        let info = self.process_info(pane, cancelled)?;
+        info.shell_pid.ok_or_else(|| ProcessesError::NoRoot.into())
+    }
+}

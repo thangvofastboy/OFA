@@ -460,7 +460,7 @@ pub(super) fn resolve_confirm(
 ) -> Result<Result<crate::remote::confirmed::Resolved, crate::remote::confirmed::Unconfirmable>, Failure>
 {
     use crate::control::Action;
-    use crate::remote::confirmed::{Unconfirmable, checkpoint, git};
+    use crate::remote::confirmed::{Unconfirmable, checkpoint, git, process};
     match action {
         Action::RestoreCheckpoint { id } => {
             let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
@@ -468,6 +468,7 @@ pub(super) fn resolve_confirm(
             };
             Ok(checkpoint::resolve(&input, &id))
         }
+        Action::KillProcess { pane, pid } => Ok(process::resolve(&pane, pid)),
         Action::Push => {
             let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
                 return Ok(Err(Unconfirmable::NoCheckout));
@@ -510,8 +511,9 @@ pub(super) fn run_confirmed(
     target: crate::remote::confirmed::Confirmed,
     device: &str,
 ) -> Result<Result<(), crate::remote::confirmed::Unconfirmable>, Failure> {
-    use crate::remote::confirmed::{Confirmed, Unconfirmable, checkpoint, git};
+    use crate::remote::confirmed::{Confirmed, Unconfirmable, checkpoint, git, process};
     match target {
+        Confirmed::KillProcess(target) => Ok(process::run(&target, device)),
         Confirmed::RestoreCheckpoint(target) => {
             let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
                 return Ok(Err(Unconfirmable::Changed));
