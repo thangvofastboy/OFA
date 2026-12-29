@@ -170,12 +170,34 @@ pub(crate) struct PeerCleanup {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct PeerClaudeCommand {
-    pub(crate) destructive: bool,
-    pub(crate) group: String,
-    pub(crate) id: String,
+pub(crate) struct PeerAgentPane {
+    pub(crate) host_id: Option<String>,
     pub(crate) label: String,
-    pub(crate) preview: String,
+    pub(crate) pane_id: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PeerClaudeCommand {
+    pub(crate) danger: String,
+    pub(crate) group_id: String,
+    pub(crate) group_label: String,
+    pub(crate) has_slots: bool,
+    pub(crate) id: String,
+    pub(crate) idle_only: bool,
+    pub(crate) label: String,
+    pub(crate) section: String,
+    pub(crate) template: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PeerClaudePreview {
+    pub(crate) danger: String,
+    pub(crate) host: String,
+    pub(crate) host_id: String,
+    pub(crate) idle_only: bool,
+    pub(crate) tab: String,
+    pub(crate) text: String,
+    pub(crate) token: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -472,34 +494,100 @@ pub(crate) fn parse_cleanup(value: &Value) -> PeerCleanup {
     }
 }
 
-pub(crate) fn parse_claude_commands(value: &Value) -> Vec<PeerClaudeCommand> {
-    let rows = value
-        .get("commands")
+pub(crate) fn parse_agents(value: &Value) -> Vec<PeerAgentPane> {
+    value
+        .get("agents")
         .and_then(Value::as_array)
-        .or_else(|| value.as_array());
-    rows.map(|items| {
-        items
-            .iter()
-            .take(MAX_ITEMS)
-            .filter_map(|row| {
-                let id = str_field(row, "id", 128);
-                if id.is_empty() {
-                    return None;
-                }
-                Some(PeerClaudeCommand {
-                    destructive: row
-                        .get("destructive")
-                        .and_then(Value::as_bool)
-                        .unwrap_or(false),
-                    group: str_field(row, "group", 64),
-                    id,
-                    label: str_field(row, "label", MAX_LABEL),
-                    preview: str_field(row, "preview", MAX_CONFIRM),
+        .map(|rows| {
+            rows.iter()
+                .take(MAX_ITEMS)
+                .filter_map(|row| {
+                    let pane_id = str_field(row, "pane_id", 128);
+                    if pane_id.is_empty() {
+                        return None;
+                    }
+                    let label = {
+                        let l = str_field(row, "label", MAX_LABEL);
+                        if l.is_empty() {
+                            str_field(row, "title", MAX_LABEL)
+                        } else {
+                            l
+                        }
+                    };
+                    let host_id = row
+                        .get("host_id")
+                        .and_then(Value::as_str)
+                        .map(|h| sanitize_text(h, 128))
+                        .filter(|h| !h.is_empty());
+                    Some(PeerAgentPane {
+                        host_id,
+                        label,
+                        pane_id,
+                    })
                 })
-            })
-            .collect()
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub(crate) fn parse_claude_commands(value: &Value) -> Vec<PeerClaudeCommand> {
+    let mut out = Vec::new();
+    if let Some(groups) = value.get("groups").and_then(Value::as_array) {
+        for group in groups {
+            let group_id = str_field(group, "id", 64);
+            let group_label = str_field(group, "label", 64);
+            if let Some(rows) = group.get("rows").and_then(Value::as_array) {
+                for row in rows {
+                    if out.len() >= MAX_ITEMS {
+                        return out;
+                    }
+                    let id = str_field(row, "id", 64);
+                    if id.is_empty() {
+                        continue;
+                    }
+                    let has_slots = row
+                        .get("slots")
+                        .and_then(Value::as_array)
+                        .is_some_and(|slots| !slots.is_empty());
+                    out.push(PeerClaudeCommand {
+                        danger: str_field(row, "danger", 32),
+                        group_id: group_id.clone(),
+                        group_label: group_label.clone(),
+                        has_slots,
+                        id,
+                        idle_only: row
+                            .get("idle_only")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false),
+                        label: str_field(row, "label", MAX_LABEL),
+                        section: str_field(row, "section", 64),
+                        template: str_field(row, "template", MAX_CONFIRM),
+                    });
+                }
+            }
+        }
+        return out;
+    }
+    out
+}
+
+pub(crate) fn parse_claude_preview(value: &Value) -> Option<PeerClaudePreview> {
+    let token = value.get("token").and_then(Value::as_str)?;
+    if token.len() != 32 || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    Some(PeerClaudePreview {
+        danger: str_field(value, "danger", 32),
+        host: str_field(value, "host", 80),
+        host_id: str_field(value, "host_id", 128),
+        idle_only: value
+            .get("idle_only")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        tab: str_field(value, "tab", MAX_LABEL),
+        text: str_field(value, "text", MAX_CONFIRM),
+        token: token.to_owned(),
     })
-    .unwrap_or_default()
 }
 
 pub(crate) fn fetch_health(client: &Client, token: &Token, cancelled: &AtomicBool) -> Result<PeerHealth> {
@@ -542,16 +630,27 @@ pub(crate) fn fetch_cleanup(
     Ok(parse_cleanup(&value))
 }
 
+pub(crate) fn fetch_agents(
+    client: &Client,
+    token: &Token,
+    cancelled: &AtomicBool,
+) -> Result<Vec<PeerAgentPane>> {
+    check_cancelled(cancelled)?;
+    let value = client.send("/api/agents", None, Credential::Token { token, secret: None })?;
+    Ok(parse_agents(&value))
+}
+
 pub(crate) fn fetch_claude_commands(
     client: &Client,
     token: &Token,
+    secret: Option<&Secret>,
     cancelled: &AtomicBool,
 ) -> Result<Vec<PeerClaudeCommand>> {
     check_cancelled(cancelled)?;
     let value = client.send(
         "/api/claude/commands",
         None,
-        Credential::Token { token, secret: None },
+        Credential::Token { token, secret },
     )?;
     Ok(parse_claude_commands(&value))
 }
@@ -630,26 +729,55 @@ pub(crate) fn cleanup_remove(
     )
 }
 
+pub(crate) fn claude_command_preview(
+    client: &Client,
+    token: &Token,
+    secret: &Secret,
+    id: &str,
+    slots: &[String],
+    pane_id: &str,
+    host_id: Option<&str>,
+    cancelled: &AtomicBool,
+) -> Result<PeerClaudePreview> {
+    check_cancelled(cancelled)?;
+    if !valid_id(id) || !valid_id(pane_id) || slots.len() > 8 {
+        return Err(Error::Refused { status: 400 });
+    }
+    let slots: Vec<String> = slots.iter().map(|s| sanitize_text(s, 256)).collect();
+    let mut body = json!({
+        "id": id,
+        "slots": slots,
+        "pane_id": pane_id,
+    });
+    if let Some(host_id) = host_id.filter(|h| !h.is_empty()) {
+        body["host_id"] = json!(sanitize_text(host_id, 128));
+    }
+    let value = client.send(
+        "/api/claude/commands/preview",
+        Some(body),
+        Credential::Token {
+            token,
+            secret: Some(secret),
+        },
+    )?;
+    parse_claude_preview(&value).ok_or(Error::Refused { status: 502 })
+}
+
 pub(crate) fn claude_command_send(
     client: &Client,
     token: &Token,
     secret: &Secret,
-    group: &str,
-    id: &str,
-    custom: Option<&str>,
+    preview_token: &str,
+    confirmed: bool,
     cancelled: &AtomicBool,
 ) -> Result<Value> {
     check_cancelled(cancelled)?;
-    let mut body = json!({
-        "group": sanitize_text(group, 64),
-        "id": sanitize_text(id, 128),
-    });
-    if let Some(custom) = custom {
-        body["custom"] = json!(sanitize_text(custom, MAX_CONFIRM));
+    if preview_token.len() != 32 || !preview_token.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(Error::Refused { status: 400 });
     }
     client.send(
         "/api/claude/commands/send",
-        Some(body),
+        Some(json!({ "token": preview_token, "confirmed": confirmed })),
         Credential::Token {
             token,
             secret: Some(secret),

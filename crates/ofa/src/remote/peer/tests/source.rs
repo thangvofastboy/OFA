@@ -184,8 +184,39 @@ fn route_answer(path: &str) -> Value {
                 { "id": 1, "group": "system", "name": "apt", "size": { "bytes": 2048, "exact": false }, "phone": false, "ticked": false }
             ]
         }),
+        "/api/agents" => json!({
+            "agents": [{
+                "pane_id": "p1",
+                "host_id": "local",
+                "label": "Claude\nMain",
+                "title": "Coding"
+            }]
+        }),
         "/api/claude/commands" => json!({
-            "commands": [{ "id": "c1", "group": "profile", "label": "Status", "preview": "/status", "destructive": false }]
+            "version": "0123456789abcdef",
+            "groups": [{
+                "id": "mods",
+                "label": "/mods",
+                "prefix": "/mods",
+                "rows": [{
+                    "id": "mods-status",
+                    "label": "Status",
+                    "section": "General",
+                    "template": "/mods status",
+                    "danger": "confirm",
+                    "idle_only": true,
+                    "slots": []
+                }]
+            }]
+        }),
+        "/api/claude/commands/preview" => json!({
+            "danger": "confirm",
+            "host": "box-1",
+            "host_id": "local",
+            "idle_only": true,
+            "tab": "Tab 1",
+            "text": "/mods status",
+            "token": "0123456789abcdef0123456789abcdef"
         }),
         _ => json!({ "ok": true }),
     }
@@ -273,8 +304,33 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
     assert!(!cleanup.items[1].phone);
     assert_eq!(cleanup.total_bytes, 3072);
 
-    let cmds = source::fetch_claude_commands(&client, &token, &cancelled).unwrap();
-    assert_eq!(cmds[0].id, "c1");
+    let agents = source::fetch_agents(&client, &token, &cancelled).unwrap();
+    assert_eq!(agents.len(), 1);
+    assert_eq!(agents[0].pane_id, "p1");
+    assert_eq!(agents[0].label, "Claude Main");
+
+    let cmds = source::fetch_claude_commands(&client, &token, Some(&secret), &cancelled).unwrap();
+    assert_eq!(cmds[0].id, "mods-status");
+    assert_eq!(cmds[0].group_id, "mods");
+    assert!(!cmds[0].has_slots);
+
+    let preview = source::claude_command_preview(
+        &client,
+        &token,
+        &secret,
+        "mods-status",
+        &[],
+        "p1",
+        Some("local"),
+        &cancelled,
+    )
+    .unwrap();
+    assert_eq!(preview.text, "/mods status");
+    assert_eq!(preview.tab, "Tab 1");
+    assert!(matches!(
+        source::claude_command_send(&client, &token, &secret, "short", true, &cancelled),
+        Err(Error::Refused { status: 400 })
+    ));
 
     source::cleanup_open(&client, &token, &cancelled).unwrap();
     let scan = cleanup.scan.as_ref().unwrap();
@@ -338,7 +394,7 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
         Err(Error::Refused { status: 400 })
     ));
     source::cleanup_remove(&client, &token, &secret, scan, &[0], &cancelled).unwrap();
-    source::claude_command_send(&client, &token, &secret, "profile", "c1", None, &cancelled)
+    source::claude_command_send(&client, &token, &secret, &preview.token, true, &cancelled)
         .unwrap();
     source::pr_merge(&client, &token, &secret, "squash", &cancelled).unwrap();
 
@@ -348,7 +404,10 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
         "/api/tasks/7/cancel",
         "/api/tasks/7/limits",
         "/api/tasks/7/profile",
+        "/api/cleanup",
         "/api/cleanup/remove",
+        "/api/claude/commands",
+        "/api/claude/commands/preview",
         "/api/claude/commands/send",
         "/api/pr/merge",
     ] {
@@ -364,6 +423,14 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
     assert_eq!(limits_body["was"]["max_running"], 2);
     assert_eq!(limits_body["limits"]["max_running"], 3);
     assert_eq!(limits_body["limits"]["max_total"], 8);
+
+    let send_req = seen
+        .iter()
+        .find(|s| s.path == "/api/claude/commands/send")
+        .unwrap();
+    let send_body: Value = serde_json::from_str(&send_req.body).unwrap();
+    assert_eq!(send_body["token"], preview.token);
+    assert_eq!(send_body["confirmed"], true);
 
     let rm_req = seen.iter().find(|s| s.path == "/api/cleanup/remove").unwrap();
     let rm_body: Value = serde_json::from_str(&rm_req.body).unwrap();
