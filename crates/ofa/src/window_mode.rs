@@ -255,14 +255,29 @@ mod linux {
             }
             std::thread::sleep(Duration::from_millis(500));
         }
+        if let Some(dir) = &session.runtime_dir
+            && !owned_by_me(dir)
+        {
+            return Err(CheckError::NotOwnRuntimeDir);
+        }
         probe::probe(session, probe::DEADLINE)?;
         Ok(())
+    }
+
+    /// Whether `dir` is a folder of this process's user, as the user's own
+    /// runtime folder is; another user's would point the app at their display.
+    pub(super) fn owned_by_me(dir: &std::path::Path) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        std::fs::metadata(dir)
+            .is_ok_and(|meta| meta.is_dir() && meta.uid() == rustix::process::getuid().as_raw())
     }
 
     #[derive(Debug, thiserror::Error)]
     pub(crate) enum CheckError {
         #[error("logind reports no login of this user")]
         NotLoggedIn,
+        #[error("XDG_RUNTIME_DIR is not this user's own folder")]
+        NotOwnRuntimeDir,
         #[error(transparent)]
         Probe(#[from] probe::Error),
     }
