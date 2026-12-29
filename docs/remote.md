@@ -309,6 +309,12 @@ riêng trước khi gửi `SIGTERM`), `git push`, `pr create`, `pr comment`, `pr
 bộ; `ports forward` và `teleport` xác nhận trên máy tính. Dọn dẹp thiết bị SSH từ điện thoại vẫn
 để lại trên máy tính (chưa mở rộng ngoại lệ 2026-11-29 theo Q11b).
 
+Với cấu hình (`config set`/`unset`), relay chỉ cho phép danh sách khoá giao diện an toàn (màu tuỳ
+chỉnh `colors.*`, `theme`, `font`, bố cục, thanh trạng thái, âm thanh, thông báo); mọi khoá bí mật,
+`remote.*`, `updates.*`, `features.*`, `cleanup.*` và khoá lạ đều bị từ chối với lỗi `credentials`.
+`config get` cũng chặn các nhóm bí mật (`remote`, `linear`, `discord`, `grafana`, `github`,
+`databases`). `integrations install-skill` luôn xác nhận trên máy tính.
+
 1. Thiết bị gửi lệnh như thường, kèm `X-OFA-Terminal-Secret`. Máy tính kiểm tra thiết bị đã duyệt,
    đã có người đăng nhập, đúng mã bí mật, rồi trả `428 {"error": "confirm_required", "ticket",
    "text", "host", "expires_in": 60}`. `text` nêu tên máy này và đúng hành động (tối đa 512 ký tự,

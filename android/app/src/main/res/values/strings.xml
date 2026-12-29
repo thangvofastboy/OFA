@@ -1294,4 +1294,25 @@
     <string name="devices_load_processes">Load</string>
     <string name="devices_kill">Kill</string>
     <string name="devices_kill_started">Sent SIGTERM to the process.</string>
+    <string name="pc_settings_title">PC Settings</string>
+    <string name="pc_settings_tab_theme">Theme</string>
+    <string name="pc_settings_tab_display">Display</string>
+    <string name="pc_settings_tab_keybinds">Keybinds</string>
+    <string name="pc_settings_tab_integrations">Integrations</string>
+    <string name="pc_settings_custom_colors">Custom colors</string>
+    <string name="pc_settings_shade_base">Base</string>
+    <string name="pc_settings_shade_light">Light</string>
+    <string name="pc_settings_shade_dark">Dark</string>
+    <string name="pc_settings_hex_hint">Hex color, e.g. #3b82f6</string>
+    <string name="pc_settings_reset">Reset</string>
+    <string name="pc_settings_applied">Setting updated on the computer.</string>
+    <string name="pc_settings_safe_config">Safe config keys</string>
+    <string name="pc_settings_safe_config_note">Appearance, fonts, layout, sound and notifications only. Secrets, remote.*, updates.* and features.* stay on the computer.</string>
+    <string name="pc_settings_key_hint">Dotted key (e.g. terminal.size)</string>
+    <string name="pc_settings_value_hint">Value</string>
+    <string name="pc_settings_font">Font</string>
+    <string name="pc_settings_font_filter_hint">Filter installed fonts</string>
+    <string name="pc_settings_check_keybinds">Check conflicts</string>
+    <string name="pc_settings_integrations_note">Integration secrets stay on the computer. Installing the skill confirms there.</string>
+    <string name="pc_settings_install_skill">Install skill</string>
 </resources>

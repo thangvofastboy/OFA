@@ -1283,4 +1283,25 @@
     <string name="devices_load_processes">Tải</string>
     <string name="devices_kill">Kết thúc</string>
     <string name="devices_kill_started">Đã gửi SIGTERM tới tiến trình.</string>
+    <string name="pc_settings_title">Cài đặt PC</string>
+    <string name="pc_settings_tab_theme">Giao diện</string>
+    <string name="pc_settings_tab_display">Hiển thị</string>
+    <string name="pc_settings_tab_keybinds">Phím tắt</string>
+    <string name="pc_settings_tab_integrations">Tích hợp</string>
+    <string name="pc_settings_custom_colors">Màu tuỳ chỉnh</string>
+    <string name="pc_settings_shade_base">Chung</string>
+    <string name="pc_settings_shade_light">Sáng</string>
+    <string name="pc_settings_shade_dark">Tối</string>
+    <string name="pc_settings_hex_hint">Mã màu hex, vd. #3b82f6</string>
+    <string name="pc_settings_reset">Đặt lại</string>
+    <string name="pc_settings_applied">Đã cập nhật cài đặt trên máy tính.</string>
+    <string name="pc_settings_safe_config">Khoá cấu hình an toàn</string>
+    <string name="pc_settings_safe_config_note">Chỉ áp dụng cho giao diện, font, bố cục, âm thanh và thông báo. Khoá bí mật, remote.*, updates.* và features.* vẫn ở máy tính.</string>
+    <string name="pc_settings_key_hint">Khoá cấu hình (vd. terminal.size)</string>
+    <string name="pc_settings_value_hint">Giá trị</string>
+    <string name="pc_settings_font">Font chữ</string>
+    <string name="pc_settings_font_filter_hint">Lọc font đã cài</string>
+    <string name="pc_settings_check_keybinds">Kiểm tra xung đột</string>
+    <string name="pc_settings_integrations_note">Bí mật tích hợp luôn ở trên máy tính. Cài skill xác nhận tại đó.</string>
+    <string name="pc_settings_install_skill">Cài skill</string>
 </resources>

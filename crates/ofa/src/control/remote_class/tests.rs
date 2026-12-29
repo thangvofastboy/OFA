@@ -57,7 +57,10 @@ fn destructive_and_outward_commands_never_just_run() {
     assert_eq!(class("ports forward 3000"), ComputerConfirm);
     assert_eq!(class("tab close 4"), Refused(Reason::UseTypedRoute));
     assert_eq!(class("task cancel 4"), Refused(Reason::UseTypedRoute));
-    assert_eq!(class("config set theme x"), Refused(Reason::Credentials));
+    assert_eq!(
+        class("config set remote.enabled true"),
+        Refused(Reason::Credentials)
+    );
     assert_eq!(class("autostart enable"), Refused(Reason::Credentials));
     assert_eq!(
         class("diagnostics bundle /tmp/x.zip"),

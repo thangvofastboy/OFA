@@ -108,6 +108,101 @@ fn inside(path: &std::path::Path) -> bool {
         .all(|part| matches!(part, Component::Normal(_) | Component::CurDir))
 }
 
+/// Safe dotted keys a paired device may change with `config set`/`unset`.
+/// Strict positive allow-list (fail closed): only pure UI/appearance/layout
+/// settings, never credentials, permissions, updates, or command hooks.
+pub(crate) fn is_remote_writable_config_key(key: &str) -> bool {
+    const TOP_LEVEL: &[&str] = &[
+        "colorful_icons",
+        "contrast",
+        "corner_radius",
+        "focus_follows_mouse",
+        "hide_menu_bar",
+        "interface",
+        "keep_selection_after_copy",
+        "language",
+        "layout",
+        "show_agents",
+        "show_device_icons",
+        "show_listening_ports",
+        "show_repository_icons",
+        "show_sidebar_search",
+        "show_sub_agents",
+        "show_sub_agents_all",
+        "show_sub_agents_expanded",
+        "show_system_load",
+        "sidebar_layout",
+        "sidebar_style",
+        "smooth_scroll",
+        "theme",
+    ];
+    const SECTIONS: &[&str] = &[
+        "bell",
+        "colors",
+        "layout",
+        "notifications",
+        "orchestrator",
+        "panes",
+        "power",
+        "right_bar",
+        "sidebar",
+        "sound",
+        "status_bar",
+        "tabs",
+        "terminal",
+        "terminal_padding",
+        "theme_schedule",
+        "ui",
+        "zen",
+    ];
+    if key.is_empty() || key.len() > 256 {
+        return false;
+    }
+    if !key.split('.').all(|part| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+    }) {
+        return false;
+    }
+    match key.split_once('.') {
+        None => TOP_LEVEL.contains(&key),
+        Some((section, rest)) => !rest.is_empty() && SECTIONS.contains(&section),
+    }
+}
+
+/// Rejects `config get` on credential-bearing sections or secret-like keys.
+pub(crate) fn is_remote_readable_config_key(key: &str) -> bool {
+    const SECRET_SECTIONS: &[&str] = &[
+        "databases",
+        "discord",
+        "github",
+        "grafana",
+        "linear",
+        "remote",
+    ];
+    const SECRET_WORDS: &[&str] = &[
+        "api_key",
+        "credential",
+        "password",
+        "private_key",
+        "secret",
+        "token",
+    ];
+    if key.is_empty() || key.len() > 256 {
+        return false;
+    }
+    let first = key.split('.').next().unwrap_or(key);
+    if SECRET_SECTIONS.contains(&first) {
+        return false;
+    }
+    key.split('.').all(|part| {
+        let lower = part.to_ascii_lowercase();
+        !SECRET_WORDS.iter().any(|word| lower.contains(word))
+    })
+}
+
 pub(crate) fn classify(command: &C) -> Class {
     match command {
         C::Help(_) | C::Skill | C::Mcp(_) => Refused(Reason::Local),
@@ -293,11 +388,21 @@ pub(crate) fn classify(command: &C) -> Class {
         // It searches the working directory, which a relay has none of.
         C::Search { .. } => Refused(Reason::NeedsRepo),
         C::Config(command) => match command {
-            c::ConfigCommand::Path | c::ConfigCommand::Get { .. } | c::ConfigCommand::Check => Read,
+            c::ConfigCommand::Path | c::ConfigCommand::Check => Read,
+            c::ConfigCommand::Get(key) => {
+                if is_remote_readable_config_key(key) {
+                    Read
+                } else {
+                    Refused(Reason::Credentials)
+                }
+            }
             c::ConfigCommand::Reload => Act,
-            // A setting can widen what a device may do.
-            c::ConfigCommand::Set { .. } | c::ConfigCommand::Unset { .. } => {
-                Refused(Reason::Credentials)
+            c::ConfigCommand::Set { key, .. } | c::ConfigCommand::Unset(key) => {
+                if is_remote_writable_config_key(key) {
+                    Act
+                } else {
+                    Refused(Reason::Credentials)
+                }
             }
         },
         C::Theme(command) | C::Font(command) => match command {
