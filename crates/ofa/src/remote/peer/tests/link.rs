@@ -417,3 +417,63 @@ fn a_connect_refuses_a_key_or_port_other_than_the_pinned_ones() {
     };
     assert_eq!(link::pinned(&pinned, moved).unwrap(), moved);
 }
+
+#[test]
+fn a_relayed_command_is_an_answer_unless_the_link_itself_stops() {
+    let words = vec!["status".to_owned()];
+    let token = Token::new(TOKEN.to_owned());
+    let answers = |status: u16, error: &'static str| {
+        move |seen: &Seen| {
+            if seen.path == "/api/peer/hello" {
+                return holder(key(1), 200)(seen);
+            }
+            Answer::Json(
+                status,
+                json!({ "error": error, "message": "m", "ran": true }),
+            )
+        }
+    };
+    let fake = Fake::start(answers(200, ""));
+    let answered = fake.client(&key(1)).control(&words, &token, None).unwrap();
+    assert_eq!(answered.status, 200);
+    assert_eq!(answered.body["ran"], true);
+    let sent = fake
+        .seen()
+        .into_iter()
+        .find(|seen| seen.path == "/api/control")
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&sent.body).unwrap(),
+        json!({ "args": ["status"] })
+    );
+    for (status, error) in [
+        (403, "confirm_on_computer"),
+        (400, "bad_command"),
+        (422, "rejected"),
+    ] {
+        let fake = Fake::start(answers(status, error));
+        let answered = fake.client(&key(1)).control(&words, &token, None).unwrap();
+        assert_eq!(
+            (answered.status, answered.body["error"].as_str()),
+            (status, Some(error))
+        );
+    }
+    let fake = Fake::start(answers(403, "needs_approval"));
+    let refused = fake
+        .client(&key(1))
+        .control(&words, &token, None)
+        .unwrap_err();
+    assert!(matches!(refused, Error::NeedsApproval), "{refused:?}");
+    let fake = Fake::start(answers(403, "terminal_secret"));
+    let refused = fake
+        .client(&key(1))
+        .control(&words, &token, None)
+        .unwrap_err();
+    assert!(matches!(refused, Error::SecretRefused), "{refused:?}");
+    let fake = Fake::start(answers(401, ""));
+    let refused = fake
+        .client(&key(1))
+        .control(&words, &token, None)
+        .unwrap_err();
+    assert!(matches!(refused, Error::Unauthorized), "{refused:?}");
+}

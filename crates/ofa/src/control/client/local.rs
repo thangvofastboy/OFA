@@ -47,7 +47,7 @@ pub(super) use persona::persona;
 pub(super) use processes::processes;
 pub(super) use remote::remote;
 #[cfg(test)]
-pub(super) use remote::{pair_code, peer_listener_of, peers, reported_client};
+pub(super) use remote::{pair_code, peer_answer, peer_listener_of, peers, reported_client};
 pub(super) use retry::retry;
 pub(super) use review::verdict;
 pub(super) use routine::routine;

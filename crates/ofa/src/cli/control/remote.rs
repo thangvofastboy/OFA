@@ -4,10 +4,12 @@
 //! window shows, and removed. Turning it on is a line in `ofa-remote.toml`.
 //! `pair-code` asks the app for a code that pairs another computer, printed
 //! only to a shell reached over SSH. `peers` lists the computers this one
-//! paired with, never their tokens.
+//! paired with, never their tokens. `peer run NAME -- WORDS` runs `ofa
+//! WORDS` on a paired computer, through this computer's app.
 use super::{Args, CliError, unknown};
+use crate::cli::args::utf8;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RemoteCommand {
     /// Whether remote control is on, where it listens, and how many phones.
     Status,
@@ -17,6 +19,8 @@ pub enum RemoteCommand {
     PairCode,
     /// The computers this one paired with to control, without their tokens.
     Peers,
+    /// `ofa WORDS` on the paired computer `peer`, its name or SSH device.
+    PeerRun { peer: String, words: Vec<String> },
 }
 
 pub(super) fn remote(args: &mut Args) -> Result<RemoteCommand, CliError> {
@@ -28,6 +32,37 @@ pub(super) fn remote(args: &mut Args) -> Result<RemoteCommand, CliError> {
         Some("open") => RemoteCommand::Open,
         Some("pair-code") => RemoteCommand::PairCode,
         Some("peers") => RemoteCommand::Peers,
+        Some("peer") => peer(args)?,
         _ => return Err(unknown("remote", verb)),
     })
+}
+
+fn peer(args: &mut Args) -> Result<RemoteCommand, CliError> {
+    match args.verb() {
+        Some(verb) if verb == "run" => {}
+        Some(verb) => return Err(unknown("remote peer", verb)),
+        None => {
+            return Err(CliError::MissingArgument {
+                command: "remote peer",
+                what: "run",
+            });
+        }
+    }
+    let peer = args.required_text("a paired computer's name")?;
+    let words = args
+        .after_separator()
+        .ok_or(CliError::MissingArgument {
+            command: "remote peer run",
+            what: "-- and the command's words",
+        })?
+        .into_iter()
+        .map(utf8)
+        .collect::<Result<Vec<_>, _>>()?;
+    if words.is_empty() {
+        return Err(CliError::MissingArgument {
+            command: "remote peer run",
+            what: "the command's words after --",
+        });
+    }
+    Ok(RemoteCommand::PeerRun { peer, words })
 }

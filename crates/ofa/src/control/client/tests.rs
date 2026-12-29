@@ -6,6 +6,7 @@ mod context_env;
 mod daemon_socket;
 mod pair_code_help;
 #[cfg(unix)]
+mod peer_answer;
 mod peers_listing;
 
 #[test]

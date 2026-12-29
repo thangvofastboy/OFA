@@ -3,6 +3,7 @@
 //! secrets given this session (`secret`).
 mod error;
 pub(crate) mod link;
+pub(crate) mod run;
 pub(crate) mod secret;
 pub(crate) mod store;
 

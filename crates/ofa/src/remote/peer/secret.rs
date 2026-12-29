@@ -92,6 +92,11 @@ impl Secrets {
     }
 
     /// The peer was forgotten.
+    /// The secret held for `host`, copied for a background job.
+    pub(crate) fn copy(&self, host: &str) -> Option<Secret> {
+        self.get(host).cloned()
+    }
+
     pub(crate) fn forget(&mut self, host: &str) {
         self.by_host.remove(host);
     }

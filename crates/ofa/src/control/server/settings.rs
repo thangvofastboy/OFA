@@ -5,6 +5,7 @@
 mod caffeine;
 pub(crate) use caffeine::time_left as caffeine_time_left;
 mod keys;
+mod peer_run;
 mod saves;
 mod services;
 #[cfg(test)]
@@ -65,6 +66,9 @@ pub(super) fn serve(
         SettingsOp::Integrations => services::integrations(&caller, wait, incoming, watches, cx),
         SettingsOp::PairCode { ssh_client } => {
             super::pair_origin::serve(&caller, ssh_client, incoming, cx);
+        }
+        SettingsOp::PeerRun { peer, words } => {
+            peer_run::serve(&caller, peer, words, incoming, cx);
         }
         SettingsOp::RemoteState => {
             let peer = cx.try_global::<crate::remote::Remote>().map_or(
