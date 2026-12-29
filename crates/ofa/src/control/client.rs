@@ -118,9 +118,7 @@ pub(crate) enum CallerSource {
     /// The variables Herdr set in the caller's environment.
     Env(EnvReader),
     /// Exactly this caller, whatever this process's environment holds: a
-    /// command relayed from a paired device, which has no pane here. Built
-    /// only by tests until the `/api/control` relay (P3.T2b) lands.
-    #[cfg(test)]
+    /// command relayed from a paired device, which has no pane here.
     Explicit(Caller),
 }
 
@@ -149,7 +147,6 @@ impl Context {
 
     /// A command relayed from a paired device: no pane, no workspace, no
     /// daemon of its own, and only the checkout `repo` names to work in.
-    #[cfg(test)]
     pub(crate) fn for_relay(repo: Option<std::path::PathBuf>) -> Self {
         Self {
             base_dir: repo,
@@ -166,7 +163,6 @@ impl Context {
             CallerSource::Env(read) => read(name)
                 .and_then(|value| value.into_string().ok())
                 .filter(|value| !value.is_empty()),
-            #[cfg(test)]
             CallerSource::Explicit(_) => None,
         }
     }
@@ -200,7 +196,6 @@ impl Context {
                 window: self.window,
                 via: None,
             }),
-            #[cfg(test)]
             CallerSource::Explicit(caller) => Ok(Caller {
                 workspace_id: workspace.or_else(|| caller.workspace_id.clone()),
                 window: self.window.or(caller.window),

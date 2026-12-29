@@ -84,7 +84,8 @@ pub(super) fn precheck(
     serving: bool,
     connected: Option<Connected>,
 ) -> Result<Connected, Refusal> {
-    if let Some(Via::Mcp { .. }) = via {
+    // A relayed request never issues a code, whoever relays it.
+    if via.is_some() {
         return Err(Refusal::Mcp);
     }
     if !cfg!(target_os = "linux") {

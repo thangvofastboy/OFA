@@ -267,6 +267,20 @@ cùng các thiết lập.
 Tab Tổng quan còn hiện dòng **Tóm tắt** khi một routine `action = "digest"` vừa chạy
 (xem `docs/multi-agent.md`); nó chỉ là bản mới nhất, trong bộ nhớ của app.
 
+## Chạy lệnh `ofa` từ xa (`/api/control`)
+
+`POST /api/control` với `{"args": ["status"]}` (tối đa 64 từ, 4 KiB) chạy một lệnh `ofa` trong
+app trên máy này rồi trả output `--json` của lệnh (tối đa 256 KiB). Từng lệnh được phân loại:
+lệnh chỉ đọc và thao tác nhỏ chạy ngay; lệnh gõ vào terminal hay chạy agent (`routine run`,
+`gate run`, `task start`, `message send`...) phải qua cổng terminal (`allow_terminal` và mã bí mật);
+lệnh phá hủy hoặc ra ngoài (`app quit`, `window detach`, `pr merge`, `ports forward`...) trả
+`403 confirm_on_computer`; lệnh đã có route riêng kèm xác nhận (`tab close`, `task cancel`) trả
+`use_typed_route`; còn lại (cả nhóm `remote`, `config set`, lệnh ghi file, lệnh theo dõi sự kiện,
+lệnh dựa vào pane của người gọi) trả `403` với mã lý do. Lệnh không dùng pane, workspace hay thư
+mục làm việc của app; lệnh làm việc trong checkout phải có `--repo` chỉ một checkout đang mở trong
+một pane của máy này, nếu không trả `not_open_checkout`. Trước khi đăng nhập, nó chỉ trả lời khi
+công tắc "Cho phép điều khiển từ xa trước khi đăng nhập" bật. Ticket xác nhận từ xa chưa có.
+
 ## Cảnh báo
 
 Trong Cài đặt của trang điện thoại, **Bật cảnh báo** làm trang báo khi có đề xuất

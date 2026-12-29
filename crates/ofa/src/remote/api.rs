@@ -10,6 +10,7 @@
 //! the address that made them, so one host cannot lock every phone out.
 mod claude_commands;
 mod cleanup_routes;
+mod control_relay;
 mod favorite;
 mod gate;
 mod host;
@@ -172,6 +173,25 @@ pub(crate) trait Backend: Send + Sync {
     /// lists them; a code change is as private as the terminal.
     fn changes(&self) -> Result<Value, Failure> {
         Err(Failure::Unavailable)
+    }
+
+    /// The folders this machine's own panes are in; none unless the app says.
+    fn open_folders(&self) -> Result<Vec<PathBuf>, Failure> {
+        Ok(Vec::new())
+    }
+
+    /// Runs a relayed, classified command as `device`. Only the app runs
+    /// one; any other backend refuses, so a test never reaches a real app.
+    fn control(
+        &self,
+        _command: crate::cli::control::ControlCommand,
+        _context: &crate::control::Context,
+        _device: &str,
+    ) -> crate::Result<crate::control::Output> {
+        Err(crate::Error::ControlRejected {
+            code: crate::control::ErrorCode::Unsupported,
+            message: "This backend runs no commands".into(),
+        })
     }
     /// The focused workspace's pull request and its checks, `null` without one.
     fn pull_request(&self) -> Result<Value, Failure> {

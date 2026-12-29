@@ -28,6 +28,8 @@ use std::{
 const REVIEWED_ANY: &[&str] = &[
     "/api/agents/favorite",
     "/api/command",
+    // Classified inside: what changes much refuses or confirms on the computer.
+    "/api/control",
     "/api/pair",
     // Signs a nonce before pairing, when no device exists yet.
     "/api/peer/hello",
@@ -53,6 +55,8 @@ const BEFORE_LOGIN_WRITES: &[&str] = &[
     "/api/claude/activity",
     "/api/claude/sub_agents",
     "/api/command",
+    // Answers before login only with the start at boot switch, like the router.
+    "/api/control",
     "/api/cost/refresh",
     // Signs a nonce, so the controlling computer knows the far end.
     "/api/peer/hello",

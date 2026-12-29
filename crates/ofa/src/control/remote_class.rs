@@ -320,6 +320,30 @@ pub(crate) fn classify(command: &C) -> Class {
     }
 }
 
+/// The checkout a command names with `--repo`, which the relay must find
+/// open before it runs. Families whose commands take no `--repo` are not
+/// looked into: a `--repo` added to one must be added here too.
+pub(crate) fn repo_of(command: &C) -> Option<&std::path::Path> {
+    let repo = match command {
+        C::Timeline { repo, .. } | C::Cost { repo, .. } | C::Retry { repo, .. } => repo,
+        C::Review(c::ReviewCommand::Verdict { repo, .. })
+        | C::Guard(c::GuardCommand::Status { repo })
+        | C::Orchestrator(c::OrchestratorCommand::Items { repo, .. })
+        | C::Lessons(
+            c::LessonsCommand::Add { repo, .. }
+            | c::LessonsCommand::Edit { repo, .. }
+            | c::LessonsCommand::Forget { repo, .. }
+            | c::LessonsCommand::List { repo }
+            | c::LessonsCommand::Search { repo, .. },
+        )
+        | C::Docs(c::DocsCommand::Outline { repo, .. } | c::DocsCommand::Section { repo, .. }) => {
+            repo
+        }
+        _ => return None,
+    };
+    repo.as_deref()
+}
+
 fn browser(command: &c::BrowserCommand) -> Class {
     use c::BrowserCommand as B;
     match command {

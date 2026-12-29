@@ -91,6 +91,10 @@ const ROUTES: &[RouteSpec] = &[
     RouteSpec::post("/api/command")
         .any_device()
         .before_login(Allow),
+    // Classified inside: only reads, small actions and terminal commands run.
+    RouteSpec::post("/api/control")
+        .any_device()
+        .before_login(Allow),
     RouteSpec::post("/api/decide"),
     RouteSpec::post("/api/pair")
         .any_device()
@@ -336,6 +340,7 @@ impl Api {
             "/api/terminal/input" => return self.type_in(request, now),
             "/api/terminal/focus" => return self.focus(request, now),
             "/api/command" => return self.create(request, now),
+            "/api/control" => return self.control(request, device, now),
             "/api/tabs/rename" => return self.rename_tab(request, now),
             IMAGE_PATH => return self.image(request, now),
             FILE_PATH => return self.file(request, now),

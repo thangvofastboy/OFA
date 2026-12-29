@@ -24,6 +24,17 @@ pub(crate) enum Via {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         client: Option<String>,
     },
+    /// `POST /api/control`, for a paired phone or computer. It grants
+    /// nothing: the relay classified the command before it ran.
+    Remote {
+        /// The device's name, printable and at most [`MAX_CLIENT_NAME`] bytes.
+        device: String,
+    },
+}
+
+#[cfg(any(unix, test))]
+fn printable(name: &str) -> bool {
+    !name.is_empty() && name.len() <= MAX_CLIENT_NAME && !name.chars().any(char::is_control)
 }
 
 #[cfg(any(unix, test))]
@@ -32,11 +43,8 @@ impl Via {
     /// and without controls.
     pub(crate) fn is_valid(&self) -> bool {
         match self {
-            Self::Mcp { client } => client.as_deref().is_none_or(|name| {
-                !name.is_empty()
-                    && name.len() <= MAX_CLIENT_NAME
-                    && !name.chars().any(char::is_control)
-            }),
+            Self::Mcp { client } => client.as_deref().is_none_or(printable),
+            Self::Remote { device } => printable(device),
         }
     }
 }
