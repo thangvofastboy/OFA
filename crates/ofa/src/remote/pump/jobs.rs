@@ -2,6 +2,7 @@
 //! thread through [`AppBackend`] and does any blocking work here, on the
 //! HTTP thread, off it.
 use super::{ANSWER_GRACE, ANSWER_WITHIN, Answer, AppBackend, Op, auto_run};
+use crate::remote::tab_rename::Renamed;
 use crate::{
     agent_prompt::{Choose, Prompt},
     cleanup::{PhoneRequest, ScanRef},
@@ -332,10 +333,21 @@ pub(super) fn rename_tab_on(
     name: &str,
     host: Option<&str>,
 ) -> Result<Value, Failure> {
-    app.json(Op::RenameTab {
+    rename_on(app, Renamed::Tab, tab_id, name, host)
+}
+
+pub(super) fn rename_on(
+    app: &AppBackend,
+    what: Renamed,
+    id: &str,
+    name: &str,
+    host: Option<&str>,
+) -> Result<Value, Failure> {
+    app.json(Op::Rename {
         host: host.map(str::to_owned),
+        id: id.to_owned(),
         name: name.to_owned(),
-        tab_id: tab_id.to_owned(),
+        what,
     })
 }
 

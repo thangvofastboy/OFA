@@ -376,6 +376,16 @@ impl Backend for AppBackend {
         jobs::rename_tab_on(self, tab_id, name, host)
     }
 
+    fn rename_on(
+        &self,
+        what: super::tab_rename::Renamed,
+        id: &str,
+        name: &str,
+        host: Option<&str>,
+    ) -> Result<Value, Failure> {
+        jobs::rename_on(self, what, id, name, host)
+    }
+
     fn scroll(&self, lines: i16) -> Result<Value, Failure> {
         self.json(Op::Scroll(lines))
     }

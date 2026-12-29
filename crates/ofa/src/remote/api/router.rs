@@ -14,7 +14,7 @@ use super::{
 };
 #[cfg(target_os = "linux")]
 use crate::remote::{desk, prelogin_history::Action};
-use crate::remote::{devloop, peek, tasks};
+use crate::remote::{devloop, peek, tab_rename::Renamed, tasks};
 use serde_json::json;
 use std::time::Instant;
 
@@ -99,6 +99,7 @@ const ROUTES: &[RouteSpec] = &[
     RouteSpec::post("/api/pair")
         .any_device()
         .before_login(AllowSshCode),
+    RouteSpec::post("/api/panes/rename").any_device(),
     RouteSpec::post("/api/peer/hello")
         .any_device()
         .before_login(Allow),
@@ -128,6 +129,7 @@ const ROUTES: &[RouteSpec] = &[
     RouteSpec::post("/api/usage/refresh")
         .any_device()
         .before_login(Allow),
+    RouteSpec::post("/api/workspaces/rename").any_device(),
     RouteSpec::post(FILE_PATH).any_device().before_login(Allow),
     RouteSpec::post(IMAGE_PATH).any_device().before_login(Allow),
     // keep-sorted end
@@ -342,6 +344,8 @@ impl Api {
             "/api/command" => return self.create(request, now),
             "/api/control" => return self.control(request, device, now),
             "/api/tabs/rename" => return self.rename_tab(request, now),
+            "/api/panes/rename" => return self.rename(request, now, Renamed::Pane),
+            "/api/workspaces/rename" => return self.rename(request, now, Renamed::Workspace),
             IMAGE_PATH => return self.image(request, now),
             FILE_PATH => return self.file(request, now),
             "/api/ports" => return self.ports(request, device, now),

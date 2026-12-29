@@ -233,6 +233,16 @@ pub(crate) trait Backend: Send + Sync {
     ) -> Result<Value, Failure> {
         self.rename_tab(tab_id, name)
     }
+    /// Renames the pane or workspace `id` (optionally on `host`) to `name`.
+    fn rename_on(
+        &self,
+        _what: super::tab_rename::Renamed,
+        _id: &str,
+        _name: &str,
+        _host: Option<&str>,
+    ) -> Result<Value, Failure> {
+        Err(Failure::Unavailable)
+    }
     /// What the Claude Code agent in `pane_id` last said, read from its
     /// transcript on this computer: `None` when it has no such reply (another
     /// kind of agent, no transcript). A session on another machine is refused.

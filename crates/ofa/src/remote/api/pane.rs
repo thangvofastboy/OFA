@@ -8,7 +8,13 @@ use super::{
 use crate::{
     controls::Command,
     navigation::NavigationTarget,
-    remote::{desk, pane_attach::Size, screen::MAX_PANE_ID, tab_rename, terminal},
+    remote::{
+        desk,
+        pane_attach::Size,
+        screen::MAX_PANE_ID,
+        tab_rename::{self, Renamed},
+        terminal,
+    },
 };
 use serde_json::json;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -227,14 +233,20 @@ impl Api {
     /// Renames a tab. It changes what the computer's tab strip shows, so it is
     /// as private as focusing or typing: the terminal's gate, not only a token.
     pub(super) fn rename_tab(&self, request: &Request, now: Instant) -> Response {
+        self.rename(request, now, Renamed::Tab)
+    }
+
+    /// Renames a pane or a workspace, behind the same gate and bounds as a tab.
+    pub(super) fn rename(&self, request: &Request, now: Instant, what: Renamed) -> Response {
         if let Err(response) = self.terminal_gate(request, now) {
             return response;
         }
+        let key = what.key();
         let Some(body) = parse_body(request) else {
-            return error(400, "bad_request", "Send {\"tab_id\", \"name\"}");
+            return error(400, "bad_request", &format!("Send {{\"{key}\", \"name\"}}"));
         };
-        let Some(tab_id) = body.get("tab_id").and_then(bounded_id) else {
-            return error(400, "bad_request", "tab_id must be a short id");
+        let Some(id) = body.get(key).and_then(bounded_id) else {
+            return error(400, "bad_request", &format!("{key} must be a short id"));
         };
         let name = match tab_rename::name(body.get("name")) {
             Ok(name) => name,
@@ -244,7 +256,13 @@ impl Api {
             Ok(host) => host,
             Err(response) => return response,
         };
-        match self.backend.rename_tab_on(&tab_id, &name, host.as_deref()) {
+        let renamed = match what {
+            Renamed::Tab => self.backend.rename_tab_on(&id, &name, host.as_deref()),
+            Renamed::Pane | Renamed::Workspace => {
+                self.backend.rename_on(what, &id, &name, host.as_deref())
+            }
+        };
+        match renamed {
             Ok(value) => json_response(200, &value),
             Err(failure) => failure_response(failure),
         }

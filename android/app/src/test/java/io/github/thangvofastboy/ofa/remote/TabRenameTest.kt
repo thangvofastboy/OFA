@@ -52,4 +52,13 @@ class TabRenameTest {
     }
 
     private fun agentIn(tabId: String) = Agent("p1", "w1", "claude", null, "idle", false, tabId = tabId)
+
+    @Test
+    fun aWorkspaceIsRenamedByItsIdOnItsHost() {
+        val workspace = Workspace("w_1", "web", null, "idle", true, hostId = "desk")
+        val tab = renamable(workspace)!!
+        assertEquals(listOf("w_1", "web", "desk"), listOf(tab.id, tab.label, tab.hostId))
+        assertEquals(null, renamable(workspace.copy(id = null)))
+        assertEquals(null, renamable(workspace.copy(id = "")))
+    }
 }

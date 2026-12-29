@@ -255,15 +255,16 @@ pub(crate) fn navigate_on(
 
 /// Renames the tab `tab_id` on `host_id` (or whichever enabled endpoint holds it)
 /// with the daemon's `tab.rename`, supporting both local and remote SSH hosts.
-pub(crate) fn rename_tab_on(
+pub(crate) fn rename_on(
     cx: &mut App,
-    tab_id: &str,
+    what: super::tab_rename::Renamed,
+    id: &str,
     name: &str,
     host_id: Option<&str>,
 ) -> Result<Value, Failure> {
     with_window(cx, |view, _, _| {
         let index = endpoint_for(view, host_id, Repeated::PreferSelected, |snapshot| {
-            snapshot.tabs.iter().any(|tab| tab.tab_id == tab_id)
+            what.holds(snapshot, id)
         })?;
         if index == view.selected_endpoint && !view.input_ready() {
             return Err(not_connected());
@@ -283,8 +284,8 @@ pub(crate) fn rename_tab_on(
         handle
             .request(
                 &snapshot.boot_id,
-                herdr_client::Method::TabRename,
-                json!({ "tab_id": tab_id, "label": name }),
+                what.method(),
+                json!({ what.key(): id, "label": name }),
             )
             .map_err(queue_failure)?;
         Ok(json!({ "queued": true }))

@@ -5,7 +5,7 @@ use crate::remote::{
     config::Settings,
     devices::Store,
     http::{Method, Request},
-    tab_rename::{self, MAX_TAB_NAME},
+    tab_rename::{self, MAX_TAB_NAME, Renamed},
     terminal::{Input, Screen},
 };
 use crate::{controls::Command, navigation::OwnedNavigationTarget};
@@ -19,11 +19,15 @@ use std::{
 const HOST: &str = "127.0.0.1:7878";
 const PATH: &str = "/api/tabs/rename";
 
+/// A pane or workspace rename the route handed the app: what, id, name, host.
+type Other = (Renamed, String, String, Option<String>);
+
 /// Records the renames the route hands the app and answers as a given failure.
 #[derive(Default)]
 struct Renames {
     calls: Mutex<Vec<(String, String)>>,
     failure: Mutex<Option<Failure>>,
+    others: Mutex<Vec<Other>>,
 }
 
 impl Backend for Renames {
@@ -36,6 +40,21 @@ impl Backend for Renames {
             Some(failure) => Err(failure),
             None => Ok(json!({ "queued": true })),
         }
+    }
+    fn rename_on(
+        &self,
+        what: Renamed,
+        id: &str,
+        name: &str,
+        host: Option<&str>,
+    ) -> Result<Value, Failure> {
+        self.others.lock().unwrap().push((
+            what,
+            id.to_owned(),
+            name.to_owned(),
+            host.map(str::to_owned),
+        ));
+        Ok(json!({ "queued": true }))
     }
     fn agents(&self) -> Result<Value, Failure> {
         Ok(json!({}))
@@ -293,4 +312,57 @@ fn the_name_check_says_why() {
         tab_rename::name(Some(&Text(" ok ".into()))),
         Ok("ok".to_owned())
     );
+}
+
+#[test]
+fn a_pane_or_workspace_rename_reaches_the_app_with_its_own_id() {
+    let phone = phone(true);
+    let send = |path: &str, body: Value| {
+        phone.send(request(Method::Post, Some(&phone.token), Some(&body), path))
+    };
+    let (status, _) = send(
+        "/api/panes/rename",
+        json!({ "pane_id": "p_1", "name": " api " }),
+    );
+    assert_eq!(status, 200);
+    let (status, _) = send(
+        "/api/workspaces/rename",
+        json!({ "workspace_id": "w_1", "name": "web", "host_id": "desk" }),
+    );
+    assert_eq!(status, 200);
+    // A tab's id does not rename a pane, and a name is checked as a tab's is.
+    let (status, _) = send("/api/panes/rename", json!({ "tab_id": "t_1", "name": "x" }));
+    assert_eq!(status, 400);
+    let (status, _) = send(
+        "/api/workspaces/rename",
+        json!({ "workspace_id": "w_1", "name": "a\nb" }),
+    );
+    assert_eq!(status, 400);
+    assert_eq!(
+        *phone.renames.others.lock().unwrap(),
+        [
+            (Renamed::Pane, "p_1".to_owned(), "api".to_owned(), None),
+            (
+                Renamed::Workspace,
+                "w_1".to_owned(),
+                "web".to_owned(),
+                Some("desk".to_owned())
+            ),
+        ]
+    );
+    assert!(phone.calls().is_empty());
+}
+
+#[test]
+fn a_pane_or_workspace_rename_is_behind_the_terminals_gate() {
+    let phone = phone(false);
+    for (path, key) in [
+        ("/api/panes/rename", "pane_id"),
+        ("/api/workspaces/rename", "workspace_id"),
+    ] {
+        let body = json!({ key: "x_1", "name": "n" });
+        let (status, _) = phone.send(request(Method::Post, Some(&phone.token), Some(&body), path));
+        assert_eq!(status, 403, "{path}");
+    }
+    assert!(phone.renames.others.lock().unwrap().is_empty());
 }

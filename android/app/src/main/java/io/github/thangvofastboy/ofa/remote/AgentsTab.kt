@@ -79,6 +79,8 @@ class DeskActions(
     val focusTab: (Tab) -> Unit,
     /** Renames a tab; `name` is already [tabName]-checked. */
     val rename: (Tab, String) -> Unit,
+    /** Renames a workspace, given as [renamable]'s tab; `name` is already [tabName]-checked. */
+    val renameWorkspace: (Tab, String) -> Unit = { _, _ -> },
     val run: (Desk) -> Unit,
     /** Opens the dialog to create and focus a new tab (optionally named). */
     val newTab: () -> Unit,
@@ -109,6 +111,7 @@ class DeskActions(
 fun WorkspacesTab(agents: Agents, actions: DeskActions) {
     var prompting by remember { mutableStateOf<Agent?>(null) }
     val askRename = rememberTabRenamer(actions.rename)
+    val askWorkspaceRename = rememberTabRenamer(actions.renameWorkspace, R.string.workspace_rename_title)
     val showHost = agents.hosts.size > 1
     val byWorkspace = remember(agents) { agents.agents.groupBy { it.hostId to it.workspaceId } }
     val tabsBy = remember(agents) { agents.tabs.groupBy { it.hostId to it.workspaceId } }
@@ -124,6 +127,7 @@ fun WorkspacesTab(agents: Agents, actions: DeskActions) {
                 showHost,
                 actions,
                 askRename,
+                askWorkspaceRename,
             ) { prompting = it }
         }
     }
@@ -156,11 +160,17 @@ private fun WorkspaceCard(
     showHost: Boolean,
     actions: DeskActions,
     askRename: (Tab) -> Unit,
+    askWorkspaceRename: (Tab) -> Unit,
     prompt: (Agent) -> Unit,
 ) {
+    val renameLabel = stringResource(R.string.workspace_rename_title)
     Panel {
         Row(
-            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { actions.focusWorkspace(workspace) },
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).combinedClickable(
+                onClick = { actions.focusWorkspace(workspace) },
+                onLongClick = renamable(workspace)?.let { tab -> { askWorkspaceRename(tab) } },
+                onLongClickLabel = renameLabel,
+            ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
