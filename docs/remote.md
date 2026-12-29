@@ -126,9 +126,11 @@ thấy" chỉ nằm trong bộ nhớ, không lưu xuống đĩa. `ofa remote sta
 
 Duyệt từ điện thoại đi qua đúng đường duyệt của cửa sổ Autopilot: hành động chạy
 với tư cách bạn, qua quyền của công ty (`policy`), nên `deny`, vai trò, ngân sách và
-cổng review vẫn áp dụng. Điện thoại **không** mở shell mới và **không** gửi prompt cho
-agent. Terminal trên điện thoại là bản sao của tab đang focus trên máy tính, chỉ hoạt
-động khi `allow_terminal = true` (xem "Terminal").
+cổng review vẫn áp dụng. Điện thoại **không** mở shell mới ngoài tab Herdr. Mọi thứ
+gửi chữ tới agent (gõ vào terminal, trả lời menu agent đang chờ, lệnh claude-swap, /mods,
+/tutien, lệnh `ofa` loại terminal qua `/api/control`) chỉ chạy khi `allow_terminal = true`
+và có mã bí mật. Terminal trên điện thoại là bản sao của tab đang focus trên máy tính
+(xem "Terminal").
 
 ## Terminal
 
@@ -263,6 +265,12 @@ cùng các thiết lập.
   và không bao giờ được ghi xuống đĩa hay in ra.
 - `ofa remote peers [--json]` liệt kê các máy đã ghép đôi (tên, thiết bị SSH, ngày ghép),
   không bao giờ in token.
+- `ofa remote peer run NAME -- WORDS...` chạy `ofa WORDS` trên máy đã ghép NAME (tên, hoặc
+  thiết bị SSH) qua OFA đang chạy trên máy này: OFA mở kết nối như **Kiểm tra**, gửi các từ tới
+  `/api/control` của máy kia (xem dưới), kèm secret terminal nếu đã nhập, rồi in output
+  `--json` của lệnh. Máy kia quyết định lệnh nào được chạy; lệnh cần xác nhận trả
+  `confirm_on_computer`, và không cờ `ofa` nào xác nhận thay. Cờ đặt sau `--` thuộc về lệnh
+  chạy bên kia. Lệnh chuyển tiếp từ một thiết bị đã ghép không đi tiếp tới máy thứ ba.
 
 Tab Tổng quan còn hiện dòng **Tóm tắt** khi một routine `action = "digest"` vừa chạy
 (xem `docs/multi-agent.md`); nó chỉ là bản mới nhất, trong bộ nhớ của app.
