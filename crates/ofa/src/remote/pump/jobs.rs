@@ -460,8 +460,17 @@ pub(super) fn resolve_confirm(
 ) -> Result<Result<crate::remote::confirmed::Resolved, crate::remote::confirmed::Unconfirmable>, Failure>
 {
     use crate::control::Action;
-    use crate::remote::confirmed::{Unconfirmable, checkpoint, git, k8s, process};
+    use crate::remote::confirmed::{Confirmed, Unconfirmable, checkpoint, git, k8s, process, worktree};
     match action {
+        Action::TaskTidy { id } => Ok(worktree::resolve_task_tidy(id)),
+        Action::RemoveWorktree { id } => match app.call(Op::ResolveConfirm(Action::RemoveWorktree { id }))? {
+            Answer::Confirm(Ok(resolved)) => match resolved.target {
+                Confirmed::RemoveWorktree(target) => Ok(worktree::complete_remove_worktree(target)),
+                _ => Ok(Err(Unconfirmable::Changed)),
+            },
+            Answer::Confirm(Err(err)) => Ok(Err(err)),
+            _ => Err(Failure::Unavailable),
+        },
         Action::RestoreCheckpoint { id } => {
             let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
                 return Ok(Err(Unconfirmable::NoCheckout));
@@ -526,8 +535,22 @@ pub(super) fn run_confirmed(
     target: crate::remote::confirmed::Confirmed,
     device: &str,
 ) -> Result<Result<(), crate::remote::confirmed::Unconfirmable>, Failure> {
-    use crate::remote::confirmed::{Confirmed, Unconfirmable, checkpoint, git, k8s, process};
+    use crate::remote::confirmed::{Confirmed, Unconfirmable, checkpoint, git, k8s, process, worktree};
     match target {
+        Confirmed::TaskTidy(target) => Ok(worktree::run_task_tidy(&target, device)),
+        Confirmed::RemoveWorktree(target) => {
+            if let Err(err) = worktree::verify_remove_worktree(&target) {
+                return Ok(Err(err));
+            }
+            let op = Op::RunConfirmed {
+                device: device.to_owned(),
+                target: Confirmed::RemoveWorktree(target),
+            };
+            match app.call(op)? {
+                Answer::RanConfirmed(ran) => Ok(ran),
+                _ => Err(Failure::Unavailable),
+            }
+        }
         Confirmed::KillProcess(target) => Ok(process::run(&target, device)),
         Confirmed::K8sScale(target) => Ok(k8s::run_k8s_scale(&target, device)),
         Confirmed::K8sRestart(target) => Ok(k8s::run_k8s_restart(&target, device)),

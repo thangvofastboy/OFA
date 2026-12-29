@@ -69,7 +69,9 @@ pub use settings::{
 };
 pub use skills::{SkillTarget, SkillsCommand};
 use std::ffi::OsString;
-pub use tabs::{CodeCommand, FileAt, Items, OrchestratorCommand, TabCommand};
+pub use tabs::{
+    CodeCommand, FileAt, Items, OrchestratorCommand, TabCommand, WorkspaceCommand, WorktreeCommand,
+};
 pub use task::{ReportText, TaskCommand};
 pub(crate) use work::MAX_TEXT;
 pub use work::{CheckpointCommand, FanOut, NotesCommand, WaitFor};
@@ -98,6 +100,8 @@ pub enum ControlCommand {
     Window(WindowCommand),
     Ui(UiCommand),
     Tab(TabCommand),
+    Workspace(WorkspaceCommand),
+    Worktree(WorktreeCommand),
     Code(CodeCommand),
     Devices,
     Grid,
@@ -252,8 +256,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
     ),
     (
         "window",
-        "List, open, focus, resize, detach, or reconnect windows",
+        "List, open, focus, close, resize, detach, or reconnect windows",
     ),
+    ("workspace", "Close a workspace (remote confirm only)"),
+    ("worktree", "Remove a clean worktree (remote confirm only)"),
     ("ui", "Sidebar, status bar, and terminal font size"),
     ("tab", "List, focus, or close the app's own tabs"),
     (
@@ -688,6 +694,8 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "argocd" => ControlCommand::ArgoCd(services::argocd(args)?),
         "grafana" => ControlCommand::Grafana(services::grafana(args)?),
         "message" => ControlCommand::Message(message::message(args)?),
+        "workspace" => ControlCommand::Workspace(tabs::workspace(args)?),
+        "worktree" => ControlCommand::Worktree(tabs::worktree(args)?),
         "mcp" => ControlCommand::Mcp(mcp::mcp(args)?),
         _ => return Err(CliError::UnknownOption(family.into())),
     })

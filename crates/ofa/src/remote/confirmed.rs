@@ -6,6 +6,7 @@ pub(crate) mod checkpoint;
 pub(crate) mod git;
 pub(crate) mod k8s;
 pub(crate) mod process;
+pub(crate) mod worktree;
 
 use crate::{control::Action, controls::Command, pull_request::Origin};
 use gpui::{App, WindowId};
@@ -15,6 +16,10 @@ use gpui::{App, WindowId};
 pub(crate) enum Confirmed {
     ArgoRollback(k8s::ArgoRollbackTarget),
     ArgoSync(k8s::ArgoSyncTarget),
+    CloseWindow {
+        id: WindowId,
+    },
+    CloseWorkspace(worktree::CloseWorkspaceTarget),
     /// Detach the selected host of that window, while it is still the same
     /// connection.
     Detach {
@@ -31,7 +36,9 @@ pub(crate) enum Confirmed {
     PrReview(git::PrReviewTarget),
     Push(git::PushTarget),
     Quit,
+    RemoveWorktree(worktree::RemoveWorktreeTarget),
     RestoreCheckpoint(checkpoint::Target),
+    TaskTidy(worktree::TaskTidyTarget),
 }
 
 /// What a ticket confirms: the target, and the text the confirm shows.
@@ -46,18 +53,28 @@ pub(crate) enum Unconfirmable {
     // keep-sorted start
     #[error("The window or host changed since the confirmation was asked for")]
     Changed,
+    #[error("That worktree has uncommitted or untracked changes")]
+    DirtyWorktree,
     #[error("That checkpoint no longer exists")]
     MissingCheckpoint,
     #[error("That process is no longer running under that pane")]
     MissingProcess,
     #[error("That Kubernetes or Argo CD resource could not be read")]
     MissingResource,
+    #[error("That window is no longer open")]
+    MissingWindow,
+    #[error("That workspace is no longer open")]
+    MissingWorkspace,
     #[error("No local Git checkout on a branch is focused")]
     NoCheckout,
     #[error("No OFA window shows a connected host to detach")]
     NoHost,
     #[error("No writable pull request is focused on the computer")]
     NoPullRequest,
+    #[error("No merged, clean worktrees are ready to remove for that task tree")]
+    NothingToTidy,
+    #[error("That workspace is not a linked Git worktree")]
+    NotWorktree,
     #[error("This action is confirmed on the computer for now")]
     NotYet,
     #[error("The pane's root process and OFA itself cannot be killed remotely")]
@@ -72,6 +89,15 @@ pub(crate) fn resolve(action: Action, cx: &App) -> Result<Resolved, Unconfirmabl
             target: Confirmed::Quit,
             text: quit_text(cx).to_owned(),
         }),
+        Action::CloseWindow { id } => worktree::resolve_close_window(id, cx),
+        Action::CloseWorkspace { id } => worktree::resolve_close_workspace(&id, cx),
+        Action::RemoveWorktree { id } => {
+            let target = worktree::lookup_remove_worktree(&id, cx)?;
+            Ok(Resolved {
+                text: String::new(),
+                target: Confirmed::RemoveWorktree(target),
+            })
+        }
         Action::Detach => {
             let (target, host) = detachable(cx).ok_or(Unconfirmable::NoHost)?;
             Ok(Resolved {
@@ -90,7 +116,8 @@ pub(crate) fn resolve(action: Action, cx: &App) -> Result<Resolved, Unconfirmabl
         | Action::PrQueue
         | Action::PrReview { .. }
         | Action::Push
-        | Action::RestoreCheckpoint { .. } => Err(Unconfirmable::NotYet),
+        | Action::RestoreCheckpoint { .. }
+        | Action::TaskTidy { .. } => Err(Unconfirmable::NotYet),
     }
 }
 
@@ -102,6 +129,9 @@ pub(crate) fn run(target: &Confirmed, device: &str, cx: &mut App) -> Result<(), 
             quit(cx);
             Ok(())
         }
+        Confirmed::CloseWindow { id } => worktree::run_close_window(*id, device, cx),
+        Confirmed::CloseWorkspace(target) => worktree::run_close_workspace(target, device, cx),
+        Confirmed::RemoveWorktree(target) => worktree::queue_remove_worktree(target, device, cx),
         Confirmed::ArgoRollback(_)
         | Confirmed::ArgoSync(_)
         | Confirmed::K8sRestart(_)
@@ -112,7 +142,8 @@ pub(crate) fn run(target: &Confirmed, device: &str, cx: &mut App) -> Result<(), 
         | Confirmed::PrQueue(_)
         | Confirmed::PrReview(_)
         | Confirmed::Push(_)
-        | Confirmed::RestoreCheckpoint(_) => Err(Unconfirmable::Changed),
+        | Confirmed::RestoreCheckpoint(_)
+        | Confirmed::TaskTidy(_) => Err(Unconfirmable::Changed),
         Confirmed::Detach { window, .. } => {
             if detachable(cx).map(|(now, _)| now).as_ref() != Some(target) {
                 return Err(Unconfirmable::Changed);

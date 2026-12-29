@@ -492,6 +492,18 @@ pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Res
         ControlCommand::Run { name } => app::run_command(&name, context),
         ControlCommand::Commands => local::commands(),
         ControlCommand::Tab(command) => tabs::tab(command, context),
+        ControlCommand::Workspace(crate::cli::control::WorkspaceCommand::Close { .. }) => {
+            Err(crate::Error::ControlRejected {
+                code: ErrorCode::InvalidRequest,
+                message: "Close a workspace in OFA, or from a paired device with remote confirm enabled".into(),
+            })
+        }
+        ControlCommand::Worktree(crate::cli::control::WorktreeCommand::Remove { .. }) => {
+            Err(crate::Error::ControlRejected {
+                code: ErrorCode::InvalidRequest,
+                message: "Remove a worktree in OFA, or from a paired device with remote confirm enabled".into(),
+            })
+        }
         ControlCommand::Code(command) => tabs::code(command, context),
         ControlCommand::Devices => tabs::devices(context),
         ControlCommand::Grid => tabs::grid(context),

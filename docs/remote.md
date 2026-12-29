@@ -301,7 +301,9 @@ Mặc định, lệnh phá hủy hoặc ra ngoài trả `confirm_on_computer`. S
 hộp thoại ở đó và chỉ khi đã đặt `terminal_secret`. Lời xác nhận nằm trong `remote-confirm.json` ở
 thư mục trạng thái; sửa tệp cấu hình một mình không bật được, và tắt bằng bất cứ cách nào (hay bỏ
 `terminal_secret`) đều xóa nó. Hiện tự xác nhận được: `app quit` (dưới service thì về headless) và
-`window detach` (host đang chọn của cửa sổ trên cùng), `checkpoint restore ID` (kiểm tra lại
+`window detach` (host đang chọn của cửa sổ trên cùng), `window close [ID]`, `workspace close ID`,
+`worktree remove ID` (kiểm tra sạch & `HEAD`), `task tidy ID` (kiểm tra lại các cặp `(task, HEAD)`
+khi đổi phiếu), `checkpoint restore ID` (kiểm tra lại
 checkout, nhánh và `HEAD` dưới khoá riêng, lưu checkpoint hiện tại trước khi khôi phục),
 `processes kill PID --pane ID` (kiểm tra lại PID + thời điểm khởi chạy và cây con của pane dưới khoá
 riêng trước khi gửi `SIGTERM`), `git push`, `pr create`, `pr comment`, `pr review`, `pr queue`

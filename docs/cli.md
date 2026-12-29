@@ -73,6 +73,10 @@ where the user confirms.
 | `window fullscreen [on\|off\|toggle]` | |
 | `window size [WIDTHxHEIGHT]` | Print or set the window's size; windows cannot be moved |
 | `window detach\|reconnect` | Detach from, or reconnect to, the selected host |
+| `window close [ID]` | Remote-confirm only (refused locally): close an OFA window |
+| `workspace close ID` | Remote-confirm only (refused locally): close a workspace |
+| `worktree remove ID` | Remote-confirm only (refused locally): remove a clean linked worktree |
+| `task tidy ID` | Remote-confirm only (refused locally): remove merged, clean worktrees of root task `ID` |
 | `ui sidebar\|statusbar [on\|off\|toggle]` | For this window and session |
 | `ui font-size +\|-\|reset\|POINTS` | The terminal font size for this session |
 | `run COMMAND` | An app command by its `[keybindings]` name, as the palette runs it. Run from inside Herdr (an agent's pane), commands that would go straight to the daemon against the window's focused pane, tab or workspace (clear, close, split, new tab, and the like) are refused, since that focus may not be the caller's: use the `herdr` CLI for your own pane |

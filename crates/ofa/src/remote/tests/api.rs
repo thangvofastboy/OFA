@@ -195,6 +195,47 @@ impl Backend for Stub {
                 }),
                 text: "Add pull request #42 to the merge queue".to_owned(),
             }),
+            crate::control::Action::CloseWorkspace { id } => Ok(Resolved {
+                target: Confirmed::CloseWorkspace(
+                    crate::remote::confirmed::worktree::CloseWorkspaceTarget {
+                        boot_id: "boot-1".to_owned(),
+                        endpoint: 0,
+                        generation: 1,
+                        label: id.clone(),
+                        window: gpui::WindowId::from(1u64),
+                        workspace_id: id.clone(),
+                    },
+                ),
+                text: format!("Close workspace {id}"),
+            }),
+            crate::control::Action::CloseWindow { id } => Ok(Resolved {
+                target: Confirmed::CloseWindow {
+                    id: gpui::WindowId::from(id.unwrap_or(1)),
+                },
+                text: format!("Close OFA window {}", id.unwrap_or(1)),
+            }),
+            crate::control::Action::RemoveWorktree { id } => Ok(Resolved {
+                target: Confirmed::RemoveWorktree(
+                    crate::remote::confirmed::worktree::RemoveWorktreeTarget {
+                        boot_id: "boot-1".to_owned(),
+                        endpoint: 0,
+                        generation: 1,
+                        head: "0123456789abcdef0123456789abcdef01234567".to_owned(),
+                        label: id.clone(),
+                        path: std::path::PathBuf::from("/tmp/wt"),
+                        window: gpui::WindowId::from(1u64),
+                        workspace_id: id.clone(),
+                    },
+                ),
+                text: format!("Remove clean worktree {id}"),
+            }),
+            crate::control::Action::TaskTidy { id } => Ok(Resolved {
+                target: Confirmed::TaskTidy(crate::remote::confirmed::worktree::TaskTidyTarget {
+                    root: id,
+                    rows: vec![(2, "0123456789abcdef0123456789abcdef01234567".to_owned())],
+                }),
+                text: format!("Remove 1 merged, clean worktree(s) of task tree #{id}"),
+            }),
             _ => Err(Unconfirmable::NotYet),
         })
     }

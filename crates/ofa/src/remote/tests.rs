@@ -25,6 +25,8 @@ mod confirmed_checkpoint;
 mod confirmed_git;
 mod confirmed_k8s;
 mod confirmed_process;
+mod confirmed_tabs;
+mod confirmed_worktree;
 mod control_relay;
 mod cross_host;
 mod device_kind;

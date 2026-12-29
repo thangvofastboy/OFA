@@ -211,10 +211,11 @@ agents in Herdr panes can use what only this client shows or keeps
   stay refused for remote callers. SSH port forwards, updates, agent message
   approval, fan-out beyond task limits, and root, Docker volume and container
   clean up still confirm on this computer. Before login every such action is
-  refused. Quitting, detaching, restoring a checkpoint, killing a process,
-  pushing, creating, commenting on, reviewing or queueing a pull request, and
-  changing Kubernetes or Argo CD resources are served this way; the others
-  confirm on the computer until each lands with its own target check.
+  refused. Quitting, detaching, closing a window or workspace, removing a
+  worktree (including a task worktree clean up), restoring a checkpoint,
+  killing a process, pushing, creating, commenting on, reviewing or queueing a
+  pull request, and changing Kubernetes or Argo CD resources are served this
+  way.
 - Exception (user decision 2026-12-25): another computer's OFA paired as a
   peer has the same rights as a paired phone, under the same settings. A
   device is a peer only when it paired through the dedicated peer listener on
