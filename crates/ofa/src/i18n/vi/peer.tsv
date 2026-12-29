@@ -40,3 +40,26 @@ That computer refused its terminal secret three times; type it again.	Máy kia �
 and {} earlier.	và {} thao tác trước đó.
 Before you logged in	Trước khi bạn đăng nhập
 Could not switch to the display: {}	Không chuyển được sang màn hình: {}
+OFA has no state folder to keep the confirmation in.	OFA không có thư mục trạng thái để lưu xác nhận.
+Could not change start at boot: {}	Không đổi được khởi động cùng máy: {}
+Turn off	Tắt
+Start at boot	Khởi động cùng máy
+Remote control before login	Điều khiển từ xa trước khi đăng nhập
+Paired phones and computers can control OFA before you log in. Turning it on asks again.	Điện thoại và máy tính đã ghép đôi có thể điều khiển OFA trước khi bạn đăng nhập. Bật lại sẽ hỏi xác nhận lần nữa.
+Stop background service now	Dừng dịch vụ nền ngay
+Ends the service at once; when this window is the service, it closes. Herdr and its terminals keep running.	Dừng dịch vụ ngay; nếu cửa sổ này chính là dịch vụ thì nó sẽ đóng. Herdr và các terminal vẫn chạy.
+Stop now	Dừng ngay
+Start OFA at boot?	Khởi động OFA cùng máy?
+OFA will start when this computer boots, before anyone logs in, and keep running after you log out. With the switch below on, a paired phone or computer can control it then: type into terminals (with the terminal secret) and start tasks and agents with your accounts; what it did is shown when you log in. Before login your keyring is locked, so saved secrets do not work, and SSH keys with a passphrase cannot be used. An encrypted home folder is not supported. Whether you are logged in is read from the system, never from another program.	OFA sẽ chạy khi máy khởi động, trước khi có ai đăng nhập, và vẫn chạy sau khi bạn đăng xuất. Khi bật công tắc bên dưới, điện thoại hoặc máy tính đã ghép đôi có thể điều khiển nó lúc đó: gõ vào terminal (cần mã bí mật terminal), chạy task và agent bằng tài khoản của bạn; những gì nó đã làm sẽ hiện khi bạn đăng nhập. Trước khi đăng nhập, keyring bị khóa nên các bí mật đã lưu không dùng được, và khóa SSH có passphrase cũng không dùng được. Thư mục home mã hóa không được hỗ trợ. Trạng thái đăng nhập được đọc từ hệ thống, không bao giờ từ chương trình khác.
+Turn off start at boot?	Tắt khởi động cùng máy?
+OFA will no longer start at boot. A service running now stops at the next logout or reboot; Stop now ends it at once.	OFA sẽ không còn chạy khi máy khởi động. Dịch vụ đang chạy sẽ dừng ở lần đăng xuất hoặc khởi động lại tới; Dừng ngay sẽ dừng nó luôn.
+Stop the background service now?	Dừng dịch vụ nền ngay?
+The service ends at once; when this window is the service, it closes too. Herdr and its terminals keep running. Start at boot stays as it is.	Dịch vụ dừng ngay; nếu cửa sổ này chính là dịch vụ thì nó cũng đóng. Herdr và các terminal vẫn chạy. Khởi động cùng máy giữ nguyên.
+Allow remote control before login	Cho phép điều khiển từ xa trước khi đăng nhập
+On: starts at boot, and runs now.	Bật: chạy khi khởi động, và đang chạy.
+On: starts at the next boot.	Bật: chạy từ lần khởi động tới.
+Off: the service running now stops at the next logout or reboot.	Tắt: dịch vụ đang chạy sẽ dừng ở lần đăng xuất hoặc khởi động lại tới.
+Off.	Tắt.
+The service starts {}, which no longer exists. Turn start at boot on again.	Dịch vụ chạy {}, tệp này không còn nữa. Hãy bật lại khởi động cùng máy.
+Turned on outside Settings: remote control waits for login until you turn it on here.	Được bật ngoài Settings: điều khiển từ xa chờ đăng nhập cho tới khi bạn bật ở đây.
+Without lingering, logging out ends Herdr and its terminals. To keep them running, run: {}	Không bật linger thì đăng xuất sẽ tắt Herdr và các terminal. Để chúng tiếp tục chạy, hãy chạy: {}

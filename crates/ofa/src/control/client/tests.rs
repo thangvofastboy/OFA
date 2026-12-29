@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)]
 use super::*;
 
+mod autostart_status;
 mod daemon_socket;
 mod pair_code_help;
 #[cfg(unix)]

@@ -414,6 +414,19 @@ lệnh, mã trả lời; không giữ chữ gõ vào terminal hay mã ghép đô
 
 OFA mở bình thường (có màn hình) không bao giờ chờ đăng nhập.
 
+**Bật khởi động cùng máy.** Settings > Remote control > Khởi động cùng máy (Linux), hoặc
+`ofa autostart enable` (chỉ mở hộp xác nhận đó). Gói .deb đã cài unit
+`/usr/share/systemd/user/ofa.service` ở trạng thái tắt; bản cài khác được ghi
+`~/.config/systemd/user/ofa.service` chạy chính chương trình đó (hoặc `$APPIMAGE`). Bật chỉ chạy
+`systemctl --user enable`, không `--now`. Hộp xác nhận nêu rủi ro và có công tắc "Cho phép điều
+khiển từ xa trước khi đăng nhập" (mặc định bật). Xác nhận và công tắc được lưu ở
+`<state_dir>/autostart.json`; unit bật tay bằng `systemctl` vẫn chạy nhưng điều khiển từ xa chờ
+đăng nhập. Khi công tắc tắt, trước đăng nhập chỉ `/api/health` trả lời, kể cả ghép đôi. Tắt khởi
+động cùng máy thì dịch vụ đang chạy dừng ở lần đăng xuất hoặc khởi động lại tới; "Dừng dịch vụ nền
+ngay" là nút riêng (`systemctl --user stop`). Không có linger thì lần đăng xuất cuối kết thúc
+`user@.service` và cả Herdr; `ofa autostart status` và Settings nhắc lệnh `loginctl enable-linger`,
+OFA không tự chạy. Thư mục home mã hóa không được hỗ trợ.
+
 **Chuyển sang màn hình khi đăng nhập.** Khi người dùng đăng nhập và chạy `ofa` (từ menu hay
 autostart), lần chạy đó gửi `app show` kèm `WAYLAND_DISPLAY`, `DISPLAY`, `XDG_RUNTIME_DIR`,
 `DBUS_SESSION_BUS_ADDRESS` (chỉ các biến này, mỗi giá trị tối đa 4096 byte) cho OFA headless qua

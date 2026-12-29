@@ -8,6 +8,13 @@ pub enum AppCommand {
     Quit,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AutostartCommand {
+    Disable,
+    Enable,
+    Status,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WindowCommand {
     List,
@@ -41,6 +48,18 @@ pub(super) fn app(args: &mut Args) -> Result<AppCommand, CliError> {
         Some("hide") => AppCommand::Hide,
         Some("quit") => AppCommand::Quit,
         _ => return Err(unknown("app", verb)),
+    })
+}
+
+pub(super) fn autostart(args: &mut Args) -> Result<AutostartCommand, CliError> {
+    let Some(verb) = args.verb() else {
+        return Ok(AutostartCommand::Status);
+    };
+    Ok(match verb.to_str() {
+        Some("status") => AutostartCommand::Status,
+        Some("enable") => AutostartCommand::Enable,
+        Some("disable") => AutostartCommand::Disable,
+        _ => return Err(unknown("autostart", verb)),
     })
 }
 

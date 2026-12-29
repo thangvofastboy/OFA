@@ -24,9 +24,23 @@ impl Switch {
     }
 }
 
+/// `ofa autostart`: read start at boot, or open its Settings confirm.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum AutostartAction {
+    Disable,
+    Enable,
+    Status,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum AppOp {
+    /// Start at boot (Linux). Turning it on or off only opens the confirm in
+    /// Settings on this computer.
+    Autostart {
+        action: AutostartAction,
+    },
     /// Bring the app and its window forward.
     Focus,
     Hide,
@@ -139,4 +153,5 @@ pub(crate) enum Reply {
     Windows { windows: Vec<WindowInfo> },
     Size { width: f32, height: f32 },
     FontSize { points: f32 },
+    Autostart { status: crate::autostart::Status },
 }

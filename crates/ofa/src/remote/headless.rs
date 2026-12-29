@@ -27,6 +27,9 @@ pub(crate) enum LoginState {
 /// read fails closed.
 #[derive(Clone, Debug)]
 pub(crate) struct Login {
+    /// Whether remote control answers before login: the start at boot
+    /// confirm and its switch, read from `autostart.json`. Starts off.
+    before_login: Arc<AtomicBool>,
     history: super::prelogin_history::History,
     /// Set while the app switches between headless and a display; remote
     /// calls then get a retryable answer.
@@ -41,6 +44,7 @@ impl gpui::Global for Login {}
 impl Login {
     fn waiting() -> Self {
         Self {
+            before_login: Arc::new(AtomicBool::new(false)),
             history: super::prelogin_history::History::default(),
             switching: Arc::new(AtomicBool::new(false)),
             waiting: Arc::new(AtomicBool::new(true)),
@@ -73,6 +77,16 @@ impl Login {
         }
     }
 
+    /// Whether remote control may answer while the computer waits for login.
+    pub(crate) fn remote_before_login(&self) -> bool {
+        self.before_login.load(Ordering::Acquire)
+    }
+
+    /// Applies a change made in Settings before the next poll reads it.
+    pub(crate) fn set_remote_before_login(&self, allowed: bool) {
+        self.before_login.store(allowed, Ordering::Release);
+    }
+
     pub(crate) fn switching(&self) -> bool {
         self.switching.load(Ordering::Acquire)
     }
@@ -98,6 +112,7 @@ impl Login {
     pub(crate) fn fixed(state: LoginState) -> Self {
         let login = Self::waiting();
         login.set(state);
+        login.set_remote_before_login(true);
         login
     }
 
@@ -109,7 +124,13 @@ impl Login {
         let started = std::thread::Builder::new()
             .name("ofa-login".to_owned())
             .spawn(move || {
+                let state_dir = crate::preferences::state_dir();
                 loop {
+                    if let Some(dir) = &state_dir {
+                        watched.set_remote_before_login(
+                            crate::autostart::saved(dir).remote_before_login(),
+                        );
+                    }
                     watched.check_now();
                     std::thread::sleep(POLL);
                 }

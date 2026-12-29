@@ -99,6 +99,7 @@ impl SettingsWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.refresh_autostart(cx);
         if self.remote.fields.is_some() {
             self.sync_remote_fields(cx);
             return;
@@ -505,6 +506,7 @@ impl SettingsWindow {
             )
             .child(self.render_peer_link(cx))
             .children(self.render_peers(cx))
+            .children(self.render_autostart(cx))
             .child(ui::section(theme, trk("Advanced"), None))
             .child(
                 ui::row(theme, "remote-bind", tr("Address"))

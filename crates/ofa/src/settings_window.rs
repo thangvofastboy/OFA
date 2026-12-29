@@ -73,6 +73,24 @@ pub(crate) fn open(source: WeakEntity<HerdrWindow>, cx: &mut App) {
     cx.defer(move |cx| open_with(source, cx, initialize));
 }
 
+/// Opens Settings on its Remote control page with start at boot's `ask`
+/// confirm showing, as `ofa autostart enable|disable` does.
+#[cfg(target_os = "linux")]
+pub(crate) fn open_autostart(source: WeakEntity<HerdrWindow>, ask: Ask, cx: &mut App) {
+    cx.defer(move |cx| {
+        open_with(source, cx, initialize);
+        if let Some(handle) = cx.default_global::<SettingsWindowHandle>().window {
+            let _ = handle.update(cx, |view, window, cx| {
+                view.select_section(Section::Remote, window, cx);
+                view.ask_autostart(ask, cx);
+            });
+        }
+    });
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) use pages::autostart::Ask;
+
 /// Opens Settings on its Theme page, where every theme is chosen.
 pub(crate) fn open_themes(source: WeakEntity<HerdrWindow>, cx: &mut App) {
     cx.defer(move |cx| {
@@ -175,6 +193,8 @@ struct SettingsWindow {
     cleanup: pages::cleanup::CleanupPage,
     /// The Remote control page: `ofa-remote.toml` and its fields.
     remote: pages::remote::RemotePage,
+    /// Start at boot, on the Remote control page.
+    autostart: pages::autostart::AutostartPage,
     /// Which usage provider values are saved or set, never the values.
     usage_keys: crate::usage::saved::Status,
     /// The typed rows on General, Status bar and Fonts.
@@ -314,6 +334,7 @@ impl SettingsWindow {
             pending_removal: None,
             cleanup: Default::default(),
             remote: Default::default(),
+            autostart: Default::default(),
             text_fields: Default::default(),
             usage_keys: Default::default(),
             source,

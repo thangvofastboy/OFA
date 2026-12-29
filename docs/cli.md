@@ -64,7 +64,9 @@ where the user confirms.
 | Command | What it does |
 | --- | --- |
 | `status` | Whether the app runs, its version and control protocol, windows, and hosts |
-| `app focus\|hide\|quit` | Bring the app forward, hide it, or quit it (Herdr keeps running) |
+| `app focus\|hide\|quit` | Bring the app forward, hide it, or quit it (Herdr keeps running); under the start at boot service, quit goes headless |
+| `autostart [status]` | Whether OFA starts at boot (Linux): the service, whether it runs, lingering, and remote control before login |
+| `autostart enable\|disable` | Open the start at boot confirm in Settings on this computer; nothing changes until the user confirms there |
 | `window [list]` | Windows with their IDs, size, workspace, and hosts |
 | `window new [--session NAME]` | Another window, of your own Herdr session or a named local session |
 | `window focus ID` | Bring a window forward |
