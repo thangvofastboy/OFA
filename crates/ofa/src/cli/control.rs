@@ -34,7 +34,7 @@ mod work;
 use super::CliError;
 pub(crate) use super::args::Args;
 pub use crate::control::{Cursor, EventKind, FontSize, Script, Size, Sound, Switch};
-pub use app::{AppCommand, UiCommand, WindowCommand};
+pub use app::{AppCommand, AutostartCommand, UiCommand, WindowCommand};
 pub use assist::AssistCommand;
 pub use autopilot::AutopilotCommand;
 pub use browser::{BrowserCommand, Placement};
@@ -90,6 +90,7 @@ pub enum ControlCommand {
     Skill,
     Browser(BrowserCommand),
     App(AppCommand),
+    Autostart(AutostartCommand),
     Window(WindowCommand),
     Ui(UiCommand),
     Tab(TabCommand),
@@ -238,6 +239,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "Browser tabs: open, reload, list, navigate, page notes",
     ),
     ("app", "Bring the app forward, hide it, or quit it"),
+    (
+        "autostart",
+        "Start OFA at boot (Linux): status, or open its confirm",
+    ),
     (
         "window",
         "List, open, focus, resize, detach, or reconnect windows",
@@ -488,6 +493,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "status" => ControlCommand::Status,
         "skill" => ControlCommand::Skill,
         "app" => ControlCommand::App(app::app(args)?),
+        "autostart" => ControlCommand::Autostart(app::autostart(args)?),
         "window" => ControlCommand::Window(app::window(args)?),
         "ui" => ControlCommand::Ui(app::ui(args)?),
         "tab" => ControlCommand::Tab(tabs::tab(args)?),

@@ -301,3 +301,30 @@ fn a_session_logging_out_is_no_longer_a_login() {
         LoginState::LoggedIn
     );
 }
+
+#[test]
+fn with_remote_control_off_before_login_only_the_health_check_answers() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let phone = Phone::new();
+    phone.login.set(LoginState::WaitingForLogin);
+    phone.login.set_remote_before_login(false);
+    assert!(waiting(&phone.send(Method::Get, "/api/overview", None)));
+    assert_eq!(phone.send(Method::Get, "/api/health", None).0, 200);
+    let ssh = phone
+        .store
+        .begin_ssh_pairing(phone.now, 1_700_000_000, None)
+        .unwrap();
+    let body = json!({ "code": ssh.digits, "name": "Other" }).to_string();
+    let mut pair = request(Method::Post, "/api/pair", HOST, None, Some(&body));
+    pair.listener = Listener::Peer;
+    assert_eq!(
+        phone.api.handle(&pair, phone.now, 1_700_000_000).status,
+        503
+    );
+    // The switch on answers again; logging in answers whatever it says.
+    phone.login.set_remote_before_login(true);
+    assert!(!waiting(&phone.send(Method::Get, "/api/overview", None)));
+    phone.login.set_remote_before_login(false);
+    phone.login.set(LoginState::LoggedIn);
+    assert!(!waiting(&phone.send(Method::Get, "/api/overview", None)));
+}

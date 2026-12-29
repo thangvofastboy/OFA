@@ -1,11 +1,14 @@
 //! `status`, `app`, `window`, `ui`, and `run`.
-use super::{in_free_window, in_window, main_windows, window_for};
+use super::{in_free_window, in_window, main_windows, not_found, window_for};
 use crate::{
     HerdrWindow,
     constants::APP_VERSION,
     control::protocol::{
         Call, Caller, ErrorCode, PROTOCOL_VERSION, Response,
-        app::{AppOp, CommandOp, FontSize, HostInfo, Reply, Status, UiOp, WindowInfo, WindowOp},
+        app::{
+            AppOp, AutostartAction, CommandOp, FontSize, HostInfo, Reply, Status, UiOp, WindowInfo,
+            WindowOp,
+        },
     },
     controls::{COMMANDS, Command},
 };
@@ -122,6 +125,10 @@ pub(super) fn app(call: Call<AppOp>, cx: &mut App) -> Response {
             Response::done("Quitting ofa; Herdr and its terminals keep running")
         }
         AppOp::Show { env } => show(&env, cx),
+        // Served by `autostart`, which answers later.
+        AppOp::Autostart { .. } => {
+            Response::error(ErrorCode::InvalidRequest, "autostart is not served here")
+        }
     }
 }
 
@@ -301,7 +308,7 @@ pub(super) fn ui(call: Call<UiOp>, cx: &mut App) -> Response {
 pub(super) fn command(call: Call<CommandOp>, cx: &mut App) -> Response {
     let CommandOp::Run { name } = call.op;
     let Some(info) = COMMANDS.iter().find(|info| info.name == name) else {
-        return super::not_found(format!("No command is named {name}"));
+        return not_found(format!("No command is named {name}"));
     };
     match info.command {
         // Quitting answers first, as `app quit` does.
@@ -344,3 +351,53 @@ pub(super) fn acts_on_focus(
 
 #[cfg(test)]
 mod tests;
+
+/// `ofa autostart`: the status is read off the UI thread; turning it on or
+/// off only opens Settings' confirm on this computer.
+pub(super) fn autostart(
+    action: AutostartAction,
+    caller: &Caller,
+    incoming: crate::control::socket::Incoming,
+    cx: &mut App,
+) {
+    #[cfg(target_os = "linux")]
+    {
+        use crate::settings_window::Ask;
+        let ask = match action {
+            AutostartAction::Status => {
+                let dir = crate::preferences::state_dir();
+                cx.background_executor()
+                    .spawn(async move {
+                        let status = crate::autostart::status(dir.as_deref());
+                        incoming.respond(Response::App {
+                            reply: Reply::Autostart { status },
+                        });
+                    })
+                    .detach();
+                return;
+            }
+            AutostartAction::Enable => Ask::Enable,
+            AutostartAction::Disable => Ask::Disable,
+        };
+        let response = match window_for(caller, cx) {
+            Ok(handle) => match handle.entity(cx) {
+                Ok(view) => {
+                    crate::settings_window::open_autostart(view.downgrade(), ask, cx);
+                    activate(handle, cx);
+                    Response::done("Opened Settings on this computer; confirm there")
+                }
+                Err(_) => not_found("That window has closed"),
+            },
+            Err(response) => response,
+        };
+        incoming.respond(response);
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (action, caller, cx);
+        incoming.respond(Response::error(
+            ErrorCode::Unsupported,
+            "Only Linux starts OFA at boot",
+        ));
+    }
+}

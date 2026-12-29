@@ -50,7 +50,10 @@ fn family(name: &str) -> &'static str {
         }
         "skill" => "ofa skill\n    Print the agent skill describing these commands.",
         "app" => {
-            "ofa app focus|hide|quit\n    Bring the app forward, hide it, or quit it. Quitting leaves Herdr\n    and its terminals running."
+            "ofa app focus|hide|quit\n    Bring the app forward, hide it, or quit it. Quitting leaves Herdr\n    and its terminals running; under the start at boot service the app\n    goes headless instead."
+        }
+        "autostart" => {
+            "ofa autostart [status]\n    Whether OFA starts at boot (Linux): the service, whether it runs,\n    lingering, and remote control before login.\nofa autostart enable|disable\n    Open the confirm in Settings on this computer; nothing changes\n    until the user confirms there."
         }
         "window" => {
             "ofa window [list]\n    The app's windows, with IDs for --window.\nofa window new [--session NAME]\n    Open another window: of the caller's own Herdr session, of a named\n    local session, or outside Herdr of the frontmost window's host.\nofa window focus ID\nofa window fullscreen [on|off|toggle]\nofa window size [WIDTHxHEIGHT]\n    Print the window's size, or resize it. Windows cannot be moved.\nofa window detach|reconnect\n    Detach from, or reconnect to, the window's selected host."

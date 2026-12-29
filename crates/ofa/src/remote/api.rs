@@ -465,6 +465,22 @@ impl Api {
         false
     }
 
+    /// Whether remote control is off until login: waiting, with the start at
+    /// boot switch off or never confirmed.
+    #[cfg(target_os = "linux")]
+    pub(super) fn closed_until_login(&self) -> bool {
+        self.waiting_for_login()
+            && !self
+                .login
+                .as_ref()
+                .is_some_and(super::headless::Login::remote_before_login)
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    pub(super) fn closed_until_login(&self) -> bool {
+        false
+    }
+
     /// Whether the computer still waits for its user to log in.
     #[cfg(target_os = "linux")]
     pub(super) fn waiting_for_login(&self) -> bool {
@@ -756,6 +772,9 @@ impl Api {
         };
         if code.len() > MAX_CODE || name.chars().count() > MAX_NAME {
             return error(400, "bad_request", "That is too long");
+        }
+        if self.closed_until_login() {
+            return waiting_for_login();
         }
         let codes = match self.waiting_for_login() {
             true => Codes::SshOnly,

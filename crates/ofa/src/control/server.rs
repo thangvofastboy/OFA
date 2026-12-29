@@ -20,7 +20,7 @@ mod work;
 
 use super::{
     Target, main_windows, plain,
-    protocol::{Caller, ErrorCode, MAX_WAIT_SECONDS, Request, Response},
+    protocol::{Call, Caller, ErrorCode, MAX_WAIT_SECONDS, Request, Response, app::AppOp},
     socket, socket_path, valid_caller,
 };
 use crate::{
@@ -305,6 +305,10 @@ fn serve(incoming: socket::Incoming, state: &mut State, cx: &mut App) {
         Request::Feedback(request) => feedback(&request, incoming, &mut state.waiters, cx),
         Request::Notes(request) => incoming.respond(notes(&request, cx)),
         Request::Status(caller) => incoming.respond(app::status(&caller, cx)),
+        Request::App(Call {
+            caller,
+            op: AppOp::Autostart { action },
+        }) => app::autostart(action, &caller, incoming, cx),
         Request::App(call) => incoming.respond(app::app(call, cx)),
         Request::Window(call) => incoming.respond(app::window(call, cx)),
         Request::Ui(call) => incoming.respond(app::ui(call, cx)),

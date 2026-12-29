@@ -249,6 +249,10 @@ impl Api {
         if spec.is_some_and(|spec| spec.pre_login != Allow) && self.waiting_for_login() {
             return waiting_for_login();
         }
+        // With remote control off before login, only the health check answers.
+        if request.path != "/api/health" && self.closed_until_login() {
+            return waiting_for_login();
+        }
         if let Some(spec) = spec
             && let Err(refused) = self.device_gate(&spec, request, device, now)
         {

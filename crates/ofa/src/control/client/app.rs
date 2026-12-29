@@ -1,10 +1,10 @@
 //! `status`, `app`, `window`, `ui`, and `run`.
 use super::{Context, Output, send, unexpected};
 use crate::{
-    cli::control::{AppCommand, UiCommand, WindowCommand},
+    cli::control::{AppCommand, AutostartCommand, UiCommand, WindowCommand},
     control::protocol::{
         Request, Response,
-        app::{AppOp, CommandOp, Reply, Status, UiOp, WindowInfo, WindowOp},
+        app::{AppOp, AutostartAction, CommandOp, Reply, Status, UiOp, WindowInfo, WindowOp},
     },
 };
 use std::fmt::Write as _;
@@ -84,6 +84,74 @@ pub(super) fn app(command: AppCommand, context: &Context) -> crate::Result<Outpu
             AppCommand::Quit => AppOp::Quit,
         },
     )
+}
+
+pub(super) fn autostart(command: AutostartCommand, context: &Context) -> crate::Result<Output> {
+    let action = match command {
+        AutostartCommand::Disable => AutostartAction::Disable,
+        AutostartCommand::Enable => AutostartAction::Enable,
+        AutostartCommand::Status => AutostartAction::Status,
+    };
+    if action != AutostartAction::Status {
+        return context.act(Request::App, AppOp::Autostart { action });
+    }
+    match context.call(Request::App, AppOp::Autostart { action })? {
+        Response::App {
+            reply: Reply::Autostart { status },
+        } => Output::data(autostart_text(&status), &status),
+        response => Err(unexpected(response)),
+    }
+}
+
+/// `ofa autostart status` as text.
+pub(super) fn autostart_text(status: &crate::autostart::Status) -> String {
+    use crate::autostart::Unit;
+    let mut lines = vec![match (status.enabled, status.confirmed) {
+        (true, true) => "Start at boot: on".to_owned(),
+        (true, false) => {
+            "Start at boot: on, but not confirmed in Settings; remote control waits for login"
+                .to_owned()
+        }
+        (false, _) => "Start at boot: off".to_owned(),
+    }];
+    lines.push(
+        match status.active {
+            true => "Service: running",
+            false => "Service: not running",
+        }
+        .to_owned(),
+    );
+    lines.push(match &status.unit {
+        Unit::Missing => "Unit: none yet; turning it on writes one".to_owned(),
+        Unit::Packaged => "Unit: installed by the package".to_owned(),
+        Unit::User { exec, exists: true } => format!("Unit: starts {}", exec.display()),
+        Unit::User {
+            exec,
+            exists: false,
+        } => format!(
+            "Unit: starts {}, which no longer exists; turn start at boot on again",
+            exec.display()
+        ),
+    });
+    lines.push(
+        match status.linger {
+            Some(true) => "Lingering: on",
+            Some(false) if status.enabled => {
+                "Lingering: off; logging out ends Herdr and its terminals (run: loginctl enable-linger)"
+            }
+            Some(false) => "Lingering: off",
+            None => "Lingering: unknown",
+        }
+        .to_owned(),
+    );
+    lines.push(
+        match status.remote_before_login {
+            true => "Remote control before login: allowed",
+            false => "Remote control before login: off",
+        }
+        .to_owned(),
+    );
+    lines.join("\n")
 }
 
 pub(super) fn window(command: WindowCommand, context: &Context) -> crate::Result<Output> {
