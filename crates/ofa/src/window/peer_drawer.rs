@@ -5,13 +5,17 @@
 //! confirmation naming the peer host and the exact bounded, sanitized text;
 //! they are never confirmed through the control socket or CLI flags.
 mod shell;
+mod tasks;
 
 use super::HerdrWindow;
 use crate::{
     i18n::{tr, trf, trk},
     remote::peer::{
         self,
-        source::{self, PeerClaudeCommand, PeerCleanup, PeerHealth, PeerOverview, PeerPr, PeerTask},
+        secret::{Secret, Secrets},
+        source::{
+            self, PeerClaudeCommand, PeerCleanup, PeerHealth, PeerOverview, PeerPr, PeerTasksView,
+        },
         store::Peer,
     },
 };
@@ -113,7 +117,7 @@ pub(crate) struct PeerSnapshot {
     pub(crate) health: Option<PeerHealth>,
     pub(crate) overview: Option<PeerOverview>,
     pub(crate) pr: Option<PeerPr>,
-    pub(crate) tasks: Vec<PeerTask>,
+    pub(crate) tasks: PeerTasksView,
 }
 
 /// Prepared state rendered by the Remote PC drawer.
@@ -251,7 +255,7 @@ impl PeerDrawer {
         }
     }
 
-    pub(crate) fn apply_tasks(&mut self, serial: u64, result: peer::Result<Vec<PeerTask>>) {
+    pub(crate) fn apply_tasks(&mut self, serial: u64, result: peer::Result<PeerTasksView>) {
         if serial != self.generation {
             return;
         }
@@ -318,10 +322,15 @@ enum FetchedSection {
     Claude(peer::Result<Vec<PeerClaudeCommand>>),
     Cleanup(peer::Result<PeerCleanup>),
     Status(peer::Result<(PeerHealth, PeerOverview, Option<PeerPr>)>),
-    Tasks(peer::Result<Vec<PeerTask>>),
+    Tasks(peer::Result<PeerTasksView>),
 }
 
-fn fetch_section(peer: &Peer, section: PeerSection, cancel: &AtomicBool) -> FetchedSection {
+fn fetch_section(
+    peer: &Peer,
+    section: PeerSection,
+    secret: Option<&Secret>,
+    cancel: &AtomicBool,
+) -> FetchedSection {
     match section {
         PeerSection::Status => {
             FetchedSection::Status(source::with_peer(peer, cancel, |client, token| {
@@ -333,7 +342,7 @@ fn fetch_section(peer: &Peer, section: PeerSection, cancel: &AtomicBool) -> Fetc
         }
         PeerSection::Tasks => {
             FetchedSection::Tasks(source::with_peer(peer, cancel, |client, token| {
-                source::fetch_tasks(client, token, cancel)
+                source::fetch_tasks(client, token, secret, cancel)
             }))
         }
         PeerSection::Cleanup => {
@@ -445,6 +454,15 @@ impl HerdrWindow {
 
     /// Fetches the active section for the selected peer off the UI thread.
     pub(crate) fn refresh_peer_drawer(&mut self, cx: &mut Context<Self>) {
+        let secret = self
+            .peer_drawer
+            .as_ref()
+            .and_then(|drawer| drawer.selected_peer())
+            .and_then(|peer| {
+                cx.try_global::<Secrets>()
+                    .and_then(|secrets| secrets.get(&peer.host))
+                    .cloned()
+            });
         let Some(drawer) = &mut self.peer_drawer else {
             return;
         };
@@ -458,7 +476,7 @@ impl HerdrWindow {
         let executor = cx.background_executor().clone();
         let task = cx.spawn(async move |this, cx| {
             let fetched = executor
-                .spawn(async move { fetch_section(&peer, section, &cancel) })
+                .spawn(async move { fetch_section(&peer, section, secret.as_ref(), &cancel) })
                 .await;
             let _ = this.update(cx, |this, cx| {
                 let Some(drawer) = &mut this.peer_drawer else {
@@ -479,29 +497,120 @@ impl HerdrWindow {
         cx.notify();
     }
 
-    fn confirm_peer_action(&mut self, cx: &mut Context<Self>) {
+    /// Runs a confirmed peer write off the UI thread with the session terminal
+    /// secret, updating `Secrets` acceptance/refusal counters and refreshing
+    /// the active section on success.
+    pub(super) fn run_peer_write<F>(
+        &mut self,
+        host: String,
+        notice: String,
+        cx: &mut Context<Self>,
+        op: F,
+    ) where
+        F: FnOnce(&peer::link::Client, &peer::store::Token, &Secret, &AtomicBool) -> peer::Result<serde_json::Value>
+            + Send
+            + 'static,
+    {
+        let secret = cx
+            .try_global::<Secrets>()
+            .and_then(|secrets| secrets.get(&host))
+            .cloned();
         let Some(drawer) = &mut self.peer_drawer else {
             return;
         };
-        let Some(confirm) = drawer.take_confirm() else {
-            return;
-        };
-        let has_secret = cx
-            .try_global::<peer::secret::Secrets>()
-            .and_then(|secrets| secrets.get(&confirm.host))
-            .is_some();
-        if !has_secret {
+        let Some(secret) = secret else {
             drawer.error = Some(
                 tr("Enter this peer's terminal secret in Settings before running confirmed actions.")
                     .to_owned(),
             );
             cx.notify();
             return;
+        };
+        let Some(peer) = drawer.peers.iter().find(|p| p.host == host).cloned() else {
+            return;
+        };
+        let (serial, cancel) = drawer.begin_fetch();
+        let executor = cx.background_executor().clone();
+        let task = cx.spawn(async move |this, cx| {
+            let outcome = executor
+                .spawn(async move {
+                    source::with_peer(&peer, &cancel, |client, token| {
+                        op(client, token, &secret, &cancel)
+                    })
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                let Some(drawer) = &mut this.peer_drawer else {
+                    return;
+                };
+                if drawer.generation != serial {
+                    return;
+                }
+                drawer.loading = false;
+                match outcome {
+                    Ok(_) => {
+                        cx.default_global::<Secrets>().accepted(&host);
+                        drawer.notice = Some(notice);
+                        drawer.error = None;
+                        this.refresh_peer_drawer(cx);
+                    }
+                    Err(peer::Error::SecretRefused) => {
+                        let dropped = cx.default_global::<Secrets>().refused(&host);
+                        drawer.error = Some(if dropped {
+                            tr("That computer refused its terminal secret three times; type it again.")
+                                .to_owned()
+                        } else {
+                            error_text(&peer::Error::SecretRefused)
+                        });
+                    }
+                    Err(peer::Error::Cancelled) => {}
+                    Err(error) => {
+                        drawer.error = Some(error_text(&error));
+                    }
+                }
+                cx.notify();
+            });
+        });
+        if let Some(drawer) = &mut self.peer_drawer {
+            drawer._task = Some(task);
         }
-        // Individual sub-panels (P5.T3–T6) wire each ConfirmKind to its typed
-        // `remote::peer::source` route.
-        drawer.notice = Some(trf("Confirmed for {}: {}", &[&confirm.host, &confirm.title]));
         cx.notify();
+    }
+
+    fn confirm_peer_action(&mut self, cx: &mut Context<Self>) {
+        let Some(confirm) = self
+            .peer_drawer
+            .as_mut()
+            .and_then(PeerDrawer::take_confirm)
+        else {
+            return;
+        };
+        let notice = trf("Confirmed for {}: {}", &[&confirm.host, &confirm.title]);
+        match confirm.action {
+            ConfirmKind::TaskAction(action) => {
+                self.run_peer_write(confirm.host, notice, cx, move |client, token, secret, cancel| {
+                    source::send_task_action(client, token, secret, &action, cancel)
+                });
+            }
+            _ => {
+                // Remaining ConfirmKind variants are wired in P5.T4–T6.
+                let has_secret = cx
+                    .try_global::<Secrets>()
+                    .and_then(|secrets| secrets.get(&confirm.host))
+                    .is_some();
+                if let Some(drawer) = &mut self.peer_drawer {
+                    if !has_secret {
+                        drawer.error = Some(
+                            tr("Enter this peer's terminal secret in Settings before running confirmed actions.")
+                                .to_owned(),
+                        );
+                    } else {
+                        drawer.notice = Some(notice);
+                    }
+                    cx.notify();
+                }
+            }
+        }
     }
 }
 

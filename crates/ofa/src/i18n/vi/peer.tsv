@@ -85,3 +85,8 @@ Online	Đang trực tuyến
 No data yet.	Chưa có dữ liệu.
 Enter this peer's terminal secret in Settings before running confirmed actions.	Nhập secret terminal của máy ngang hàng này trong Cài đặt trước khi chạy thao tác cần xác nhận.
 Confirmed for {}: {}	Đã xác nhận cho {}: {}
+Switch profile	Đổi profile
+No tasks.	Không có tác vụ.
+Awaiting approval	Chờ duyệt
+Retried	Đã thử lại
+Depth {}	Độ sâu {}
