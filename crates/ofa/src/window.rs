@@ -48,6 +48,7 @@ mod monitors;
 pub(crate) use links::PressedLink;
 mod mouse;
 mod pane_dim;
+pub(crate) mod peer_drawer;
 mod pending_input;
 mod plugin_selection;
 pub(crate) mod prefix;
@@ -303,6 +304,7 @@ pub(crate) struct HerdrWindow {
     pub(crate) pane_carry: Option<crate::pane_menu::carry::Carry>,
     /// A pane layout is being split; another waits for it to finish.
     pub(crate) pane_layout_running: bool,
+    pub(crate) peer_drawer: Option<peer_drawer::PeerDrawer>,
     pub(crate) pending_images: Vec<images::PendingImage>,
     pub(crate) pending_input: pending_input::PendingInput,
     pub(crate) pending_navigation: Option<OwnedNavigationTarget>,

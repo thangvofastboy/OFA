@@ -75,3 +75,13 @@ Done on {}: {}	Đã xong trên {}: {}
 {} did not run it: {}	{} không chạy: {}
 Confirm on {}?	Xác nhận trên {}?
 A command run here with `ofa remote peer run` asked for it. That computer checks it again before it acts.	Một lệnh `ofa remote peer run` chạy ở máy này đã hỏi việc này. Máy kia kiểm tra lại trước khi làm.
+Remote PC	Máy tính từ xa
+No paired computers yet.	Chưa có máy tính nào được ghép đôi.
+Pair a computer in its device menu under Remote PC… to control it here.	Ghép đôi một máy tính trong menu thiết bị mục Máy tính từ xa… để điều khiển tại đây.
+Waiting for login	Đang chờ đăng nhập
+Online	Đang trực tuyến
+{} items	{} mục
+{} commands	{} lệnh
+No data yet.	Chưa có dữ liệu.
+Enter this peer's terminal secret in Settings before running confirmed actions.	Nhập secret terminal của máy ngang hàng này trong Cài đặt trước khi chạy thao tác cần xác nhận.
+Confirmed for {}: {}	Đã xác nhận cho {}: {}

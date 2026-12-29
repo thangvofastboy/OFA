@@ -444,6 +444,22 @@ impl HerdrWindow {
         if paired {
             buttons = buttons
                 .child(
+                    button("remote-pc-open", tr("Open")).on_click(cx.listener(
+                        |this, _, window, cx| {
+                            let target = this
+                                .menu
+                                .host
+                                .as_ref()
+                                .and_then(HostMenu::ssh_target)
+                                .map(str::to_owned);
+                            if let Some(target) = target {
+                                this.dismiss_menu(window, cx);
+                                this.open_peer_drawer(Some(target), window, cx);
+                            }
+                        },
+                    )),
+                )
+                .child(
                     button("remote-pc-check", tr("Check"))
                         .on_click(cx.listener(|this, _, _, cx| this.check_remote_pc(cx))),
                 )
