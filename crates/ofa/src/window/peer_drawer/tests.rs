@@ -1,10 +1,15 @@
 use super::*;
 use crate::{
-    remote::peer::store::{PairedWith, Token},
+    remote::peer::{
+        source::{PeerTask, PeerTaskLimits, TaskAction},
+        store::{PairedWith, Token},
+    },
     sidebar::layout_tests::{fixture_window, full_draw},
 };
 use core::prelude::v1::test;
 use std::num::NonZeroU16;
+
+mod tasks;
 
 fn peer(host: &str, name: &str) -> Peer {
     Peer {
@@ -30,9 +35,7 @@ fn selecting_peer_or_section_cancels_prior_fetch_and_resets_confirm() {
         "a",
         "Cancel task",
         "cancel task-1",
-        ConfirmKind::TaskAction(source::TaskAction::Cancel {
-            id: "task-1".into(),
-        }),
+        ConfirmKind::TaskAction(TaskAction::Cancel { id: 1 }),
     ));
     assert!(drawer.pending_confirm.is_some());
     assert!(!cancel1.load(Ordering::Acquire));
@@ -65,12 +68,15 @@ fn selecting_peer_or_section_cancels_prior_fetch_and_resets_confirm() {
     assert_eq!(drawer.section, PeerSection::Tasks);
     drawer.apply_tasks(
         gen2,
-        Ok(vec![PeerTask {
-            id: "stale".into(),
-            ..PeerTask::default()
-        }]),
+        Ok(PeerTasksView {
+            tasks: vec![PeerTask {
+                id: 9,
+                ..PeerTask::default()
+            }],
+            ..PeerTasksView::default()
+        }),
     );
-    assert!(drawer.snapshot.tasks.is_empty());
+    assert!(drawer.snapshot.tasks.tasks.is_empty());
 
     // Selecting unknown peer or same section is a no-op.
     assert!(!drawer.select_peer("missing".into()));
@@ -104,17 +110,17 @@ fn pending_confirm_sanitizes_control_chars_and_bounds_text() {
 #[test]
 fn set_peers_preserves_valid_selection_and_drops_removed_peer() {
     let mut drawer = PeerDrawer::new(vec![peer("a", "Alpha"), peer("b", "Beta")], Some("b".into()));
-    drawer.snapshot.tasks.push(PeerTask {
-        id: "t1".into(),
+    drawer.snapshot.tasks.tasks.push(PeerTask {
+        id: 1,
         ..PeerTask::default()
     });
     drawer.set_peers(vec![peer("b", "Beta"), peer("c", "Gamma")], None);
     assert_eq!(drawer.selected_host.as_deref(), Some("b"));
-    assert_eq!(drawer.snapshot.tasks.len(), 1);
+    assert_eq!(drawer.snapshot.tasks.tasks.len(), 1);
 
     drawer.set_peers(vec![peer("c", "Gamma")], None);
     assert_eq!(drawer.selected_host.as_deref(), Some("c"));
-    assert!(drawer.snapshot.tasks.is_empty());
+    assert!(drawer.snapshot.tasks.tasks.is_empty());
 }
 
 #[gpui::test]

@@ -141,14 +141,39 @@ fn route_answer(path: &str) -> Value {
         }),
         "/api/tasks" => json!({
             "tasks": [{
-                "id": "t1",
-                "goal": "Ship\x07it",
-                "state": "running",
+                "id": 7,
+                "root_id": 7,
+                "parent_id": null,
+                "depth": 0,
+                "title": "Ship\x07it",
                 "role": "dev",
+                "kind": "claude",
                 "profile": "default",
-                "depth": 1,
-                "waiting_approval": true
-            }]
+                "state": "awaiting_approval",
+                "paused": false,
+                "retried": false
+            }],
+            "trees": {
+                "7": {
+                    "root": 7,
+                    "paused": false,
+                    "limits": {
+                        "max_running": 2,
+                        "max_total": 6,
+                        "max_depth": 2,
+                        "allowed_kinds": ["claude"],
+                        "allowed_profiles": ["default"],
+                        "budget_micro_usd": 5000000
+                    }
+                }
+            },
+            "defaults": {
+                "profiles": [
+                    { "name": "default", "disabled": false },
+                    { "name": "alt", "disabled": false },
+                    { "name": "old", "disabled": true }
+                ]
+            }
         }),
         "/api/cleanup" => json!({
             "scan_id": "s1",
@@ -219,9 +244,15 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
     assert_eq!(pr.title, "Add peer source");
     assert!(pr.mergeable);
 
-    let tasks = source::fetch_tasks(&client, &token, &cancelled).unwrap();
-    assert_eq!(tasks[0].goal, "Ship it");
-    assert!(tasks[0].waiting_approval);
+    let tasks = source::fetch_tasks(&client, &token, Some(&secret), &cancelled).unwrap();
+    assert_eq!(tasks.tasks[0].id, 7);
+    assert_eq!(tasks.tasks[0].title, "Ship it");
+    assert!(tasks.tasks[0].waiting_approval());
+    assert_eq!(tasks.profiles, vec!["default", "alt"]);
+    let was = tasks.limits_by_root.get(&7).unwrap().clone();
+    let mut raised = was.clone();
+    raised.max_running += 1;
+    raised.max_total += 2;
 
     let cleanup = source::fetch_cleanup(&client, &token, &cancelled).unwrap();
     assert_eq!(cleanup.items[0].label, "target ");
@@ -233,12 +264,56 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
         &client,
         &token,
         &secret,
-        &TaskAction::Cancel {
-            id: "t1".to_owned(),
+        &TaskAction::Cancel { id: 7 },
+        &cancelled,
+    )
+    .unwrap();
+    source::send_task_action(
+        &client,
+        &token,
+        &secret,
+        &TaskAction::Limits {
+            id: 7,
+            was: was.clone(),
+            limits: raised.clone(),
         },
         &cancelled,
     )
     .unwrap();
+    source::send_task_action(
+        &client,
+        &token,
+        &secret,
+        &TaskAction::Profile {
+            id: 7,
+            profile: "alt".to_owned(),
+        },
+        &cancelled,
+    )
+    .unwrap();
+    assert!(matches!(
+        source::send_task_action(
+            &client,
+            &token,
+            &secret,
+            &TaskAction::Approve { id: 0 },
+            &cancelled,
+        ),
+        Err(Error::Refused { status: 400 })
+    ));
+    assert!(matches!(
+        source::send_task_action(
+            &client,
+            &token,
+            &secret,
+            &TaskAction::Profile {
+                id: 7,
+                profile: "bad profile!".to_owned(),
+            },
+            &cancelled,
+        ),
+        Err(Error::Refused { status: 400 })
+    ));
     source::cleanup_remove(
         &client,
         &token,
@@ -254,7 +329,10 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
 
     let seen = mock.seen();
     for expected in [
-        "/api/tasks/t1/cancel",
+        "/api/tasks",
+        "/api/tasks/7/cancel",
+        "/api/tasks/7/limits",
+        "/api/tasks/7/profile",
         "/api/cleanup/remove",
         "/api/claude/commands/send",
         "/api/pr/merge",
@@ -266,6 +344,11 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
             Some(format!("Bearer {TOKEN}").as_str())
         );
     }
+    let limits_req = seen.iter().find(|s| s.path == "/api/tasks/7/limits").unwrap();
+    let limits_body: Value = serde_json::from_str(&limits_req.body).unwrap();
+    assert_eq!(limits_body["was"]["max_running"], 2);
+    assert_eq!(limits_body["limits"]["max_running"], 3);
+    assert_eq!(limits_body["limits"]["max_total"], 8);
 
     assert!(source::format_confirm("box\n1", "Cancel\ttask").contains("box 1: Cancel task"));
 }

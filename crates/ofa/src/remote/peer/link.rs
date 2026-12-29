@@ -300,8 +300,11 @@ impl Client {
             }
             None => {
                 let mut request = self.agent.get(&url);
-                if let Credential::Token { token, .. } = credential {
+                if let Credential::Token { token, secret } = credential {
                     request = request.header("authorization", format!("Bearer {}", token.expose()));
+                    if let Some(secret) = secret {
+                        request = request.header("x-ofa-terminal-secret", secret.expose());
+                    }
                 }
                 request.call()
             }

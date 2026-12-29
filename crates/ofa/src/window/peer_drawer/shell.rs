@@ -123,7 +123,7 @@ impl HerdrWindow {
                     .overflow_y_scroll()
                     .px(px(12.))
                     .py(px(10.))
-                    .child(self.render_peer_body(drawer)),
+                    .child(self.render_peer_body(drawer, cx)),
             )
             .children(self.render_peer_drawer_confirm(drawer, cx))
             .with_animation(
@@ -250,7 +250,7 @@ impl HerdrWindow {
             }))
     }
 
-    fn render_peer_body(&self, drawer: &PeerDrawer) -> Div {
+    fn render_peer_body(&self, drawer: &PeerDrawer, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let mut col = div().flex().flex_col().gap(px(8.));
         if drawer.loading {
@@ -298,6 +298,9 @@ impl HerdrWindow {
                     )),
             );
         }
+        if drawer.section == PeerSection::Tasks {
+            return col.child(self.render_peer_tasks(drawer, cx));
+        }
         let summary = match drawer.section {
             PeerSection::Status => drawer.snapshot.health.as_ref().map(|health| {
                 let state = if health.login_waiting {
@@ -309,8 +312,7 @@ impl HerdrWindow {
                 };
                 format!("{} — {}", health.host, state)
             }),
-            PeerSection::Tasks => (!drawer.snapshot.tasks.is_empty())
-                .then(|| trf("{} tasks", &[&drawer.snapshot.tasks.len()])),
+            PeerSection::Tasks => None,
             PeerSection::Cleanup => drawer
                 .snapshot
                 .cleanup
