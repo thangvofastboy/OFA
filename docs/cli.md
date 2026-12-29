@@ -89,7 +89,7 @@ where the user confirms.
 | `browser navigate ID URL` | Load another address in a page tab |
 | `browser back\|forward ID` | |
 | `browser text ID` | The page's visible text |
-| `browser screenshot ID PATH` | A PNG of the visible page, at most 2000 px a side (macOS) |
+| `browser screenshot ID [PATH]` | A PNG of the visible page, at most 2000 px a side (macOS); omit `PATH` to return bounded inline base64 PNG bytes |
 | `code open FILE[:LINE]` | A code tab at a line, where the file can be edited and saved |
 | `code edit FILE[:LINE]` | Your terminal editor, in a new pane beside yours |
 | `devices` | The Devices overview |

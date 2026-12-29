@@ -1334,4 +1334,13 @@
     <string name="services_enable">Enable</string>
     <string name="services_disable">Disable</string>
     <string name="services_mutation_started">Service change started on the computer.</string>
+    <string name="browser_pc_tabs">Computer browser tabs</string>
+    <string name="browser_pc_tabs_empty">No browser tabs open on the computer.</string>
+    <string name="browser_nav_back">Back</string>
+    <string name="browser_nav_forward">Forward</string>
+    <string name="browser_nav_go">Navigate</string>
+    <string name="browser_read_text">Text</string>
+    <string name="browser_screenshot">Screenshot</string>
+    <string name="browser_screenshot_empty">No screenshot available on this platform.</string>
+    <string name="browser_url_hint">URL (e.g. https://example.com)</string>
 </resources>

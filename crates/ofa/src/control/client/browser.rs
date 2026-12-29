@@ -152,15 +152,38 @@ fn text(id: u64, context: &Context) -> crate::Result<Output> {
     }
 }
 
-/// The screenshot is written by the app, so the path is made absolute here,
-/// where the caller's working directory is known.
-fn screenshot(id: u64, path: &Path, context: &Context) -> crate::Result<Output> {
-    let path = std::path::absolute(path)?;
-    let text = path
-        .to_str()
-        .ok_or(crate::Error::InvalidLocalPage)?
-        .to_owned();
-    context.act(Request::Tab, TabOp::Screenshot { id, path: text })
+/// The screenshot is written by the app when `path` is given, or returned as
+/// bounded base64 PNG bytes when `path` is absent (so remote callers never
+/// write a path on this computer).
+fn screenshot(id: u64, path: Option<&Path>, context: &Context) -> crate::Result<Output> {
+    if let Some(path) = path {
+        let path = std::path::absolute(path)?;
+        let text = path
+            .to_str()
+            .ok_or(crate::Error::InvalidLocalPage)?
+            .to_owned();
+        return context.act(
+            Request::Tab,
+            TabOp::Screenshot {
+                id,
+                path: Some(text),
+            },
+        );
+    }
+    match context.call(Request::Tab, TabOp::Screenshot { id, path: None })? {
+        Response::Tab {
+            reply:
+                Reply::Screenshot {
+                    id,
+                    mime,
+                    data_base64,
+                },
+        } => Output::data(
+            format!("Captured {mime} screenshot of tab {id} ({} base64 chars)", data_base64.len()),
+            &serde_json::json!({ "tab": id, "mime": mime, "data_base64": data_base64 }),
+        ),
+        response => Err(unexpected(response)),
+    }
 }
 
 pub(super) fn run(command: BrowserCommand, context: &Context) -> crate::Result<Output> {
@@ -192,7 +215,7 @@ pub(super) fn run(command: BrowserCommand, context: &Context) -> crate::Result<O
         BrowserCommand::Back { id } => context.act(Request::Tab, TabOp::Back { id }),
         BrowserCommand::Forward { id } => context.act(Request::Tab, TabOp::Forward { id }),
         BrowserCommand::Text { id } => text(id, context),
-        BrowserCommand::Screenshot { id, path } => screenshot(id, &path, context),
+        BrowserCommand::Screenshot { id, path } => screenshot(id, path.as_deref(), context),
     }
 }
 

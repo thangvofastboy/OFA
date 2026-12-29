@@ -549,8 +549,8 @@ fn browser(command: &c::BrowserCommand) -> Class {
     match command {
         B::Skill | B::Example | B::Help => Refused(Reason::Local),
         B::Feedback { .. } => Refused(Reason::CallerPane),
-        B::Screenshot { .. } => Refused(Reason::WritesPath),
-        B::List | B::Text { .. } => Read,
+        B::Screenshot { path: Some(_), .. } => Refused(Reason::WritesPath),
+        B::Screenshot { path: None, .. } | B::List | B::Text { .. } => Read,
         B::Open { .. }
         | B::Reload
         | B::Close { .. }

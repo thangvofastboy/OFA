@@ -4,6 +4,7 @@ use control::BrowserCommand;
 mod assist_commands;
 mod autopilot_commands;
 mod autostart_commands;
+mod browser_relay;
 mod checkpoint_relay;
 mod claude_commands;
 mod cleanup_commands;
