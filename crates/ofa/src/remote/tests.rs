@@ -37,6 +37,7 @@ mod loopback_bucket;
 mod loopback_listener;
 mod network;
 mod notices;
+mod orchestrator_relay;
 mod pane_attach;
 mod pc_control;
 mod peek;

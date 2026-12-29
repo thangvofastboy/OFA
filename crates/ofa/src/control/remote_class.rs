@@ -138,10 +138,10 @@ pub(crate) fn classify(command: &C) -> Class {
         },
         C::Orchestrator(command) => match command {
             c::OrchestratorCommand::Open { .. } => Act,
-            c::OrchestratorCommand::Items { .. } => Read,
+            c::OrchestratorCommand::Items { repo, .. } => in_repo(repo.as_deref(), Read),
         },
-        C::Timeline { repo, .. } | C::Cost { repo, .. } => in_repo(repo.as_deref(), Read),
-        C::Retry { repo, .. } => in_repo(repo.as_deref(), Terminal),
+        C::Timeline { .. } | C::Cost { .. } => Read,
+        C::Retry { .. } => Terminal,
         // It diffs the working directory, which a relay names no other way.
         C::Review(command) => match command {
             c::ReviewCommand::Open(_) => Refused(Reason::NeedsRepo),
@@ -334,6 +334,7 @@ pub(crate) fn repo_of(command: &C) -> Option<&std::path::Path> {
     let repo = match command {
         C::Timeline { repo, .. } | C::Cost { repo, .. } | C::Retry { repo, .. } => repo,
         C::Review(c::ReviewCommand::Verdict { repo, .. })
+        | C::Gate(c::GateCommand::Status { repo, .. })
         | C::Guard(c::GuardCommand::Status { repo })
         | C::Orchestrator(c::OrchestratorCommand::Items { repo, .. })
         | C::Lessons(

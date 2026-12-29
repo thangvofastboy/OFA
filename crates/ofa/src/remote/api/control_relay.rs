@@ -77,6 +77,9 @@ impl Api {
                 );
             }
             Class::ComputerConfirm => {
+                if self.waiting_for_login() {
+                    return super::waiting_for_login();
+                }
                 return error(
                     403,
                     "confirm_on_computer",
