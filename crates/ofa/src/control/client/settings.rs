@@ -160,6 +160,12 @@ pub(super) fn update(command: UpdateCommand, context: &Context) -> crate::Result
     let op = match command {
         UpdateCommand::Status => SettingsOp::Update,
         UpdateCommand::Check => SettingsOp::CheckUpdate,
+        UpdateCommand::Install => {
+            return Err(refused(
+                ErrorCode::InvalidRequest,
+                "Install updates from Settings > Updates on the computer",
+            ));
+        }
     };
     match settings(context, op)? {
         Reply::Update {

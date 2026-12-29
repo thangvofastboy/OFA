@@ -1348,4 +1348,9 @@
     <string name="code_run_setup">Chạy setup</string>
     <string name="code_run_script">Chạy script</string>
     <string name="code_explain_hint">Slug công ty (tuỳ chọn; đọc từ stdin)</string>
+    <string name="app_relay_updates_logs">Cập nhật &amp; Nhật ký</string>
+    <string name="app_relay_update_status">Trạng thái</string>
+    <string name="app_relay_update_check">Kiểm tra</string>
+    <string name="app_relay_update_install">Cài đặt (trên PC)</string>
+    <string name="app_relay_logs">Nhật ký</string>
 </resources>

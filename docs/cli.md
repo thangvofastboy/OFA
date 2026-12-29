@@ -245,7 +245,7 @@ version or platform without tasks.
 | `keybinds [list]`, `keybinds check` | Shortcuts; custom Herdr commands this client cannot reach |
 | `caffeine [status]`, `caffeine on\|off\|toggle [--for 30m]`, `caffeine --for 2h` (on) | Keep the machine awake |
 | `sound [list]`, `sound play [done\|request]`, `bell` | Sounds play at `sound.volume` percent (`config set sound.volume 30`) |
-| `update [status]`, `update check` | Never downloads or installs |
+| `update [status]`, `update check`, `update install` | Status/check never download or install; `install` stays on the computer dialog (Settings > Updates) |
 | `integrations [list]` | What Herdr offers the selected host |
 | `integrations install-skill` | Install the agent skill (no app needed) |
 | `docs [outline] [FILE...]` | The headings of the repository's Markdown, each with a rough token size, so an agent reads the outline before the text (no app needed) |

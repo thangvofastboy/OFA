@@ -1359,4 +1359,9 @@
     <string name="code_run_setup">Run setup</string>
     <string name="code_run_script">Run script</string>
     <string name="code_explain_hint">Company slug (optional; reads stdin)</string>
+    <string name="app_relay_updates_logs">Updates &amp; Logs</string>
+    <string name="app_relay_update_status">Status</string>
+    <string name="app_relay_update_check">Check update</string>
+    <string name="app_relay_update_install">Install (on PC)</string>
+    <string name="app_relay_logs">Logs</string>
 </resources>

@@ -52,6 +52,7 @@ pub enum SoundCommand {
 pub enum UpdateCommand {
     Check,
     Status,
+    Install,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,6 +170,7 @@ pub(super) fn update(args: &mut Args) -> Result<UpdateCommand, CliError> {
     Ok(match verb.to_str() {
         Some("status") => UpdateCommand::Status,
         Some("check") => UpdateCommand::Check,
+        Some("install") => UpdateCommand::Install,
         _ => return Err(unknown("update", verb)),
     })
 }

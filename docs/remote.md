@@ -316,6 +316,10 @@ chỉnh `colors.*`, `theme`, `font`, bố cục, thanh trạng thái, âm thanh,
 `config get` cũng chặn các nhóm bí mật (`remote`, `linear`, `discord`, `grafana`, `github`,
 `databases`). `integrations install-skill` luôn xác nhận trên máy tính.
 
+Với P4.K, `update install` luôn xác nhận trên máy tính (chờ đăng nhập trước login); `logs` yêu cầu
+cổng terminal + secret, tự động ẩn bí mật và giới hạn 200 dòng / 64 KiB khi đi qua relay;
+`logs --path` bị từ chối (`credentials`) và `diagnostics bundle` bị từ chối (`writes_path`).
+
 1. Thiết bị gửi lệnh như thường, kèm `X-OFA-Terminal-Secret`. Máy tính kiểm tra thiết bị đã duyệt,
    đã có người đăng nhập, đúng mã bí mật, rồi trả `428 {"error": "confirm_required", "ticket",
    "text", "host", "expires_in": 60}`. `text` nêu tên máy này và đúng hành động (tối đa 512 ký tự,

@@ -5,6 +5,7 @@ mod ambiguous_host;
 mod answered;
 mod antigravity_chat;
 mod api;
+mod app_relay;
 mod assets;
 mod boot_wait;
 mod browser_relay;

@@ -225,7 +225,8 @@ pub(crate) fn classify(command: &C) -> Class {
     match command {
         C::Help(_) | C::Skill | C::Mcp(_) => Refused(Reason::Local),
         C::Status | C::Budget | C::Usage | C::System | C::Commands | C::Digest { .. } => Read,
-        C::Logs { .. } => Read,
+        C::Logs { path: true, .. } => Refused(Reason::Credentials),
+        C::Logs { path: false, .. } => Terminal,
         C::Bell => Act,
         C::Browser(command) => browser(command),
         C::App(command) => match command {
@@ -449,7 +450,10 @@ pub(crate) fn classify(command: &C) -> Class {
             true => Act,
             false => Refused(Reason::NotAllowed),
         },
-        C::Update(_) => Read,
+        C::Update(command) => match command {
+            c::UpdateCommand::Status | c::UpdateCommand::Check => Read,
+            c::UpdateCommand::Install => ComputerConfirm,
+        },
         C::Diagnostics { .. } => Refused(Reason::WritesPath),
         C::Integrations(command) => match command {
             c::IntegrationsCommand::List => Read,
