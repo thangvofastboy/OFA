@@ -17,6 +17,21 @@ sealed interface Relayed {
     /** The command ran; [output] is its `--json` output. */
     data class Ran(val output: JSONObject) : Relayed
 
+    /** A confirmed action ran on the computer. */
+    data class Started(val id: String) : Relayed
+
+    /**
+     * The computer lets this phone confirm the action itself: show [text], which names the computer and the
+     * exact action, and on yes send the same words again with [ticket] within [expiresIn] seconds.
+     */
+    data class ConfirmRequired(val ticket: String, val text: String, val host: String, val expiresIn: Int) : Relayed
+
+    /** The confirmation expired, was used, or was for another command: ask again, nothing ran. */
+    data class TicketSpent(val message: String) : Relayed
+
+    /** What the confirmation named changed since; nothing ran. */
+    data class TargetChanged(val message: String) : Relayed
+
     /** The command has its own screen with a confirm on the phone; use that instead. */
     data class UseTypedRoute(val message: String) : Relayed
 
@@ -42,10 +57,11 @@ sealed interface Relayed {
     data class Refused(val reason: String?, val message: String) : Relayed
 }
 
-/** The body for `words`, or null when the computer would refuse it unread. */
-internal fun controlBody(words: List<String>): JSONObject? {
+/** The body for `words`, with the [ticket] a confirm gave, or null when the computer would refuse it unread. */
+internal fun controlBody(words: List<String>, ticket: String? = null): JSONObject? {
     if (words.isEmpty() || words.size > MAX_CONTROL_WORDS) return null
     val body = JSONObject().put("args", JSONArray(words))
+    if (ticket != null) body.put("ticket", ticket)
     return body.takeIf { it.toString().toByteArray().size <= MAX_CONTROL_BODY }
 }
 
@@ -53,6 +69,9 @@ internal fun controlBody(words: List<String>): JSONObject? {
 internal fun relayed(failure: ApiError): Relayed {
     val message = failure.message ?: "HTTP ${failure.status}"
     return when (failure.code) {
+        "confirm_required" -> confirmRequired(failure.body) ?: Relayed.Refused(failure.code, message)
+        "ticket_expired", "ticket_mismatch" -> Relayed.TicketSpent(message)
+        "target_changed" -> Relayed.TargetChanged(message)
         "use_typed_route" -> Relayed.UseTypedRoute(message)
         "confirm_on_computer" -> Relayed.ConfirmOnComputer(message)
         "needs_approval" -> Relayed.NeedsApproval
@@ -65,11 +84,30 @@ internal fun relayed(failure: ApiError): Relayed {
     }
 }
 
-/** Runs `ofa WORDS` on the computer behind `api`, sending `secret` for terminal commands. */
-suspend fun runControl(api: Api, words: List<String>, secret: String?): Relayed {
-    val body = controlBody(words) ?: return Relayed.BadCommand("Send 1 to $MAX_CONTROL_WORDS words, at most 4 KiB")
+private const val MAX_CONFIRM_TEXT = 512
+private val TICKET = Regex("[A-Za-z0-9]{1,64}")
+
+/** A `confirm_required` answer, its text shown as data: bounded, control characters replaced. */
+private fun confirmRequired(body: JSONObject?): Relayed.ConfirmRequired? {
+    val ticket = body?.optString("ticket")?.takeIf { TICKET.matches(it) } ?: return null
+    val text = body.optString("text").map { if (it.isISOControl()) ' ' else it }.joinToString("").take(MAX_CONFIRM_TEXT)
+    if (text.isBlank()) return null
+    return Relayed.ConfirmRequired(ticket, text, body.optString("host"), body.optInt("expires_in", 60))
+}
+
+/** What a success of `/api/control` means: a confirmed action started, or a command's output. */
+internal fun ran(output: JSONObject): Relayed =
+    if (output.optBoolean("ran") && output.has("started")) Relayed.Started(output.optString("started"))
+    else Relayed.Ran(output)
+
+/**
+ * Runs `ofa WORDS` on the computer behind `api`, sending `secret` for terminal commands and confirms, and the
+ * [ticket] once the user said yes to a [Relayed.ConfirmRequired].
+ */
+suspend fun runControl(api: Api, words: List<String>, secret: String?, ticket: String? = null): Relayed {
+    val body = controlBody(words, ticket) ?: return Relayed.BadCommand("Send 1 to $MAX_CONTROL_WORDS words, at most 4 KiB")
     return try {
-        Relayed.Ran(api.control(body, secret))
+        ran(api.control(body, secret))
     } catch (failure: ApiError) {
         relayed(failure)
     }

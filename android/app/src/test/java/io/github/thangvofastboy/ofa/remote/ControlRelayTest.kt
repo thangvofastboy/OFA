@@ -32,4 +32,17 @@ class ControlRelayTest {
         assertEquals(Relayed.Refused("remote_family", "m"), refusal(403, "remote_family"))
         assertEquals(Relayed.NotNow("m"), refusal(503, "unknown"))
     }
+
+    @Test
+    fun aConfirmAskIsShownAsDataAndATicketGoesBackWithTheWords() {
+        val body = JSONObject().put("ticket", "ab12").put("text", "On desk: Quit\u001b OFA").put("host", "desk").put("expires_in", 60)
+        assertEquals(Relayed.ConfirmRequired("ab12", "On desk: Quit  OFA", "desk", 60), refusal(428, "confirm_required", body))
+        assertEquals(Relayed.Refused("confirm_required", "m"), refusal(428, "confirm_required", JSONObject().put("ticket", "../x").put("text", "t")))
+        assertEquals("""{"args":["app","quit"],"ticket":"ab12"}""", controlBody(listOf("app", "quit"), "ab12").toString())
+        assertEquals(Relayed.TicketSpent("m"), refusal(409, "ticket_expired"))
+        assertEquals(Relayed.TicketSpent("m"), refusal(409, "ticket_mismatch"))
+        assertEquals(Relayed.TargetChanged("m"), refusal(409, "target_changed"))
+        assertEquals(Relayed.Started("ab12"), ran(JSONObject().put("started", "ab12").put("ran", true)))
+        assertEquals(JSONObject().put("tabs", 1).toString(), (ran(JSONObject().put("tabs", 1)) as Relayed.Ran).output.toString())
+    }
 }
