@@ -1323,4 +1323,13 @@
     <string name="services_enable">Bật</string>
     <string name="services_disable">Tắt</string>
     <string name="services_mutation_started">Đã bắt đầu thao tác dịch vụ trên máy tính.</string>
+    <string name="browser_pc_tabs">Tab trình duyệt trên máy tính</string>
+    <string name="browser_pc_tabs_empty">Không có tab trình duyệt nào mở trên máy tính.</string>
+    <string name="browser_nav_back">Lùi</string>
+    <string name="browser_nav_forward">Tiến</string>
+    <string name="browser_nav_go">Mở URL</string>
+    <string name="browser_read_text">Văn bản</string>
+    <string name="browser_screenshot">Ảnh chụp</string>
+    <string name="browser_screenshot_empty">Nền tảng này không hỗ trợ chụp ảnh trang.</string>
+    <string name="browser_url_hint">URL (vd. https://example.com)</string>
 </resources>

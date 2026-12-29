@@ -22,8 +22,8 @@ enum Phase {
     Showing,
     /// WebKit was asked; its TIFF, or `None` for no picture, lands here.
     Capturing(Rc<RefCell<Option<Option<Vec<u8>>>>>),
-    /// The background thread writes the PNG and reports here.
-    Writing(Arc<Mutex<Option<crate::Result<()>>>>),
+    /// The background thread encodes the PNG and reports here.
+    Writing(Arc<Mutex<Option<Response>>>),
 }
 
 /// An absolute, bounded, printable path, which the caller made absolute in
@@ -57,16 +57,22 @@ pub(super) fn save_png(tiff: &[u8], path: &Path) -> crate::Result<()> {
 pub(in crate::control::server::tabs) fn screenshot(
     caller: Caller,
     id: u64,
-    path: String,
+    path: Option<String>,
     incoming: socket::Incoming,
     watches: &mut Watches,
     cx: &mut App,
 ) {
-    let Some(file) = screenshot_path(&path) else {
-        return incoming.respond(Response::error(
-            ErrorCode::InvalidRequest,
-            "The screenshot needs an absolute file path without control characters",
-        ));
+    let file = match path {
+        Some(path) => match screenshot_path(&path) {
+            Some(file) => Some(file),
+            None => {
+                return incoming.respond(Response::error(
+                    ErrorCode::InvalidRequest,
+                    "The screenshot needs an absolute file path without control characters",
+                ));
+            }
+        },
+        None => None,
     };
     let tab = match page_tab(id, &caller, cx) {
         Ok(tab) => tab,
@@ -103,31 +109,37 @@ pub(in crate::control::server::tabs) fn screenshot(
                         "WebKit took no picture of the page",
                     ));
                 };
-                let written: Arc<Mutex<Option<crate::Result<()>>>> = Arc::default();
+                let written: Arc<Mutex<Option<Response>>> = Arc::default();
                 let report = written.clone();
                 let file = file.clone();
                 cx.background_executor()
                     .spawn(async move {
-                        let saved = save_png(&tiff, &file);
-                        *report.lock().unwrap_or_else(PoisonError::into_inner) = Some(saved);
+                        let answer = match file {
+                            Some(file) => match save_png(&tiff, &file) {
+                                Ok(()) => Response::done(format!(
+                                    "Saved a screenshot of tab {id} to {}",
+                                    file.display()
+                                )),
+                                Err(error) => Response::error(ErrorCode::Failed, error.to_string()),
+                            },
+                            None => match crate::browser::page_png(&tiff) {
+                                Some(png) => super::super::encode_screenshot(id, &png),
+                                None => Response::error(
+                                    ErrorCode::Failed,
+                                    crate::Error::ScreenshotImage.to_string(),
+                                ),
+                            },
+                        };
+                        *report.lock().unwrap_or_else(PoisonError::into_inner) = Some(answer);
                     })
                     .detach();
                 phase = Phase::Writing(written);
                 None
             }
-            Phase::Writing(written) => {
-                let saved = written
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .take()?;
-                Some(match saved {
-                    Ok(()) => Response::done(format!(
-                        "Saved a screenshot of tab {id} to {}",
-                        file.display()
-                    )),
-                    Err(error) => Response::error(ErrorCode::Failed, error.to_string()),
-                })
-            }
+            Phase::Writing(written) => written
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take(),
         },
         Response::error(
             ErrorCode::Timeout,

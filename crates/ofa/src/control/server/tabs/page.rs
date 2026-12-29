@@ -110,13 +110,61 @@ pub(super) fn text(_: Caller, _: u64, incoming: socket::Incoming, _: &mut Watche
     incoming.respond(no_pages());
 }
 
+/// Largest raw PNG accepted when returning a screenshot inline over the
+/// control socket (180 KiB raw -> 240 KiB base64, safely inside `MAX_MESSAGE`).
+#[cfg(any(target_os = "macos", test))]
+pub(crate) const MAX_SCREENSHOT_BYTES: usize = 180 * 1024;
+
+#[cfg(any(target_os = "macos", test))]
+pub(super) fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0];
+        let b1 = chunk.get(1).copied().unwrap_or(0);
+        let b2 = chunk.get(2).copied().unwrap_or(0);
+        let triple = (u32::from(b0) << 16) | (u32::from(b1) << 8) | u32::from(b2);
+        out.push(TABLE[((triple >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3f) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[((triple >> 6) & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(triple & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+/// Encodes `png` into an inline `Reply::Screenshot`, enforcing `MAX_SCREENSHOT_BYTES`.
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn encode_screenshot(id: u64, png: &[u8]) -> Response {
+    if png.len() > MAX_SCREENSHOT_BYTES {
+        return Response::error(
+            ErrorCode::Failed,
+            format!("Screenshot exceeds inline limit ({MAX_SCREENSHOT_BYTES} bytes)"),
+        );
+    }
+    Response::Tab {
+        reply: crate::control::protocol::tabs::Reply::Screenshot {
+            id,
+            mime: "image/png".to_owned(),
+            data_base64: encode_base64(png),
+        },
+    }
+}
+
 /// WebKit's snapshot is the one way to picture a page, and only macOS
 /// builds call it.
 #[cfg(not(target_os = "macos"))]
 pub(super) fn screenshot(
     _: Caller,
     _: u64,
-    _: String,
+    _: Option<String>,
     incoming: socket::Incoming,
     _: &mut Watches,
     _: &mut App,

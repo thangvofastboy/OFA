@@ -39,10 +39,12 @@ pub(crate) enum TabOp {
     Text {
         id: u64,
     },
-    /// A PNG of the page, written to `path`.
+    /// A PNG of the page, written to `path`, or returned as bounded base64
+    /// bytes when `path` is absent.
     Screenshot {
         id: u64,
-        path: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        path: Option<String>,
     },
     /// A read-only code tab on a local file, at a 1-based line.
     Code {
@@ -154,7 +156,14 @@ pub(crate) struct TabInfo {
 pub(crate) enum Reply {
     Tabs { tabs: Vec<TabInfo> },
     Opened { id: u64, workspace: String },
-    Text { text: String },
+    Text {
+        text: String,
+    },
+    Screenshot {
+        id: u64,
+        mime: String,
+        data_base64: String,
+    },
 }
 
 #[cfg(test)]

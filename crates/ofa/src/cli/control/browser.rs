@@ -41,7 +41,8 @@ pub enum BrowserCommand {
     },
     Screenshot {
         id: u64,
-        path: std::path::PathBuf,
+        /// `None` returns bounded PNG bytes as base64 instead of writing disk.
+        path: Option<std::path::PathBuf>,
     },
 }
 
@@ -107,17 +108,8 @@ pub(super) fn parse(args: &mut Args) -> Result<BrowserCommand, CliError> {
         }
         Some("screenshot") => {
             let id = tab_id(args.next())?;
-            let path = args.next().ok_or(CliError::MissingArgument {
-                command: "browser screenshot",
-                what: "PATH",
-            })?;
-            return none_left(
-                BrowserCommand::Screenshot {
-                    id,
-                    path: path.into(),
-                },
-                args,
-            );
+            let path = args.next().map(std::path::PathBuf::from);
+            return none_left(BrowserCommand::Screenshot { id, path }, args);
         }
         Some("feedback") => {
             let mut wait = 0;

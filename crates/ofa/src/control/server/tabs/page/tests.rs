@@ -4,6 +4,32 @@ use crate::browser::Scope;
 use std::path::Path;
 
 #[test]
+fn inline_screenshot_encodes_base64_and_enforces_bound() {
+    assert_eq!(encode_base64(b"f"), "Zg==");
+    assert_eq!(encode_base64(b"fo"), "Zm8=");
+    assert_eq!(encode_base64(b"foo"), "Zm9v");
+    let ok = encode_screenshot(7, &[1, 2, 3, 4]);
+    assert!(matches!(
+        ok,
+        Response::Tab {
+            reply: crate::control::protocol::tabs::Reply::Screenshot {
+                id: 7,
+                ref mime,
+                ref data_base64,
+            }
+        } if mime == "image/png" && data_base64 == "AQIDBA=="
+    ));
+    let oversized = vec![0u8; MAX_SCREENSHOT_BYTES + 1];
+    assert!(matches!(
+        encode_screenshot(7, &oversized),
+        Response::Error {
+            code: ErrorCode::Failed,
+            ..
+        }
+    ));
+}
+
+#[test]
 fn page_text_is_cut_until_its_json_fits() {
     assert_eq!(bounded_text("short", 100), "short");
     let quotes = "\"".repeat(1000);

@@ -26,7 +26,7 @@ fn tab_operations_round_trip() {
         TabOp::Text { id: 3 },
         TabOp::Screenshot {
             id: 3,
-            path: "/tmp/a.png".into(),
+            path: Some("/tmp/a.png".into()),
         },
         TabOp::Code {
             path: "/src/main.rs".into(),
@@ -104,7 +104,7 @@ fn page_and_arrival_operations_extend_the_answer_timeout() {
     assert_eq!(
         wait(TabOp::Screenshot {
             id: 1,
-            path: "/a.png".into()
+            path: Some("/a.png".into())
         }),
         PAGE_WAIT_SECONDS
     );

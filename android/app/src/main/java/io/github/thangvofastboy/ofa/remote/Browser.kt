@@ -227,6 +227,7 @@ fun BrowserScreen(api: Api, secret: String?, say: (String?) -> Unit, close: () -
                 }
             }
         }
+        item { PcBrowserTabsSection(api, secret, say) }
     }
 }
 

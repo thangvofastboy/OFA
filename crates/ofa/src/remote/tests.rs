@@ -7,6 +7,7 @@ mod antigravity_chat;
 mod api;
 mod assets;
 mod boot_wait;
+mod browser_relay;
 mod chat;
 mod claude_commands;
 mod claude_steps;
