@@ -136,7 +136,10 @@ fn p4c_terminal_commands_require_terminal_gate() {
     let off = Phone::new(false);
     for words in commands {
         let answer = off.run(words);
-        assert!(refused(&answer, "terminal_disabled"), "{words:?}: {answer:?}");
+        assert!(
+            refused(&answer, "terminal_disabled"),
+            "{words:?}: {answer:?}"
+        );
     }
     assert_eq!(off.ran(), 0);
 
@@ -167,7 +170,9 @@ fn p4c_repo_checks_enforce_open_checkout() {
 
     let with_repo: Vec<Vec<&str>> = vec![
         vec!["orchestrator", "items", "--repo", repo],
-        vec!["review", "verdict", "approve", "--run", "r1", "--repo", repo],
+        vec![
+            "review", "verdict", "approve", "--run", "r1", "--repo", repo,
+        ],
         vec!["gate", "status", "--run", "r1", "--repo", repo],
         vec!["timeline", "r1", "--repo", repo],
         vec!["cost", "--repo", repo],
@@ -206,7 +211,11 @@ fn computer_confirm_waits_before_login() {
     use crate::remote::headless::LoginState;
 
     let phone = Phone::with_login(true, LoginState::LoggedIn);
-    phone.login.as_ref().unwrap().set(LoginState::WaitingForLogin);
+    phone
+        .login
+        .as_ref()
+        .unwrap()
+        .set(LoginState::WaitingForLogin);
     for words in [&["pr", "merge"][..], &["teleport", "--to", "myhost"][..]] {
         let answer = phone.run(words);
         assert_eq!(answer.0, 503, "{words:?}: {answer:?}");

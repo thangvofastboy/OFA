@@ -42,9 +42,9 @@ fn checkpoint_restore_resolves_restores_and_refuses_changed_head() {
 
     let checkout = checkpoint::local::checkout(root).unwrap();
     std::fs::write(root.join("file.txt"), "v2\n").unwrap();
-    let id = direct::create(&checkout, "before v3", direct::here)
-        .unwrap()
-        .expect("checkpoint id");
+    let Some(id) = direct::create(&checkout, "before v3", direct::here).unwrap() else {
+        panic!("expected checkpoint id");
+    };
     std::fs::write(root.join("file.txt"), "v3\n").unwrap();
 
     let resolved = confirmed_cp::resolve_path(root, &id).unwrap();
@@ -55,7 +55,10 @@ fn checkpoint_restore_resolves_restores_and_refuses_changed_head() {
         panic!("expected RestoreCheckpoint target");
     };
     assert_eq!(confirmed_cp::run(&target, "Phone"), Ok(()));
-    assert_eq!(std::fs::read_to_string(root.join("file.txt")).unwrap(), "v2\n");
+    assert_eq!(
+        std::fs::read_to_string(root.join("file.txt")).unwrap(),
+        "v2\n"
+    );
 
     // Changing HEAD invalidates the resolved target and leaves files untouched.
     let stale = confirmed_cp::resolve_path(root, &id).unwrap();
@@ -69,7 +72,10 @@ fn checkpoint_restore_resolves_restores_and_refuses_changed_head() {
         confirmed_cp::run(&stale_target, "Phone"),
         Err(Unconfirmable::Changed)
     );
-    assert_eq!(std::fs::read_to_string(root.join("file.txt")).unwrap(), "v4\n");
+    assert_eq!(
+        std::fs::read_to_string(root.join("file.txt")).unwrap(),
+        "v4\n"
+    );
 
     assert!(matches!(
         confirmed_cp::resolve_path(root, "9999999999999999"),
@@ -113,7 +119,10 @@ fn checkpoint_restore_ticket_flow_over_control_api() {
         req.headers
             .push(("x-ofa-terminal-secret".to_owned(), SECRET.to_owned()));
         let resp: Response = api.handle(&req, now, 1_700_000_000);
-        (resp.status, serde_json::from_slice(&resp.body).unwrap_or(Value::Null))
+        (
+            resp.status,
+            serde_json::from_slice(&resp.body).unwrap_or(Value::Null),
+        )
     };
 
     // Without an ID, it falls back to computer confirm.

@@ -119,10 +119,14 @@ impl Api {
         };
         let host = this_computer();
         let text = bounded(&format!("On {host}: {}", resolved.text));
-        let Some(id) =
-            self.tickets
-                .issue(&device.id, command.to_owned(), resolved.target, epoch, now, unix)
-        else {
+        let Some(id) = self.tickets.issue(
+            &device.id,
+            command.to_owned(),
+            resolved.target,
+            epoch,
+            now,
+            unix,
+        ) else {
             return error(500, "failed", "No confirmation could be made");
         };
         json_response(

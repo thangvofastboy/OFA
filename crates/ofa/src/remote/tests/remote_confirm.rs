@@ -274,7 +274,13 @@ fn redeem_outcome_is_recorded_in_notifications_without_secrets() {
     assert_eq!(done.1["ran"], true);
 
     let feed = phone.api.handle(
-        &request(Method::Get, "/api/notifications", HOST, Some(&phone.token), None),
+        &request(
+            Method::Get,
+            "/api/notifications",
+            HOST,
+            Some(&phone.token),
+            None,
+        ),
         phone.now,
         1_700_000_000,
     );

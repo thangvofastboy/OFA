@@ -93,7 +93,10 @@ pub(super) fn serve(call: Call<WorkOp>, incoming: socket::Incoming, _: &mut Watc
             {
                 return Response::error(ErrorCode::InvalidRequest, "Write a commit message");
             }
-            match view.git.start(crate::git::Action::Commit(trimmed.to_owned()), None) {
+            match view
+                .git
+                .start(crate::git::Action::Commit(trimmed.to_owned()), None)
+            {
                 Ok(()) => {
                     cx.notify();
                     Response::done("Committing all changes in the focused checkout")

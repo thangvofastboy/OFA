@@ -57,16 +57,26 @@ pub(crate) enum Action {
         pane: String,
         pid: u32,
     },
-    PrComment { body: String },
-    PrCreate { title: Option<String>, body: String },
+    PrComment {
+        body: String,
+    },
+    PrCreate {
+        title: Option<String>,
+        body: String,
+    },
     PrQueue,
-    PrReview { kind: c::PrReviewKind, body: String },
+    PrReview {
+        kind: c::PrReviewKind,
+        body: String,
+    },
     Push,
     Quit,
     RemoveWorktree {
         id: String,
     },
-    RestoreCheckpoint { id: String },
+    RestoreCheckpoint {
+        id: String,
+    },
     TaskTidy {
         id: i64,
     },
@@ -427,9 +437,9 @@ pub(crate) fn classify(command: &C) -> Class {
                 title: title.clone(),
                 body: body.clone(),
             }),
-            c::PrCommand::Comment { body } => RemoteConfirm(Action::PrComment {
-                body: body.clone(),
-            }),
+            c::PrCommand::Comment { body } => {
+                RemoteConfirm(Action::PrComment { body: body.clone() })
+            }
             c::PrCommand::Review { kind, body } => RemoteConfirm(Action::PrReview {
                 kind: *kind,
                 body: body.clone(),
@@ -580,9 +590,7 @@ pub(crate) fn classify(command: &C) -> Class {
 pub(crate) fn repo_of(command: &C) -> Option<&std::path::Path> {
     let repo = match command {
         C::Timeline { repo, .. } | C::Cost { repo, .. } | C::Retry { repo, .. } => repo,
-        C::Review(
-            c::ReviewCommand::Open { repo, .. } | c::ReviewCommand::Verdict { repo, .. },
-        )
+        C::Review(c::ReviewCommand::Open { repo, .. } | c::ReviewCommand::Verdict { repo, .. })
         | C::Gate(c::GateCommand::Status { repo, .. })
         | C::Guard(c::GuardCommand::Status { repo })
         | C::Orchestrator(c::OrchestratorCommand::Items { repo, .. })
@@ -595,9 +603,7 @@ pub(crate) fn repo_of(command: &C) -> Option<&std::path::Path> {
         )
         | C::Docs(c::DocsCommand::Outline { repo, .. } | c::DocsCommand::Section { repo, .. })
         | C::Code(c::CodeCommand::Read { repo, .. })
-        | C::Search { repo, .. } => {
-            repo
-        }
+        | C::Search { repo, .. } => repo,
         _ => return None,
     };
     repo.as_deref()

@@ -63,9 +63,8 @@ pub(super) fn review(args: &mut Args) -> Result<ReviewCommand, CliError> {
     let against = args.text_option("--against")?;
     let commit = args.text_option("--commit")?;
     let Some(verb) = args.verb() else {
-        return open_only(run, note).and(
-            shows(against, commit).map(|shows| ReviewCommand::Open { shows, repo }),
-        );
+        return open_only(run, note)
+            .and(shows(against, commit).map(|shows| ReviewCommand::Open { shows, repo }));
     };
     match verb.to_str() {
         Some("open") => open_only(run, note)

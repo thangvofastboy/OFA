@@ -44,7 +44,13 @@ fn app_relay_gates_logs_updates_and_diagnostics() {
 
     let send = |args: &[&str], with_secret: bool| -> (u16, Value) {
         let payload = json!({ "args": args }).to_string();
-        let mut req = request(Method::Post, "/api/control", HOST, Some(token), Some(&payload));
+        let mut req = request(
+            Method::Post,
+            "/api/control",
+            HOST,
+            Some(token),
+            Some(&payload),
+        );
         if with_secret {
             req.headers
                 .push(("x-ofa-terminal-secret".to_owned(), SECRET.to_owned()));

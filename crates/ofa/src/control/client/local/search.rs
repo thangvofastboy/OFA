@@ -133,10 +133,12 @@ pub(crate) fn code_read_in(
             message: "Path must stay inside the checkout".into(),
         });
     }
-    let root = root.canonicalize().map_err(|error| crate::Error::ControlRejected {
-        code: ErrorCode::NotFound,
-        message: format!("Checkout not found: {error}"),
-    })?;
+    let root = root
+        .canonicalize()
+        .map_err(|error| crate::Error::ControlRejected {
+            code: ErrorCode::NotFound,
+            message: format!("Checkout not found: {error}"),
+        })?;
     let full = root
         .join(path)
         .canonicalize()

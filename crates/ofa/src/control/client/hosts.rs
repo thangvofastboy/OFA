@@ -34,7 +34,9 @@ pub(super) fn git(command: GitCommand, context: &Context) -> crate::Result<Outpu
         GitCommand::Commit { message } => context.act(Request::Work, WorkOp::Commit { message }),
         GitCommand::Push => Err(crate::Error::ControlRejected {
             code: ErrorCode::InvalidRequest,
-            message: "Push from OFA's Git dialog, or from a paired device with remote confirm enabled".into(),
+            message:
+                "Push from OFA's Git dialog, or from a paired device with remote confirm enabled"
+                    .into(),
         }),
     }
 }

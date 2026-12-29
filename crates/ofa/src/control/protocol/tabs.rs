@@ -154,8 +154,13 @@ pub(crate) struct TabInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(crate) enum Reply {
-    Tabs { tabs: Vec<TabInfo> },
-    Opened { id: u64, workspace: String },
+    Tabs {
+        tabs: Vec<TabInfo>,
+    },
+    Opened {
+        id: u64,
+        workspace: String,
+    },
     Text {
         text: String,
     },

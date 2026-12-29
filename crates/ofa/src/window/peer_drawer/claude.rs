@@ -78,10 +78,12 @@ impl HerdrWindow {
                             client,
                             token,
                             &secret,
-                            &cmd_id,
-                            &[],
-                            &pane_id,
-                            host_id.as_deref(),
+                            source::ClaudePreviewRequest {
+                                id: &cmd_id,
+                                slots: &[],
+                                pane_id: &pane_id,
+                                host_id: host_id.as_deref(),
+                            },
                             &cancel,
                         )
                     })
@@ -170,11 +172,7 @@ impl HerdrWindow {
                         } else {
                             theme.active
                         }))
-                        .bg(rgb(if active {
-                            theme.active
-                        } else {
-                            theme.surface
-                        }))
+                        .bg(rgb(if active { theme.active } else { theme.surface }))
                         .text_xs()
                         .cursor_pointer()
                         .child(label)
@@ -271,25 +269,22 @@ impl HerdrWindow {
                 );
             if can_preview {
                 row = row.child(
-                    div()
-                        .flex()
-                        .justify_end()
-                        .child(
-                            div()
-                                .id(("peer-claude-preview", idx))
-                                .px(px(8.))
-                                .py(px(3.))
-                                .rounded(px(corners::control()))
-                                .border_1()
-                                .border_color(rgb(theme.active))
-                                .text_xs()
-                                .cursor_pointer()
-                                .hover(|style| style.bg(rgb(theme.hover())))
-                                .child(tr("Preview"))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.preview_peer_claude_command(cmd_clone.clone(), cx);
-                                })),
-                        ),
+                    div().flex().justify_end().child(
+                        div()
+                            .id(("peer-claude-preview", idx))
+                            .px(px(8.))
+                            .py(px(3.))
+                            .rounded(px(corners::control()))
+                            .border_1()
+                            .border_color(rgb(theme.active))
+                            .text_xs()
+                            .cursor_pointer()
+                            .hover(|style| style.bg(rgb(theme.hover())))
+                            .child(tr("Preview"))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.preview_peer_claude_command(cmd_clone.clone(), cx);
+                            })),
+                    ),
                 );
             }
             col = col.child(row);

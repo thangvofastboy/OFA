@@ -102,7 +102,8 @@ impl Backend for Stub {
                     sha: "0123456789abcdef0123456789abcdef01234567".to_owned(),
                     title,
                 }),
-                text: "Push commit 0123456789 on branch feat/x and create a pull request".to_owned(),
+                text: "Push commit 0123456789 on branch feat/x and create a pull request"
+                    .to_owned(),
             }),
             crate::control::Action::PrComment { body } => Ok(Resolved {
                 target: Confirmed::PrComment(crate::remote::confirmed::git::PrCommentTarget {
@@ -151,9 +152,7 @@ impl Backend for Stub {
                     generation: 3,
                     namespace: namespace.clone(),
                 }),
-                text: format!(
-                    "Restart deployment {deployment} in {namespace} (context {context})"
-                ),
+                text: format!("Restart deployment {deployment} in {namespace} (context {context})"),
             }),
             crate::control::Action::ArgoSync { app } => Ok(Resolved {
                 target: Confirmed::ArgoSync(crate::remote::confirmed::k8s::ArgoSyncTarget {

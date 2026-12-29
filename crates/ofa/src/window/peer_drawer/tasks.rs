@@ -38,7 +38,9 @@ pub(super) fn confirm_for_action(
     action: TaskAction,
 ) -> PendingConfirm {
     let (title, detail) = match &action {
-        TaskAction::Approve { id } => (tr("Approve"), format!("approve task #{id}: {}", task.title)),
+        TaskAction::Approve { id } => {
+            (tr("Approve"), format!("approve task #{id}: {}", task.title))
+        }
         TaskAction::Cancel { id } => (tr("Cancel"), format!("cancel task #{id}: {}", task.title)),
         TaskAction::Retry { id } => (tr("Retry"), format!("retry task #{id}: {}", task.title)),
         TaskAction::Limits { id, limits, .. } => (
@@ -142,33 +144,32 @@ impl HerdrWindow {
             }
 
             let mut actions = div().flex().flex_wrap().gap(px(6.));
-            let make_btn =
-                |suffix: &'static str,
-                 label: &'static str,
-                 task: &PeerTask,
-                 action: TaskAction,
-                 cx: &mut Context<Self>| {
-                    let id = format!("peer-task-{}-{suffix}", task.id);
-                    let confirm = confirm_for_action(&host, task, action);
-                    div()
-                        .id(SharedString::from(id.clone()))
-                        .debug_selector(move || id.clone())
-                        .px(px(8.))
-                        .py(px(3.))
-                        .rounded(px(corners::control()))
-                        .border_1()
-                        .border_color(rgb(theme.active))
-                        .text_xs()
-                        .cursor_pointer()
-                        .hover(|style| style.bg(rgb(theme.hover())))
-                        .child(tr(label))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            if let Some(drawer) = &mut this.peer_drawer {
-                                drawer.request_confirm(confirm.clone());
-                                cx.notify();
-                            }
-                        }))
-                };
+            let make_btn = |suffix: &'static str,
+                            label: &'static str,
+                            task: &PeerTask,
+                            action: TaskAction,
+                            cx: &mut Context<Self>| {
+                let id = format!("peer-task-{}-{suffix}", task.id);
+                let confirm = confirm_for_action(&host, task, action);
+                div()
+                    .id(SharedString::from(id.clone()))
+                    .debug_selector(move || id.clone())
+                    .px(px(8.))
+                    .py(px(3.))
+                    .rounded(px(corners::control()))
+                    .border_1()
+                    .border_color(rgb(theme.active))
+                    .text_xs()
+                    .cursor_pointer()
+                    .hover(|style| style.bg(rgb(theme.hover())))
+                    .child(tr(label))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(drawer) = &mut this.peer_drawer {
+                            drawer.request_confirm(confirm.clone());
+                            cx.notify();
+                        }
+                    }))
+            };
 
             if task.waiting_approval() {
                 actions = actions.child(make_btn(

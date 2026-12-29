@@ -34,13 +34,19 @@ fn updates_logs_diagnostics_and_misc_families_classify_correctly() {
         class(&["discord", "token"]),
         Class::Refused(Reason::Credentials)
     );
-    assert_eq!(class(&["discord", "enable"]), Class::Refused(Reason::Credentials));
+    assert_eq!(
+        class(&["discord", "enable"]),
+        Class::Refused(Reason::Credentials)
+    );
 
     assert_eq!(class(&["db", "list"]), Class::Read);
     assert_eq!(class(&["db", "test", "main"]), Class::Act);
 
     assert_eq!(class(&["assist", "explain"]), Class::Terminal);
-    assert_eq!(class(&["guard", "status", "--repo", "/src/app"]), Class::Read);
+    assert_eq!(
+        class(&["guard", "status", "--repo", "/src/app"]),
+        Class::Read
+    );
     assert_eq!(
         class(&["guard", "check-push", "--config", "/tmp/g.toml"]),
         Class::Refused(Reason::WritesPath)

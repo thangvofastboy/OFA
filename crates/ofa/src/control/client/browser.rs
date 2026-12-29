@@ -179,7 +179,10 @@ fn screenshot(id: u64, path: Option<&Path>, context: &Context) -> crate::Result<
                     data_base64,
                 },
         } => Output::data(
-            format!("Captured {mime} screenshot of tab {id} ({} base64 chars)", data_base64.len()),
+            format!(
+                "Captured {mime} screenshot of tab {id} ({} base64 chars)",
+                data_base64.len()
+            ),
             &serde_json::json!({ "tab": id, "mime": mime, "data_base64": data_base64 }),
         ),
         response => Err(unexpected(response)),

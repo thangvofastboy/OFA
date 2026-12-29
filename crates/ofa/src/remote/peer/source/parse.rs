@@ -153,7 +153,10 @@ pub(crate) fn parse_pr(value: &Value) -> Option<PeerPr> {
         head_oid: str_field(pr, "head_oid", 64),
         merge_block,
         merge_methods,
-        mergeable: pr.get("mergeable").and_then(Value::as_bool).unwrap_or(false),
+        mergeable: pr
+            .get("mergeable")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
         number,
         state: str_field(pr, "state", 64),
         title: str_field(pr, "title", MAX_LABEL),

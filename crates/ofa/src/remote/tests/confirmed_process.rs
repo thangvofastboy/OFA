@@ -88,7 +88,7 @@ fn kill_verifies_identity_and_signals_real_child() {
     let mut child = Command::new("sleep").arg("60").spawn().unwrap();
     let child_pid = child.id();
 
-    let result = (|| {
+    let result = {
         let resolved = confirmed_process::resolve_under_root("p1", root_pid, child_pid).unwrap();
         assert!(resolved.text.contains(&child_pid.to_string()));
         let Confirmed::KillProcess(target) = resolved.target else {
@@ -105,7 +105,7 @@ fn kill_verifies_identity_and_signals_real_child() {
 
         assert_eq!(confirmed_process::run(&target, "Phone"), Ok(()));
         child.wait().unwrap()
-    })();
+    };
 
     if result.signal() != Some(15) {
         let _ = child.kill();

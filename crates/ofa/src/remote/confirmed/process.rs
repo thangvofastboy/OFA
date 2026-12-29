@@ -41,8 +41,7 @@ pub(crate) fn resolve_under_root(
     root_pid: u32,
     pid: u32,
 ) -> Result<Resolved, Unconfirmable> {
-    let (root, victim, name) =
-        processes::resolve_under_root(root_pid, pid).map_err(map_refusal)?;
+    let (root, victim, name) = processes::resolve_under_root(root_pid, pid).map_err(map_refusal)?;
     let text = format!("Send SIGTERM to process {name} (PID {pid}) under pane {pane}");
     Ok(Resolved {
         target: Confirmed::KillProcess(Target {

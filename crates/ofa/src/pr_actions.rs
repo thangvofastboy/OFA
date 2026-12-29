@@ -691,9 +691,14 @@ pub(crate) fn queue_now(
         return Err(Error::PrActionTarget);
     }
     let grant = gate.check(Intent::Merge)?;
-    perform(target, &grant, Action::Queue, |context, query, variables| {
-        crate::github::mutation(context, token, query, variables, API_TIMEOUT)
-    })
+    perform(
+        target,
+        &grant,
+        Action::Queue,
+        |context, query, variables| {
+            crate::github::mutation(context, token, query, variables, API_TIMEOUT)
+        },
+    )
 }
 
 /// The phone's merge: its own confirm sheet stands in for the dialog, so it

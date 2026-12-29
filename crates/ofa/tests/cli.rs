@@ -283,7 +283,10 @@ fn control_commands_list_and_explain_themselves_without_the_app() {
     let output = cli(&["notes", "--help"]);
     assert!(output.status.success(), "{output:?}");
     let usage = String::from_utf8(output.stdout).unwrap();
-    assert!(usage.contains("ofa notes set TEXT"), "{usage}");
+    assert!(
+        usage.contains("ofa notes set [--workspace ID] TEXT"),
+        "{usage}"
+    );
     assert!(usage.contains("Exit status:"), "{usage}");
     let output = cli(&["commands", "--json"]);
     assert!(output.status.success(), "{output:?}");
