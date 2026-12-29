@@ -304,8 +304,9 @@ thư mục trạng thái; sửa tệp cấu hình một mình không bật đư�
 `window detach` (host đang chọn của cửa sổ trên cùng), `checkpoint restore ID` (kiểm tra lại
 checkout, nhánh và `HEAD` dưới khoá riêng, lưu checkpoint hiện tại trước khi khôi phục),
 `processes kill PID --pane ID` (kiểm tra lại PID + thời điểm khởi chạy và cây con của pane dưới khoá
-riêng trước khi gửi `SIGTERM`), `git push`, `pr create`, `pr comment`, `pr review`, và `pr queue`
-(ràng buộc theo đúng commit SHA hoặc `head` của PR). `git commit` chạy trực tiếp như thao tác nội
+riêng trước khi gửi `SIGTERM`), `git push`, `pr create`, `pr comment`, `pr review`, `pr queue`
+(ràng buộc theo đúng commit SHA hoặc `head` của PR), `k8s scale`/`restart` và `argocd sync`/`rollback`
+(kiểm tra lại `metadata.generation` hoặc revision dưới khoá riêng). `git commit` chạy trực tiếp như thao tác nội
 bộ; `ports forward` và `teleport` xác nhận trên máy tính. Dọn dẹp thiết bị SSH từ điện thoại vẫn
 để lại trên máy tính (chưa mở rộng ngoại lệ 2026-11-29 theo Q11b).
 

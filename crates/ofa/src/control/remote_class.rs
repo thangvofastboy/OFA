@@ -28,7 +28,25 @@ pub(crate) enum Class {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Action {
     // keep-sorted start
+    ArgoRollback {
+        app: String,
+        revision: Option<u64>,
+    },
+    ArgoSync {
+        app: String,
+    },
     Detach,
+    K8sRestart {
+        context: String,
+        deployment: String,
+        namespace: String,
+    },
+    K8sScale {
+        context: String,
+        deployment: String,
+        namespace: String,
+        replicas: u32,
+    },
     KillProcess {
         pane: String,
         pid: u32,
@@ -437,6 +455,40 @@ pub(crate) fn classify(command: &C) -> Class {
             c::SkillsCommand::List | c::SkillsCommand::Packs => Read,
             c::SkillsCommand::Set { .. } => Act,
         },
+        C::K8s(command) => match command {
+            c::K8sCommand::Contexts
+            | c::K8sCommand::Namespaces { .. }
+            | c::K8sCommand::Pods { .. } => Read,
+            c::K8sCommand::Scale {
+                context,
+                namespace,
+                deployment,
+                replicas,
+            } => RemoteConfirm(Action::K8sScale {
+                context: context.clone(),
+                namespace: namespace.clone(),
+                deployment: deployment.clone(),
+                replicas: *replicas,
+            }),
+            c::K8sCommand::Restart {
+                context,
+                namespace,
+                deployment,
+            } => RemoteConfirm(Action::K8sRestart {
+                context: context.clone(),
+                namespace: namespace.clone(),
+                deployment: deployment.clone(),
+            }),
+        },
+        C::ArgoCd(command) => match command {
+            c::ArgoCdCommand::Apps => Read,
+            c::ArgoCdCommand::Sync { app } => RemoteConfirm(Action::ArgoSync { app: app.clone() }),
+            c::ArgoCdCommand::Rollback { app, revision } => RemoteConfirm(Action::ArgoRollback {
+                app: app.clone(),
+                revision: *revision,
+            }),
+        },
+        C::Grafana(_) => Read,
         C::Lessons(command) => match command {
             c::LessonsCommand::List { repo } | c::LessonsCommand::Search { repo, .. } => {
                 in_repo(repo.as_deref(), Read)

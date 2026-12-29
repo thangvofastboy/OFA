@@ -460,7 +460,7 @@ pub(super) fn resolve_confirm(
 ) -> Result<Result<crate::remote::confirmed::Resolved, crate::remote::confirmed::Unconfirmable>, Failure>
 {
     use crate::control::Action;
-    use crate::remote::confirmed::{Unconfirmable, checkpoint, git, process};
+    use crate::remote::confirmed::{Unconfirmable, checkpoint, git, k8s, process};
     match action {
         Action::RestoreCheckpoint { id } => {
             let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
@@ -469,6 +469,21 @@ pub(super) fn resolve_confirm(
             Ok(checkpoint::resolve(&input, &id))
         }
         Action::KillProcess { pane, pid } => Ok(process::resolve(&pane, pid)),
+        Action::K8sScale {
+            context,
+            namespace,
+            deployment,
+            replicas,
+        } => Ok(k8s::resolve_k8s_scale(
+            context, namespace, deployment, replicas,
+        )),
+        Action::K8sRestart {
+            context,
+            namespace,
+            deployment,
+        } => Ok(k8s::resolve_k8s_restart(context, namespace, deployment)),
+        Action::ArgoSync { app } => Ok(k8s::resolve_argo_sync(app)),
+        Action::ArgoRollback { app, revision } => Ok(k8s::resolve_argo_rollback(app, revision)),
         Action::Push => {
             let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
                 return Ok(Err(Unconfirmable::NoCheckout));
@@ -511,9 +526,13 @@ pub(super) fn run_confirmed(
     target: crate::remote::confirmed::Confirmed,
     device: &str,
 ) -> Result<Result<(), crate::remote::confirmed::Unconfirmable>, Failure> {
-    use crate::remote::confirmed::{Confirmed, Unconfirmable, checkpoint, git, process};
+    use crate::remote::confirmed::{Confirmed, Unconfirmable, checkpoint, git, k8s, process};
     match target {
         Confirmed::KillProcess(target) => Ok(process::run(&target, device)),
+        Confirmed::K8sScale(target) => Ok(k8s::run_k8s_scale(&target, device)),
+        Confirmed::K8sRestart(target) => Ok(k8s::run_k8s_restart(&target, device)),
+        Confirmed::ArgoSync(target) => Ok(k8s::run_argo_sync(&target, device)),
+        Confirmed::ArgoRollback(target) => Ok(k8s::run_argo_rollback(&target, device)),
         Confirmed::RestoreCheckpoint(target) => {
             let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
                 return Ok(Err(Unconfirmable::Changed));

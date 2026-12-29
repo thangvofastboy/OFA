@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Difference
@@ -84,6 +85,7 @@ enum class DrawerEntry(val label: Int, val icon: ImageVector, val commands: Stri
     TutienCommands(R.string.drawer_claude_tutien_commands, Icons.Rounded.Terminal, "tutien"),
     Browser(R.string.browser, Icons.Rounded.Public),
     Changes(R.string.changes, Icons.Rounded.Difference),
+    Services(R.string.services_title, Icons.Rounded.Cloud),
     Cleanup(R.string.cleanup_title, Icons.Rounded.CleaningServices),
     PcControl(R.string.pc_control_title, Icons.Rounded.Computer),
     Devices(R.string.tailnet_devices_title, Icons.Rounded.Devices),
@@ -105,7 +107,7 @@ enum class DrawerGroupKind(val title: Int, val icon: ImageVector, val entries: L
     ClaudeProfile(R.string.drawer_group_claude_profile, Icons.Rounded.ManageAccounts, listOf(DrawerEntry.ProfileCommands)),
     ClaudeMods(R.string.drawer_group_claude_mods, Icons.Rounded.Extension, listOf(DrawerEntry.ModsCommands)),
     ClaudeTutien(R.string.drawer_group_claude_tutien, Icons.Rounded.SelfImprovement, listOf(DrawerEntry.TutienCommands)),
-    Tools(R.string.drawer_group_tools, Icons.Rounded.Handyman, listOf(DrawerEntry.Browser, DrawerEntry.Changes, DrawerEntry.Cleanup, DrawerEntry.PcControl, DrawerEntry.Devices)),
+    Tools(R.string.drawer_group_tools, Icons.Rounded.Handyman, listOf(DrawerEntry.Browser, DrawerEntry.Changes, DrawerEntry.Services, DrawerEntry.Cleanup, DrawerEntry.PcControl, DrawerEntry.Devices)),
     DevLoop(R.string.drawer_group_dev, Icons.Rounded.Loop, listOf(DrawerEntry.Reports, DrawerEntry.DevTools)),
     System(R.string.drawer_group_system, Icons.Rounded.Dns, listOf(DrawerEntry.Computers, DrawerEntry.HostsAndPorts, DrawerEntry.Studio)),
     App(R.string.drawer_group_app, Icons.Rounded.Apps, listOf(DrawerEntry.Theme, DrawerEntry.PcSettings, DrawerEntry.ChatBubble, DrawerEntry.Settings)),
@@ -143,7 +145,7 @@ private fun DrawerEntry.offered(available: DrawerAvailability): Boolean = when (
     DrawerEntry.Devices -> available.devices
     DrawerEntry.AgentsGrid -> available.agentsGrid
     DrawerEntry.Tasks, DrawerEntry.FleetAgents, DrawerEntry.Studio, DrawerEntry.Computers -> available.hub
-    DrawerEntry.AssignTask, DrawerEntry.Orchestrator, DrawerEntry.HostsAndPorts, DrawerEntry.PcSettings, DrawerEntry.Workspaces, DrawerEntry.Theme, DrawerEntry.Settings -> true
+    DrawerEntry.AssignTask, DrawerEntry.Orchestrator, DrawerEntry.Services, DrawerEntry.HostsAndPorts, DrawerEntry.PcSettings, DrawerEntry.Workspaces, DrawerEntry.Theme, DrawerEntry.Settings -> true
     // The computer answers for the pane; the sheet says when nothing can take a command.
     DrawerEntry.ProfileCommands, DrawerEntry.ModsCommands, DrawerEntry.TutienCommands -> true
 }

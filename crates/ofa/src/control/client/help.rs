@@ -230,6 +230,15 @@ fn family(name: &str) -> &'static str {
         "skills" => {
             "ofa skills [list]\n    The bundled skills with their category and whether each is on.\nofa skills enable|disable SKILL\nofa skills enable|disable --category ID\nofa skills enable|disable --pack ID\nofa skills packs\n    Install or remove a skill, every skill of a category, or of a pack (a\n    set of categories for one kind of work; `packs` lists them), under the\n    agent folders. Nothing is on until chosen. Runs here; OFA need not run."
         }
+        "k8s" => {
+            "ofa k8s [contexts]\n    List Kubernetes contexts from kubeconfig.\nofa k8s namespaces [--context CTX]\n    List namespaces in a context.\nofa k8s pods [--context CTX] --namespace NS\n    List pods in a namespace.\nofa k8s scale --context CTX --namespace NS --deployment NAME --replicas N\nofa k8s restart --context CTX --namespace NS --deployment NAME\n    Scale or restart a deployment (remote-confirmed on a paired device; never a socket call)."
+        }
+        "argocd" => {
+            "ofa argocd [apps]\n    List Argo CD applications.\nofa argocd sync APP\nofa argocd rollback APP [--revision REV]\n    Sync or roll back an application (remote-confirmed on a paired device; never a socket call)."
+        }
+        "grafana" => {
+            "ofa grafana [alerts]\n    List firing Grafana alerts.\nofa grafana dashboards [QUERY]\n    Search Grafana dashboards."
+        }
         "message" => {
             "ofa message send --to PANE TEXT...\n    Ask the user to let OFA type TEXT (one line, at most 500 characters)\n    into the agent in pane PANE, named as coming from your pane. OFA asks in\n    its own dialog and types nothing until the user confirms; PANE must be an\n    agent's pane shown by the window's selected host, not your own. The user\n    may allow a pair for an hour; then messages go unasked, at most six a\n    minute.\nofa message log [--limit N]\n    The newest N (default 20) messages asked for, and what became of each.\n    Runs here; OFA need not run.\nofa message revoke\n    End every standing allowance."
         }

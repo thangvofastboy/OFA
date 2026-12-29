@@ -11,7 +11,10 @@ mod launch;
 mod parse;
 mod tab;
 
-pub(crate) use cli::{contexts, current_context, namespaces, pods};
+pub(crate) use cli::{
+    contexts, current_context, deployment_generation, namespaces, pods, restart_deployment,
+    scale_deployment,
+};
 pub(crate) use launch::{Action, Launch};
 pub(crate) use parse::{Health, Pod};
 

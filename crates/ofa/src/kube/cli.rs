@@ -80,3 +80,74 @@ pub(crate) fn pods(context: &str, namespace: &str) -> Result<(Vec<Pod>, bool)> {
     let (rows, more) = parse::pods(&text(output)?);
     Ok((rows, more || cut))
 }
+
+/// Reads a deployment's `metadata.generation` so remote-confirmed mutations
+/// fail closed if the resource changed since the ticket was issued.
+pub(crate) fn deployment_generation(
+    context: &str,
+    namespace: &str,
+    deployment: &str,
+) -> Result<u64> {
+    if !super::valid_name(namespace) {
+        return Err(Error::Name(namespace.to_owned()));
+    }
+    if !super::valid_name(deployment) {
+        return Err(Error::Name(deployment.to_owned()));
+    }
+    let output = kubectl([
+        format!("--context={context}"),
+        format!("--namespace={namespace}"),
+        "get".into(),
+        "deployment".into(),
+        format!("--field-selector=metadata.name={deployment}"),
+        "-o".into(),
+        "jsonpath={.items[0].metadata.generation}".into(),
+    ])?;
+    let raw = text(output)?;
+    raw.trim()
+        .parse::<u64>()
+        .map_err(|_| Error::Kubectl(format!("deployment {deployment} not found in {namespace}")))
+}
+
+/// Scales a deployment to `replicas` (0..=100) without a shell.
+pub(crate) fn scale_deployment(
+    context: &str,
+    namespace: &str,
+    deployment: &str,
+    replicas: u32,
+) -> Result<()> {
+    if !super::valid_name(namespace) {
+        return Err(Error::Name(namespace.to_owned()));
+    }
+    if !super::valid_name(deployment) {
+        return Err(Error::Name(deployment.to_owned()));
+    }
+    let output = kubectl([
+        format!("--context={context}"),
+        format!("--namespace={namespace}"),
+        "scale".into(),
+        format!("deployment/{deployment}"),
+        format!("--replicas={replicas}"),
+    ])?;
+    let _ = text(output)?;
+    Ok(())
+}
+
+/// Performs a rollout restart on a deployment without a shell.
+pub(crate) fn restart_deployment(context: &str, namespace: &str, deployment: &str) -> Result<()> {
+    if !super::valid_name(namespace) {
+        return Err(Error::Name(namespace.to_owned()));
+    }
+    if !super::valid_name(deployment) {
+        return Err(Error::Name(deployment.to_owned()));
+    }
+    let output = kubectl([
+        format!("--context={context}"),
+        format!("--namespace={namespace}"),
+        "rollout".into(),
+        "restart".into(),
+        format!("deployment/{deployment}"),
+    ])?;
+    let _ = text(output)?;
+    Ok(())
+}

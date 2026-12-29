@@ -123,6 +123,58 @@ impl Backend for Stub {
                 }),
                 text: format!("Review ({}) pull request #42", kind.key()),
             }),
+            crate::control::Action::K8sScale {
+                context,
+                namespace,
+                deployment,
+                replicas,
+            } => Ok(Resolved {
+                target: Confirmed::K8sScale(crate::remote::confirmed::k8s::K8sScaleTarget {
+                    context: context.clone(),
+                    deployment: deployment.clone(),
+                    generation: 3,
+                    namespace: namespace.clone(),
+                    replicas,
+                }),
+                text: format!(
+                    "Scale deployment {deployment} in {namespace} (context {context}) to {replicas} replicas"
+                ),
+            }),
+            crate::control::Action::K8sRestart {
+                context,
+                namespace,
+                deployment,
+            } => Ok(Resolved {
+                target: Confirmed::K8sRestart(crate::remote::confirmed::k8s::K8sRestartTarget {
+                    context: context.clone(),
+                    deployment: deployment.clone(),
+                    generation: 3,
+                    namespace: namespace.clone(),
+                }),
+                text: format!(
+                    "Restart deployment {deployment} in {namespace} (context {context})"
+                ),
+            }),
+            crate::control::Action::ArgoSync { app } => Ok(Resolved {
+                target: Confirmed::ArgoSync(crate::remote::confirmed::k8s::ArgoSyncTarget {
+                    app: app.clone(),
+                    revision: Some("main".to_owned()),
+                }),
+                text: format!("Sync Argo CD application {app} (revision main)"),
+            }),
+            crate::control::Action::ArgoRollback { app, revision } => Ok(Resolved {
+                target: Confirmed::ArgoRollback(
+                    crate::remote::confirmed::k8s::ArgoRollbackTarget {
+                        app: app.clone(),
+                        current_revision: Some("main".to_owned()),
+                        revision,
+                    },
+                ),
+                text: match revision {
+                    Some(rev) => format!("Roll back Argo CD application {app} to revision {rev}"),
+                    None => format!("Roll back Argo CD application {app} to its previous revision"),
+                },
+            }),
             crate::control::Action::KillProcess { pane, pid } => Ok(Resolved {
                 target: Confirmed::KillProcess(crate::remote::confirmed::process::Target {
                     name: "sleep".to_owned(),
