@@ -12,6 +12,8 @@ const LIST_WAIT_SECONDS: u64 = 15;
 /// Saving a theme or a font waits for the file lock other saves may hold.
 #[cfg(any(unix, test))]
 const SAVE_WAIT_SECONDS: u64 = 10;
+/// How long `remote peer run` may take: SSH, the forward, and the command.
+const PEER_RUN_WAIT_SECONDS: u64 = 75;
 /// The longest `caffeine on --for`: a day.
 pub(crate) const MAX_CAFFEINE_SECONDS: u64 = 24 * 60 * 60;
 
@@ -61,6 +63,12 @@ pub(crate) enum SettingsOp {
     },
     /// What the running app's peer listener is doing, for `remote status`.
     RemoteState,
+    /// Runs `ofa WORDS` on the paired computer called `peer`, which only the
+    /// app reaches: it holds the link and the peer's terminal secret.
+    PeerRun {
+        peer: String,
+        words: Vec<String>,
+    },
 }
 
 impl SettingsOp {
@@ -69,6 +77,7 @@ impl SettingsOp {
         match self {
             Self::Fonts | Self::Integrations | Self::CheckUpdate => LIST_WAIT_SECONDS,
             Self::Theme { .. } | Self::Font { .. } => SAVE_WAIT_SECONDS,
+            Self::PeerRun { .. } => PEER_RUN_WAIT_SECONDS,
             _ => 0,
         }
     }
@@ -138,6 +147,12 @@ pub(crate) enum Reply {
     /// The peer listener as the running app set it up.
     RemoteState {
         peer: crate::remote::PeerListener,
+    },
+    /// What the paired computer answered: its HTTP status and JSON body.
+    PeerRun {
+        answer: serde_json::Value,
+        host: String,
+        status: u16,
     },
     /// What only the running app can check about the settings: configured
     /// fonts its text system does not have.

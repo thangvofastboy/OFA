@@ -232,6 +232,43 @@ impl Client {
         body: Option<Value>,
         credential: Credential<'_>,
     ) -> Result<Value> {
+        let (status, text) = self.exchange(path, body, credential)?;
+        match status {
+            200..=299 => serde_json::from_str(&text).map_err(|_| Error::BadPairing),
+            status => Err(refusal(status, &text)),
+        }
+    }
+
+    /// Runs `ofa WORDS` on the peer through `/api/control`. A refusal that
+    /// says why (403, 400, 422) is an answer, as a success is; what stops
+    /// the link (no token, no approval, the secret, a lockout) is an error.
+    pub(crate) fn control(
+        &self,
+        words: &[String],
+        token: &Token,
+        secret: Option<&Secret>,
+    ) -> Result<Answered> {
+        let (status, text) = self.exchange(
+            "/api/control",
+            Some(json!({ "args": words })),
+            Credential::Token { token, secret },
+        )?;
+        let failed = refusal(status, &text);
+        if ((200..=299).contains(&status) || matches!(failed, Error::Refused { .. }))
+            && let Ok(body) = serde_json::from_str::<Value>(&text)
+        {
+            return Ok(Answered { body, status });
+        }
+        Err(failed)
+    }
+
+    /// Proves the far end, then sends; the status and the bounded body.
+    fn exchange(
+        &self,
+        path: &str,
+        body: Option<Value>,
+        credential: Credential<'_>,
+    ) -> Result<(u16, String)> {
         self.prove()?;
         let url = format!("{}{path}", self.base);
         let mut response = match body {
@@ -272,21 +309,7 @@ impl Client {
             .limit(MAX_REPLY)
             .read_to_string()
             .map_err(|error| Error::Unreachable(Box::new(error)))?;
-        match status {
-            200..=299 => serde_json::from_str(&text).map_err(|_| Error::BadPairing),
-            401 => Err(Error::Unauthorized),
-            403 => match serde_json::from_str::<Value>(&text)
-                .ok()
-                .as_ref()
-                .and_then(|answer| answer.get("error")?.as_str())
-            {
-                Some("needs_approval") => Err(Error::NeedsApproval),
-                Some("terminal_secret" | "secret_required") => Err(Error::SecretRefused),
-                _ => Err(Error::Refused { status }),
-            },
-            429 => Err(Error::Locked),
-            status => Err(Error::Refused { status }),
-        }
+        Ok((status, text))
     }
 
     /// Has the far end sign a fresh nonce; anything but a valid signature
@@ -326,6 +349,31 @@ impl Client {
             Err(Error::BadProof)
         }
     }
+}
+
+/// What a non-success `status` with body `text` means for the link.
+fn refusal(status: u16, text: &str) -> Error {
+    match status {
+        401 => Error::Unauthorized,
+        403 => match serde_json::from_str::<Value>(text)
+            .ok()
+            .as_ref()
+            .and_then(|answer| answer.get("error")?.as_str())
+        {
+            Some("needs_approval") => Error::NeedsApproval,
+            Some("terminal_secret" | "secret_required") => Error::SecretRefused,
+            _ => Error::Refused { status },
+        },
+        429 => Error::Locked,
+        status => Error::Refused { status },
+    }
+}
+
+/// What the peer answered a relayed command: its status and JSON body.
+#[derive(Debug)]
+pub(crate) struct Answered {
+    pub(crate) body: Value,
+    pub(crate) status: u16,
 }
 
 /// How long the forward may take to listen.

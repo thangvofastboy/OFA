@@ -25,6 +25,7 @@ mod message_commands;
 mod notebook_commands;
 mod pair_code;
 mod peer_commands;
+mod peer_run;
 mod persona_commands;
 mod pr_log_commands;
 mod pr_merge;

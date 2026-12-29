@@ -5,6 +5,9 @@ use std::{collections::VecDeque, ffi::OsString};
 
 pub(crate) struct Args {
     rest: VecDeque<OsString>,
+    /// What follows the first `--`, untouched by flags, help and positionals:
+    /// words a command passes on whole, as `remote peer run` does.
+    tail: Option<Vec<OsString>>,
     /// The command being parsed, named in errors.
     command: &'static str,
 }
@@ -15,9 +18,15 @@ fn is_flag(value: &OsString) -> bool {
 
 impl Args {
     pub(crate) fn new(args: impl IntoIterator<Item = OsString>, command: &'static str) -> Self {
+        let mut rest: VecDeque<OsString> = args.into_iter().collect();
+        let tail = rest.iter().position(|arg| arg == "--").map(|at| {
+            let tail = rest.split_off(at);
+            tail.into_iter().skip(1).collect()
+        });
         Self {
-            rest: args.into_iter().collect(),
             command,
+            rest,
+            tail,
         }
     }
 
@@ -27,7 +36,18 @@ impl Args {
 
     /// Everything left, in order, for a parser of its own.
     pub(crate) fn take_all(&mut self) -> impl Iterator<Item = OsString> + use<> {
-        std::mem::take(&mut self.rest).into_iter()
+        let tail = self
+            .tail
+            .take()
+            .map(|tail| std::iter::once(OsString::from("--")).chain(tail));
+        std::mem::take(&mut self.rest)
+            .into_iter()
+            .chain(tail.into_iter().flatten())
+    }
+
+    /// The words after `--`, as typed, when there was a `--`.
+    pub(crate) fn after_separator(&mut self) -> Option<Vec<OsString>> {
+        self.tail.take()
     }
 
     /// The next word, which names a subcommand.
@@ -137,6 +157,12 @@ impl Args {
 
     /// Fails on anything left over, so a typo is never silently ignored.
     pub(crate) fn finish(&mut self) -> Result<(), CliError> {
+        if self.tail.take().is_some() && self.rest.is_empty() {
+            return Err(CliError::Unexpected {
+                command: self.command,
+                argument: "--".into(),
+            });
+        }
         match self.rest.pop_front() {
             None => Ok(()),
             Some(extra) => Err(CliError::Unexpected {

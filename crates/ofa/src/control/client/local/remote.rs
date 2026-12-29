@@ -5,13 +5,14 @@
 //! `pair-code` asks the app for a computer's pairing code, which only a shell
 //! reached over SSH is issued and which this answer alone carries.
 //! `peers` reads `peers.json` here and prints everything but the tokens.
+//! `peer run` asks the app, which holds the link, to run words on a peer.
 use super::Output;
 use crate::{
     cli::control::RemoteCommand,
     control::{
         client::{Context, unexpected},
         protocol::{
-            Request, Response,
+            ErrorCode, Request, Response,
             settings::{PairCode, Reply, SettingsOp},
             work::WorkOp,
         },
@@ -48,7 +49,51 @@ pub(in crate::control::client) fn remote(
             response => Err(unexpected(response)),
         },
         RemoteCommand::Peers => peers(crate::preferences::state_dir().as_deref()),
+        RemoteCommand::PeerRun { peer, words } => {
+            match context.call(Request::Settings, SettingsOp::PeerRun { peer, words })? {
+                Response::Settings {
+                    reply:
+                        Reply::PeerRun {
+                            answer,
+                            host,
+                            status,
+                        },
+                } => peer_answer(&host, status, answer),
+                response => Err(unexpected(response)),
+            }
+        }
     }
+}
+
+/// The peer's answer: on success its command's `--json` output, printed as
+/// JSON either way; otherwise why it refused, as an error of this command.
+pub(in crate::control::client) fn peer_answer(
+    host: &str,
+    status: u16,
+    answer: serde_json::Value,
+) -> crate::Result<Output> {
+    if (200..300).contains(&status) {
+        let text = serde_json::to_string_pretty(&answer)?;
+        return Output::data(text, &answer);
+    }
+    let field = |name: &str| answer.get(name).and_then(serde_json::Value::as_str);
+    let reason = field("error").unwrap_or("refused");
+    let message = field("message").unwrap_or("The other computer refused the command");
+    let code = match status {
+        400 | 413 => ErrorCode::InvalidRequest,
+        403 => ErrorCode::Unsupported,
+        422 => answer
+            .get("code")
+            .cloned()
+            .and_then(|code| serde_json::from_value(code).ok())
+            .unwrap_or(ErrorCode::Failed),
+        503 => ErrorCode::Busy,
+        _ => ErrorCode::Failed,
+    };
+    Err(crate::Error::ControlRejected {
+        code,
+        message: format!("{host}: {message} ({reason})"),
+    })
 }
 
 /// The paired computers in `state_dir`, as text and as `--json` data

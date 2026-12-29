@@ -5,6 +5,8 @@ use std::path::PathBuf;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     // keep-sorted start
+    #[error("Several paired computers are called {name}; name the SSH device instead")]
+    Ambiguous { name: String },
     #[error("The other computer answered the pairing with something OFA does not read")]
     BadPairing,
     #[error("The other computer did not prove it is the OFA paired here")]
@@ -27,6 +29,8 @@ pub enum Error {
     NotPaired,
     #[error("The other computer cannot be paired with now: {0}")]
     NotReady(#[from] super::link::Unready),
+    #[error("Send 1 to {words} words, at most {bytes} bytes in all")]
+    PeerRunSize { bytes: usize, words: usize },
     #[error("{path} is not a regular file owned by you with mode 0600; OFA will not read it")]
     PeersFileUnsafe { path: PathBuf },
     #[error("Cannot read {path}")]
