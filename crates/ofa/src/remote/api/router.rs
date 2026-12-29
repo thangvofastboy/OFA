@@ -359,6 +359,7 @@ impl Api {
             "/api/profile" => return self.switch_profile(request),
             "/api/unpair" => {
                 self.store.revoke(&device.id);
+                self.forget_tickets(&device.id);
                 self.shares.forget_unpaired();
                 let saved = self.store.save();
                 return json_response(200, &json!({ "unpaired": true, "saved": saved.is_ok() }));

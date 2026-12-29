@@ -25,6 +25,8 @@ pub(in crate::settings_window) struct RemotePage {
     invalid: Option<Field>,
     /// The peer link's confirm is showing; only its confirm turns it on.
     peer_confirming: bool,
+    /// The remote confirm switch's confirm is showing; only it turns it on.
+    pub(in crate::settings_window) remote_confirming: bool,
 }
 
 impl Default for RemotePage {
@@ -35,6 +37,7 @@ impl Default for RemotePage {
             fields: None,
             invalid: None,
             peer_confirming: false,
+            remote_confirming: false,
         }
     }
 }
@@ -224,7 +227,11 @@ impl SettingsWindow {
 
     /// Saves and restarts the listener with `next`, as the pairing window
     /// does, then reads the file back.
-    fn save_remote(&mut self, next: Settings, cx: &mut Context<Self>) {
+    pub(in crate::settings_window) fn save_remote(
+        &mut self,
+        next: Settings,
+        cx: &mut Context<Self>,
+    ) {
         remote::apply(next, cx);
         self.reload(cx);
     }
@@ -505,6 +512,7 @@ impl SettingsWindow {
                     ),
             )
             .child(self.render_peer_link(cx))
+            .child(self.render_remote_confirm(cx))
             .children(self.render_peers(cx))
             .children(self.render_autostart(cx))
             .child(ui::section(theme, trk("Advanced"), None))

@@ -287,7 +287,32 @@ lệnh phá hủy hoặc ra ngoài (`app quit`, `window detach`, `pr merge`, `po
 lệnh dựa vào pane của người gọi) trả `403` với mã lý do. Lệnh không dùng pane, workspace hay thư
 mục làm việc của app; lệnh làm việc trong checkout phải có `--repo` chỉ một checkout đang mở trong
 một pane của máy này, nếu không trả `not_open_checkout`. Trước khi đăng nhập, nó chỉ trả lời khi
-công tắc "Cho phép điều khiển từ xa trước khi đăng nhập" bật. Ticket xác nhận từ xa chưa có.
+công tắc "Cho phép điều khiển từ xa trước khi đăng nhập" bật.
+
+### Tự xác nhận trên thiết bị (ticket)
+
+Mặc định, lệnh phá hủy hoặc ra ngoài trả `confirm_on_computer`. Settings > Remote có công tắc
+**Cho thiết bị đã ghép đôi tự xác nhận hành động** (`allow_remote_confirm`); nó chỉ bật được qua
+hộp thoại ở đó và chỉ khi đã đặt `terminal_secret`. Lời xác nhận nằm trong `remote-confirm.json` ở
+thư mục trạng thái; sửa tệp cấu hình một mình không bật được, và tắt bằng bất cứ cách nào (hay bỏ
+`terminal_secret`) đều xóa nó. Hiện tự xác nhận được: `app quit` (dưới service thì về headless) và
+`window detach` (host đang chọn của cửa sổ trên cùng). `pr queue`, `checkpoint restore` vẫn xác
+nhận trên máy tính.
+
+1. Thiết bị gửi lệnh như thường, kèm `X-OFA-Terminal-Secret`. Máy tính kiểm tra thiết bị đã duyệt,
+   đã có người đăng nhập, đúng mã bí mật, rồi trả `428 {"error": "confirm_required", "ticket",
+   "text", "host", "expires_in": 60}`. `text` nêu tên máy này và đúng hành động (tối đa 512 ký tự,
+   ký tự điều khiển bị thay).
+2. Thiết bị hiện `text` trong hộp xác nhận của nó. Bấm xác nhận thì gửi lại đúng các từ đó kèm
+   `"ticket"` và mã bí mật. Mọi cổng được kiểm lại; ticket bị tiêu ngay, dù sau đó có chạy hay
+   không.
+3. Trên UI thread, máy tính nhìn lại mục tiêu (cửa sổ, host, kết nối). Không đổi thì chạy và trả
+   `202 {"started", "ran": true}`; đổi rồi thì `409 {"error": "target_changed", "ran": false}`.
+
+Ticket chỉ dùng một lần, cho đúng thiết bị và đúng lệnh (lệnh khác: `ticket_mismatch`), sống 60 giây
+theo cả đồng hồ đơn điệu lẫn đồng hồ tường (máy ngủ không kéo dài nó), mỗi thiết bị giữ tối đa 4
+ticket, và mất khi thiết bị bỏ ghép hoặc khi cài đặt điều khiển từ xa đổi. Ticket hết hạn hoặc đã
+dùng trả `409 ticket_expired`. Socket điều khiển cục bộ không có trường nào mang ticket.
 
 ## Cảnh báo
 

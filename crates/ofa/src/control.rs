@@ -9,7 +9,7 @@
 mod client;
 mod protocol;
 mod remote_class;
-pub(crate) use remote_class::{Class, Reason, classify, repo_of};
+pub(crate) use remote_class::{Action, Class, Reason, classify, repo_of};
 #[cfg(unix)]
 mod server;
 #[cfg(unix)]

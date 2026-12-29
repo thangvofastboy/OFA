@@ -1,0 +1,131 @@
+//! The actions a paired device confirms on itself (remote confirm), on the
+//! UI thread: what each names when a ticket is asked for, and, when one is
+//! redeemed, a fresh look that its target is still the one named before it
+//! runs. They run inside the app, never through the control socket.
+use crate::{control::Action, controls::Command, pull_request::Origin};
+use gpui::{App, WindowId};
+
+/// An action with the target it was resolved to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Confirmed {
+    /// Detach the selected host of that window, while it is still the same
+    /// connection.
+    Detach {
+        endpoint: usize,
+        generation: u64,
+        window: WindowId,
+    },
+    Quit,
+}
+
+/// What a ticket confirms: the target, and the text the confirm shows.
+#[derive(Debug)]
+pub(crate) struct Resolved {
+    pub(crate) target: Confirmed,
+    pub(crate) text: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum Unconfirmable {
+    // keep-sorted start
+    #[error("The window or host changed since the confirmation was asked for")]
+    Changed,
+    #[error("No OFA window shows a connected host to detach")]
+    NoHost,
+    #[error("This action is confirmed on the computer for now")]
+    NotYet,
+    // keep-sorted end
+}
+
+/// `action`'s target now, and what to show.
+pub(crate) fn resolve(action: Action, cx: &App) -> Result<Resolved, Unconfirmable> {
+    match action {
+        Action::Quit => Ok(Resolved {
+            target: Confirmed::Quit,
+            text: quit_text(cx).to_owned(),
+        }),
+        Action::Detach => {
+            let (target, host) = detachable(cx).ok_or(Unconfirmable::NoHost)?;
+            Ok(Resolved {
+                target,
+                text: format!("Detach OFA's window from {host}; its terminals keep running"),
+            })
+        }
+        Action::PrQueue | Action::RestoreCheckpoint => Err(Unconfirmable::NotYet),
+    }
+}
+
+/// Runs `target` once a fresh look finds it unchanged.
+pub(crate) fn run(target: &Confirmed, device: &str, cx: &mut App) -> Result<(), Unconfirmable> {
+    match target {
+        Confirmed::Quit => {
+            tracing::info!(device, "A paired device confirmed quitting OFA");
+            quit(cx);
+            Ok(())
+        }
+        Confirmed::Detach { window, .. } => {
+            if detachable(cx).map(|(now, _)| now).as_ref() != Some(target) {
+                return Err(Unconfirmable::Changed);
+            }
+            let handle = crate::autopilot::windows(cx)
+                .into_iter()
+                .find(|handle| handle.window_id() == *window)
+                .ok_or(Unconfirmable::Changed)?;
+            tracing::info!(device, "A paired device confirmed detaching a host");
+            handle
+                .update(cx, |view, window, cx| {
+                    view.command(Command::Detach, window, cx);
+                    let text =
+                        crate::i18n::trf("{} confirmed detaching this window's host", &[&device]);
+                    view.show_flash(crate::window::Flash::warning(text), cx);
+                })
+                .map_err(|_| Unconfirmable::Changed)
+        }
+    }
+}
+
+/// The frontmost window's selected host, while it is connected.
+fn detachable(cx: &App) -> Option<(Confirmed, String)> {
+    let handle = crate::autopilot::windows(cx).into_iter().next()?;
+    let view = handle.read(cx).ok()?;
+    let index = view.selected_endpoint;
+    if !view.live.status.is_connected() {
+        return None;
+    }
+    let generation = view.endpoints.get(index)?.generation;
+    let host = match view.endpoint_origin(index) {
+        Some(Origin::Ssh(target)) => target,
+        Some(Origin::Local) => "this computer's Herdr".to_owned(),
+        None => "its Herdr socket".to_owned(),
+    };
+    let target = Confirmed::Detach {
+        endpoint: index,
+        generation,
+        window: handle.window_id(),
+    };
+    Some((target, host))
+}
+
+fn quit_text(cx: &App) -> &'static str {
+    #[cfg(target_os = "linux")]
+    if crate::window_mode::headless_capable(cx) {
+        return "Close OFA's windows; it runs on as a service and keeps serving phones";
+    }
+    let _ = cx;
+    "Quit OFA; Herdr and its terminals keep running, and remote control stops until OFA starts again"
+}
+
+fn quit(cx: &mut App) {
+    #[cfg(target_os = "linux")]
+    if crate::window_mode::headless_capable(cx) {
+        crate::window_mode::go_headless(cx);
+        return;
+    }
+    // After the answer is sent, as `ofa app quit` waits.
+    let timer = cx.background_executor().clone();
+    cx.spawn(async move |cx| {
+        timer.timer(std::time::Duration::from_millis(500)).await;
+        cx.update(|cx| cx.quit());
+    })
+    .detach();
+}
