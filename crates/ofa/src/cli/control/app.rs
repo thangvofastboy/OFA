@@ -24,6 +24,9 @@ pub enum WindowCommand {
     Focus {
         id: u64,
     },
+    Close {
+        id: Option<u64>,
+    },
     Fullscreen(Switch),
     /// Report the size, or set it.
     Size(Option<Size>),
@@ -77,6 +80,12 @@ pub(super) fn window(args: &mut Args) -> Result<WindowCommand, CliError> {
                 .required_text("ID")?
                 .parse()
                 .map_err(|_| CliError::InvalidValue("ID"))?,
+        },
+        Some("close") => WindowCommand::Close {
+            id: args
+                .optional_text()?
+                .map(|raw| raw.parse().map_err(|_| CliError::InvalidValue("ID")))
+                .transpose()?,
         },
         Some("fullscreen") => WindowCommand::Fullscreen(switch(args.positional())?),
         Some("size") => WindowCommand::Size(args.positional().map(size).transpose()?),

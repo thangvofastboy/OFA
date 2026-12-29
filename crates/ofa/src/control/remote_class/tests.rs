@@ -214,3 +214,27 @@ fn orchestrator_family_classes_and_repo_checks() {
         );
     }
 }
+
+#[test]
+fn close_window_workspace_worktree_remove_and_task_tidy_are_remote_confirm() {
+    assert_eq!(
+        class("window close"),
+        RemoteConfirm(Action::CloseWindow { id: None })
+    );
+    assert_eq!(
+        class("window close 7"),
+        RemoteConfirm(Action::CloseWindow { id: Some(7) })
+    );
+    assert_eq!(
+        class("workspace close ws-1"),
+        RemoteConfirm(Action::CloseWorkspace { id: "ws-1".into() })
+    );
+    assert_eq!(
+        class("worktree remove ws-wt"),
+        RemoteConfirm(Action::RemoveWorktree { id: "ws-wt".into() })
+    );
+    assert_eq!(
+        class("task tidy 5"),
+        RemoteConfirm(Action::TaskTidy { id: 5 })
+    );
+}

@@ -35,6 +35,12 @@ pub(crate) enum Action {
     ArgoSync {
         app: String,
     },
+    CloseWindow {
+        id: Option<u64>,
+    },
+    CloseWorkspace {
+        id: String,
+    },
     Detach,
     K8sRestart {
         context: String,
@@ -57,7 +63,13 @@ pub(crate) enum Action {
     PrReview { kind: c::PrReviewKind, body: String },
     Push,
     Quit,
+    RemoveWorktree {
+        id: String,
+    },
     RestoreCheckpoint { id: String },
+    TaskTidy {
+        id: i64,
+    },
     // keep-sorted end
 }
 
@@ -68,6 +80,8 @@ impl Action {
         match self {
             Self::ArgoRollback { .. } => "argocd_rollback",
             Self::ArgoSync { .. } => "argocd_sync",
+            Self::CloseWindow { .. } => "close_window",
+            Self::CloseWorkspace { .. } => "close_workspace",
             Self::Detach => "detach",
             Self::K8sRestart { .. } => "k8s_restart",
             Self::K8sScale { .. } => "k8s_scale",
@@ -78,7 +92,9 @@ impl Action {
             Self::PrReview { .. } => "pr_review",
             Self::Push => "git_push",
             Self::Quit => "quit",
+            Self::RemoveWorktree { .. } => "remove_worktree",
             Self::RestoreCheckpoint { .. } => "restore_checkpoint",
+            Self::TaskTidy { .. } => "task_tidy",
         }
     }
 }
@@ -264,6 +280,7 @@ pub(crate) fn classify(command: &C) -> Class {
         C::Window(command) => match command {
             c::WindowCommand::List => Read,
             c::WindowCommand::Detach => RemoteConfirm(Action::Detach),
+            c::WindowCommand::Close { id } => RemoteConfirm(Action::CloseWindow { id: *id }),
             c::WindowCommand::New { .. }
             | c::WindowCommand::Focus { .. }
             | c::WindowCommand::Fullscreen(_)
@@ -271,6 +288,16 @@ pub(crate) fn classify(command: &C) -> Class {
             | c::WindowCommand::Reconnect => Act,
         },
         C::Ui(_) | C::Devices | C::Grid => Act,
+        C::Workspace(command) => match command {
+            c::WorkspaceCommand::Close { id } => {
+                RemoteConfirm(Action::CloseWorkspace { id: id.clone() })
+            }
+        },
+        C::Worktree(command) => match command {
+            c::WorktreeCommand::Remove { id } => {
+                RemoteConfirm(Action::RemoveWorktree { id: id.clone() })
+            }
+        },
         C::Tab(command) => match command {
             c::TabCommand::List => Read,
             c::TabCommand::Focus { .. } => Act,
@@ -599,6 +626,7 @@ fn task(command: &c::TaskCommand) -> Class {
         T::Open { .. } => Act,
         T::Start { .. } => Terminal,
         T::Cancel { .. } => Refused(Reason::UseTypedRoute),
+        T::Tidy { id } => RemoteConfirm(Action::TaskTidy { id: *id }),
         T::Report { .. } | T::Spawn { .. } => Refused(Reason::CallerPane),
         T::Wait { .. } => Refused(Reason::Follows),
     }

@@ -165,6 +165,12 @@ pub(super) fn window(command: WindowCommand, context: &Context) -> crate::Result
             };
             return context.act(Request::Window, WindowOp::Focus);
         }
+        WindowCommand::Close { .. } => {
+            return Err(crate::Error::ControlRejected {
+                code: crate::control::ErrorCode::InvalidRequest,
+                message: "Close a window in OFA, or from a paired device with remote confirm enabled".into(),
+            });
+        }
         WindowCommand::Fullscreen(switch) => WindowOp::Fullscreen { switch },
         WindowCommand::Size(size) => WindowOp::Size { size },
         WindowCommand::Detach => WindowOp::Detach,

@@ -30,6 +30,12 @@ pub(super) fn task(command: TaskCommand, context: &Context) -> crate::Result<Out
     let op = match command {
         TaskCommand::List { root } => return list(&ledger()?, root),
         TaskCommand::Show { id } => return show(&ledger()?, id),
+        TaskCommand::Tidy { .. } => {
+            return Err(crate::Error::ControlRejected {
+                code: ErrorCode::InvalidRequest,
+                message: "Tidy task worktrees in OFA's Tasks tab, or from a paired device with remote confirm enabled".into(),
+            });
+        }
         TaskCommand::Cancel { id } => TaskOp::Cancel { id },
         TaskCommand::Open { id } => TaskOp::Open { id },
         TaskCommand::Report {

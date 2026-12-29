@@ -53,6 +53,10 @@ pub enum TaskCommand {
         /// when absent.
         repo: Option<PathBuf>,
     },
+    /// Clean up merged, clean worktrees of root task `id`'s tree.
+    Tidy {
+        id: i64,
+    },
     /// Task `id`, or any sub-task, ending; waits up to `wait` seconds.
     Wait {
         id: Option<i64>,
@@ -84,6 +88,7 @@ pub(super) fn task(args: &mut Args) -> Result<TaskCommand, CliError> {
         },
         Some("report") => report(args)?,
         Some("show") => TaskCommand::Show { id: id(args)? },
+        Some("tidy") => TaskCommand::Tidy { id: id(args)? },
         Some("spawn") => TaskCommand::Spawn {
             after: args.number("--after", 1..=i64::MAX)?,
             effort: args.text_option("--effort")?,

@@ -9,6 +9,16 @@ pub enum TabCommand {
     Close { id: u64 },
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WorkspaceCommand {
+    Close { id: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WorktreeCommand {
+    Remove { id: String },
+}
+
 /// `FILE[:LINE]`. A trailing `:N` is a line, as compilers and `grep -n`
 /// print them; a file whose name really ends that way needs `./` and a line.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,6 +87,40 @@ fn id(args: &mut Args) -> Result<u64, CliError> {
     args.required_text("ID")?
         .parse()
         .map_err(|_| CliError::InvalidValue("ID"))
+}
+
+fn bounded_id(args: &mut Args, what: &'static str) -> Result<String, CliError> {
+    let raw = args.required_text(what)?;
+    if raw.is_empty() || raw.len() > 128 || raw.chars().any(char::is_control) {
+        return Err(CliError::InvalidValue(what));
+    }
+    Ok(raw)
+}
+
+pub(super) fn workspace(args: &mut Args) -> Result<WorkspaceCommand, CliError> {
+    let verb = args.verb().ok_or(CliError::MissingArgument {
+        command: "workspace",
+        what: "close ID",
+    })?;
+    Ok(match verb.to_str() {
+        Some("close") => WorkspaceCommand::Close {
+            id: bounded_id(args, "ID")?,
+        },
+        _ => return Err(unknown("workspace", verb)),
+    })
+}
+
+pub(super) fn worktree(args: &mut Args) -> Result<WorktreeCommand, CliError> {
+    let verb = args.verb().ok_or(CliError::MissingArgument {
+        command: "worktree",
+        what: "remove ID",
+    })?;
+    Ok(match verb.to_str() {
+        Some("remove") => WorktreeCommand::Remove {
+            id: bounded_id(args, "ID")?,
+        },
+        _ => return Err(unknown("worktree", verb)),
+    })
 }
 
 pub(super) fn tab(args: &mut Args) -> Result<TabCommand, CliError> {
