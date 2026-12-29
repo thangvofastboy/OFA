@@ -536,6 +536,12 @@ fun PcControlScreen(
                     }
                 }
             }
+            item(key = "sessions_and_windows") {
+                PcSessionsSection(api, secret, say)
+            }
+            item(key = "command_runner") {
+                PcCommandRunnerSection(api, secret, say)
+            }
             item(key = "updates_and_logs") {
                 PcUpdatesAndLogsSection(api, secret, say)
             }

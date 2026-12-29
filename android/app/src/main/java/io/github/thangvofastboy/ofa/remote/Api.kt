@@ -619,6 +619,13 @@ class Api(val origin: String, private val token: String?) {
         post("/api/tabs/rename", body, secretHeader(secret))
     }
 
+    /** Renames pane `paneId` on the computer; `name` is already [tabName]-checked. */
+    suspend fun renamePane(paneId: String, name: String, secret: String?, hostId: String? = null) {
+        val body = JSONObject().put("pane_id", paneId).put("name", name)
+        if (hostId != null) body.put("host_id", hostId)
+        post("/api/panes/rename", body, secretHeader(secret))
+    }
+
     /** Renames workspace `workspaceId` on the computer; `name` is already [tabName]-checked. A 404 means an OFA without the route. */
     suspend fun renameWorkspace(workspaceId: String, name: String, secret: String?, hostId: String? = null) {
         val body = JSONObject().put("workspace_id", workspaceId).put("name", name)

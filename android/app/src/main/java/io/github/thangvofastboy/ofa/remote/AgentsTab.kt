@@ -52,6 +52,8 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.HorizontalSplit
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.NotificationsOff
@@ -82,6 +84,11 @@ class DeskActions(
     val rename: (Tab, String) -> Unit,
     /** Renames a workspace, given as [renamable]'s tab; `name` is already [tabName]-checked. */
     val renameWorkspace: (Tab, String) -> Unit = { _, _ -> },
+    /** Renames an agent's pane, given as [renamablePane]'s tab; `name` is already [tabName]-checked. */
+    val renamePane: (Tab, String) -> Unit = { _, _ -> },
+    /** Opens the worktree notes dialog for a workspace. */
+    val worktreeNotes: (Workspace) -> Unit = {},
+    val canNotes: Boolean = false,
     /** Starts a worktree from a workspace's repository; the branch is [branchName]-checked, empty for Herdr's. */
     val newWorktree: (Workspace, String) -> Unit = { _, _ -> },
     val run: (Desk) -> Unit,
@@ -115,6 +122,7 @@ fun WorkspacesTab(agents: Agents, actions: DeskActions) {
     var prompting by remember { mutableStateOf<Agent?>(null) }
     val askRename = rememberTabRenamer(actions.rename)
     val askWorkspaceRename = rememberTabRenamer(actions.renameWorkspace, R.string.workspace_rename_title)
+    val askPaneRename = rememberTabRenamer(actions.renamePane, R.string.pane_rename_title)
     val showHost = agents.hosts.size > 1
     val byWorkspace = remember(agents) { agents.agents.groupBy { it.hostId to it.workspaceId } }
     val tabsBy = remember(agents) { agents.tabs.groupBy { it.hostId to it.workspaceId } }
@@ -131,6 +139,7 @@ fun WorkspacesTab(agents: Agents, actions: DeskActions) {
                 actions,
                 askRename,
                 askWorkspaceRename,
+                askPaneRename,
             ) { prompting = it }
         }
     }
@@ -164,6 +173,7 @@ private fun WorkspaceCard(
     actions: DeskActions,
     askRename: (Tab) -> Unit,
     askWorkspaceRename: (Tab) -> Unit,
+    askPaneRename: (Tab) -> Unit,
     prompt: (Agent) -> Unit,
 ) {
     val renameLabel = stringResource(R.string.workspace_rename_title)
@@ -197,6 +207,11 @@ private fun WorkspaceCard(
                 }
                 workspace.branch?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
+            if (actions.canNotes && !workspace.id.isNullOrEmpty()) {
+                IconButton({ actions.worktreeNotes(workspace) }) {
+                    Icon(Icons.Rounded.Description, stringResource(R.string.pc_worktree_notes), tint = Palette.muted)
+                }
+            }
             if (canBranch(workspace)) {
                 IconButton({ branching = true }) {
                     Icon(Icons.Rounded.AccountTree, stringResource(R.string.new_worktree_action), tint = Palette.muted)
@@ -228,6 +243,7 @@ private fun WorkspaceCard(
                 star = { actions.favorite(agent) },
                 duplicate = { actions.duplicateAgent(agent) },
                 close = { actions.closeAgent(agent) },
+                rename = renamablePane(agent)?.let { target -> { askPaneRename(target) } },
             )
         }
     }
@@ -241,6 +257,7 @@ private fun AgentRow(
     star: () -> Unit,
     duplicate: (() -> Unit)? = null,
     close: (() -> Unit)? = null,
+    rename: (() -> Unit)? = null,
     unread: Boolean = false,
 ) {
     val isFocused = agent.focused
@@ -292,6 +309,7 @@ private fun AgentRow(
                     if (muted) Icons.Rounded.NotificationsNone else Icons.Rounded.NotificationsOff,
                     text = if (muted) R.string.agent_unmute else R.string.agent_mute,
                 ) { Prefs.toggleMutedAgent(context, agent.paneId) }
+                item(R.string.pane_rename_title, Icons.Rounded.Edit, visible = rename != null) { rename?.invoke() }
                 item(R.string.duplicate_agent, Icons.Rounded.ContentCopy, visible = duplicate != null) { duplicate?.invoke() }
                 item(R.string.close_agent, Icons.Rounded.Close, danger = true, visible = close != null) { close?.invoke() }
             }
@@ -420,6 +438,7 @@ private fun Badge(status: String) {
 @Composable
 fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = emptySet(), grid: GridReturn? = null) {
     var prompting by remember { mutableStateOf<Agent?>(null) }
+    val askPaneRename = rememberTabRenamer(actions.renamePane, R.string.pane_rename_title)
     val context = LocalContext.current
     var look by remember { mutableStateOf(TermLook.loadAgentList(context)) }
     fun change(next: AgentListLook) {
@@ -485,6 +504,7 @@ fun AgentsTab(agents: Agents, actions: DeskActions, seenDone: Set<String> = empt
                         star = { actions.favorite(agent) },
                         duplicate = { actions.duplicateAgent(agent) },
                         close = { actions.closeAgent(agent) },
+                        rename = renamablePane(agent)?.let { target -> { askPaneRename(target) } },
                         unread = isUnreadDone(agent, seenDone),
                     )
                     subAgents.Rows(agent, agents.hosts)

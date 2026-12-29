@@ -1353,4 +1353,23 @@
     <string name="app_relay_update_check">Kiểm tra</string>
     <string name="app_relay_update_install">Cài đặt (trên PC)</string>
     <string name="app_relay_logs">Nhật ký</string>
+    <string name="pane_rename_title">Đổi tên pane</string>
+    <string name="pc_sessions_title">Phiên &amp; Cửa sổ</string>
+    <string name="pc_sessions_loading">Đang tải cửa sổ…</string>
+    <string name="pc_sessions_empty">Không có cửa sổ nào mở trên máy tính.</string>
+    <string name="pc_sessions_focus">Chuyển tới</string>
+    <string name="pc_sessions_close">Đóng cửa sổ</string>
+    <string name="pc_sessions_new">Mở mới</string>
+    <string name="pc_sessions_new_hint">Tên phiên (tuỳ chọn)</string>
+    <string name="pc_cmd_title">Chạy lệnh ofa</string>
+    <string name="pc_cmd_hint">vd. status, tab list, window list</string>
+    <string name="pc_cmd_run">Chạy</string>
+    <string name="pc_cmd_invalid">Nhập 1 đến 64 từ, không có ký tự điều khiển hoặc dấu ngoặc kép chưa đóng.</string>
+    <string name="pc_cmd_started">Đã bắt đầu trên máy tính.</string>
+    <string name="notes_dialog_title">Ghi chú · %1$s</string>
+    <string name="notes_loading">Đang tải ghi chú…</string>
+    <string name="notes_hint">Viết ghi chú cho checkout này…</string>
+    <string name="notes_saved">Đã lưu ghi chú.</string>
+    <string name="notes_cleared">Đã xoá ghi chú.</string>
+    <string name="notes_clear">Xoá</string>
 </resources>
