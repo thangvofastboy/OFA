@@ -47,7 +47,9 @@ pub use docs::DocsCommand;
 pub use favorite::FavoriteCommand;
 pub use gate::GateCommand;
 pub use guard::GuardCommand;
-pub use hosts::{HostCommand, PortsCommand, PrCommand};
+pub use hosts::{
+    GitCommand, HostCommand, MAX_COMMIT_MESSAGE, PortsCommand, PrCommand, PrReviewKind,
+};
 pub use lessons::{LessonPick, LessonsCommand};
 pub use mcp::{McpClient, McpCommand};
 pub use message::MessageCommand;
@@ -174,6 +176,7 @@ pub enum ControlCommand {
     Discord(DiscordCommand),
     /// Notes, prompts and tasks kept in the notebook folder.
     Notebook(NotebookCommand),
+    Git(GitCommand),
     Pr(PrCommand),
     Host(HostCommand),
     Ports(PortsCommand),
@@ -355,6 +358,7 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "discord",
         "Link an agent tab to a Discord channel: token, allowed users, link",
     ),
+    ("git", "Commit or push the focused checkout"),
     ("pr", "The pull request of the caller's branch"),
     ("host", "List the window's hosts, or show one"),
     (
@@ -590,6 +594,7 @@ fn command(family: &'static str, args: &mut Args) -> Result<ControlCommand, CliE
         "db" => ControlCommand::Db(db::db(args)?),
         "notebook" => ControlCommand::Notebook(notebook::notebook(args)?),
         "discord" => ControlCommand::Discord(discord::discord(args)?),
+        "git" => ControlCommand::Git(hosts::git(args)?),
         "pr" => ControlCommand::Pr(hosts::pr(args)?),
         "host" => ControlCommand::Host(hosts::host(args)?),
         "ports" => ControlCommand::Ports(hosts::ports(args)?),

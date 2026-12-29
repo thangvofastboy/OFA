@@ -18,6 +18,7 @@ mod config;
 mod config_save;
 mod confirm_ticket;
 mod confirmed_checkpoint;
+mod confirmed_git;
 mod control_relay;
 mod cross_host;
 mod device_kind;

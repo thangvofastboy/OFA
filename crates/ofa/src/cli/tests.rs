@@ -17,6 +17,7 @@ mod discord_commands;
 mod docs_commands;
 mod favorite_commands;
 mod gate_commands;
+mod git_commands;
 mod grid_commands;
 mod guard_commands;
 mod headless_launch;

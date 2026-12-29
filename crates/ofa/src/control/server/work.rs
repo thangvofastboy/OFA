@@ -86,6 +86,21 @@ pub(super) fn serve(call: Call<WorkOp>, incoming: socket::Incoming, _: &mut Watc
         WorkOp::DiscordUnlink => in_window(&caller, cx, |view, _, cx| {
             discord::unlink(view, &caller, cx)
         }),
+        WorkOp::Commit { message } => in_window(&caller, cx, |view, _, cx| {
+            let trimmed = message.trim();
+            if trimmed.is_empty()
+                || trimmed.chars().count() > crate::cli::control::MAX_COMMIT_MESSAGE
+            {
+                return Response::error(ErrorCode::InvalidRequest, "Write a commit message");
+            }
+            match view.git.start(crate::git::Action::Commit(trimmed.to_owned()), None) {
+                Ok(()) => {
+                    cx.notify();
+                    Response::done("Committing all changes in the focused checkout")
+                }
+                Err(error) => Response::error(ErrorCode::Failed, error.to_string()),
+            }
+        }),
         WorkOp::Retry { run, note } => in_free_window(&caller, cx, |view, window, cx| {
             retry::open(view, &run, &note, window, cx)
         }),

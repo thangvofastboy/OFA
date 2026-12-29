@@ -62,6 +62,8 @@ pub(crate) enum WorkOp {
     Message { to: String, text: String },
     /// End every standing allowance to message without asking.
     MessageRevoke,
+    /// Stage all changes and create a local commit on the caller's checkout.
+    Commit { message: String },
     /// Open the dispatch dialog again for the issue of run `run`, in the
     /// orchestrator that lists it, with `note` as its extra instructions.
     /// The user confirms the dialog there.

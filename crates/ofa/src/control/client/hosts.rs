@@ -8,10 +8,14 @@ mod tests;
 
 use super::{Context, Output, unexpected};
 use crate::{
-    cli::control::{HostCommand, PortsCommand, PrCommand},
-    control::protocol::{
-        Request, Response,
-        hosts::{HostOp, Reply},
+    cli::control::{GitCommand, HostCommand, PortsCommand, PrCommand},
+    control::{
+        ErrorCode,
+        protocol::{
+            Request, Response,
+            hosts::{HostOp, Reply},
+            work::WorkOp,
+        },
     },
 };
 
@@ -25,6 +29,16 @@ fn no_pr(note: Option<String>) -> crate::Result<Output> {
     .nothing())
 }
 
+pub(super) fn git(command: GitCommand, context: &Context) -> crate::Result<Output> {
+    match command {
+        GitCommand::Commit { message } => context.act(Request::Work, WorkOp::Commit { message }),
+        GitCommand::Push => Err(crate::Error::ControlRejected {
+            code: ErrorCode::InvalidRequest,
+            message: "Push from OFA's Git dialog, or from a paired device with remote confirm enabled".into(),
+        }),
+    }
+}
+
 pub(super) fn pr(command: PrCommand, context: &Context) -> crate::Result<Output> {
     let checks = command == PrCommand::Checks;
     let op = match command {
@@ -34,6 +48,12 @@ pub(super) fn pr(command: PrCommand, context: &Context) -> crate::Result<Output>
         PrCommand::Merge(method) => HostOp::PrMerge { method },
         PrCommand::Queue => HostOp::PrQueue,
         PrCommand::Log(check) => HostOp::PrLog { check },
+        PrCommand::Create { .. } | PrCommand::Comment { .. } | PrCommand::Review { .. } => {
+            return Err(crate::Error::ControlRejected {
+                code: ErrorCode::InvalidRequest,
+                message: "Run this from OFA's PR dialog, or from a paired device with remote confirm enabled".into(),
+            });
+        }
     };
     match context.call(Request::Host, op)? {
         Response::Done { message } => Ok(Output::message(message)),

@@ -1249,4 +1249,16 @@
     <string name="changes_scope_apply">Xem</string>
     <string name="lesson_edit">Sửa</string>
     <string name="lesson_edit_title">Sửa bài học</string>
+    <string name="git_commit">Commit</string>
+    <string name="git_push">Push</string>
+    <string name="git_commit_hint">Nội dung commit</string>
+    <string name="git_action_started">Đã bắt đầu thao tác trên máy tính.</string>
+    <string name="pr_create">Tạo PR</string>
+    <string name="pr_comment">Bình luận</string>
+    <string name="pr_review">Đánh giá PR</string>
+    <string name="pr_queue">Xếp hàng merge</string>
+    <string name="pr_title_hint">Tiêu đề (tuỳ chọn)</string>
+    <string name="pr_comment_hint">Nội dung bình luận</string>
+    <string name="pr_review_note_hint">Ghi chú đánh giá (tuỳ chọn)</string>
+    <string name="pr_body_hint">Nội dung (tuỳ chọn)</string>
 </resources>

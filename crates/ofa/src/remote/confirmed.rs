@@ -3,6 +3,7 @@
 //! redeemed, a fresh look that its target is still the one named before it
 //! runs. They run inside the app, never through the control socket.
 pub(crate) mod checkpoint;
+pub(crate) mod git;
 
 use crate::{control::Action, controls::Command, pull_request::Origin};
 use gpui::{App, WindowId};
@@ -17,6 +18,11 @@ pub(crate) enum Confirmed {
         generation: u64,
         window: WindowId,
     },
+    PrComment(git::PrCommentTarget),
+    PrCreate(git::PrCreateTarget),
+    PrQueue(git::PrQueueTarget),
+    PrReview(git::PrReviewTarget),
+    Push(git::PushTarget),
     Quit,
     RestoreCheckpoint(checkpoint::Target),
 }
@@ -39,6 +45,8 @@ pub(crate) enum Unconfirmable {
     NoCheckout,
     #[error("No OFA window shows a connected host to detach")]
     NoHost,
+    #[error("No writable pull request is focused on the computer")]
+    NoPullRequest,
     #[error("This action is confirmed on the computer for now")]
     NotYet,
     // keep-sorted end
@@ -58,9 +66,13 @@ pub(crate) fn resolve(action: Action, cx: &App) -> Result<Resolved, Unconfirmabl
                 text: format!("Detach OFA's window from {host}; its terminals keep running"),
             })
         }
-        Action::PrQueue => Err(Unconfirmable::NotYet),
         // Handled off the UI thread in `pump::jobs::resolve_confirm`.
-        Action::RestoreCheckpoint { .. } => Err(Unconfirmable::NotYet),
+        Action::PrComment { .. }
+        | Action::PrCreate { .. }
+        | Action::PrQueue
+        | Action::PrReview { .. }
+        | Action::Push
+        | Action::RestoreCheckpoint { .. } => Err(Unconfirmable::NotYet),
     }
 }
 
@@ -72,7 +84,12 @@ pub(crate) fn run(target: &Confirmed, device: &str, cx: &mut App) -> Result<(), 
             quit(cx);
             Ok(())
         }
-        Confirmed::RestoreCheckpoint(_) => Err(Unconfirmable::Changed),
+        Confirmed::PrComment(_)
+        | Confirmed::PrCreate(_)
+        | Confirmed::PrQueue(_)
+        | Confirmed::PrReview(_)
+        | Confirmed::Push(_)
+        | Confirmed::RestoreCheckpoint(_) => Err(Unconfirmable::Changed),
         Confirmed::Detach { window, .. } => {
             if detachable(cx).map(|(now, _)| now).as_ref() != Some(target) {
                 return Err(Unconfirmable::Changed);

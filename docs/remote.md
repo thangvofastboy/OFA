@@ -301,9 +301,10 @@ Mặc định, lệnh phá hủy hoặc ra ngoài trả `confirm_on_computer`. S
 hộp thoại ở đó và chỉ khi đã đặt `terminal_secret`. Lời xác nhận nằm trong `remote-confirm.json` ở
 thư mục trạng thái; sửa tệp cấu hình một mình không bật được, và tắt bằng bất cứ cách nào (hay bỏ
 `terminal_secret`) đều xóa nó. Hiện tự xác nhận được: `app quit` (dưới service thì về headless) và
-`window detach` (host đang chọn của cửa sổ trên cùng), và `checkpoint restore ID` (kiểm tra lại
-checkout, nhánh và `HEAD` dưới khoá riêng, lưu checkpoint hiện tại trước khi khôi phục). `pr queue`
-vẫn xác nhận trên máy tính.
+`window detach` (host đang chọn của cửa sổ trên cùng), `checkpoint restore ID` (kiểm tra lại
+checkout, nhánh và `HEAD` dưới khoá riêng, lưu checkpoint hiện tại trước khi khôi phục), `git push`,
+`pr create`, `pr comment`, `pr review`, và `pr queue` (ràng buộc theo đúng commit SHA hoặc `head` của PR).
+`git commit` chạy trực tiếp như thao tác nội bộ; các hành động còn lại xác nhận trên máy tính.
 
 1. Thiết bị gửi lệnh như thường, kèm `X-OFA-Terminal-Secret`. Máy tính kiểm tra thiết bị đã duyệt,
    đã có người đăng nhập, đúng mã bí mật, rồi trả `428 {"error": "confirm_required", "ticket",

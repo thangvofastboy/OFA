@@ -366,6 +366,38 @@ pub(super) fn merge(plan: MergePlan) -> Result<(Value, bool), Error> {
     Ok((body, merged))
 }
 
+/// On the UI thread: snapshots the focused pull request, gate, and token
+/// for a remote-confirmed comment, review, or merge queue action.
+pub(super) fn confirm_source(
+    cx: &App,
+    queue: bool,
+) -> Result<super::confirmed::git::PrSource, super::confirmed::Unconfirmable> {
+    super::screen::with_frontmost(cx, |view| {
+        let target = focused(view, |pr, _| {
+            if queue && crate::pr_actions::queue::queue_refusal(pr).is_err() {
+                return None;
+            }
+            Target::try_from(pr).ok().filter(|t| t.writable())
+        })
+        .flatten()
+        .ok_or(super::confirmed::Unconfirmable::NoPullRequest)?;
+        let token = view
+            .pr_token()
+            .ok_or(super::confirmed::Unconfirmable::NoPullRequest)?;
+        Ok(super::confirmed::git::PrSource {
+            gate: view.pr_gate(cx),
+            target,
+            token,
+        })
+    })
+    .unwrap_or(Err(super::confirmed::Unconfirmable::NoPullRequest))
+}
+
+/// On the UI thread: the focused window's GitHub tokens for `pr create`.
+pub(super) fn tokens(cx: &App) -> Option<crate::github::Tokens> {
+    super::screen::with_frontmost(cx, |view| view.pr_tokens()).flatten()
+}
+
 /// On the UI thread, once a phone merged: says so on the computer and looks
 /// the pull request up again.
 pub(super) fn announce(cx: &mut App, device: &str, input: Input, merged: bool, number: u64) {
