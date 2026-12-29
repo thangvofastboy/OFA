@@ -614,6 +614,10 @@ class Api(val origin: String, private val token: String?) {
     }
 
     /** Opens a workspace, tab or split on the computer: one of `Desk`'s commands. */
+    /** Runs an `ofa` command on the computer; see [runControl]. */
+    suspend fun control(body: JSONObject, secret: String?): JSONObject =
+        post("/api/control", body, secretHeader(secret))
+
     suspend fun command(desk: Desk, secret: String?) {
         post("/api/command", JSONObject().put("command", desk.wire), secretHeader(secret))
     }
