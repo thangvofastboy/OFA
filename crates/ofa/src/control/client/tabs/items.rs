@@ -94,10 +94,14 @@ pub(in crate::control::client) fn git_common_dir(folder: &Path) -> crate::Result
     })
 }
 
-pub(super) fn list(repo: Option<&Path>, which: Items) -> crate::Result<Output> {
+pub(super) fn list(
+    repo: Option<&Path>,
+    which: Items,
+    context: &crate::control::Context,
+) -> crate::Result<Output> {
     let folder = match repo {
         Some(repo) => repo.to_owned(),
-        None => std::env::current_dir()?,
+        None => context.base_dir()?,
     };
     let common = git_common_dir(&folder)?;
     let path = orchestrator::database_path(&Repository::Local(common)).ok_or(

@@ -2,6 +2,7 @@
 use super::*;
 
 mod autostart_status;
+mod context_env;
 mod daemon_socket;
 mod pair_code_help;
 #[cfg(unix)]

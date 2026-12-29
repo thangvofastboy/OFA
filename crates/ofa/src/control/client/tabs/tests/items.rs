@@ -95,7 +95,12 @@ fn listing_never_creates_a_database() {
         return;
     };
     // A fresh repository has nothing synced: the answer says so.
-    let output = list(Some(folder.path()), Items::All).unwrap();
+    let output = list(
+        Some(folder.path()),
+        Items::All,
+        &crate::control::Context::new(false, None),
+    )
+    .unwrap();
     assert_eq!(output.status, crate::control::client::exit::NOTHING);
     assert!(!path.exists());
 }

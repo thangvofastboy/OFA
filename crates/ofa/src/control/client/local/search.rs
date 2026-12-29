@@ -111,8 +111,13 @@ pub(super) fn search_in(
     Output::data(text(&results.matches), &results)
 }
 
-pub(crate) fn search(files: bool, query: &str, limit: usize) -> crate::Result<Output> {
-    search_in(&std::env::current_dir()?, files, query, limit)
+pub(crate) fn search(
+    files: bool,
+    query: &str,
+    limit: usize,
+    context: &crate::control::Context,
+) -> crate::Result<Output> {
+    search_in(&context.base_dir()?, files, query, limit)
 }
 
 #[cfg(test)]

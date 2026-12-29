@@ -152,7 +152,7 @@ where
         crate::control::relay_as(Some(Via::Mcp {
             client: call.client.map(|client| client.name),
         }));
-        let context = Context { json: true, window };
+        let context = Context::new(true, window);
         Ok(match (self.run)(command, &context) {
             Ok(output) => answer(&output),
             Err(error) => failure(&error),

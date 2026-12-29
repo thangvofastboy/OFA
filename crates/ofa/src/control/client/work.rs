@@ -101,7 +101,7 @@ pub(super) fn notes(command: NotesCommand, context: &Context) -> crate::Result<O
 
 pub(super) fn scripts(kind: Option<Script>, context: &Context) -> crate::Result<Output> {
     match kind {
-        None => scripts::list(),
+        None => scripts::list(context),
         Some(kind) => context.act(Request::Work, WorkOp::Script { kind }),
     }
 }

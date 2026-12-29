@@ -108,19 +108,105 @@ impl Output {
     }
 }
 
-/// Who asks and where: the pane, workspace, and daemon Herdr set in the
-/// caller's environment, and the window `--window` names.
+/// Reads one variable of the caller's environment; tests inject their own.
+pub(crate) type EnvReader =
+    std::sync::Arc<dyn Fn(&str) -> Option<std::ffi::OsString> + Send + Sync>;
+
+/// Whose pane, workspace and daemon a request names.
+#[derive(Clone)]
+pub(crate) enum CallerSource {
+    /// The variables Herdr set in the caller's environment.
+    Env(EnvReader),
+    /// Exactly this caller, whatever this process's environment holds: a
+    /// command relayed from a paired device, which has no pane here. Built
+    /// only by tests until the `/api/control` relay (P3.T2b) lands.
+    #[cfg(test)]
+    Explicit(Caller),
+}
+
+/// Who asks and where: the caller, the folder commands that work in a
+/// checkout default to, and the window `--window` names.
+#[derive(Clone)]
 pub(crate) struct Context {
+    /// The current directory for the command line; for a relay, the open
+    /// checkout its `--repo` names, or none.
+    pub base_dir: Option<std::path::PathBuf>,
+    pub caller: CallerSource,
     pub json: bool,
     pub window: Option<u64>,
 }
 
 impl Context {
-    pub(crate) fn caller(&self) -> crate::Result<Caller> {
-        Ok(Caller {
-            window: self.window,
-            ..caller(None)?
+    /// The command line's and MCP's: this process's environment and folder.
+    pub(crate) fn new(json: bool, window: Option<u64>) -> Self {
+        Self {
+            base_dir: std::env::current_dir().ok(),
+            caller: CallerSource::Env(std::sync::Arc::new(|name: &str| std::env::var_os(name))),
+            json,
+            window,
+        }
+    }
+
+    /// A command relayed from a paired device: no pane, no workspace, no
+    /// daemon of its own, and only the checkout `repo` names to work in.
+    #[cfg(test)]
+    pub(crate) fn for_relay(repo: Option<std::path::PathBuf>) -> Self {
+        Self {
+            base_dir: repo,
+            caller: CallerSource::Explicit(Caller::default()),
+            json: true,
+            window: None,
+        }
+    }
+
+    /// A variable of the caller's environment, when set and not empty; a
+    /// relayed caller has none.
+    pub(crate) fn env(&self, name: &str) -> Option<String> {
+        match &self.caller {
+            CallerSource::Env(read) => read(name)
+                .and_then(|value| value.into_string().ok())
+                .filter(|value| !value.is_empty()),
+            #[cfg(test)]
+            CallerSource::Explicit(_) => None,
+        }
+    }
+
+    /// The folder a command works in when it names none.
+    pub(crate) fn base_dir(&self) -> std::io::Result<std::path::PathBuf> {
+        self.base_dir.clone().ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "no folder to work in: name a checkout with --repo",
+            )
         })
+    }
+
+    pub(crate) fn caller(&self) -> crate::Result<Caller> {
+        self.caller_in(None)
+    }
+
+    /// The caller, in `workspace` when it names one.
+    pub(crate) fn caller_in(&self, workspace: Option<String>) -> crate::Result<Caller> {
+        match &self.caller {
+            CallerSource::Env(read) => Ok(Caller {
+                pane_id: self.env("HERDR_PANE_ID"),
+                workspace_id: workspace.or_else(|| self.env("HERDR_WORKSPACE_ID")),
+                // Any value counts, so a socket that is not UTF-8 is an error
+                // below rather than a caller routed by pane alone.
+                daemon_socket: match read("HERDR_SOCKET_PATH") {
+                    Some(_) => Some(notes_daemon()?),
+                    None => None,
+                },
+                window: self.window,
+                via: None,
+            }),
+            #[cfg(test)]
+            CallerSource::Explicit(caller) => Ok(Caller {
+                workspace_id: workspace.or_else(|| caller.workspace_id.clone()),
+                window: self.window.or(caller.window),
+                ..caller.clone()
+            }),
+        }
     }
 
     /// Sends `op` of a family and returns the app's answer, an error answer
@@ -155,14 +241,6 @@ impl Context {
     }
 }
 
-/// The daemon a pane's agent belongs to, from the variables Herdr sets in it.
-fn caller_daemon() -> crate::Result<Option<String>> {
-    if std::env::var_os("HERDR_SOCKET_PATH").is_none() {
-        return Ok(None);
-    }
-    notes_daemon().map(Some)
-}
-
 /// Notes must never fall back to pane-only routing, even in the default session.
 fn notes_daemon() -> crate::Result<String> {
     daemon_string(herdr_client::ConnectTarget::Local.socket_path()?)
@@ -174,20 +252,6 @@ fn daemon_string(path: std::path::PathBuf) -> crate::Result<String> {
     path.into_os_string()
         .into_string()
         .map_err(|path| crate::Error::ControlDaemonSocketEncoding { path: path.into() })
-}
-
-pub(super) fn env_id(name: &str) -> Option<String> {
-    std::env::var(name).ok().filter(|id| !id.is_empty())
-}
-
-fn caller(workspace: Option<String>) -> crate::Result<Caller> {
-    Ok(Caller {
-        pane_id: env_id("HERDR_PANE_ID"),
-        workspace_id: workspace.or_else(|| env_id("HERDR_WORKSPACE_ID")),
-        daemon_socket: caller_daemon()?,
-        window: None,
-        via: None,
-    })
 }
 
 thread_local! {
@@ -242,7 +306,7 @@ pub(crate) fn unexpected(response: Response) -> crate::Error {
 /// the running OFA. Blocking: call it off the UI thread.
 #[cfg(feature = "mockup")]
 pub(crate) fn send_notes(text: String) -> crate::Result<super::NotesTo> {
-    let mut caller = caller(None)?;
+    let mut caller = Context::new(false, None).caller()?;
     if caller.pane_id.is_none() {
         return Err(crate::Error::ControlRejected {
             code: ErrorCode::InvalidRequest,
@@ -366,10 +430,7 @@ fn finish(result: crate::Result<Output>, json: bool) -> ExitCode {
 
 /// Runs a control command without starting GPUI.
 pub(crate) fn run(invocation: Invocation) -> ExitCode {
-    let context = Context {
-        json: invocation.json,
-        window: invocation.window,
-    };
+    let context = Context::new(invocation.json, invocation.window);
     match invocation.command {
         ControlCommand::Help(family) => {
             println!("{}", help::usage(family));
@@ -437,7 +498,7 @@ pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Res
             run,
             repo,
             note,
-        }) => local::verdict(verdict, &run, repo.as_deref(), note.as_deref()),
+        }) => local::verdict(verdict, &run, repo.as_deref(), note.as_deref(), context),
         ControlCommand::Gate(GateCommand::Status { run, repo }) => {
             local::gate_status(&run, repo.as_deref())
         }
@@ -446,7 +507,7 @@ pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Res
             crate::control::protocol::work::WorkOp::Gate { run, gate },
         ),
         ControlCommand::Budget => local::budget(),
-        ControlCommand::Guard(command) => local::guard(command),
+        ControlCommand::Guard(command) => local::guard(command, context),
         ControlCommand::Cost { run, repo, since } => {
             local::cost(run.as_deref(), repo.as_deref(), since)
         }
@@ -478,14 +539,14 @@ pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Res
         ControlCommand::Pr(command) => hosts::pr(command, context),
         ControlCommand::Host(command) => hosts::host(command, context),
         ControlCommand::Ports(command) => hosts::ports(command, context),
-        ControlCommand::Processes { pane } => local::processes(pane.as_deref()),
+        ControlCommand::Processes { pane } => local::processes(pane.as_deref(), context),
         ControlCommand::Usage => hosts::usage(context),
         ControlCommand::System => hosts::system(context),
         ControlCommand::Search {
             files,
             query,
             limit,
-        } => local::search(files, &query, limit),
+        } => local::search(files, &query, limit, context),
         ControlCommand::Config(command) => settings::config(command, context),
         ControlCommand::Theme(command) => settings::theme(command, context),
         ControlCommand::Font(command) => settings::font(command, context),
@@ -505,8 +566,8 @@ pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Res
         ControlCommand::Diagnostics { output } => local::diagnostics(&output),
         ControlCommand::Integrations(command) => settings::integrations(command, context),
         ControlCommand::Skills(command) => local::skills(command),
-        ControlCommand::Lessons(command) => local::lessons(command),
-        ControlCommand::Docs(command) => local::docs(command),
+        ControlCommand::Lessons(command) => local::lessons(command, context),
+        ControlCommand::Docs(command) => local::docs(command, context),
         ControlCommand::Message(command) => local::message(command, context),
     }
 }

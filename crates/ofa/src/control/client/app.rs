@@ -160,8 +160,8 @@ pub(super) fn window(command: WindowCommand, context: &Context) -> crate::Result
         WindowCommand::New { session } => WindowOp::New { session },
         WindowCommand::Focus { id } => {
             let context = Context {
-                json: context.json,
                 window: Some(id),
+                ..context.clone()
             };
             return context.act(Request::Window, WindowOp::Focus);
         }
@@ -236,10 +236,7 @@ pub(super) fn run_command(name: &str, context: &Context) -> crate::Result<Output
 /// headless, so this launch goes on as before.
 #[cfg(target_os = "linux")]
 pub(crate) fn hand_over(env: std::collections::BTreeMap<String, String>) -> bool {
-    let context = Context {
-        json: false,
-        window: None,
-    };
+    let context = Context::new(false, None);
     match context.act(Request::App, AppOp::Show { env }) {
         Ok(output) => {
             println!("{}", output.parts().0);

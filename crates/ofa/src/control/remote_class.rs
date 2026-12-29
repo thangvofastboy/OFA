@@ -253,9 +253,7 @@ pub(crate) fn classify(command: &C) -> Class {
         // It searches the working directory, which a relay has none of.
         C::Search { .. } => Refused(Reason::NeedsRepo),
         C::Config(command) => match command {
-            c::ConfigCommand::Path
-            | c::ConfigCommand::Get { .. }
-            | c::ConfigCommand::Check => Read,
+            c::ConfigCommand::Path | c::ConfigCommand::Get { .. } | c::ConfigCommand::Check => Read,
             c::ConfigCommand::Reload => Act,
             // A setting can widen what a device may do.
             c::ConfigCommand::Set { .. } | c::ConfigCommand::Unset { .. } => {

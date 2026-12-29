@@ -71,7 +71,7 @@ pub(super) fn describe(checkpoints: &[CheckpointInfo], branch: &str, now: i64) -
 }
 
 /// The checkout of the current directory.
-fn here() -> crate::Result<Checkout> {
+fn here(context: &Context) -> crate::Result<Checkout> {
     if !cfg!(any(target_os = "linux", target_os = "macos")) {
         return Err(crate::Error::ControlRejected {
             code: ErrorCode::Unsupported,
@@ -79,7 +79,9 @@ fn here() -> crate::Result<Checkout> {
                 .into(),
         });
     }
-    let dir = std::env::current_dir().map_err(|error| rejected(crate::Error::LocalGit(error)))?;
+    let dir = context
+        .base_dir()
+        .map_err(|error| rejected(crate::Error::LocalGit(error)))?;
     checkpoint::local::checkout(&dir).map_err(rejected)
 }
 
@@ -89,9 +91,9 @@ pub(in crate::control::client) fn checkpoint(
 ) -> crate::Result<Output> {
     match command {
         CheckpointCommand::Restore { id } => context.act(Request::Work, WorkOp::Restore { id }),
-        CheckpointCommand::List => list(&here()?),
-        CheckpointCommand::Create { label } => create(&here()?, label),
-        CheckpointCommand::Diff { from, to } => diff(&here()?, &from, to.as_deref()),
+        CheckpointCommand::List => list(&here(context)?),
+        CheckpointCommand::Create { label } => create(&here(context)?, label),
+        CheckpointCommand::Diff { from, to } => diff(&here(context)?, &from, to.as_deref()),
     }
 }
 

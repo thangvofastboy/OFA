@@ -11,12 +11,15 @@ use crate::{
 use serde::Serialize;
 use std::{fmt::Write as _, io::Read, path::Path, sync::Arc};
 
-pub(in crate::control::client) fn guard(command: GuardCommand) -> crate::Result<Output> {
+pub(in crate::control::client) fn guard(
+    command: GuardCommand,
+    context: &crate::control::Context,
+) -> crate::Result<Output> {
     match command {
         GuardCommand::Status { repo } => {
             let repo = match repo {
                 Some(repo) => repo,
-                None => std::env::current_dir().map_err(guard::Error::CurrentDirectory)?,
+                None => context.base_dir().map_err(guard::Error::CurrentDirectory)?,
             };
             status(&repo, ledger::path().as_deref(), &Places::find())
         }

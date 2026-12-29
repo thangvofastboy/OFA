@@ -16,11 +16,14 @@ const MAX_LINES: usize = 400;
 /// Deeper headings are left to `section`.
 const MAX_LEVEL: usize = 3;
 
-pub(in crate::control::client) fn docs(command: DocsCommand) -> crate::Result<Output> {
+pub(in crate::control::client) fn docs(
+    command: DocsCommand,
+    context: &crate::control::Context,
+) -> crate::Result<Output> {
     match command {
-        DocsCommand::Outline { files, repo } => outline(&root(repo)?, files),
+        DocsCommand::Outline { files, repo } => outline(&root(repo, context)?, files),
         DocsCommand::Section { file, title, repo } => {
-            let root = root(repo)?;
+            let root = root(repo, context)?;
             let text = doc_outline::read(&root, &file)?;
             let body = doc_outline::section(&text, &title).ok_or(Error::NoSection {
                 path: file.clone(),
@@ -34,10 +37,10 @@ pub(in crate::control::client) fn docs(command: DocsCommand) -> crate::Result<Ou
     }
 }
 
-fn root(repo: Option<PathBuf>) -> crate::Result<PathBuf> {
+fn root(repo: Option<PathBuf>, context: &crate::control::Context) -> crate::Result<PathBuf> {
     Ok(match repo {
         Some(repo) => repo,
-        None => std::env::current_dir()?,
+        None => context.base_dir()?,
     })
 }
 

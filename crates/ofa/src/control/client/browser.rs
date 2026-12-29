@@ -1,5 +1,5 @@
 //! `browser ...` and `feedback`.
-use super::{Context, Output, caller, notes_daemon, rejected, send, tabs, unexpected};
+use super::{Context, Output, notes_daemon, rejected, send, tabs, unexpected};
 use crate::{
     browser::{LocalFile, WebUrl},
     cli::control::{BrowserCommand, Placement},
@@ -53,7 +53,7 @@ fn open(
     let (page, shown) = page(target)?;
     let caller = Caller {
         window: context.window,
-        ..caller(workspace)?
+        ..context.caller_in(workspace)?
     };
     let placement = placement.unwrap_or_else(|| default_placement(&page, &caller));
     let request = Request::Open(BrowserOpen {
@@ -98,8 +98,7 @@ fn reload(context: &Context) -> crate::Result<Output> {
     // Pane IDs repeat across daemons, so the daemon is always named.
     let caller = Caller {
         daemon_socket: Some(notes_daemon()?),
-        window: context.window,
-        ..caller(None)?
+        ..context.caller()?
     };
     match send(&Request::Reload(caller))? {
         Response::Reloaded { tabs: 0 } => Err(crate::Error::ControlRejected {
@@ -116,11 +115,13 @@ fn reload(context: &Context) -> crate::Result<Output> {
 
 /// The user's notes for this pane: page, review, and terminal notes alike
 /// are kept for it whenever they could not be typed into the pane.
-pub(super) fn feedback(wait: u64, _: &Context) -> crate::Result<Output> {
-    let pane_id = super::env_id("HERDR_PANE_ID").ok_or(crate::Error::ControlRejected {
-        code: ErrorCode::InvalidRequest,
-        message: "feedback runs in the Herdr pane that should receive the notes".into(),
-    })?;
+pub(super) fn feedback(wait: u64, context: &Context) -> crate::Result<Output> {
+    let pane_id = context
+        .env("HERDR_PANE_ID")
+        .ok_or(crate::Error::ControlRejected {
+            code: ErrorCode::InvalidRequest,
+            message: "feedback runs in the Herdr pane that should receive the notes".into(),
+        })?;
     let request = Request::Feedback(FeedbackRequest {
         pane_id,
         daemon_socket: Some(notes_daemon()?),
