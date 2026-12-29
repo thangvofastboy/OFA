@@ -3,6 +3,7 @@ use super::*;
 mod link;
 mod run;
 mod secret;
+mod source;
 mod store;
 
 use crate::remote::peer::store::{PairedWith, Peer, Token};

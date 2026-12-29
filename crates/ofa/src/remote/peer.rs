@@ -5,6 +5,7 @@ mod error;
 pub(crate) mod link;
 pub(crate) mod run;
 pub(crate) mod secret;
+pub(crate) mod source;
 pub(crate) mod store;
 
 pub use error::{Error, Result};
