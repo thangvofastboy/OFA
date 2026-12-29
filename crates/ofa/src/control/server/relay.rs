@@ -21,6 +21,7 @@ pub(super) fn refusal(via: &Via, cx: &App) -> Option<Response> {
     }
     match via {
         Via::Mcp { .. } => mcp(cx),
+        Via::Remote { .. } => None,
     }
 }
 

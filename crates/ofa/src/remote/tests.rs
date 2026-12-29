@@ -16,6 +16,7 @@ mod cleanup_junk;
 mod click;
 mod config;
 mod config_save;
+mod control_relay;
 mod cross_host;
 mod device_kind;
 mod devices;

@@ -403,6 +403,25 @@ impl Backend for AppBackend {
         self.json(Op::Ports)
     }
 
+    fn open_folders(&self) -> Result<Vec<PathBuf>, Failure> {
+        let value = self.json(Op::OpenFolders)?;
+        serde_json::from_value(value).map_err(|_| Failure::Unavailable)
+    }
+
+    fn control(
+        &self,
+        command: crate::cli::control::ControlCommand,
+        context: &crate::control::Context,
+        device: &str,
+    ) -> crate::Result<crate::control::Output> {
+        crate::control::relay_as(Some(crate::control::Via::Remote {
+            device: device.to_owned(),
+        }));
+        let output = crate::control::dispatch(command, context);
+        crate::control::relay_as(None);
+        output
+    }
+
     fn pull_request(&self) -> Result<Value, Failure> {
         self.json(Op::PullRequest)
     }

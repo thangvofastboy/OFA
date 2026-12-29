@@ -8,9 +8,8 @@
 
 mod client;
 mod protocol;
-// Inert until the `/api/control` relay (P3.T2b) uses it.
-#[cfg(test)]
 mod remote_class;
+pub(crate) use remote_class::{Class, Reason, classify, repo_of};
 #[cfg(unix)]
 mod server;
 #[cfg(unix)]
@@ -35,7 +34,7 @@ pub(crate) use client::{Context, Output, code as error_code, dispatch, relay_as}
 #[cfg(unix)]
 use gpui::App;
 #[cfg(unix)]
-use protocol::Caller;
+pub(crate) use protocol::Caller;
 pub use protocol::ErrorCode;
 #[cfg(any(unix, feature = "mockup"))]
 pub(crate) use protocol::NotesTo;

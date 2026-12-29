@@ -37,8 +37,10 @@ mod images;
 mod input;
 #[cfg(target_os = "linux")]
 mod junk;
+mod pane_folders;
 #[cfg(target_os = "linux")]
 pub(crate) use junk::{junk_running, junk_sampler, start_junk_run};
+pub(crate) use pane_folders::local_pane_folders;
 mod lifecycle;
 pub(crate) use lifecycle::reasserts;
 mod links;

@@ -76,6 +76,8 @@ pub(in crate::remote) enum Op {
     },
     /// Where the agents a phone's grid shows are read.
     Peek(Vec<Entry>),
+    /// The folders this machine's own panes are in, for a relayed `--repo`.
+    OpenFolders,
     Picture(Image),
     Ports,
     /// Which job check `index` of the phone's list is.
@@ -220,6 +222,9 @@ pub(super) fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::Peek(entries) => super::peek::resolve(cx, &entries).map(Answer::Peek),
         Op::Picture(image) => desk::send_image(cx, image).map(Answer::Json),
         Op::Ports => Ok(Answer::Json(screen::ports(cx))),
+        Op::OpenFolders => Ok(Answer::Json(serde_json::json!(
+            crate::window::local_pane_folders(cx)
+        ))),
         Op::Prompt(pane) => screen::prompt(cx, &pane).map(Answer::Prompt),
         Op::Choose { choose, pane } => screen::choose(cx, &pane, choose).map(Answer::Json),
         Op::PullRequest => Ok(Answer::Json(pr::read(cx))),

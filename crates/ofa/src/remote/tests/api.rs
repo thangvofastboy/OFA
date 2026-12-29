@@ -24,7 +24,11 @@ pub(super) struct Stub {
     /// Automatic clean up's config and state, kept in memory.
     pub(super) auto: super::cleanup_auto::Fake,
     pub(super) calls: Mutex<Vec<String>>,
+    /// What `/api/control` ran: the command, its folder and caller, and who.
+    pub(super) controls: Mutex<Vec<Relayed>>,
     pub(super) failure: Mutex<Option<Failure>>,
+    /// The folders the app's panes are in, for a relayed `--repo`.
+    pub(super) open: Mutex<Vec<std::path::PathBuf>>,
     /// What the window says to the next clean up removal or cancel.
     pub(super) refusal: Mutex<Option<PhoneRefusal>>,
 }
@@ -39,7 +43,35 @@ impl Stub {
     }
 }
 
+/// One command `/api/control` ran.
+#[derive(Debug)]
+pub(super) struct Relayed {
+    pub(super) base_dir: Option<std::path::PathBuf>,
+    pub(super) caller: crate::control::Caller,
+    pub(super) command: String,
+    pub(super) device: String,
+}
+
 impl Backend for Stub {
+    fn open_folders(&self) -> Result<Vec<std::path::PathBuf>, Failure> {
+        Ok(self.open.lock().unwrap().clone())
+    }
+
+    fn control(
+        &self,
+        command: crate::cli::control::ControlCommand,
+        context: &crate::control::Context,
+        device: &str,
+    ) -> crate::Result<crate::control::Output> {
+        self.controls.lock().unwrap().push(Relayed {
+            base_dir: context.base_dir.clone(),
+            caller: context.caller()?,
+            command: format!("{command:?}"),
+            device: device.to_owned(),
+        });
+        crate::control::Output::data("ran", &json!({ "ran": true }))
+    }
+
     fn agents(&self) -> Result<Value, Failure> {
         self.answer("agents", json!({ "workspaces": [] }))
     }
