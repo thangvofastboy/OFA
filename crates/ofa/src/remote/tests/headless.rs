@@ -286,3 +286,18 @@ fn the_overview_says_when_the_computer_waits_for_login() {
     let (status, body) = phone.send(Method::Get, "/api/overview", None);
     assert_eq!((status, &body["login"]), (200, &json!("waiting")), "{body}");
 }
+
+#[test]
+fn a_session_logging_out_is_no_longer_a_login() {
+    let user = "DISPLAY=3\n";
+    let closing = format!("{}STATE=closing\n", session("wayland", "1", UID));
+    let active = format!("{}STATE=active\n", session("wayland", "1", UID));
+    assert_eq!(
+        state_of(Some(user), UID, |_| Some(closing)),
+        LoginState::WaitingForLogin
+    );
+    assert_eq!(
+        state_of(Some(user), UID, |_| Some(active)),
+        LoginState::LoggedIn
+    );
+}

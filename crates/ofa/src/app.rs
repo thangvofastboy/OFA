@@ -317,6 +317,17 @@ pub(crate) fn run() -> std::process::ExitCode {
         );
         return std::process::ExitCode::SUCCESS;
     }
+    // A launch at a display hands over to a headless OFA of this user and
+    // exits before it binds anything; one it names its own daemon for keeps
+    // its target.
+    #[cfg(target_os = "linux")]
+    if mode == LaunchMode::Normal
+        && matches!(target, ConnectTarget::Local)
+        && (std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("DISPLAY").is_some())
+        && crate::control::hand_over(crate::window_mode::Session::here())
+    {
+        return std::process::ExitCode::SUCCESS;
+    }
     #[cfg(feature = "integration-test")]
     let integration_test = mode == LaunchMode::Integration;
     #[cfg(feature = "integration-test")]
@@ -457,7 +468,9 @@ pub(crate) fn run() -> std::process::ExitCode {
             // Before remote control starts, so its first call already waits.
             #[cfg(target_os = "linux")]
             if mode == LaunchMode::Headless {
-                cx.set_global(crate::remote::Login::watch());
+                let login = crate::remote::Login::watch();
+                cx.set_global(login.clone());
+                crate::window_mode::install(target.clone(), login, cx);
             }
             // Only the user's own app answers agents; native test modes stay private.
             if mode.personal() {
@@ -484,7 +497,15 @@ pub(crate) fn run() -> std::process::ExitCode {
             watch_theme_schedule(cx);
             #[cfg(target_os = "macos")]
             crate::app_badge::install(cx);
-            cx.on_action(|_: &Quit, cx| cx.quit());
+            cx.on_action(|_: &Quit, cx| {
+                // Under the service, quitting leaves it serving phones headless.
+                #[cfg(target_os = "linux")]
+                if crate::window_mode::headless_capable(cx) {
+                    crate::window_mode::go_headless(cx);
+                    return;
+                }
+                cx.quit();
+            });
             cx.on_action(|_: &Hide, cx| cx.hide());
             cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
             cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
@@ -494,6 +515,11 @@ pub(crate) fn run() -> std::process::ExitCode {
             menus::install(cx);
             cx.on_window_closed(move |cx, _| {
                 if cx.windows().is_empty() {
+                    // A headless launch switches modes or goes headless instead.
+                    #[cfg(target_os = "linux")]
+                    if crate::window_mode::last_window_closed(cx) {
+                        return;
+                    }
                     #[cfg(feature = "integration-test")]
                     if performance_test {
                         std::process::exit(1);
@@ -570,8 +596,11 @@ pub(crate) fn run() -> std::process::ExitCode {
 fn platform_for_launch_mode(mode: &cli::LaunchMode) -> Application {
     #[cfg(target_os = "linux")]
     if *mode == cli::LaunchMode::Headless {
+        // gpui would quit by itself when the last window closes, which a
+        // switch between modes does.
         return gpui_platform::linux(WindowingModes::all())
-            .with_windowing(WindowingRequest::Headless);
+            .with_windowing(WindowingRequest::Headless)
+            .with_quit_mode(QuitMode::Explicit);
     }
     let _ = mode;
     gpui_platform::application()

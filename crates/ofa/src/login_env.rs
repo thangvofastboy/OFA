@@ -1,6 +1,28 @@
 #![forbid(unsafe_code)]
 
-use std::{ffi::OsString, process::Command};
+use std::{
+    ffi::OsString,
+    process::Command,
+    sync::{PoisonError, RwLock},
+};
+
+/// The display variables of the session a headless OFA shows on, laid over
+/// the login shell's, so programs it starts after a switch reach that
+/// display and its session bus. Empty when it never switched.
+static SESSION: RwLock<Vec<(OsString, OsString)>> = RwLock::new(Vec::new());
+
+/// Replaces the session variables after a switch; empty after going headless.
+#[cfg(target_os = "linux")]
+pub(crate) fn set_session(vars: Vec<(OsString, OsString)>) {
+    *SESSION.write().unwrap_or_else(PoisonError::into_inner) = vars;
+}
+
+fn session() -> Vec<(OsString, OsString)> {
+    SESSION
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+}
 
 /// Called only by worker threads, such as the daemon connection's, never by
 /// a GPUI render/update.
@@ -11,8 +33,7 @@ pub(crate) fn apply(command: &mut Command) {
     } else {
         command.env("PATH", crate::local_path::local_path());
     }
-    #[cfg(windows)]
-    let _ = command;
+    command.envs(session());
 }
 
 /// The variables [`apply`] gives a command, for a runner that sets its own
@@ -20,12 +41,16 @@ pub(crate) fn apply(command: &mut Command) {
 /// Unix, like [`apply`]: run it off the UI thread.
 pub(crate) fn vars() -> Vec<(OsString, OsString)> {
     #[cfg(unix)]
-    return match unix::resolve() {
+    let mut vars = match unix::resolve() {
         Some(environment) => environment.clone(),
         None => vec![("PATH".into(), crate::local_path::local_path())],
     };
     #[cfg(windows)]
-    Vec::new()
+    let mut vars = Vec::new();
+    let session = session();
+    vars.retain(|(key, _)| !session.iter().any(|(name, _)| name == key));
+    vars.extend(session);
+    vars
 }
 
 /// The `PATH` that [`apply`] gives a command, for finding a program on it.
@@ -47,6 +72,9 @@ pub(crate) fn path() -> Option<OsString> {
 /// sets it, else as this process has it. Blocking the first time on Unix,
 /// like [`apply`]: run it off the UI thread.
 pub(crate) fn var(name: &str) -> Option<OsString> {
+    if let Some((_, value)) = session().into_iter().find(|(key, _)| key == name) {
+        return Some(value);
+    }
     #[cfg(unix)]
     if let Some(value) = unix::resolve().and_then(|environment| {
         environment

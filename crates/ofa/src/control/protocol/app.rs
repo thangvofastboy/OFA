@@ -1,5 +1,6 @@
 //! The app, its windows, and their chrome.
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// `on`, `off`, or `toggle`, as several settings accept.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,6 +32,13 @@ pub(crate) enum AppOp {
     Hide,
     /// Quit the app; Herdr and its terminals keep running.
     Quit,
+    /// A launch at the user's display hands over to a headless OFA: switch
+    /// to the display `env` names. Only the display variables are taken,
+    /// each bounded; any other variable refuses the request.
+    Show {
+        #[serde(default)]
+        env: BTreeMap<String, String>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -8,6 +8,9 @@ use std::sync::{
 };
 use std::time::Duration;
 
+/// Where logind keeps its runtime files.
+const RUN: &str = "/run/systemd";
+
 /// How often logind is read again.
 pub(crate) const POLL: Duration = Duration::from_secs(5);
 
@@ -25,7 +28,12 @@ pub(crate) enum LoginState {
 #[derive(Clone, Debug)]
 pub(crate) struct Login {
     history: super::prelogin_history::History,
+    /// Set while the app switches between headless and a display; remote
+    /// calls then get a retryable answer.
+    switching: Arc<AtomicBool>,
     waiting: Arc<AtomicBool>,
+    /// This process's user, whose logind files are read.
+    uid: u32,
 }
 
 impl gpui::Global for Login {}
@@ -34,7 +42,9 @@ impl Login {
     fn waiting() -> Self {
         Self {
             history: super::prelogin_history::History::default(),
+            switching: Arc::new(AtomicBool::new(false)),
             waiting: Arc::new(AtomicBool::new(true)),
+            uid: rustix::process::getuid().as_raw(),
         }
     }
 
@@ -63,6 +73,22 @@ impl Login {
         }
     }
 
+    pub(crate) fn switching(&self) -> bool {
+        self.switching.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn set_switching(&self, switching: bool) {
+        self.switching.store(switching, Ordering::Release);
+    }
+
+    /// Reads logind now rather than at the next poll. It reads files: call
+    /// it off the UI thread.
+    pub(crate) fn check_now(&self) -> LoginState {
+        let state = read(std::path::Path::new(RUN), self.uid);
+        self.set(state);
+        state
+    }
+
     pub(in crate::remote) fn set(&self, state: LoginState) {
         self.waiting
             .store(state == LoginState::WaitingForLogin, Ordering::Release);
@@ -80,13 +106,11 @@ impl Login {
     pub(crate) fn watch() -> Self {
         let login = Self::waiting();
         let watched = login.clone();
-        let uid = rustix::process::getuid().as_raw();
         let started = std::thread::Builder::new()
             .name("ofa-login".to_owned())
             .spawn(move || {
-                let run = std::path::Path::new("/run/systemd");
                 loop {
-                    watched.set(read(run, uid));
+                    watched.check_now();
                     std::thread::sleep(POLL);
                 }
             });
@@ -122,6 +146,8 @@ pub(crate) fn state_of(
             let uid = uid.to_string();
             field(&text, "UID") == Some(uid.as_str())
                 && field(&text, "ACTIVE") == Some("1")
+                // A session logging out is no longer one to show on.
+                && field(&text, "STATE") != Some("closing")
                 && matches!(field(&text, "TYPE"), Some("x11" | "wayland" | "mir"))
         });
     match logged_in {

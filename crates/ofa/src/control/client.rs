@@ -2,6 +2,8 @@
 //! the running app (or read the app's files), and print the answer as text
 //! or, with `--json`, as one JSON document.
 mod app;
+#[cfg(target_os = "linux")]
+pub(crate) use app::hand_over;
 mod browser;
 mod claude;
 mod cleanup;

@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(target_os = "linux")]
 mod app_show;
 mod tick;
 
