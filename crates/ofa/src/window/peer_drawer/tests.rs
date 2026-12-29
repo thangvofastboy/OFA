@@ -9,6 +9,7 @@ use crate::{
 use core::prelude::v1::test;
 use std::num::NonZeroU16;
 
+mod claude;
 mod cleanup;
 mod tasks;
 

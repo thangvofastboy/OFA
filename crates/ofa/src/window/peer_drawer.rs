@@ -4,6 +4,7 @@
 //! prepared state. Destructive or outward peer actions open an in-drawer
 //! confirmation naming the peer host and the exact bounded, sanitized text;
 //! they are never confirmed through the control socket or CLI flags.
+mod claude;
 mod cleanup;
 mod shell;
 mod tasks;
@@ -15,8 +16,8 @@ use crate::{
         self,
         secret::{Secret, Secrets},
         source::{
-            self, PeerClaudeCommand, PeerCleanup, PeerCleanupScan, PeerHealth, PeerOverview,
-            PeerPr, PeerTasksView,
+            self, PeerAgentPane, PeerClaudeCommand, PeerCleanup, PeerCleanupScan, PeerHealth,
+            PeerOverview, PeerPr, PeerTasksView,
         },
         store::Peer,
     },
@@ -77,10 +78,9 @@ pub(crate) enum ConfirmKind {
         ids: Vec<usize>,
         scan: PeerCleanupScan,
     },
-    ClaudeCommand {
-        custom: Option<String>,
-        group: String,
-        id: String,
+    ClaudeSend {
+        confirmed: bool,
+        token: String,
     },
     PrMerge {
         method: String,
@@ -115,6 +115,7 @@ impl PendingConfirm {
 /// Cached snapshot fetched off the UI thread for the selected peer.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct PeerSnapshot {
+    pub(crate) agents: Vec<PeerAgentPane>,
     pub(crate) claude_commands: Vec<PeerClaudeCommand>,
     pub(crate) cleanup: Option<PeerCleanup>,
     pub(crate) health: Option<PeerHealth>,
@@ -134,6 +135,7 @@ pub(crate) struct PeerDrawer {
     pub(crate) peers: Vec<Peer>,
     pub(crate) pending_confirm: Option<PendingConfirm>,
     pub(crate) section: PeerSection,
+    pub(crate) selected_claude_pane: Option<String>,
     pub(crate) selected_cleanup_ids: HashSet<usize>,
     pub(crate) selected_host: Option<String>,
     pub(crate) snapshot: PeerSnapshot,
@@ -155,6 +157,7 @@ impl PeerDrawer {
             peers,
             pending_confirm: None,
             section: PeerSection::default(),
+            selected_claude_pane: None,
             selected_cleanup_ids: HashSet::new(),
             selected_host,
             snapshot: PeerSnapshot::default(),
@@ -202,6 +205,7 @@ impl PeerDrawer {
         if changed {
             self.cancel_in_flight();
             self.snapshot = PeerSnapshot::default();
+            self.selected_claude_pane = None;
             self.selected_cleanup_ids.clear();
             self.error = None;
             self.notice = None;
@@ -221,6 +225,7 @@ impl PeerDrawer {
         self.cancel_in_flight();
         self.selected_host = Some(host);
         self.snapshot = PeerSnapshot::default();
+        self.selected_claude_pane = None;
         self.selected_cleanup_ids.clear();
         self.error = None;
         self.notice = None;
@@ -308,13 +313,25 @@ impl PeerDrawer {
         }
     }
 
-    pub(crate) fn apply_claude(&mut self, serial: u64, result: peer::Result<Vec<PeerClaudeCommand>>) {
+    pub(crate) fn apply_claude(
+        &mut self,
+        serial: u64,
+        result: peer::Result<(Vec<PeerAgentPane>, Vec<PeerClaudeCommand>)>,
+    ) {
         if serial != self.generation {
             return;
         }
         self.loading = false;
         match result {
-            Ok(commands) => {
+            Ok((agents, commands)) => {
+                let valid = self
+                    .selected_claude_pane
+                    .as_deref()
+                    .is_some_and(|pane| agents.iter().any(|agent| agent.pane_id == pane));
+                if !valid {
+                    self.selected_claude_pane = agents.first().map(|agent| agent.pane_id.clone());
+                }
+                self.snapshot.agents = agents;
                 self.snapshot.claude_commands = commands;
                 self.error = None;
             }
@@ -342,7 +359,7 @@ fn error_text(error: &peer::Error) -> String {
 }
 
 enum FetchedSection {
-    Claude(peer::Result<Vec<PeerClaudeCommand>>),
+    Claude(peer::Result<(Vec<PeerAgentPane>, Vec<PeerClaudeCommand>)>),
     Cleanup(peer::Result<PeerCleanup>),
     Status(peer::Result<(PeerHealth, PeerOverview, Option<PeerPr>)>),
     Tasks(peer::Result<PeerTasksView>),
@@ -375,7 +392,9 @@ fn fetch_section(
         }
         PeerSection::Claude => {
             FetchedSection::Claude(source::with_peer(peer, cancel, |client, token| {
-                source::fetch_claude_commands(client, token, cancel)
+                let agents = source::fetch_agents(client, token, cancel)?;
+                let commands = source::fetch_claude_commands(client, token, secret, cancel)?;
+                Ok((agents, commands))
             }))
         }
     }
@@ -618,6 +637,11 @@ impl HerdrWindow {
             ConfirmKind::CleanupRemove { ids, scan } => {
                 self.run_peer_write(confirm.host, notice, cx, move |client, token, secret, cancel| {
                     source::cleanup_remove(client, token, secret, &scan, &ids, cancel)
+                });
+            }
+            ConfirmKind::ClaudeSend { confirmed, token } => {
+                self.run_peer_write(confirm.host, notice, cx, move |client, peer_token, secret, cancel| {
+                    source::claude_command_send(client, peer_token, secret, &token, confirmed, cancel)
                 });
             }
             _ => {
