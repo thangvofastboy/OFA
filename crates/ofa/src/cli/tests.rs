@@ -36,6 +36,7 @@ mod review_scope;
 mod review_verdict;
 mod routine_commands;
 mod security_commands;
+mod settings_relay;
 mod skills_commands;
 mod task_commands;
 mod task_profiles;

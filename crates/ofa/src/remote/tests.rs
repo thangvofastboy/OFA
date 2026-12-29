@@ -66,6 +66,7 @@ mod remote_confirm;
 mod report;
 mod router_policy;
 mod run_now_lock;
+mod settings_relay;
 mod share;
 mod share_owner;
 mod ssh_pairing;
