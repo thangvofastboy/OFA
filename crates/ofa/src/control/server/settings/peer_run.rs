@@ -7,10 +7,9 @@ use crate::{
         Via,
         protocol::{Caller, ErrorCode, Response, settings::Reply},
     },
-    remote::peer::{Error, link::Answered, run, secret::Secrets},
+    remote::peer::{Error, link::Answered, run, store::Peer},
 };
 use gpui::App;
-use std::sync::atomic::AtomicBool;
 
 /// The largest peer answer passed on: the socket's message limit less room
 /// for the envelope.
@@ -44,34 +43,53 @@ pub(super) fn serve(
             Ok(peer) => peer,
             Err(error) => return incoming.respond(refusal(&error)),
         };
-        let secret = cx.update(|cx| {
-            cx.try_global::<Secrets>()
-                .and_then(|secrets| secrets.copy(&peer.host))
-        });
-        let sent = secret.is_some();
-        let host = peer.host.clone();
-        let ran = cx
-            .background_executor()
-            .spawn(async move { run::run(&peer, &words, secret.as_ref(), &AtomicBool::new(false)) })
-            .await;
+        let ran = run::send(&peer, &words, None, cx).await;
         cx.update(|cx| {
-            if sent && cx.has_global::<Secrets>() {
-                let secrets = cx.global_mut::<Secrets>();
-                match &ran {
-                    Err(Error::SecretRefused) => {
-                        secrets.refused(&host);
-                    }
-                    Ok(_) => secrets.accepted(&host),
-                    Err(_) => {}
-                }
-            }
-            incoming.respond(match ran {
-                Ok(answered) => answer(host, answered),
+            let response = match ran {
+                Ok(answered) => match run::asked(&answered) {
+                    Some(asked) => ask_in_window(peer, words, asked, cx),
+                    None => answer(peer.host, answered),
+                },
                 Err(error) => refusal(&error),
-            });
+            };
+            incoming.respond(response);
         });
     })
     .detach();
+}
+
+/// The peer wants a confirm: this computer's front window asks, never a
+/// flag or the socket. The command line is told where to look.
+fn ask_in_window(peer: Peer, words: Vec<String>, asked: run::Asked, cx: &mut App) -> Response {
+    let host = peer.host.clone();
+    let text = asked.text.clone();
+    let shown = crate::autopilot::windows(cx)
+        .into_iter()
+        .next()
+        .is_some_and(|handle| {
+            handle
+                .update(cx, |view, window, cx| {
+                    view.ask_peer_confirm(peer, words, asked, window, cx)
+                })
+                .unwrap_or(false)
+        });
+    if !shown {
+        return Response::error(
+            ErrorCode::WindowBusy,
+            "The other computer wants a confirm, but no OFA window here can show it now",
+        );
+    }
+    Response::Settings {
+        reply: Reply::PeerRun {
+            answer: serde_json::json!({
+                "confirm": "in_window",
+                "host": host,
+                "text": text,
+            }),
+            host,
+            status: 428,
+        },
+    }
 }
 
 fn answer(host: String, answered: Answered) -> Response {

@@ -434,7 +434,10 @@ fn a_relayed_command_is_an_answer_unless_the_link_itself_stops() {
         }
     };
     let fake = Fake::start(answers(200, ""));
-    let answered = fake.client(&key(1)).control(&words, &token, None).unwrap();
+    let answered = fake
+        .client(&key(1))
+        .control(&words, None, &token, None)
+        .unwrap();
     assert_eq!(answered.status, 200);
     assert_eq!(answered.body["ran"], true);
     let sent = fake
@@ -452,7 +455,10 @@ fn a_relayed_command_is_an_answer_unless_the_link_itself_stops() {
         (422, "rejected"),
     ] {
         let fake = Fake::start(answers(status, error));
-        let answered = fake.client(&key(1)).control(&words, &token, None).unwrap();
+        let answered = fake
+            .client(&key(1))
+            .control(&words, None, &token, None)
+            .unwrap();
         assert_eq!(
             (answered.status, answered.body["error"].as_str()),
             (status, Some(error))
@@ -461,19 +467,19 @@ fn a_relayed_command_is_an_answer_unless_the_link_itself_stops() {
     let fake = Fake::start(answers(403, "needs_approval"));
     let refused = fake
         .client(&key(1))
-        .control(&words, &token, None)
+        .control(&words, None, &token, None)
         .unwrap_err();
     assert!(matches!(refused, Error::NeedsApproval), "{refused:?}");
     let fake = Fake::start(answers(403, "terminal_secret"));
     let refused = fake
         .client(&key(1))
-        .control(&words, &token, None)
+        .control(&words, None, &token, None)
         .unwrap_err();
     assert!(matches!(refused, Error::SecretRefused), "{refused:?}");
     let fake = Fake::start(answers(401, ""));
     let refused = fake
         .client(&key(1))
-        .control(&words, &token, None)
+        .control(&words, None, &token, None)
         .unwrap_err();
     assert!(matches!(refused, Error::Unauthorized), "{refused:?}");
 }

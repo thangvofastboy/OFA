@@ -76,6 +76,19 @@ pub(in crate::control::client) fn peer_answer(
         let text = serde_json::to_string_pretty(&answer)?;
         return Output::data(text, &answer);
     }
+    // The other computer wants a confirm, which this computer's window asks.
+    if status == 428
+        && answer.get("confirm").and_then(serde_json::Value::as_str) == Some("in_window")
+    {
+        let asked = answer
+            .get("text")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("");
+        return Output::data(
+            format!("{host} wants a confirm. Confirm it in OFA's window on this computer: {asked}"),
+            &answer,
+        );
+    }
     let field = |name: &str| answer.get(name).and_then(serde_json::Value::as_str);
     let reason = field("error").unwrap_or("refused");
     let message = field("message").unwrap_or("The other computer refused the command");

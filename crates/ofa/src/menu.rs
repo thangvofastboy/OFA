@@ -16,6 +16,7 @@ mod git;
 mod github;
 mod open_link;
 mod page;
+mod peer_confirm;
 mod pr;
 mod pr_actions;
 mod pr_queue;

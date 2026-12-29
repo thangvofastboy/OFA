@@ -67,6 +67,8 @@ pub(crate) enum Page {
     Pane,
     /// The processes under the pane menu's pane.
     PaneProcesses,
+    /// Confirming what `ofa remote peer run` asked another computer to do.
+    PeerConfirm,
     PrComment,
     /// Choosing a merge method, and confirming it.
     PrMerge,

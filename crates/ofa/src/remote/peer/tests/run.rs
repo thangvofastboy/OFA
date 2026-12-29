@@ -40,3 +40,38 @@ fn the_words_are_bounded_before_anything_is_reached() {
         Err(Error::PeerRunSize { .. })
     ));
 }
+
+#[test]
+fn a_confirm_ask_is_read_bounded_and_without_controls() {
+    use crate::remote::peer::link::Answered;
+    use serde_json::json;
+    let answered = |status: u16, body: serde_json::Value| Answered { body, status };
+    let ask = |text: &str, ticket: &str| {
+        answered(
+            428,
+            json!({ "error": "confirm_required", "ticket": ticket, "text": text }),
+        )
+    };
+    let asked = run::asked(&ask("On desk: Quit\u{1b}[2J OFA", "ab12")).unwrap();
+    assert_eq!(asked.ticket, "ab12");
+    assert_eq!(asked.text, "On desk: Quit [2J OFA");
+    let long = run::asked(&ask(&"x".repeat(2000), "ab12")).unwrap();
+    assert_eq!(long.text.chars().count(), run::MAX_TEXT);
+    assert!(run::asked(&ask("t", "")).is_none());
+    assert!(run::asked(&ask("t", "../x")).is_none());
+    assert!(run::asked(&ask("t", &"a".repeat(65))).is_none());
+    assert!(
+        run::asked(&answered(
+            403,
+            json!({ "error": "confirm_required", "ticket": "a", "text": "t" })
+        ))
+        .is_none()
+    );
+    assert!(
+        run::asked(&answered(
+            428,
+            json!({ "error": "other", "ticket": "a", "text": "t" })
+        ))
+        .is_none()
+    );
+}

@@ -245,12 +245,17 @@ impl Client {
     pub(crate) fn control(
         &self,
         words: &[String],
+        ticket: Option<&str>,
         token: &Token,
         secret: Option<&Secret>,
     ) -> Result<Answered> {
+        let mut body = json!({ "args": words });
+        if let Some(ticket) = ticket {
+            body["ticket"] = json!(ticket);
+        }
         let (status, text) = self.exchange(
             "/api/control",
-            Some(json!({ "args": words })),
+            Some(body),
             Credential::Token { token, secret },
         )?;
         let failed = refusal(status, &text);

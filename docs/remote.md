@@ -268,8 +268,12 @@ cùng các thiết lập.
 - `ofa remote peer run NAME -- WORDS...` chạy `ofa WORDS` trên máy đã ghép NAME (tên, hoặc
   thiết bị SSH) qua OFA đang chạy trên máy này: OFA mở kết nối như **Kiểm tra**, gửi các từ tới
   `/api/control` của máy kia (xem dưới), kèm secret terminal nếu đã nhập, rồi in output
-  `--json` của lệnh. Máy kia quyết định lệnh nào được chạy; lệnh cần xác nhận trả
-  `confirm_on_computer`, và không cờ `ofa` nào xác nhận thay. Cờ đặt sau `--` thuộc về lệnh
+  `--json` của lệnh. Máy kia quyết định lệnh nào được chạy. Lệnh cần xác nhận trả
+  `confirm_on_computer`, trừ khi máy kia bật "Cho thiết bị đã ghép đôi tự xác nhận hành động":
+  khi đó cửa sổ OFA trên cùng của máy này mở hộp **Xác nhận trên …?** với tên máy kia và đúng câu
+  chữ nó gửi (tối đa 512 ký tự, không ký tự điều khiển), lệnh in ra rằng đang chờ xác nhận ở
+  cửa sổ, và chỉ bấm **Có** (không phải Enter) mới gửi lại ticket. Kết quả hiện thành thông báo
+  trên cửa sổ. Không cờ `ofa` nào xác nhận thay. Cờ đặt sau `--` thuộc về lệnh
   chạy bên kia. Lệnh chuyển tiếp từ một thiết bị đã ghép không đi tiếp tới máy thứ ba.
 
 Tab Tổng quan còn hiện dòng **Tóm tắt** khi một routine `action = "digest"` vừa chạy

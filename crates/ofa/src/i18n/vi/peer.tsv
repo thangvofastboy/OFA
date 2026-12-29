@@ -69,3 +69,9 @@ Needs terminal_secret in ofa-remote.toml first.	Cần đặt terminal_secret tro
 Let paired devices confirm actions on themselves	Cho thiết bị đã ghép đôi tự xác nhận hành động
 Let paired devices confirm?	Cho thiết bị đã ghép đôi tự xác nhận?
 Anyone holding a paired, approved device and the terminal secret key could then quit OFA or detach a host without anyone at this computer. Nothing is confirmed from a device before someone logs in here.	Khi đó ai cầm một thiết bị đã ghép và đã duyệt cùng mã bí mật terminal có thể thoát OFA hoặc tách một host mà không cần ai ngồi ở máy này. Trước khi có người đăng nhập ở đây, thiết bị không xác nhận được gì.
+The confirm for {} expired; nothing ran. Run the command again.	Lời xác nhận cho {} đã hết hạn; không có gì chạy. Hãy chạy lại lệnh.
+Done on {}: {}	Đã xong trên {}: {}
+{} changed since you were asked; nothing ran. Run the command again.	{} đã thay đổi từ lúc hỏi; không có gì chạy. Hãy chạy lại lệnh.
+{} did not run it: {}	{} không chạy: {}
+Confirm on {}?	Xác nhận trên {}?
+A command run here with `ofa remote peer run` asked for it. That computer checks it again before it acts.	Một lệnh `ofa remote peer run` chạy ở máy này đã hỏi việc này. Máy kia kiểm tra lại trước khi làm.
