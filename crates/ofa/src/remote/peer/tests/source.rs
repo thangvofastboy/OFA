@@ -343,10 +343,12 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
         &client,
         &token,
         &secret,
-        "mods-status",
-        &[],
-        "p1",
-        Some("local"),
+        source::ClaudePreviewRequest {
+            id: "mods-status",
+            slots: &[],
+            pane_id: "p1",
+            host_id: Some("local"),
+        },
         &cancelled,
     )
     .unwrap();
@@ -454,7 +456,10 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
     let merge_body: Value = serde_json::from_str(&merge_req.body).unwrap();
     assert_eq!(merge_body["head"], pr.head_oid);
     assert_eq!(merge_body["method"], "squash");
-    let limits_req = seen.iter().find(|s| s.path == "/api/tasks/7/limits").unwrap();
+    let limits_req = seen
+        .iter()
+        .find(|s| s.path == "/api/tasks/7/limits")
+        .unwrap();
     let limits_body: Value = serde_json::from_str(&limits_req.body).unwrap();
     assert_eq!(limits_body["was"]["max_running"], 2);
     assert_eq!(limits_body["limits"]["max_running"], 3);
@@ -468,7 +473,10 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
     assert_eq!(send_body["token"], preview.token);
     assert_eq!(send_body["confirmed"], true);
 
-    let rm_req = seen.iter().find(|s| s.path == "/api/cleanup/remove").unwrap();
+    let rm_req = seen
+        .iter()
+        .find(|s| s.path == "/api/cleanup/remove")
+        .unwrap();
     let rm_body: Value = serde_json::from_str(&rm_req.body).unwrap();
     assert_eq!(rm_body["scan"], 12);
     assert_eq!(rm_body["window"], "42");

@@ -20,10 +20,14 @@ pub(crate) struct Target {
     pub(crate) label: String,
 }
 
+type CheckoutLocks = HashMap<(String, String), Arc<Mutex<()>>>;
+
 fn target_lock(checkout: &checkpoint::Checkout) -> Arc<Mutex<()>> {
-    static LOCKS: OnceLock<Mutex<HashMap<(String, String), Arc<Mutex<()>>>>> = OnceLock::new();
+    static LOCKS: OnceLock<Mutex<CheckoutLocks>> = OnceLock::new();
     let map = LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut guard = map.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut guard = map
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     guard
         .entry((checkout.repo_key.clone(), checkout.branch.clone()))
         .or_insert_with(|| Arc::new(Mutex::new(())))
@@ -72,7 +76,10 @@ fn repo_name(repo_key: &str) -> &str {
 
 /// Resolves a checkpoint restore target from the focused checkout's input.
 /// Runs Git off the UI thread.
-pub(crate) fn resolve(input: &crate::pull_request::Input, id: &str) -> Result<Resolved, Unconfirmable> {
+pub(crate) fn resolve(
+    input: &crate::pull_request::Input,
+    id: &str,
+) -> Result<Resolved, Unconfirmable> {
     let path = input.checkout.as_deref().ok_or(Unconfirmable::NoCheckout)?;
     resolve_path(Path::new(path), id)
 }
@@ -83,7 +90,8 @@ pub(crate) fn resolve_path(path: &Path, id: &str) -> Result<Resolved, Unconfirma
         return Err(Unconfirmable::MissingCheckpoint);
     }
     let canonical = path.canonicalize().map_err(|_| Unconfirmable::NoCheckout)?;
-    let checkout = checkpoint::local::checkout(&canonical).map_err(|_| Unconfirmable::NoCheckout)?;
+    let checkout =
+        checkpoint::local::checkout(&canonical).map_err(|_| Unconfirmable::NoCheckout)?;
     let head = head_sha(&canonical).ok_or(Unconfirmable::NoCheckout)?;
     let list = checkpoint::direct::list(&checkout, checkpoint::direct::here)
         .map_err(|_| Unconfirmable::NoCheckout)?;
@@ -113,8 +121,11 @@ pub(crate) fn resolve_path(path: &Path, id: &str) -> Result<Resolved, Unconfirma
 /// and restores the checkpoint. Runs Git off the UI thread.
 pub(crate) fn run(target: &Target, device: &str) -> Result<(), Unconfirmable> {
     let lock = target_lock(&target.checkout);
-    let _guard = lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let now = checkpoint::local::checkout(&target.checkout_path).map_err(|_| Unconfirmable::Changed)?;
+    let _guard = lock
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let now =
+        checkpoint::local::checkout(&target.checkout_path).map_err(|_| Unconfirmable::Changed)?;
     if now != target.checkout {
         return Err(Unconfirmable::Changed);
     }

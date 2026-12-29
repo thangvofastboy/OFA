@@ -4,13 +4,7 @@ use super::api::{HOST, Stub, request};
 use crate::{
     cli::{LaunchMode, LaunchOptions},
     control::{Action, Class, Context, classify},
-    remote::{
-        api::Api,
-        config::Settings,
-        devices::Store,
-        http::Method,
-        remote_confirm_consent,
-    },
+    remote::{api::Api, config::Settings, devices::Store, http::Method, remote_confirm_consent},
 };
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Instant};
@@ -94,7 +88,9 @@ fn window_and_workspace_close_require_tickets_and_refuse_local_cli() {
         ));
     }
 
-    let LaunchMode::Control(inv) = LaunchOptions::parse(["workspace", "close", "ws-1"]).unwrap().mode
+    let LaunchMode::Control(inv) = LaunchOptions::parse(["workspace", "close", "ws-1"])
+        .unwrap()
+        .mode
     else {
         panic!("expected control mode");
     };

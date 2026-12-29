@@ -38,7 +38,13 @@ fn settings_relay_enforces_allow_list_and_prelogin() {
 
     let send = |args: &[&str]| -> (u16, Value) {
         let payload = json!({ "args": args }).to_string();
-        let req = request(Method::Post, "/api/control", HOST, Some(token), Some(&payload));
+        let req = request(
+            Method::Post,
+            "/api/control",
+            HOST,
+            Some(token),
+            Some(&payload),
+        );
         let resp: Response = api.handle(&req, now, 1_700_000_000);
         (
             resp.status,

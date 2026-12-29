@@ -72,7 +72,9 @@ pub(crate) struct PrSource {
 fn lock_for(path: &Path) -> Arc<Mutex<()>> {
     static LOCKS: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> = OnceLock::new();
     let map = LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut guard = map.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut guard = map
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     guard
         .entry(path.to_owned())
         .or_insert_with(|| Arc::new(Mutex::new(())))
@@ -224,7 +226,9 @@ pub(crate) fn resolve_pr_review(target: &PrTarget, kind: PrReviewKind, body: Str
 /// Verifies `target` and runs `git push <sha>:refs/heads/<branch>` off the UI thread.
 pub(crate) fn run_push(target: &PushTarget, device: &str) -> Result<(), Unconfirmable> {
     let lock = lock_for(&target.checkout_path);
-    let _guard = lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = lock
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if head_sha(&target.checkout_path).as_deref() != Some(target.sha.as_str()) {
         return Err(Unconfirmable::Changed);
     }
@@ -252,7 +256,9 @@ pub(crate) fn run_pr_create(
     device: &str,
 ) -> Result<(), Unconfirmable> {
     let lock = lock_for(&target.checkout_path);
-    let _guard = lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = lock
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if head_sha(&target.checkout_path).as_deref() != Some(target.sha.as_str()) {
         return Err(Unconfirmable::Changed);
     }
@@ -264,11 +270,13 @@ pub(crate) fn run_pr_create(
     };
     let deadline = Instant::now() + OPERATION_TIMEOUT;
     if let Err(error) = git::create_pr_with_head(
-        path,
-        &target.branch,
-        &target.sha,
-        target.title.as_deref(),
-        &target.body,
+        git::PrCreate {
+            checkout: path,
+            branch: &target.branch,
+            expected_sha: &target.sha,
+            title: target.title.as_deref(),
+            body: &target.body,
+        },
         tokens,
         deadline,
         &|| false,
@@ -313,9 +321,12 @@ pub(crate) fn run_pr_comment(
     if source.target.id() != target.pr_id || source.target.head() != target.head {
         return Err(Unconfirmable::Changed);
     }
-    if let Err(error) =
-        pr_actions::comment_now(&source.target, &target.body, source.gate.clone(), &source.token)
-    {
+    if let Err(error) = pr_actions::comment_now(
+        &source.target,
+        &target.body,
+        source.gate.clone(),
+        &source.token,
+    ) {
         tracing::warn!(%error, number = target.number, "Confirmed PR comment failed");
         return Err(Unconfirmable::Changed);
     }

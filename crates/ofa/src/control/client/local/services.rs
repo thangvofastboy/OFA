@@ -22,7 +22,8 @@ pub(crate) fn k8s(command: K8sCommand) -> crate::Result<Output> {
     match command {
         K8sCommand::Contexts => {
             let current = kube::current_context().unwrap_or(None);
-            let contexts = kube::contexts().map_err(|e| rejected(ErrorCode::Failed, e.to_string()))?;
+            let contexts =
+                kube::contexts().map_err(|e| rejected(ErrorCode::Failed, e.to_string()))?;
             let text = if contexts.is_empty() {
                 "No Kubernetes contexts found".to_owned()
             } else {
@@ -35,7 +36,9 @@ pub(crate) fn k8s(command: K8sCommand) -> crate::Result<Output> {
                 Some(ctx) => ctx,
                 None => kube::current_context()
                     .map_err(|e| rejected(ErrorCode::Failed, e.to_string()))?
-                    .ok_or_else(|| rejected(ErrorCode::NotFound, "No current Kubernetes context"))?,
+                    .ok_or_else(|| {
+                        rejected(ErrorCode::NotFound, "No current Kubernetes context")
+                    })?,
             };
             let namespaces =
                 kube::namespaces(&ctx).map_err(|e| rejected(ErrorCode::Failed, e.to_string()))?;
@@ -51,7 +54,9 @@ pub(crate) fn k8s(command: K8sCommand) -> crate::Result<Output> {
                 Some(ctx) => ctx,
                 None => kube::current_context()
                     .map_err(|e| rejected(ErrorCode::Failed, e.to_string()))?
-                    .ok_or_else(|| rejected(ErrorCode::NotFound, "No current Kubernetes context"))?,
+                    .ok_or_else(|| {
+                        rejected(ErrorCode::NotFound, "No current Kubernetes context")
+                    })?,
             };
             let (pods, truncated) = kube::pods(&ctx, &namespace)
                 .map_err(|e| rejected(ErrorCode::Failed, e.to_string()))?;
@@ -135,8 +140,8 @@ pub(crate) fn grafana(command: GrafanaCommand) -> crate::Result<Output> {
     let token = grafana::token().map_err(|e| rejected(ErrorCode::NotFound, e.to_string()))?;
     match command {
         GrafanaCommand::Alerts => {
-            let alerts =
-                grafana::alerts(&base, &token).map_err(|e| rejected(ErrorCode::Failed, e.to_string()))?;
+            let alerts = grafana::alerts(&base, &token)
+                .map_err(|e| rejected(ErrorCode::Failed, e.to_string()))?;
             let rows: Vec<_> = alerts
                 .iter()
                 .map(|a| {

@@ -409,7 +409,10 @@ pub const FAMILIES: &[(&str, &str)] = &[
         "skills",
         "Bundled skills: list, turn on or off by skill or category",
     ),
-    ("k8s", "Kubernetes contexts, namespaces, pods, and deployments"),
+    (
+        "k8s",
+        "Kubernetes contexts, namespaces, pods, and deployments",
+    ),
     ("argocd", "Argo CD applications, sync, and rollback"),
     ("grafana", "Grafana firing alerts and dashboard search"),
     (

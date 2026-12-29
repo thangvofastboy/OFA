@@ -610,18 +610,30 @@ pub(crate) fn push_sha(
     })
 }
 
+/// Target and metadata for [`create_pr_with_head`].
+pub(crate) struct PrCreate<'a> {
+    pub(crate) checkout: &'a str,
+    pub(crate) branch: &'a str,
+    pub(crate) expected_sha: &'a str,
+    pub(crate) title: Option<&'a str>,
+    pub(crate) body: &'a str,
+}
+
 /// Pushes `expected_sha` to `origin/<branch>` and opens a GitHub pull request
 /// with `title` (defaulting to the commit subject of `expected_sha`) and `body`.
 pub(crate) fn create_pr_with_head(
-    checkout: &str,
-    branch: &str,
-    expected_sha: &str,
-    title: Option<&str>,
-    body: &str,
+    spec: PrCreate<'_>,
     tokens: &Tokens,
     deadline: Instant,
     cancelled: &impl Fn() -> bool,
 ) -> crate::Result<Outcome> {
+    let PrCreate {
+        checkout,
+        branch,
+        expected_sha,
+        title,
+        body,
+    } = spec;
     let (owner, repo) = origin_repository(checkout, deadline, cancelled)?;
     let token: &SecretString = tokens.for_owner(&owner);
     let subject = clean(&git(

@@ -384,7 +384,11 @@ pub(crate) fn send_task_action(
     )
 }
 
-pub(crate) fn cleanup_open(client: &Client, token: &Token, cancelled: &AtomicBool) -> Result<Value> {
+pub(crate) fn cleanup_open(
+    client: &Client,
+    token: &Token,
+    cancelled: &AtomicBool,
+) -> Result<Value> {
     check_cancelled(cancelled)?;
     client.send(
         "/api/cleanup/open",
@@ -418,16 +422,27 @@ pub(crate) fn cleanup_remove(
     )
 }
 
+/// Parameters for previewing a Claude command on a paired peer.
+pub(crate) struct ClaudePreviewRequest<'a> {
+    pub(crate) id: &'a str,
+    pub(crate) slots: &'a [String],
+    pub(crate) pane_id: &'a str,
+    pub(crate) host_id: Option<&'a str>,
+}
+
 pub(crate) fn claude_command_preview(
     client: &Client,
     token: &Token,
     secret: &Secret,
-    id: &str,
-    slots: &[String],
-    pane_id: &str,
-    host_id: Option<&str>,
+    req: ClaudePreviewRequest<'_>,
     cancelled: &AtomicBool,
 ) -> Result<PeerClaudePreview> {
+    let ClaudePreviewRequest {
+        id,
+        slots,
+        pane_id,
+        host_id,
+    } = req;
     check_cancelled(cancelled)?;
     if !valid_id(id) || !valid_id(pane_id) || slots.len() > 8 {
         return Err(Error::Refused { status: 400 });

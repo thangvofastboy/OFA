@@ -69,7 +69,13 @@ pub(crate) fn restore(
     if !script::valid_id(id) {
         return Err(CheckpointError::Missing.into());
     }
-    let body = script::restore(checkout, id, "Before restoring a checkpoint", &stamp(), limit());
+    let body = script::restore(
+        checkout,
+        id,
+        "Before restoring a checkpoint",
+        &stamp(),
+        limit(),
+    );
     run(checkout, &body, LIMITS).map(drop)
 }
 

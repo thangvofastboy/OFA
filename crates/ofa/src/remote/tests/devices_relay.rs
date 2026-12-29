@@ -28,7 +28,8 @@ fn devices_family_relay_classes_and_prelogin() {
     };
     let api = Api::new(settings, store.clone(), stub);
     #[cfg(target_os = "linux")]
-    let login = crate::remote::headless::Login::fixed(crate::remote::headless::LoginState::LoggedIn);
+    let login =
+        crate::remote::headless::Login::fixed(crate::remote::headless::LoginState::LoggedIn);
     #[cfg(target_os = "linux")]
     let api = api.waiting_on(Some(login.clone()));
     let now = Instant::now();
@@ -44,7 +45,13 @@ fn devices_family_relay_classes_and_prelogin() {
 
     let send = |args: &[&str]| -> (u16, Value) {
         let payload = json!({ "args": args }).to_string();
-        let mut req = request(Method::Post, "/api/control", HOST, Some(token), Some(&payload));
+        let mut req = request(
+            Method::Post,
+            "/api/control",
+            HOST,
+            Some(token),
+            Some(&payload),
+        );
         req.headers
             .push(("x-ofa-terminal-secret".to_owned(), SECRET.to_owned()));
         let resp: Response = api.handle(&req, now, 1_700_000_000);

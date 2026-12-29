@@ -151,10 +151,7 @@ impl HerdrWindow {
             );
         if let Some(health) = &drawer.snapshot.health {
             if let Some(cpu) = health.cpu {
-                let cores = health
-                    .cores
-                    .map(|c| format!(" ({c})"))
-                    .unwrap_or_default();
+                let cores = health.cores.map(|c| format!(" ({c})")).unwrap_or_default();
                 health_card = health_card.child(
                     div()
                         .text_xs()
@@ -167,34 +164,30 @@ impl HerdrWindow {
                     .memory_percent
                     .map(|p| format!(" ({p:.1}%)"))
                     .unwrap_or_default();
-                health_card = health_card.child(
-                    div()
-                        .text_xs()
-                        .text_color(rgb(theme.subtext()))
-                        .child(format!(
+                health_card =
+                    health_card.child(div().text_xs().text_color(rgb(theme.subtext())).child(
+                        format!(
                             "{}: {} / {}{pct}",
                             tr("Memory"),
                             bytes_text(health.memory_used),
                             bytes_text(health.memory_total)
-                        )),
-                );
+                        ),
+                    ));
             }
             if health.disk_total > 0 {
                 let pct = health
                     .disk_percent
                     .map(|p| format!(" ({p:.1}%)"))
                     .unwrap_or_default();
-                health_card = health_card.child(
-                    div()
-                        .text_xs()
-                        .text_color(rgb(theme.subtext()))
-                        .child(format!(
+                health_card =
+                    health_card.child(div().text_xs().text_color(rgb(theme.subtext())).child(
+                        format!(
                             "{}: {} / {}{pct}",
                             tr("Disk"),
                             bytes_text(health.disk_available),
                             bytes_text(health.disk_total)
-                        )),
-                );
+                        ),
+                    ));
             }
             if let Some([one, five, fifteen]) = health.load {
                 health_card = health_card.child(
@@ -267,12 +260,8 @@ impl HerdrWindow {
                 } else {
                     format!("{} — {pct}", parts.join(" · "))
                 };
-                usage_card = usage_card.child(
-                    div()
-                        .text_xs()
-                        .text_color(rgb(theme.subtext()))
-                        .child(line),
-                );
+                usage_card =
+                    usage_card.child(div().text_xs().text_color(rgb(theme.subtext())).child(line));
             }
             col = col.child(usage_card);
         }
@@ -297,7 +286,11 @@ impl HerdrWindow {
             );
         if let Some(pr) = &drawer.snapshot.pr {
             pr_card = pr_card
-                .child(div().text_xs().child(format!("#{} {}", pr.number, pr.title)))
+                .child(
+                    div()
+                        .text_xs()
+                        .child(format!("#{} {}", pr.number, pr.title)),
+                )
                 .child(
                     div()
                         .text_xs()

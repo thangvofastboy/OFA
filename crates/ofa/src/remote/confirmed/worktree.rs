@@ -142,14 +142,22 @@ pub(crate) fn resolve_close_window(id: Option<u64>, cx: &App) -> Result<Resolved
 
 /// Closes the confirmed window if it is still open (going headless on Linux
 /// when it is the last window of a headless-capable service).
-pub(crate) fn run_close_window(target_id: WindowId, device: &str, cx: &mut App) -> Result<(), Unconfirmable> {
+pub(crate) fn run_close_window(
+    target_id: WindowId,
+    device: &str,
+    cx: &mut App,
+) -> Result<(), Unconfirmable> {
     let windows = crate::autopilot::windows(cx);
     let handle = windows
         .iter()
         .find(|handle| handle.window_id() == target_id)
         .copied()
         .ok_or(Unconfirmable::Changed)?;
-    tracing::info!(device, window = target_id.as_u64(), "A paired device confirmed closing a window");
+    tracing::info!(
+        device,
+        window = target_id.as_u64(),
+        "A paired device confirmed closing a window"
+    );
     #[cfg(target_os = "linux")]
     if windows.len() == 1 && crate::window_mode::headless_capable(cx) {
         crate::window_mode::go_headless(cx);
@@ -161,7 +169,10 @@ pub(crate) fn run_close_window(target_id: WindowId, device: &str, cx: &mut App) 
 }
 
 /// Resolves an open workspace across connected windows.
-pub(crate) fn resolve_close_workspace(workspace_id: &str, cx: &App) -> Result<Resolved, Unconfirmable> {
+pub(crate) fn resolve_close_workspace(
+    workspace_id: &str,
+    cx: &App,
+) -> Result<Resolved, Unconfirmable> {
     for handle in crate::autopilot::windows(cx) {
         let Ok(view) = handle.read(cx) else { continue };
         if !view.live.status.is_connected() {
@@ -209,7 +220,7 @@ pub(crate) fn run_close_workspace(
         .into_iter()
         .find(|handle| handle.window_id() == target.window)
         .ok_or(Unconfirmable::Changed)?;
-    let queued = handle
+    handle
         .update(cx, |view, _, _| {
             if !view.live.status.is_connected() || view.selected_endpoint != target.endpoint {
                 return Err(Unconfirmable::Changed);
@@ -246,8 +257,7 @@ pub(crate) fn run_close_workspace(
             );
             Ok(())
         })
-        .map_err(|_| Unconfirmable::Changed)?;
-    queued
+        .map_err(|_| Unconfirmable::Changed)?
 }
 
 /// UI-thread lookup of a linked (non-main) worktree workspace before the
@@ -346,7 +356,7 @@ pub(crate) fn queue_remove_worktree(
         .into_iter()
         .find(|handle| handle.window_id() == target.window)
         .ok_or(Unconfirmable::Changed)?;
-    let queued = handle
+    handle
         .update(cx, |view, _, _| {
             if !view.live.status.is_connected() || view.selected_endpoint != target.endpoint {
                 return Err(Unconfirmable::Changed);
@@ -401,8 +411,7 @@ pub(crate) fn queue_remove_worktree(
             );
             Ok(())
         })
-        .map_err(|_| Unconfirmable::Changed)?;
-    queued
+        .map_err(|_| Unconfirmable::Changed)?
 }
 
 fn with_task_env<T>(ledger: &Path, run: impl FnOnce(&Env<'_>) -> T) -> T {
@@ -476,8 +485,10 @@ pub(crate) fn run_task_tidy_in(
             worktree: String::new(),
         })
         .collect();
-    let results = with_task_env(ledger, |env| tidy::remove(env, target.root, &picked, |_| false))
-        .map_err(|_| Unconfirmable::Changed)?;
+    let results = with_task_env(ledger, |env| {
+        tidy::remove(env, target.root, &picked, |_| false)
+    })
+    .map_err(|_| Unconfirmable::Changed)?;
     if results.is_empty() {
         return Err(Unconfirmable::Changed);
     }

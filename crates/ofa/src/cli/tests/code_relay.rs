@@ -32,23 +32,35 @@ fn code_search_scripts_and_explain_classify_correctly() {
     assert_eq!(repo_of(&read_ok), Some(Path::new("/src/app")));
 
     assert_eq!(
-        classify(&parsed(&["code", "read", "../secret", "--repo", "/src/app"])),
+        classify(&parsed(&[
+            "code",
+            "read",
+            "../secret",
+            "--repo",
+            "/src/app"
+        ])),
         Class::Refused(Reason::OutsideRepo)
     );
     assert_eq!(
-        classify(&parsed(&["code", "read", "/etc/passwd", "--repo", "/src/app"])),
+        classify(&parsed(&[
+            "code",
+            "read",
+            "/etc/passwd",
+            "--repo",
+            "/src/app"
+        ])),
         Class::Refused(Reason::OutsideRepo)
     );
 
-    assert_eq!(classify(&parsed(&["code", "open", "foo.rs:10"])), Class::Act);
+    assert_eq!(
+        classify(&parsed(&["code", "open", "foo.rs:10"])),
+        Class::Act
+    );
     assert_eq!(
         classify(&parsed(&["code", "edit", "foo.rs:10"])),
         Class::Terminal
     );
     assert_eq!(classify(&parsed(&["scripts"])), Class::Read);
     assert_eq!(classify(&parsed(&["scripts", "run"])), Class::Terminal);
-    assert_eq!(
-        classify(&parsed(&["assist", "explain"])),
-        Class::Terminal
-    );
+    assert_eq!(classify(&parsed(&["assist", "explain"])), Class::Terminal);
 }

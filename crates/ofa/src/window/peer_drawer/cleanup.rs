@@ -140,13 +140,17 @@ impl HerdrWindow {
         };
 
         let host = drawer.selected_host.clone().unwrap_or_default();
-        let confirm = cleanup
-            .scan
-            .clone()
-            .and_then(|scan| confirm_for_cleanup(&host, cleanup, scan, &drawer.selected_cleanup_ids));
+        let confirm = cleanup.scan.clone().and_then(|scan| {
+            confirm_for_cleanup(&host, cleanup, scan, &drawer.selected_cleanup_ids)
+        });
         let selected_count = drawer.selected_cleanup_ids.len();
 
-        let mut header = div().flex().flex_wrap().items_center().gap(px(8.)).child(scan_btn);
+        let mut header = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(8.))
+            .child(scan_btn);
         if !cleanup.setting.is_empty() {
             header = header.child(
                 div()

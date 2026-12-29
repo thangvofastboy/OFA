@@ -457,13 +457,19 @@ pub(super) fn changes(app: &AppBackend) -> Result<Value, Failure> {
 pub(super) fn resolve_confirm(
     app: &AppBackend,
     action: crate::control::Action,
-) -> Result<Result<crate::remote::confirmed::Resolved, crate::remote::confirmed::Unconfirmable>, Failure>
-{
+) -> Result<
+    Result<crate::remote::confirmed::Resolved, crate::remote::confirmed::Unconfirmable>,
+    Failure,
+> {
     use crate::control::Action;
-    use crate::remote::confirmed::{Confirmed, Unconfirmable, checkpoint, git, k8s, process, worktree};
+    use crate::remote::confirmed::{
+        Confirmed, Unconfirmable, checkpoint, git, k8s, process, worktree,
+    };
     match action {
         Action::TaskTidy { id } => Ok(worktree::resolve_task_tidy(id)),
-        Action::RemoveWorktree { id } => match app.call(Op::ResolveConfirm(Action::RemoveWorktree { id }))? {
+        Action::RemoveWorktree { id } => match app
+            .call(Op::ResolveConfirm(Action::RemoveWorktree { id }))?
+        {
             Answer::Confirm(Ok(resolved)) => match resolved.target {
                 Confirmed::RemoveWorktree(target) => Ok(worktree::complete_remove_worktree(target)),
                 _ => Ok(Err(Unconfirmable::Changed)),
@@ -535,7 +541,9 @@ pub(super) fn run_confirmed(
     target: crate::remote::confirmed::Confirmed,
     device: &str,
 ) -> Result<Result<(), crate::remote::confirmed::Unconfirmable>, Failure> {
-    use crate::remote::confirmed::{Confirmed, Unconfirmable, checkpoint, git, k8s, process, worktree};
+    use crate::remote::confirmed::{
+        Confirmed, Unconfirmable, checkpoint, git, k8s, process, worktree,
+    };
     match target {
         Confirmed::TaskTidy(target) => Ok(worktree::run_task_tidy(&target, device)),
         Confirmed::RemoveWorktree(target) => {

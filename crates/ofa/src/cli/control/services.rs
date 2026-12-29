@@ -50,7 +50,8 @@ fn valid_context(text: String) -> Result<String, CliError> {
         && text.len() <= MAX_CONTEXT_LEN
         && !text.starts_with('-')
         && !text.chars().any(|c| c.is_control() || c.is_whitespace());
-    ok.then_some(text).ok_or(CliError::InvalidValue("--context"))
+    ok.then_some(text)
+        .ok_or(CliError::InvalidValue("--context"))
 }
 
 fn kube_name(text: String, what: &'static str) -> Result<String, CliError> {
@@ -72,10 +73,16 @@ pub(super) fn k8s(args: &mut Args) -> Result<K8sCommand, CliError> {
     Ok(match verb.to_str() {
         Some("contexts") => K8sCommand::Contexts,
         Some("namespaces") => K8sCommand::Namespaces {
-            context: args.text_option("--context")?.map(valid_context).transpose()?,
+            context: args
+                .text_option("--context")?
+                .map(valid_context)
+                .transpose()?,
         },
         Some("pods") => {
-            let context = args.text_option("--context")?.map(valid_context).transpose()?;
+            let context = args
+                .text_option("--context")?
+                .map(valid_context)
+                .transpose()?;
             let namespace = kube_name(
                 args.text_option("--namespace")?
                     .ok_or(CliError::MissingValue("--namespace"))?,

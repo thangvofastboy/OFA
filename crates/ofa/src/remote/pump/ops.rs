@@ -162,7 +162,12 @@ pub(in crate::remote) enum Answer {
     Panes(Value, Vec<Target>),
     Peek(Vec<Resolved>),
     /// The job a phone's log read names, for the HTTP thread to read.
-    PrConfirm(Result<Box<crate::remote::confirmed::git::PrSource>, crate::remote::confirmed::Unconfirmable>),
+    PrConfirm(
+        Result<
+            Box<crate::remote::confirmed::git::PrSource>,
+            crate::remote::confirmed::Unconfirmable,
+        >,
+    ),
     PrLog(Result<Box<LogSource>, pr::Error>),
     PrTokens(Option<crate::github::Tokens>),
     /// The merge a phone asked for, checked, for the HTTP thread to send.
@@ -263,7 +268,9 @@ pub(super) fn run(op: Op, cx: &mut App) -> Result<Answer, Failure> {
         Op::Prompt(pane) => screen::prompt(cx, &pane).map(Answer::Prompt),
         Op::Choose { choose, pane } => screen::choose(cx, &pane, choose).map(Answer::Json),
         Op::PullRequest => Ok(Answer::Json(pr::read(cx))),
-        Op::PrConfirmSource { queue } => Ok(Answer::PrConfirm(pr::confirm_source(cx, queue).map(Box::new))),
+        Op::PrConfirmSource { queue } => Ok(Answer::PrConfirm(
+            pr::confirm_source(cx, queue).map(Box::new),
+        )),
         Op::PrLog(index) => Ok(Answer::PrLog(pr::log_source(cx, index).map(Box::new))),
         Op::PrTokens => Ok(Answer::PrTokens(pr::tokens(cx))),
         Op::PrMerge { head, method } => Ok(Answer::PrMerge(

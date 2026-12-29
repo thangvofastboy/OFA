@@ -325,8 +325,8 @@ fn changes_scope(
             "No local Git checkout is focused.".to_owned(),
         ));
     };
-    let changes =
-        crate::review::changes_in(&input, scope).map_err(|err| Failure::Refused(err.to_string()))?;
+    let changes = crate::review::changes_in(&input, scope)
+        .map_err(|err| Failure::Refused(err.to_string()))?;
     serde_json::to_value(changes).map_err(|_| Failure::Unavailable)
 }
 

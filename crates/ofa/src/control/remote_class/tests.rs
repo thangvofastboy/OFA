@@ -198,13 +198,7 @@ fn orchestrator_family_classes_and_repo_checks() {
         &["cost", "--repo", "/src/app"][..],
         &["retry", "r1", "--repo", "/src/app"][..],
         &[
-            "review",
-            "verdict",
-            "approve",
-            "--run",
-            "r1",
-            "--repo",
-            "/src/app",
+            "review", "verdict", "approve", "--run", "r1", "--repo", "/src/app",
         ][..],
     ] {
         assert_eq!(

@@ -113,7 +113,10 @@ fn pending_confirm_sanitizes_control_chars_and_bounds_text() {
 
 #[test]
 fn set_peers_preserves_valid_selection_and_drops_removed_peer() {
-    let mut drawer = PeerDrawer::new(vec![peer("a", "Alpha"), peer("b", "Beta")], Some("b".into()));
+    let mut drawer = PeerDrawer::new(
+        vec![peer("a", "Alpha"), peer("b", "Beta")],
+        Some("b".into()),
+    );
     drawer.snapshot.tasks.tasks.push(PeerTask {
         id: 1,
         ..PeerTask::default()

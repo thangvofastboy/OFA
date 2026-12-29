@@ -43,7 +43,10 @@ fn task_helpers_raise_limits_pick_profile_and_sanitize_confirm() {
     let confirm = confirm_for_action("dev\nbox", &task, TaskAction::Cancel { id: 11 });
     assert!(!confirm.detail.chars().any(char::is_control));
     assert!(confirm.detail.contains("#11"));
-    assert!(matches!(confirm.action, ConfirmKind::TaskAction(TaskAction::Cancel { id: 11 })));
+    assert!(matches!(
+        confirm.action,
+        ConfirmKind::TaskAction(TaskAction::Cancel { id: 11 })
+    ));
 }
 
 #[gpui::test]

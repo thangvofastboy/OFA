@@ -13,7 +13,10 @@ use gpui::{prelude::*, *};
 impl HerdrWindow {
     /// Renders the Remote PC drawer strictly from prepared state, or `None`
     /// while closed.
-    pub(in crate::window) fn render_peer_drawer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(in crate::window) fn render_peer_drawer(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let drawer = self.peer_drawer.as_ref()?;
         let theme = &self.theme;
         let close = div()
@@ -289,14 +292,9 @@ impl HerdrWindow {
             );
         }
         if drawer.selected_peer().is_none() {
-            return col.child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(theme.muted))
-                    .child(tr(
-                        "Pair a computer in its device menu under Remote PC… to control it here.",
-                    )),
-            );
+            return col.child(div().text_xs().text_color(rgb(theme.muted)).child(tr(
+                "Pair a computer in its device menu under Remote PC… to control it here.",
+            )));
         }
         if drawer.section == PeerSection::Tasks {
             return col.child(self.render_peer_tasks(drawer, cx));

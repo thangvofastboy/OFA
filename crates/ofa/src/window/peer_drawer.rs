@@ -357,10 +357,12 @@ fn error_text(error: &peer::Error) -> String {
     source::sanitize_text(&error.to_string(), source::MAX_LABEL)
 }
 
+type FetchedStatus = (Option<PeerHealth>, PeerOverview, Option<PeerPr>);
+
 enum FetchedSection {
     Claude(peer::Result<(Vec<PeerAgentPane>, Vec<PeerClaudeCommand>)>),
     Cleanup(peer::Result<PeerCleanup>),
-    Status(peer::Result<(Option<PeerHealth>, PeerOverview, Option<PeerPr>)>),
+    Status(Box<peer::Result<FetchedStatus>>),
     Tasks(peer::Result<PeerTasksView>),
 }
 
@@ -371,8 +373,10 @@ fn fetch_section(
     cancel: &AtomicBool,
 ) -> FetchedSection {
     match section {
-        PeerSection::Status => {
-            FetchedSection::Status(source::with_peer(peer, cancel, |client, token| {
+        PeerSection::Status => FetchedSection::Status(Box::new(source::with_peer(
+            peer,
+            cancel,
+            |client, token| {
                 let health = match source::fetch_health(client, token, cancel) {
                     Ok(health) => Some(health),
                     Err(peer::Error::Refused { status: 503 }) => None,
@@ -381,8 +385,8 @@ fn fetch_section(
                 let overview = source::fetch_overview(client, token, cancel)?;
                 let pr = source::fetch_pr(client, token, cancel)?;
                 Ok((health, overview, pr))
-            }))
-        }
+            },
+        ))),
         PeerSection::Tasks => {
             FetchedSection::Tasks(source::with_peer(peer, cancel, |client, token| {
                 source::fetch_tasks(client, token, secret, cancel)
@@ -528,7 +532,7 @@ impl HerdrWindow {
                     return;
                 };
                 match fetched {
-                    FetchedSection::Status(result) => drawer.apply_status(serial, result),
+                    FetchedSection::Status(result) => drawer.apply_status(serial, *result),
                     FetchedSection::Tasks(result) => drawer.apply_tasks(serial, result),
                     FetchedSection::Cleanup(result) => drawer.apply_cleanup(serial, result),
                     FetchedSection::Claude(result) => drawer.apply_claude(serial, result),
@@ -552,7 +556,12 @@ impl HerdrWindow {
         cx: &mut Context<Self>,
         op: F,
     ) where
-        F: FnOnce(&peer::link::Client, &peer::store::Token, &Secret, &AtomicBool) -> peer::Result<serde_json::Value>
+        F: FnOnce(
+                &peer::link::Client,
+                &peer::store::Token,
+                &Secret,
+                &AtomicBool,
+            ) -> peer::Result<serde_json::Value>
             + Send
             + 'static,
     {
@@ -623,29 +632,42 @@ impl HerdrWindow {
     }
 
     fn confirm_peer_action(&mut self, cx: &mut Context<Self>) {
-        let Some(confirm) = self
-            .peer_drawer
-            .as_mut()
-            .and_then(PeerDrawer::take_confirm)
-        else {
+        let Some(confirm) = self.peer_drawer.as_mut().and_then(PeerDrawer::take_confirm) else {
             return;
         };
         let notice = trf("Confirmed for {}: {}", &[&confirm.host, &confirm.title]);
         match confirm.action {
             ConfirmKind::TaskAction(action) => {
-                self.run_peer_write(confirm.host, notice, cx, move |client, token, secret, cancel| {
-                    source::send_task_action(client, token, secret, &action, cancel)
-                });
+                self.run_peer_write(
+                    confirm.host,
+                    notice,
+                    cx,
+                    move |client, token, secret, cancel| {
+                        source::send_task_action(client, token, secret, &action, cancel)
+                    },
+                );
             }
             ConfirmKind::CleanupRemove { ids, scan } => {
-                self.run_peer_write(confirm.host, notice, cx, move |client, token, secret, cancel| {
-                    source::cleanup_remove(client, token, secret, &scan, &ids, cancel)
-                });
+                self.run_peer_write(
+                    confirm.host,
+                    notice,
+                    cx,
+                    move |client, token, secret, cancel| {
+                        source::cleanup_remove(client, token, secret, &scan, &ids, cancel)
+                    },
+                );
             }
             ConfirmKind::ClaudeSend { confirmed, token } => {
-                self.run_peer_write(confirm.host, notice, cx, move |client, peer_token, secret, cancel| {
-                    source::claude_command_send(client, peer_token, secret, &token, confirmed, cancel)
-                });
+                self.run_peer_write(
+                    confirm.host,
+                    notice,
+                    cx,
+                    move |client, peer_token, secret, cancel| {
+                        source::claude_command_send(
+                            client, peer_token, secret, &token, confirmed, cancel,
+                        )
+                    },
+                );
             }
             ConfirmKind::PrMerge { head_oid, method } => {
                 self.run_peer_pr_merge(confirm.host, head_oid, method, notice, cx);
