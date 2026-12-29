@@ -107,6 +107,11 @@ pub(super) fn app(call: Call<AppOp>, cx: &mut App) -> Response {
             cx.hide();
             Response::done("Hid OFA")
         }
+        #[cfg(target_os = "linux")]
+        AppOp::Quit if crate::window_mode::headless_capable(cx) => {
+            crate::window_mode::go_headless(cx);
+            Response::done("OFA runs as a service: it went headless and keeps serving phones")
+        }
         AppOp::Quit => {
             let timer = cx.background_executor().clone();
             cx.spawn(async move |cx| {
@@ -116,7 +121,29 @@ pub(super) fn app(call: Call<AppOp>, cx: &mut App) -> Response {
             .detach();
             Response::done("Quitting ofa; Herdr and its terminals keep running")
         }
+        AppOp::Show { env } => show(&env, cx),
     }
+}
+
+#[cfg(target_os = "linux")]
+fn show(env: &std::collections::BTreeMap<String, String>, cx: &mut App) -> Response {
+    use crate::window_mode::{ShowError, Shown};
+    match crate::window_mode::show(env, cx) {
+        Ok(Shown::Switching) => Response::done("Switching OFA to this display"),
+        Ok(Shown::AlreadyWindowed) => Response::done("OFA already shows on a display"),
+        Err(error @ ShowError::NotHeadless) => {
+            Response::error(ErrorCode::Unsupported, error.to_string())
+        }
+        Err(error @ ShowError::Busy) => Response::error(ErrorCode::Busy, error.to_string()),
+        Err(error @ ShowError::Session(_)) => {
+            Response::error(ErrorCode::InvalidRequest, error.to_string())
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn show(_: &std::collections::BTreeMap<String, String>, _: &mut App) -> Response {
+    Response::error(ErrorCode::Unsupported, "Only Linux runs OFA headless")
 }
 
 /// What `window new` connects to: the launch target of the window

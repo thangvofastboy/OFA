@@ -414,6 +414,19 @@ lệnh, mã trả lời; không giữ chữ gõ vào terminal hay mã ghép đô
 
 OFA mở bình thường (có màn hình) không bao giờ chờ đăng nhập.
 
+**Chuyển sang màn hình khi đăng nhập.** Khi người dùng đăng nhập và chạy `ofa` (từ menu hay
+autostart), lần chạy đó gửi `app show` kèm `WAYLAND_DISPLAY`, `DISPLAY`, `XDG_RUNTIME_DIR`,
+`DBUS_SESSION_BUS_ADDRESS` (chỉ các biến này, mỗi giá trị tối đa 4096 byte) cho OFA headless qua
+control socket rồi thoát, trước khi mở cổng nào. OFA headless chờ logind báo đã đăng nhập
+(tối đa 15 giây), thử màn hình ở luồng nền (Wayland `wl_display.sync` hoặc bắt tay X11, hạn 5
+giây), rồi mới đóng cửa sổ headless và mở lại trên màn hình. Thử thất bại thì nó ở nguyên chế
+độ cũ; chuyển thất bại thì mở lại ở chế độ cũ và báo lỗi. Trong lúc chuyển, các cuộc gọi từ xa
+(trừ `/api/health`) nhận `503 switching` với `retry_after_ms`.
+
+Dưới service, Quit, `ofa app quit` và đóng cửa sổ cuối đưa OFA về headless chứ không thoát; khi
+logind báo phiên đang đăng xuất (`closing`), OFA cũng tự về headless. Dừng hẳn service là việc
+riêng (`systemctl --user stop`).
+
 ## Chưa có
 
 App native iOS, relay qua Internet, TLS, và chọn agent riêng để xem terminal từ

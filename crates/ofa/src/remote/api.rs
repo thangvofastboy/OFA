@@ -473,6 +473,14 @@ impl Api {
             .is_some_and(|login| login.state() == super::headless::LoginState::WaitingForLogin)
     }
 
+    /// Whether the app is switching between headless and a display.
+    #[cfg(target_os = "linux")]
+    pub(super) fn switching(&self) -> bool {
+        self.login
+            .as_ref()
+            .is_some_and(super::headless::Login::switching)
+    }
+
     /// Keeps `action` in the pre-login history while the computer waits for
     /// its user to log in.
     #[cfg(target_os = "linux")]
@@ -856,6 +864,20 @@ pub(super) fn parse_body(request: &Request) -> Option<Value> {
     serde_json::from_slice::<Value>(&request.body)
         .ok()
         .filter(Value::is_object)
+}
+
+/// What a call during a switch between headless and a display is told: try
+/// again in about a second (the first switch to a display takes up to five).
+#[cfg(target_os = "linux")]
+pub(super) fn switching() -> Response {
+    json_response(
+        503,
+        &json!({
+            "error": "switching",
+            "message": "OFA is switching displays; try again",
+            "retry_after_ms": 1000,
+        }),
+    )
 }
 
 /// What a call refused until the user logs in is told.

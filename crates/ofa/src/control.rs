@@ -21,6 +21,8 @@ use crate::HerdrWindow;
 use crate::browser::Location;
 #[cfg(unix)]
 pub(crate) use crate::cli::control::Placement;
+#[cfg(target_os = "linux")]
+pub(crate) use client::hand_over;
 #[cfg(test)]
 pub(crate) use client::relay;
 pub(crate) use client::run;

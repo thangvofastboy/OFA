@@ -194,6 +194,11 @@ impl Api {
     /// Answers an authenticated request, keeping a write made before login
     /// in the pre-login history.
     pub(super) fn route(&self, request: &Request, device: &Device, now: Instant) -> Response {
+        // The UI thread is busy closing and reopening windows; the load still reads.
+        #[cfg(target_os = "linux")]
+        if request.path != "/api/health" && self.switching() {
+            return super::switching();
+        }
         let response = self.answer(request, device, now);
         #[cfg(target_os = "linux")]
         if request.method == Method::Post

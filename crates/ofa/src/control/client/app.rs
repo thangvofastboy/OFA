@@ -161,3 +161,26 @@ pub(super) fn run_command(name: &str, context: &Context) -> crate::Result<Output
         },
     )
 }
+
+/// Asks a headless OFA of this user (the boot service) to show on this
+/// launch's display. True when it took over or is already switching, so
+/// this launch exits; false when none answers or the one running is not
+/// headless, so this launch goes on as before.
+#[cfg(target_os = "linux")]
+pub(crate) fn hand_over(env: std::collections::BTreeMap<String, String>) -> bool {
+    let context = Context {
+        json: false,
+        window: None,
+    };
+    match context.act(Request::App, AppOp::Show { env }) {
+        Ok(output) => {
+            println!("{}", output.parts().0);
+            true
+        }
+        Err(crate::Error::ControlRejected {
+            code: crate::control::ErrorCode::Busy,
+            ..
+        }) => true,
+        Err(_) => false,
+    }
+}
