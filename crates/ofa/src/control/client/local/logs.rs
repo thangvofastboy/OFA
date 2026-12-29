@@ -3,7 +3,14 @@ use super::Output;
 use crate::diagnostics::{Record, Tail, log_file, previous_log_file};
 use std::{path::Path, sync::Arc};
 
-pub(crate) fn logs(path: bool, lines: usize) -> crate::Result<Output> {
+const MAX_RELAY_LINES: usize = 200;
+const MAX_RELAY_BYTES: usize = 64 * 1024;
+
+pub(crate) fn logs(
+    path: bool,
+    lines: usize,
+    context: &crate::control::Context,
+) -> crate::Result<Output> {
     let current = log_file().ok_or(crate::Error::MissingStateRoot)?;
     let previous = previous_log_file(&current);
     if path {
@@ -15,12 +22,38 @@ pub(crate) fn logs(path: bool, lines: usize) -> crate::Result<Output> {
             }),
         );
     }
-    let records = tail(&previous, &current, lines)?;
+    let relayed = context.is_relayed();
+    let cap = if relayed {
+        lines.min(MAX_RELAY_LINES)
+    } else {
+        lines
+    };
+    let records = tail(&previous, &current, cap)?;
     if records.is_empty() {
-        return Ok(Output::message(format!("No log yet at {}", current.display())).nothing());
+        return Ok(Output::message("No log yet").nothing());
     }
     let records: Vec<&Record> = records.iter().map(Arc::as_ref).collect();
-    Output::data(lines_of(&records), &records)
+    let raw = lines_of(&records);
+    if relayed {
+        let redacted = bound_utf8(&super::diagnostics::redact_text(&raw), MAX_RELAY_BYTES);
+        let lines_out: Vec<&str> = redacted.lines().collect();
+        return Output::data(
+            redacted.clone(),
+            &serde_json::json!({ "lines": lines_out, "redacted": true }),
+        );
+    }
+    Output::data(raw, &records)
+}
+
+pub(super) fn bound_utf8(text: &str, max_bytes: usize) -> String {
+    if text.len() <= max_bytes {
+        return text.to_owned();
+    }
+    let mut start = text.len() - max_bytes;
+    while !text.is_char_boundary(start) {
+        start += 1;
+    }
+    text[start..].to_owned()
 }
 
 /// The newest `lines` records, oldest first, reaching into the rotated file

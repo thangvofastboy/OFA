@@ -22,6 +22,13 @@ const LOG_RECORDS: usize = 500;
 /// The overrides file is small; anything past this is not ours to send.
 const MAX_OVERRIDES: usize = 64 * 1024;
 
+/// Redacts home paths and secret-looking values from arbitrary text (reused
+/// when relaying recent logs to a paired device).
+pub(super) fn redact_text(text: &str) -> String {
+    let redactor = Redactor::new(crate::config::home().ok().as_deref());
+    redactor.redact(text)
+}
+
 pub(crate) fn diagnostics(output: &Path) -> crate::Result<Output> {
     if output.symlink_metadata().is_ok() {
         return Err(crate::Error::BundleExists {

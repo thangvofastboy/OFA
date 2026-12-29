@@ -1,6 +1,7 @@
 use super::*;
 use control::BrowserCommand;
 
+mod app_relay;
 mod assist_commands;
 mod autopilot_commands;
 mod autostart_commands;

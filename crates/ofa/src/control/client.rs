@@ -156,6 +156,12 @@ impl Context {
         }
     }
 
+    /// True when this command was relayed from a paired device rather than
+    /// run locally on the computer.
+    pub(crate) fn is_relayed(&self) -> bool {
+        matches!(self.caller, CallerSource::Explicit(_))
+    }
+
     /// A variable of the caller's environment, when set and not empty; a
     /// relayed caller has none.
     pub(crate) fn env(&self, name: &str) -> Option<String> {
@@ -580,7 +586,7 @@ pub(crate) fn dispatch(command: ControlCommand, context: &Context) -> crate::Res
             kinds,
         } => events::events(after, follow, wait, kinds, context),
         ControlCommand::Wait { what, timeout } => events::wait(what, timeout, context),
-        ControlCommand::Logs { path, lines } => local::logs(path, lines),
+        ControlCommand::Logs { path, lines } => local::logs(path, lines, context),
         ControlCommand::Update(command) => settings::update(command, context),
         ControlCommand::Diagnostics { output } => local::diagnostics(&output),
         ControlCommand::Integrations(command) => settings::integrations(command, context),

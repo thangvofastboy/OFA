@@ -536,6 +536,9 @@ fun PcControlScreen(
                     }
                 }
             }
+            item(key = "updates_and_logs") {
+                PcUpdatesAndLogsSection(api, secret, say)
+            }
         }
     }
 }
