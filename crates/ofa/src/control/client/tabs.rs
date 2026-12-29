@@ -163,7 +163,7 @@ pub(super) fn orchestrator(
             let response = context.call(Request::Tab, TabOp::Orchestrator { repo })?;
             opened("the orchestrator", response)
         }
-        OrchestratorCommand::Items { repo, items } => items::list(repo.as_deref(), items),
+        OrchestratorCommand::Items { repo, items } => items::list(repo.as_deref(), items, context),
     }
 }
 

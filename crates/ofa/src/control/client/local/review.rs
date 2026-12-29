@@ -48,12 +48,14 @@ pub(in crate::control::client) fn verdict(
     run: &str,
     repo: Option<&Path>,
     note: Option<&str>,
+    context: &crate::control::Context,
 ) -> crate::Result<Output> {
     let path = ledger::path().ok_or(crate::Error::MissingStateRoot)?;
     let repo = repo.map(repository).transpose()?;
     let caller = Caller {
-        pane: super::super::env_id("HERDR_PANE_ID").is_some(),
-        cwd: std::env::current_dir()
+        pane: context.env("HERDR_PANE_ID").is_some(),
+        cwd: context
+            .base_dir()
             .ok()
             .map(|dir| std::fs::canonicalize(&dir).unwrap_or(dir)),
     };

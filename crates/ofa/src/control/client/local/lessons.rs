@@ -9,7 +9,10 @@ use crate::{
 use serde_json::json;
 use std::path::Path;
 
-pub(in crate::control::client) fn lessons(command: LessonsCommand) -> crate::Result<Output> {
+pub(in crate::control::client) fn lessons(
+    command: LessonsCommand,
+    context: &crate::control::Context,
+) -> crate::Result<Output> {
     let (LessonsCommand::Add { repo, .. }
     | LessonsCommand::Edit { repo, .. }
     | LessonsCommand::Forget { repo, .. }
@@ -17,7 +20,7 @@ pub(in crate::control::client) fn lessons(command: LessonsCommand) -> crate::Res
     | LessonsCommand::Search { repo, .. }) = &command;
     let folder = match repo {
         Some(repo) => repo.clone(),
-        None => std::env::current_dir()?,
+        None => context.base_dir()?,
     };
     let id = repository_id(&folder)?;
     let found = match command {

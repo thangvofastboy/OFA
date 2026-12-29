@@ -48,8 +48,10 @@ pub(super) fn listing(root: &Path, config: Option<&Config>) -> (String, Value) {
     )
 }
 
-pub(super) fn list() -> crate::Result<Output> {
-    let dir = std::env::current_dir().map_err(|error| rejected(crate::Error::LocalGit(error)))?;
+pub(super) fn list(context: &crate::control::Context) -> crate::Result<Output> {
+    let dir = context
+        .base_dir()
+        .map_err(|error| rejected(crate::Error::LocalGit(error)))?;
     let root = local::root(&dir).map_err(rejected)?;
     let checkout = root
         .to_str()

@@ -5,7 +5,7 @@
 use super::Output;
 use crate::control::client::hosts::bytes;
 use crate::{
-    control::{ErrorCode, client::env_id},
+    control::ErrorCode,
     processes::{Daemon, Listing, Update, Watch},
 };
 use serde::Serialize;
@@ -136,8 +136,14 @@ fn sample(watch: &Watch, wait: Duration) -> crate::Result<Listing> {
     }
 }
 
-pub(crate) fn processes(pane: Option<&str>) -> crate::Result<Output> {
-    let Some(pane) = pane.map(str::to_owned).or_else(|| env_id("HERDR_PANE_ID")) else {
+pub(crate) fn processes(
+    pane: Option<&str>,
+    context: &crate::control::Context,
+) -> crate::Result<Output> {
+    let Some(pane) = pane
+        .map(str::to_owned)
+        .or_else(|| context.env("HERDR_PANE_ID"))
+    else {
         return Err(crate::Error::ControlRejected {
             code: ErrorCode::InvalidRequest,
             message: "Name a pane with --pane ID, or run this in a Herdr pane".into(),
