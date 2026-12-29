@@ -181,3 +181,14 @@ fn a_missing_socket_or_a_wayland_error_fails() {
     ));
     server.join().unwrap();
 }
+
+#[test]
+fn only_this_users_own_runtime_folder_is_taken() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(super::owned_by_me(dir.path()));
+    assert!(!super::owned_by_me(&dir.path().join("missing")));
+    // Root's, not this user's, unless the tests run as root.
+    if rustix::process::getuid().as_raw() != 0 {
+        assert!(!super::owned_by_me(Path::new("/")));
+    }
+}
