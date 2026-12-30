@@ -46,11 +46,11 @@ pub(crate) use alerts::{
 #[cfg(test)]
 pub(crate) use assistant::AssistantPolicy;
 pub(crate) use assistant::DEFAULT_MODEL as DEFAULT_ASSISTANT_MODEL;
-#[cfg(test)]
-pub(crate) use budget::{oldest_open_period_start, period_start};
 pub(crate) use budget::{
     BudgetState, current_oldest_open_period_start, current_period_start, state as budget_state,
 };
+#[cfg(test)]
+pub(crate) use budget::{oldest_open_period_start, period_start};
 pub(crate) use edit::{
     AutopilotField, BudgetField, Edit, GateField, MemberField, RoleFlag, RoutineField, create,
     create_from, delete, edit_file,
