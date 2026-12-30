@@ -334,6 +334,8 @@ pub(super) fn row(
     // color so a status reads at a glance, not only by hue.
     status_text: Option<&str>,
     lines: &[Vec<ResolvedToken>],
+    // An agent's branch and session title, on one more line under the rest.
+    extra: Option<&str>,
     cx: &RowContext<'_>,
 ) -> Div {
     let (font, theme, look, width) = (cx.font, cx.theme, cx.look, cx.width);
@@ -444,17 +446,30 @@ pub(super) fn row(
     let agent_detail = agent_icon.filter(|_| !detail.is_empty());
     let (agent_size, agent_reserve) = agent_icon_size(font);
     let name_reserve = icon_reserve + agent_first.map_or(0., |_| agent_reserve);
+    let base_lines = if configured {
+        text_lines
+    } else if show_detail {
+        2
+    } else {
+        1
+    };
+    // The extra line sits under every other line, past the status word's
+    // column too, as that word only occupies the first line. It starts where
+    // the agent's name does; configured lines have no name, so their column.
+    let extra = extra.map(|text| {
+        let inset = if configured { 0. } else { agent_reserve };
+        extra_line(key, text, inset, label_width + status_reserve, cx)
+            .absolute()
+            .left(px(content_x + indent + status_gutter))
+            .top(px(content_top + line_height(font) * base_lines as f32))
+    });
+    // With an extra line the dot stays on the first line, not centered on
+    // the taller row.
+    let centered = indicators.centered() && extra.is_none();
     div()
         .debug_selector(|| format!("row-{key}"))
         .h(px(look.row_height(
-            line_height(font)
-                * if configured {
-                    text_lines as f32
-                } else if show_detail {
-                    2.
-                } else {
-                    1.
-                },
+            line_height(font) * (base_lines + usize::from(extra.is_some())) as f32,
         )))
         .w_full()
         .min_w_0()
@@ -502,7 +517,6 @@ pub(super) fn row(
             )
         })
         .when(show_status, |row| {
-            let centered = indicators.centered();
             row.child(
                 if removing {
                     div()
@@ -625,6 +639,7 @@ pub(super) fn row(
                         })
                 }),
         )
+        .when_some(extra, |row, extra| row.child(extra))
         .when_some(status_text, |row, text| {
             row.child(
                 div()
@@ -662,6 +677,35 @@ pub(super) fn row(
         .when_some(badge, |row, badge| {
             row.child(badge.element(key, badge_width, font, theme, &layout))
         })
+}
+
+/// The line under an agent's row naming what it works on: muted, a little
+/// smaller, one line tall, and ellipsized within `width` after `inset`.
+pub(super) fn extra_line(
+    key: &str,
+    text: &str,
+    inset: f32,
+    width: f32,
+    cx: &RowContext<'_>,
+) -> Div {
+    let room = (width - inset).max(0.);
+    div()
+        .w(px(width.max(0.)))
+        .h(px(line_height(cx.font)))
+        .flex_none()
+        .flex()
+        .items_center()
+        .pl(px(inset.min(width).max(0.)))
+        .overflow_hidden()
+        .child(
+            div()
+                .debug_selector(|| format!("extra-{key}"))
+                .w(px(room))
+                .truncate()
+                .text_size(px((cx.font.size * 0.85).round()))
+                .text_color(rgb(cx.theme.muted))
+                .child(label_text(text)),
+        )
 }
 
 fn agent_icon_size(font: &FontConfig) -> (f32, f32) {

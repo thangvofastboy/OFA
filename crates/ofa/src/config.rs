@@ -218,6 +218,10 @@ pub struct Config {
     pub right_bar: RightBar,
     /// `[sandbox]`: the container gate checks run in, when it names an image.
     pub sandbox: SandboxConfig,
+    /// The git branch of an agent's workspace on a line under its sidebar row.
+    pub show_agent_branches: bool,
+    /// A Claude Code agent's session title on a line under its sidebar row.
+    pub show_agent_session_titles: bool,
     pub show_agents: bool,
     /// The mark before a device's name in the sidebar, in the layouts that
     /// draw one: where the device runs and how it is reached.
@@ -365,6 +369,8 @@ impl Default for Config {
             remove_merged_worktrees: false,
             right_bar: RightBar::default(),
             sandbox: SandboxConfig::default(),
+            show_agent_branches: false,
+            show_agent_session_titles: false,
             show_agents: true,
             show_device_icons: true,
             show_listening_ports: true,
@@ -445,6 +451,8 @@ struct Settings {
     remove_merged_worktrees: Option<bool>,
     right_bar: RightBar,
     sandbox: SandboxConfig,
+    show_agent_branches: Option<bool>,
+    show_agent_session_titles: Option<bool>,
     show_agents: Option<bool>,
     show_device_icons: Option<bool>,
     show_listening_ports: Option<bool>,
@@ -834,6 +842,8 @@ impl Config {
         config.interface = settings.interface;
         config.language = settings.language;
         config.remove_merged_worktrees = settings.remove_merged_worktrees.unwrap_or(false);
+        config.show_agent_branches = settings.show_agent_branches.unwrap_or(false);
+        config.show_agent_session_titles = settings.show_agent_session_titles.unwrap_or(false);
         config.show_agents = settings.show_agents.unwrap_or(true);
         config.show_device_icons = settings.show_device_icons.unwrap_or(true);
         config.show_listening_ports = settings.show_listening_ports.unwrap_or(true);

@@ -14,12 +14,29 @@ pub(crate) enum SidebarReads {
     /// Unknown: every field counts, so no change is quiet.
     #[default]
     Everything,
-    /// Agent token keys the sidebar's rows show, and whether they show the
-    /// terminal title. Every other field still counts.
+    /// Agent token keys the sidebar's rows show, and which terminal title
+    /// they show. Every other field still counts.
     Agents {
         tokens: BTreeSet<String>,
-        titles: bool,
+        titles: Titles,
     },
+}
+
+/// Which of an agent's terminal titles the sidebar draws. Ordered by how much
+/// they read, so the rows' needs combine with `max`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Titles {
+    /// Neither: a title changing is quiet.
+    #[default]
+    None,
+    /// Claude Code agents' stripped titles only, for the session title
+    /// setting, which draws nothing for other agents.
+    ClaudeStripped,
+    /// Only the stripped title. The raw one leads with a status glyph Claude
+    /// Code swaps as it works, which changes nothing drawn here.
+    Stripped,
+    /// The raw title, glyph included, so every change counts.
+    Raw,
 }
 
 impl SidebarReads {
@@ -40,9 +57,19 @@ impl SidebarReads {
                 agent
                     .tokens
                     .retain(|(key, _)| ALWAYS_READ.contains(&key.as_str()) || tokens.contains(key));
-                if !titles {
-                    agent.terminal_title = None;
-                    agent.terminal_title_stripped = None;
+                match titles {
+                    Titles::None => {
+                        agent.terminal_title = None;
+                        agent.terminal_title_stripped = None;
+                    }
+                    Titles::ClaudeStripped => {
+                        agent.terminal_title = None;
+                        if agent.agent.as_deref() != Some("claude") {
+                            agent.terminal_title_stripped = None;
+                        }
+                    }
+                    Titles::Stripped => agent.terminal_title = None,
+                    Titles::Raw => {}
                 }
             }
             snapshot

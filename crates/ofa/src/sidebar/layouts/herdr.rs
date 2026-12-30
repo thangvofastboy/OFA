@@ -57,6 +57,7 @@ impl RowLayout for Herdr {
             upstream,
             None,
             &lines,
+            None,
             cx,
         )
     }
@@ -84,6 +85,7 @@ impl RowLayout for Herdr {
             None,
             agent.status_text.as_deref(),
             &agent.lines,
+            agent.extra.as_deref(),
             cx,
         )
     }

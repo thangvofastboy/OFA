@@ -109,6 +109,9 @@ pub(super) struct AgentRow<'a> {
     pub(super) status_text: Option<Cow<'a, str>>,
     /// Daemon token rows, painted in the layout's own frame. Empty keeps its native lines.
     pub(super) lines: Vec<Vec<super::tokens::ResolvedToken>>,
+    /// Its branch and session title, as the settings ask, on a line under
+    /// whatever the row draws, in every layout.
+    pub(super) extra: Option<String>,
 }
 
 /// What a row shows.

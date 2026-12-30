@@ -70,6 +70,13 @@ show_sub_agents_all = true
 # Sub-agent rows open; false shows a summary line that opens them on click.
 # Also under Settings > Sidebar.
 show_sub_agents_expanded = true
+# Under each Claude Code agent's sidebar row, the title Claude gave its
+# session. Also under Settings > Sidebar.
+show_agent_session_titles = false
+# Under each agent's sidebar row, the git branch of its workspace. With
+# session titles on, both share one line: `branch · title`. Also under
+# Settings > Sidebar.
+show_agent_branches = false
 # Draw the status bar's and sidebar rail's icons in accent colors from the
 # theme; false uses the text colors. Also under Settings > Theme.
 colorful_icons = true

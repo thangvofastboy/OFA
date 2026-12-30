@@ -6,7 +6,9 @@ use crate::sidebar_groups::{Arrangement, Kind, Slot};
 use crate::{
     HerdrWindow, NavigationTarget,
     sidebar::{
-        Indicators, agent_name,
+        Indicators,
+        agent_extra::agent_extra,
+        agent_name,
         agents::{agent_place, state_label, status_text},
         cell::{AgentRow, Cell, RowContext, RowData, layout_for},
         favorites::Marks,
@@ -106,12 +108,17 @@ impl HerdrWindow {
     }
 
     /// What the agents' rows read from a snapshot beyond its structure: the
-    /// configured token keys and whether the terminal title shows. Herdr's
-    /// own row shows neither.
+    /// configured token keys and which terminal title shows. Herdr's own row
+    /// shows neither, unless the session title setting adds the stripped one.
     pub(crate) fn sidebar_reads(&self) -> crate::state::quiet::SidebarReads {
         use crate::config::AgentToken;
+        use crate::state::quiet::Titles;
         let mut tokens = std::collections::BTreeSet::new();
-        let mut titles = false;
+        let mut titles = if self.config.show_agent_session_titles {
+            Titles::ClaudeStripped
+        } else {
+            Titles::None
+        };
         if self.custom_agent_rows() {
             let layout = &self.config.sidebar_layout.agents;
             for token in layout
@@ -125,7 +132,8 @@ impl HerdrWindow {
                     AgentToken::Custom(name) => {
                         tokens.insert(name.clone());
                     }
-                    AgentToken::TerminalTitle | AgentToken::TerminalTitleStripped => titles = true,
+                    AgentToken::TerminalTitle => titles = Titles::Raw,
+                    AgentToken::TerminalTitleStripped => titles = titles.max(Titles::Stripped),
                     _ => {}
                 }
             }
@@ -213,6 +221,12 @@ impl HerdrWindow {
                     .shows_status_text(agent.agent.as_deref())
                     .then(|| state_label(agent, tr(status_text(agent.agent_status)))),
                 lines,
+                extra: agent_extra(
+                    agent,
+                    snapshot,
+                    self.config.show_agent_session_titles,
+                    self.config.show_agent_branches,
+                ),
             }),
             narrowed.as_ref().unwrap_or(row_cx),
         )

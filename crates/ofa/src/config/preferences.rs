@@ -19,6 +19,10 @@ pub(crate) enum Preference {
     ShowSubAgents(bool),
     ShowSubAgentsAll(bool),
     ShowSubAgentsExpanded(bool),
+    /// `show_agent_branches`: a workspace's branch under its agents' rows.
+    ShowAgentBranches(bool),
+    /// `show_agent_session_titles`: a Claude agent's session title under its row.
+    ShowAgentSessionTitles(bool),
     ShowRepositoryIcons(bool),
     /// `colorful_icons`: accent colors on the chrome's icons.
     ColorfulIcons(bool),
@@ -234,6 +238,12 @@ impl Config {
                 }
                 Preference::ShowSubAgentsExpanded(value) => {
                     (None, "show_sub_agents_expanded", Some(value.into()))
+                }
+                Preference::ShowAgentBranches(value) => {
+                    (None, "show_agent_branches", Some(value.into()))
+                }
+                Preference::ShowAgentSessionTitles(value) => {
+                    (None, "show_agent_session_titles", Some(value.into()))
                 }
                 Preference::ShowRepositoryIcons(value) => {
                     (None, "show_repository_icons", Some(value.into()))
