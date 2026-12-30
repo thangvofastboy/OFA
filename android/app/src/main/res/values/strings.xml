@@ -1383,4 +1383,21 @@
     <string name="notes_saved">Note saved.</string>
     <string name="notes_cleared">Note cleared.</string>
     <string name="notes_clear">Clear</string>
+    <string name="relay_loading">Loading…</string>
+    <string name="relay_done">Done.</string>
+    <string name="relay_started">Started on the computer.</string>
+    <string name="relay_needs_approval">Approve this phone in Settings on the computer first</string>
+    <string name="notes_too_long">This note is too long (16 KB at most).</string>
+    <string name="notes_load_failed">Could not load the note.</string>
+    <string name="orch_budget_soft">soft %1$s</string>
+    <string name="orch_budget_hard">hard %1$s</string>
+    <string name="orch_routine_last">last: %1$s</string>
+    <string name="services_pod_restarts">%1$d restarts</string>
+    <string name="services_skill_on">on</string>
+    <string name="services_skill_off">off</string>
+    <string name="devices_proc_count">%1$d proc</string>
+    <string name="code_excerpt">%1$s (L%2$d, %3$d lines)</string>
+    <string name="code_excerpt_truncated">%1$s (L%2$d, %3$d lines, truncated)</string>
+    <string name="code_script_setup">setup: %1$s</string>
+    <string name="code_script_run">run: %1$s</string>
 </resources>

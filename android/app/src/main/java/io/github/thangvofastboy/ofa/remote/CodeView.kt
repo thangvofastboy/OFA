@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -29,10 +30,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -178,9 +179,7 @@ fun CodeViewScreen(
     var explainInput by rememberSaveable { mutableStateOf("") }
     var explainAnswer by remember { mutableStateOf<String?>(null) }
 
-    val quickRepos = remember(agents) {
-        agents.workspaces.map { it.label }.filter { it.startsWith('/') }.distinct().take(4)
-    }
+    val quickRepos = remember(agents.tabs) { openRepoPaths(agents.tabs).take(4) }
 
     fun send(words: List<String>, onRan: (Relayed.Ran) -> Unit = {}) {
         if (busy) return
@@ -201,6 +200,7 @@ fun CodeViewScreen(
         }
     }
 
+    BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
@@ -286,7 +286,7 @@ fun CodeViewScreen(
                             }
                         }
                     }
-                    items(matches, key = { "${it.path}_${it.line}_${it.name}" }) { hit ->
+                    items(withUniqueKeys(matches) { "${it.path}_${it.line}_${it.name}" }, key = { it.first }) { (_, hit) ->
                         CodeCard("${hit.path}${hit.line?.let { ":$it" }.orEmpty()}") {
                             hit.name?.let { Text("$it ${hit.kind?.let { k -> "($k)" }.orEmpty()}", style = MaterialTheme.typography.bodySmall, color = Palette.muted) }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -330,7 +330,8 @@ fun CodeViewScreen(
                     }
                     excerpt?.let { ex ->
                         item {
-                            CodeCard("${ex.path} (L${ex.start}, ${ex.lines} lines${if (ex.truncated) ", truncated" else ""})") {
+                            val title = if (ex.truncated) R.string.code_excerpt_truncated else R.string.code_excerpt
+                            CodeCard(stringResource(title, ex.path, ex.start, ex.lines)) {
                                 Text(ex.content, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
                             }
                         }
@@ -351,8 +352,8 @@ fun CodeViewScreen(
                                 }
                             }
                             scripts?.let { s ->
-                                s.setup?.let { Text("setup: $it", style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)) }
-                                s.run?.let { Text("run: $it", style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)) }
+                                s.setup?.let { Text(stringResource(R.string.code_script_setup, it), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)) }
+                                s.run?.let { Text(stringResource(R.string.code_script_run, it), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)) }
                             }
                         }
                     }

@@ -40,9 +40,12 @@ internal fun noteSetArgs(workspaceId: String, text: String): List<String>? {
     val id = workspaceId.trim()
     if (id.isEmpty() || id.any { it.isISOControl() }) return null
     if (text.isBlank()) return null
-    if (text.toByteArray().size > MAX_NOTE_BYTES) return null
+    if (!noteFits(text)) return null
     return listOf("notes", "set", text, "--workspace", id)
 }
+
+/** The computer bounds a note by its UTF-8 bytes, not its characters. */
+internal fun noteFits(text: String): Boolean = text.toByteArray(Charsets.UTF_8).size <= MAX_NOTE_BYTES
 
 internal fun noteClearArgs(workspaceId: String): List<String>? {
     val id = workspaceId.trim()
@@ -67,9 +70,11 @@ fun WorktreeNotesDialog(
     var text by remember(workspaceId) { mutableStateOf("") }
     var loading by remember(workspaceId) { mutableStateOf(true) }
     var busy by remember(workspaceId) { mutableStateOf(false) }
+    var loaded by remember(workspaceId) { mutableStateOf(false) }
     var errorText by remember(workspaceId) { mutableStateOf<String?>(null) }
     val savedText = stringResource(R.string.notes_saved)
     val clearedText = stringResource(R.string.notes_cleared)
+    val loadFailedText = stringResource(R.string.notes_load_failed)
 
     LaunchedEffect(workspaceId, api.origin, secret) {
         val args = noteGetArgs(workspaceId)
@@ -79,13 +84,16 @@ fun WorktreeNotesDialog(
         }
         try {
             when (val reply = runControl(api, args, secret)) {
-                is Relayed.Ran -> text = parseWorkspaceNote(reply)
-                else -> errorText = relayedNote(reply)
+                is Relayed.Ran -> {
+                    text = parseWorkspaceNote(reply)
+                    loaded = true
+                }
+                else -> errorText = relayedNote(reply) ?: loadFailedText
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            errorText = error.message
+            errorText = error.message ?: loadFailedText
         } finally {
             loading = false
         }
@@ -125,11 +133,15 @@ fun WorktreeNotesDialog(
                     value = text,
                     onValueChange = { text = it.take(MAX_NOTE_BYTES) },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !loading && !busy,
+                    enabled = loaded && !busy,
+                    isError = !noteFits(text),
                     minLines = 3,
                     maxLines = 8,
                     placeholder = { Text(stringResource(if (loading) R.string.notes_loading else R.string.notes_hint)) },
                 )
+                if (!noteFits(text)) {
+                    Text(stringResource(R.string.notes_too_long), style = MaterialTheme.typography.bodySmall, color = Palette.bad)
+                }
                 errorText?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.bad)
                 }
@@ -146,7 +158,7 @@ fun WorktreeNotesDialog(
                         val msg = if (text.isBlank()) clearedText else savedText
                         args?.let { send(it, msg) }
                     },
-                    enabled = !loading && !busy && workspaceId.isNotEmpty(),
+                    enabled = loaded && !busy && noteFits(text),
                 ) {
                     Text(stringResource(if (text.isBlank()) R.string.notes_clear else R.string.save))
                 }
