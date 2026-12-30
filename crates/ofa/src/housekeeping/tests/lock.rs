@@ -14,7 +14,7 @@ fn a_second_holder_does_not_get_the_lock_until_the_first_lets_go() {
     let first = try_run_lock(&path).unwrap().unwrap();
     assert!(try_run_lock(&path).unwrap().is_none());
     drop(first);
-    assert!(try_run_lock(&path).unwrap().is_some());
+    assert!(crate::housekeeping::lock::frees_soon(&path));
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn begin_holds_the_lock_and_a_window_taking_the_run_stamps_it() {
     started_at(&path, &ready, Ok(())).unwrap();
     assert_eq!(read_at(&path).state.jobs.files.last_attempt, Some(at(0)));
     drop(ready);
-    assert!(try_run_lock(&path).unwrap().is_some());
+    assert!(crate::housekeeping::lock::frees_soon(&path));
 }
 
 #[test]
@@ -85,7 +85,7 @@ fn due_is_checked_again_under_the_lock() {
     assert!(matches!(begun, Begun::NotDue));
     assert_eq!(read_at(&path).state.jobs.files.last_attempt, Some(at(-1)));
     // Nothing held: the next check may take the lock.
-    assert!(try_run_lock(&path).unwrap().is_some());
+    assert!(crate::housekeeping::lock::frees_soon(&path));
 }
 
 #[test]
