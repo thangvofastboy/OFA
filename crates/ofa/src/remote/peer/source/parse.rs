@@ -292,7 +292,14 @@ fn parse_cleanup_state(value: Option<&Value>) -> String {
     if let Some(s) = value.as_str() {
         return sanitize_text(s, 64);
     }
-    if let Some(key) = value.as_object().and_then(|map| map.keys().next()) {
+    // The computer sends its internally tagged state, `{"state": "scanning", ...}`.
+    let Some(map) = value.as_object() else {
+        return String::new();
+    };
+    if let Some(phase) = map.get("state").and_then(Value::as_str) {
+        return sanitize_text(phase, 64);
+    }
+    if let Some(key) = map.keys().next() {
         return sanitize_text(key, 64);
     }
     String::new()
