@@ -29,6 +29,7 @@ mod seen;
 #[cfg(unix)]
 mod service;
 mod store;
+mod store_writes;
 
 fn at(value: &str) -> DateTime<Utc> {
     DateTime::parse_from_rfc3339(value)

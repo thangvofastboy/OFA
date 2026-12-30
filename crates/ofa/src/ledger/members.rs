@@ -19,7 +19,8 @@ pub(crate) struct OpenRun {
     /// Its id in its repository, `stored.repo`.
     pub(crate) run: String,
     pub(crate) stored: StoredMeta,
-    /// Its first timeline entry, when it was dispatched; none before any.
+    /// Its first timeline entry, when it was dispatched, as recorded then;
+    /// none before any.
     pub(crate) started: Option<DateTime<Utc>>,
 }
 
@@ -63,8 +64,8 @@ impl Store {
         let mut statement = self.connection.prepare(&format!(
             "SELECT repo_uuid, branch, company, member_id, persona, routine, review_state, \
              worktree, host, \
-             (SELECT MIN(at) FROM timeline t \
-              WHERE t.repo_uuid = m.repo_uuid AND t.run_id = m.run_id), run_id \
+             COALESCE(started_at, (SELECT MIN(at) FROM timeline t \
+              WHERE t.repo_uuid = m.repo_uuid AND t.run_id = m.run_id)), run_id \
              FROM run_meta m WHERE company = ?1 AND member_id IS NOT NULL AND {filter} \
              ORDER BY updated_at DESC LIMIT ?3"
         ))?;

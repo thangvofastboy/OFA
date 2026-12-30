@@ -14,6 +14,7 @@
 //! waits for a free running slot. `transition` refuses to start a queued
 //! task.
 mod approve;
+mod board;
 mod controls;
 mod place;
 mod profiles;
@@ -839,38 +840,33 @@ fn prune(connection: &Connection, now: DateTime<Utc>) -> Result<()> {
     Ok(())
 }
 
+/// The columns of a root's limits that [`limits_from_row`] reads.
+const LIMIT_COLUMNS: &str =
+    "max_running, max_total, max_depth, allowed_kinds, budget_micro_usd, allowed_profiles";
+
 fn read_limits(connection: &Connection, root: i64) -> Result<Option<Limits>> {
-    let row = connection
-        .query_row(
-            "SELECT max_running, max_total, max_depth, allowed_kinds, budget_micro_usd, \
-             allowed_profiles FROM task_limits WHERE root_id = ?1",
-            params![root],
-            |row| {
-                Ok((
-                    row.get(0)?,
-                    row.get(1)?,
-                    row.get(2)?,
-                    row.get::<_, String>(3)?,
-                    row.get(4)?,
-                    row.get::<_, String>(5)?,
-                ))
-            },
-        )
-        .optional()?;
-    let Some((max_running, max_total, max_depth, kinds, budget_micro_usd, profiles)) = row else {
-        return Ok(None);
+    connection
+        .prepare_cached(&format!(
+            "SELECT {LIMIT_COLUMNS} FROM task_limits WHERE root_id = ?1"
+        ))?
+        .query_row(params![root], |row| Ok(limits_from_row(row)))
+        .optional()?
+        .transpose()
+}
+
+fn limits_from_row(row: &Row<'_>) -> Result<Limits> {
+    let names = |column: &'static str| -> Result<Vec<String>> {
+        let text: String = row.get(column)?;
+        serde_json::from_str(&text).map_err(|source| super::Error::Json { column, source })
     };
-    let names = |column: &'static str, text: &str| -> Result<Vec<String>> {
-        serde_json::from_str(text).map_err(|source| super::Error::Json { column, source })
-    };
-    Ok(Some(Limits {
-        max_running,
-        max_total,
-        max_depth,
-        allowed_kinds: names("allowed_kinds", &kinds)?,
-        allowed_profiles: names("allowed_profiles", &profiles)?,
-        budget_micro_usd,
-    }))
+    Ok(Limits {
+        max_running: row.get("max_running")?,
+        max_total: row.get("max_total")?,
+        max_depth: row.get("max_depth")?,
+        allowed_kinds: names("allowed_kinds")?,
+        allowed_profiles: names("allowed_profiles")?,
+        budget_micro_usd: row.get("budget_micro_usd")?,
+    })
 }
 
 /// Root `root` and every task under it, oldest first.

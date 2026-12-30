@@ -9,7 +9,7 @@ use super::{
 };
 use chrono::{DateTime, SecondsFormat, Utc};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params};
-use std::{path::Path, time::Duration};
+use std::{collections::HashMap, path::Path, time::Duration};
 
 /// The newest schema this build reads and writes.
 pub(crate) const SCHEMA_VERSION: i64 = 1;
@@ -227,6 +227,10 @@ impl Store {
     ) -> Result<()> {
         self.writable()?;
         let key = source.canonical();
+        // Most syncs find nothing new; they need no write, nor its lock.
+        if self.listed(&key, items, checkpoint)? {
+            return Ok(());
+        }
         let transaction = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -247,6 +251,38 @@ impl Store {
         }
         transaction.commit()?;
         Ok(())
+    }
+
+    /// Whether source `key` already holds exactly `items` and `checkpoint`,
+    /// as [`Store::replace_items`] would leave it.
+    fn listed(&self, key: &str, items: &[Item], checkpoint: &Checkpoint) -> Result<bool> {
+        let stored: Option<String> = self
+            .connection
+            .prepare_cached("SELECT checkpoint_json FROM source_checkpoints WHERE source = ?1")?
+            .query_row([key], |row| row.get(0))
+            .optional()?;
+        match stored {
+            Some(json) if decode::<Checkpoint>("checkpoint_json", &json)? == *checkpoint => {}
+            _ => return Ok(false),
+        }
+        let mut statement = self.connection.prepare_cached(&format!(
+            "SELECT canonical_key, {ITEM_COLUMNS} FROM issues WHERE source = ?1"
+        ))?;
+        let mut rows = statement.query([key])?;
+        let mut held: HashMap<String, Item> = HashMap::new();
+        while let Some(row) = rows.next()? {
+            let canonical: String = row.get("canonical_key")?;
+            // A row this build cannot read is rewritten as a full sync would.
+            let Ok(item) = item_from_row(row) else {
+                return Ok(false);
+            };
+            held.insert(canonical, item);
+        }
+        Ok(held.len() == items.len()
+            && items.iter().all(|item| {
+                held.remove(&item.key.canonical())
+                    .is_some_and(|held| held == *item)
+            }))
     }
 
     /// Every non-confidential run, of either owner.
@@ -400,6 +436,11 @@ fn migrate(connection: &mut Connection) -> Result<Access> {
     if version > SCHEMA_VERSION {
         return Ok(Access::ReadOnly { found: version });
     }
+    // Most opens find the schema current: reading that takes no write lock,
+    // so they never wait on agent-launcher's writes.
+    if version == SCHEMA_VERSION && schema_complete(connection)? {
+        return Ok(Access::ReadWrite);
+    }
     if version < 1 {
         // SQLite cannot change the journal mode inside a transaction.
         connection.query_row("PRAGMA journal_mode = WAL", [], |row| {
@@ -440,6 +481,43 @@ fn migrate(connection: &mut Connection) -> Result<Access> {
     }
     transaction.commit()?;
     Ok(Access::ReadWrite)
+}
+
+/// Columns added after [`SCHEMA_V0`] that [`migrate`] ensures, by table.
+const ADDED_COLUMNS: &[(&str, &str)] = &[
+    // keep-sorted start
+    ("issues", "activity_json"),
+    ("issues", "pull_request_json"),
+    ("runs", "model"),
+    ("runs", "owner"),
+    // keep-sorted end
+];
+
+/// Whether every table and index [`migrate`] creates, and every column it
+/// adds, is there, read in one snapshot without a write lock.
+fn schema_complete(connection: &mut Connection) -> Result<bool> {
+    let snapshot = connection.transaction()?;
+    let names: Vec<&str> = [SCHEMA_V0, HERDR_SESSIONS_V1]
+        .iter()
+        .flat_map(|schema| schema.split("IF NOT EXISTS").skip(1))
+        .filter_map(|rest| rest.split_whitespace().next())
+        .collect();
+    for name in names {
+        let found: bool = snapshot.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = ?1)",
+            [name],
+            |row| row.get(0),
+        )?;
+        if !found {
+            return Ok(false);
+        }
+    }
+    for (table, column) in ADDED_COLUMNS {
+        if !has_column(&snapshot, table, column)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 fn user_version(connection: &Connection) -> Result<i64> {

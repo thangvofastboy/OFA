@@ -2,6 +2,7 @@
 //! placement enforces, and what its agents spent as far as the cost scanner
 //! has read their transcripts. Reads only the ledger: no Git, no `herdr`.
 use super::{Env, Error, Result, repository_id, run_key};
+use crate::ledger::{Store, Task};
 use std::collections::HashMap;
 
 /// A task tree's use of its limits.
@@ -23,11 +24,18 @@ pub(crate) struct TreeUsage {
 pub(crate) fn usage(env: &Env<'_>, id: i64) -> Result<TreeUsage> {
     let store = env.store()?;
     let root = store.task(id)?.ok_or(Error::NotFound { id })?.root_id;
+    let tasks = store.tasks_of_root(root)?;
+    tree_usage(&store, root, &tasks)
+}
+
+/// The usage of root `root`'s tree, whose tasks `tasks` are as
+/// [`Store::tasks_of_root`] reads them, on an open ledger. Blocks.
+pub(crate) fn tree_usage(store: &Store, root: i64, tasks: &[Task]) -> Result<TreeUsage> {
     let (running, total) = store.tree_counts(root)?;
     // A tree's tasks may run on different hosts, so their runs sit under
     // different repository ids.
     let mut runs: HashMap<uuid::Uuid, Vec<String>> = HashMap::new();
-    for task in store.tasks_of_root(root)? {
+    for task in tasks {
         if let Some(repo) = repository_id(task.host.as_deref(), &task.repo) {
             runs.entry(repo).or_default().push(run_key(task.id));
         }

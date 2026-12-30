@@ -14,6 +14,10 @@ pub(crate) const MAX_ACTOR_CHARS: usize = 64;
 pub(crate) const MAX_ROWS: usize = 200;
 /// Entries kept per run; the oldest go as new ones arrive.
 pub(crate) const KEEP_PER_RUN: usize = 1000;
+/// Entries a run may hold past [`KEEP_PER_RUN`] before it is pruned back,
+/// so an append walks the run's newest entries once per this many, not
+/// every time.
+pub(crate) const PRUNE_SLACK: usize = 64;
 /// The longest run id a query names; real ones are 36-character UUIDs.
 pub(crate) const MAX_RUN_CHARS: usize = 128;
 /// The most characters of an entry's one-line summary.

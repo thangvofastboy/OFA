@@ -204,60 +204,44 @@ fn read(
     let Some(path) = ledger else {
         return Ok((loaded, controls));
     };
-    let store = Store::open(path)?;
-    for root in store.roots(MAX_ROOTS)? {
-        let limits = store.limits(root.id)?;
-        let tasks = store.tasks_of_root(root.id)?;
-        if store.is_paused(root.id)? {
-            controls.paused.insert(root.id);
+    // Read-only: the tab writes nothing, and a ledger the worker has not
+    // created or migrated yet shows no trees.
+    let Some(store) = Store::open_read(path)? else {
+        return Ok((loaded, controls));
+    };
+    for tree in store.trees(MAX_ROOTS)? {
+        let Some(root) = tree.tasks.iter().find(|task| task.id == tree.root) else {
+            continue;
+        };
+        if tree.paused {
+            controls.paused.insert(tree.root);
         }
         // Only a sub-task that ended not done can be re-run.
-        for task in &tasks {
+        for task in &tree.tasks {
             let ended = matches!(
                 task.state,
                 TaskState::Failed | TaskState::Cancelled | TaskState::FinishedUnreported
             );
-            if ended && task.parent_id.is_some() && store.retried(task.id)?.is_some() {
+            if ended && task.parent_id.is_some() && tree.retried.contains(&task.id) {
                 controls.retried.insert(task.id);
             }
         }
-        if !root.state.is_terminal() || shown == Some(root.id) {
+        if !root.state.is_terminal() || shown == Some(tree.root) {
             // Spend is only shown: a failed read leaves the gauges at zero
             // rather than failing the tab.
-            match usage(path, &config, root.id) {
+            match crate::tasks::tree_usage(&store, tree.root, &tree.tasks) {
                 Ok(usage) => {
-                    controls.usage.insert(root.id, usage);
+                    controls.usage.insert(tree.root, usage);
                 }
                 Err(error) => tracing::warn!(%error, "The Tasks tab cannot read a tree's usage"),
             }
         }
-        loaded.trees.push(Tree { limits, tasks });
+        loaded.trees.push(Tree {
+            limits: tree.limits,
+            tasks: tree.tasks,
+        });
     }
     Ok((loaded, controls))
-}
-
-/// What root `root`'s tree uses of its limits. Reads only the ledger, so
-/// the engine's environment reaches no host and installs no guard. Blocks.
-fn usage(
-    ledger: &Path,
-    config: &crate::config::Tasks,
-    root: i64,
-) -> crate::tasks::Result<crate::tasks::TreeUsage> {
-    let cancelled = AtomicBool::new(false);
-    let connect = |_: &ConnectTarget| -> Option<crate::teleport::Host> { None };
-    let guard = |_: &crate::guard::RunRef, _: &Path| {};
-    crate::tasks::usage(
-        &crate::tasks::Env {
-            cancelled: &cancelled,
-            config,
-            connect: &connect,
-            guard: &guard,
-            home: None,
-            ledger,
-            policy_home: None,
-        },
-        root,
-    )
 }
 
 /// `[tasks]` as the app started with it; the built-in table when the file

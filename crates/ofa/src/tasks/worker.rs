@@ -38,6 +38,8 @@ pub(crate) fn install(cx: &mut App) {
 async fn run(ledger: PathBuf, cx: &mut AsyncApp) {
     let mut watcher = Watcher::default();
     let mut launches = InFlight::default();
+    // One connection for every pass, opened again after a pass fails.
+    let mut store: Option<crate::ledger::Store> = None;
     let mut last: Option<(Observed, Instant)> = None;
     loop {
         let observed = cx.update(observe);
@@ -47,11 +49,11 @@ async fn run(ledger: PathBuf, cx: &mut AsyncApp) {
         if due {
             last = Some((observed.clone(), Instant::now()));
             let ledger = ledger.clone();
-            (watcher, launches) = cx
+            (watcher, launches, store) = cx
                 .background_executor()
                 .spawn(async move {
-                    pass(&ledger, &mut watcher, &observed, &mut launches);
-                    (watcher, launches)
+                    let store = pass(&ledger, store, &mut watcher, &observed, &mut launches);
+                    (watcher, launches, store)
                 })
                 .await;
         }
@@ -154,25 +156,33 @@ fn place(
     }
 }
 
-/// One watcher pass, when the ledger has a task to watch, handing a task it
-/// starts to [`hand_off`] unless `launches` says a launch is in flight; one
-/// past [`LAUNCH_DEADLINE`] is cancelled. Blocks.
-fn pass(ledger: &Path, watcher: &mut Watcher, observed: &Observed, launches: &mut InFlight) {
-    let mut store = match crate::ledger::Store::open(ledger) {
+/// One watcher pass on `store`, the ledger's connection the last pass kept
+/// (opened when `None`), when the ledger has a task to watch, handing a task
+/// it starts to [`hand_off`] unless `launches` says a launch is in flight;
+/// one past [`LAUNCH_DEADLINE`] is cancelled. Returns the connection for the
+/// next pass, none after a failure so that pass opens a fresh one. Blocks.
+fn pass(
+    ledger: &Path,
+    store: Option<crate::ledger::Store>,
+    watcher: &mut Watcher,
+    observed: &Observed,
+    launches: &mut InFlight,
+) -> Option<crate::ledger::Store> {
+    let mut store = match store.map_or_else(|| crate::ledger::Store::open(ledger), Ok) {
         Ok(store) => store,
         Err(error) => {
             tracing::warn!(%error, "The task watcher cannot open the ledger");
-            return;
+            return None;
         }
     };
     // Nothing open and nothing owed: the watcher's timers and pace are of
     // ended tasks, whose ids never return; the next pass drops them.
     match store.tasks_to_watch() {
         Ok(true) => {}
-        Ok(false) => return,
+        Ok(false) => return Some(store),
         Err(error) => {
             tracing::warn!(%error, "The task watcher cannot read the ledger");
-            return;
+            return None;
         }
     }
     let may_launch = launches.may_launch(Instant::now());
@@ -187,8 +197,12 @@ fn pass(ledger: &Path, watcher: &mut Watcher, observed: &Observed, launches: &mu
     match started {
         Ok(Some(id)) => hand_off(ledger, &mut store, id, launches.begin(Instant::now())),
         Ok(None) => {}
-        Err(error) => tracing::warn!(%error, "A task watcher pass failed"),
+        Err(error) => {
+            tracing::warn!(%error, "A task watcher pass failed");
+            return None;
+        }
     }
+    Some(store)
 }
 
 /// The launch a pass handed off, if one is in flight: when it was handed
