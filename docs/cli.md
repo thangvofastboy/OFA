@@ -74,8 +74,8 @@ where the user confirms.
 | `window size [WIDTHxHEIGHT]` | Print or set the window's size; windows cannot be moved |
 | `window detach\|reconnect` | Detach from, or reconnect to, the selected host |
 | `window close [ID]` | Remote-confirm only (refused locally): close an OFA window |
-| `workspace close ID` | Remote-confirm only (refused locally): close a workspace |
-| `worktree remove ID` | Remote-confirm only (refused locally): remove a clean linked worktree |
+| `workspace close ID` | Remote-confirm only (refused locally): close a workspace; the confirm names its host |
+| `worktree remove ID` | Remote-confirm only (refused locally): remove a clean linked worktree of this computer's own Herdr (a worktree on an SSH host is refused). The removal is handed to Herdr, so the answer is `202 {"started", "ran": false, "queued": true}` |
 | `task tidy ID` | Remote-confirm only (refused locally): remove merged, clean worktrees of root task `ID` |
 | `ui sidebar\|statusbar [on\|off\|toggle]` | For this window and session |
 | `ui font-size +\|-\|reset\|POINTS` | The terminal font size for this session |
@@ -96,7 +96,7 @@ where the user confirms.
 | `browser screenshot ID [PATH]` | A PNG of the visible page, at most 2000 px a side (macOS); omit `PATH` to return bounded inline base64 PNG bytes |
 | `code open FILE[:LINE]` | A code tab at a line, where the file can be edited and saved |
 | `code edit FILE[:LINE]` | Your terminal editor, in a new pane beside yours |
-| `code read FILE [--repo PATH] [--start N] [--lines N]` | Bounded UTF-8 excerpt (up to 400 lines / 32 KiB) inside a checkout, rejecting escapes and binary files |
+| `code read FILE [--repo PATH] [--start N] [--lines N]` | Bounded UTF-8 excerpt (up to 400 lines / 32 KiB) inside a checkout, rejecting escapes and binary files. From a paired device it passes the terminal gate, `--repo` must be the Git top-level of a folder open in a pane (never the home folder), and paths into `.git/` or secret-like names (`.env*`, `*.pem`, `*.key`, `id_rsa*`, `id_ed25519*`, `credentials*`...) are refused with `secret_path` |
 | `devices` | The Devices overview |
 | `grid [open]` | The agents grid of your workspace: a live preview of each running agent's screen. A second call brings the same tab forward; close it with `tab close ID` |
 | `orchestrator [--repo PATH]` | The orchestrator of your checkout, or of PATH |
@@ -221,9 +221,9 @@ version or platform without tasks.
 | `pr [status]\|checks\|comments\|open` | Your branch's pull request, on the window's selected host. `comments` needs your workspace focused |
 | `pr log [CHECK]` | The end of a GitHub Actions check's log (at most 8 KiB, ending on its last `##[error]` line): CHECK by name from `pr checks`, or the first failed check that has one. `truncated` says part of the log is left out. Reads GitHub off the UI thread, waiting up to 45 seconds; a check that is not an Actions job is refused (`unsupported`) and keeps its link. An older app answers `invalid_request` |
 | `pr merge [--method merge\|squash\|rebase]` | Open the merge dialog for your branch's pull request in the window, with that method chosen. Only the dialog opens: the user confirms there (a click; Enter does not confirm a dialog a command opened), and it names the head commit the dialog was opened for. Exits 0 once the dialog is open. Needs your workspace focused; refused (`invalid_request`) for a pull request that is not open or is a draft, one in the merge queue, a method the repository does not allow, or a GitHub stack with a layer below it that cannot merge or could not be read, and `window_busy` while another menu or dialog is open. An older app answers `invalid_request` |
-| `git commit MESSAGE...` | Stage all changes and create a local commit in the focused checkout |
+| `git commit MESSAGE...` | Stage all changes and create a local commit in the focused checkout (it runs Git hooks, so a paired device needs the terminal gate) |
 | `git push` | Push the current branch's `HEAD` to `origin` (confirmed on a paired device when remote confirm is on; otherwise confirm in OFA) |
-| `pr create [--title T] [--body B]` | Push the current branch's `HEAD` and create a pull request on GitHub (remote confirm) |
+| `pr create [--title T] [--body B]` | Push the current branch's `HEAD` and create a pull request on GitHub (remote confirm). The default branch is refused before anything is pushed; a failure after the push answers `run_failed` with `ran: true` |
 | `pr comment TEXT...` | Post a conversation comment on the focused branch's pull request (remote confirm) |
 | `pr review approve\|changes\|comment [--body B]` | Submit a pull request review bound to the current `head` commit (remote confirm) |
 | `pr queue` | Open the confirmation that adds your branch's pull request to its base branch's merge queue at the head commit the dialog was opened for, which the user confirms the same way. Needs your workspace focused; refused (`invalid_request`) for a pull request that is not open or is a draft, when the base branch has no merge queue (`not queued: the base branch has no merge queue`), when it is already queued, or when a layer below it in its GitHub stack could not be read, and `window_busy` while another menu or dialog is open. An older app answers `invalid_request` |
@@ -265,7 +265,7 @@ version or platform without tasks.
 | `skills [list]` | The bundled skills with their category and whether each is on (no app needed) |
 | `k8s [contexts]`, `k8s namespaces [--context CTX]`, `k8s pods [--context CTX] --namespace NS` | Read Kubernetes contexts, namespaces, and pods via `kubectl` (bounded, no shell) |
 | `k8s scale\|restart --context CTX --namespace NS --deployment NAME [--replicas N]` | Scale (`0..=100`) or restart a deployment (confirmed on a paired device with remote confirm on; never a socket call) |
-| `argocd [apps]`, `argocd sync APP`, `argocd rollback APP [--revision REV]` | List Argo CD apps, or sync / roll back (confirmed on a paired device with remote confirm on; never a socket call) |
+| `argocd [apps]`, `argocd sync APP`, `argocd rollback APP [--revision REV]` | List Argo CD apps, or sync / roll back (confirmed on a paired device with remote confirm on; never a socket call) The confirm names the argocd server and context; the ticket pins `status.sync.revision` and the latest deployment history id, and a rollback without `--revision` is fixed to the previous history id when the ticket is made. An unknown app is refused |
 | `grafana [alerts]`, `grafana dashboards [QUERY]` | Read firing Grafana alerts and search dashboards using `[grafana] url` and `GRAFANA_TOKEN` / keyring |
 | `skills enable\|disable SKILL` | Install or remove one bundled skill under `~/.claude/skills` and `~/.agents/skills` (no app needed) |
 | `skills packs` | The packs, each a set of categories for one kind of work: `developer`, `web`, `marketing`, `business`, `data` (no app needed) |

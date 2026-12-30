@@ -13,17 +13,17 @@ use crate::remote::{
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Instant};
 
-const SECRET: &str = "terminal-secret-0123456789";
+pub(super) const SECRET: &str = "terminal-secret-0123456789";
 
-struct Phone {
+pub(super) struct Phone {
     api: Api,
     now: Instant,
-    stub: Arc<Stub>,
-    token: String,
+    pub(super) stub: Arc<Stub>,
+    pub(super) token: String,
     _dir: tempfile::TempDir,
 }
 
-fn settings(allow: bool, secret: bool) -> Settings {
+pub(super) fn settings(allow: bool, secret: bool) -> Settings {
     let text = if secret {
         format!("terminal_secret = \"{SECRET}\"")
     } else {
@@ -38,7 +38,7 @@ fn settings(allow: bool, secret: bool) -> Settings {
 }
 
 impl Phone {
-    fn new(settings: Settings, consent: bool) -> Self {
+    pub(super) fn new(settings: Settings, consent: bool) -> Self {
         let dir = tempfile::tempdir().unwrap();
         if consent {
             remote_confirm_consent::set_confirmed(dir.path(), true).unwrap();
@@ -69,7 +69,7 @@ impl Phone {
         paired["token"].as_str().unwrap().to_owned()
     }
 
-    fn send(&self, token: &str, body: &Value, secret: Option<&str>) -> (u16, Value) {
+    pub(super) fn send(&self, token: &str, body: &Value, secret: Option<&str>) -> (u16, Value) {
         let mut request = request(
             Method::Post,
             "/api/control",
@@ -87,7 +87,7 @@ impl Phone {
         (response.status, body)
     }
 
-    fn quit(&self, ticket: Option<&str>) -> (u16, Value) {
+    pub(super) fn quit(&self, ticket: Option<&str>) -> (u16, Value) {
         let body = match ticket {
             Some(ticket) => json!({ "args": ["app", "quit"], "ticket": ticket }),
             None => json!({ "args": ["app", "quit"] }),
@@ -100,7 +100,7 @@ impl Phone {
     }
 }
 
-fn ticket(answer: &(u16, Value)) -> String {
+pub(super) fn ticket(answer: &(u16, Value)) -> String {
     assert_eq!(answer.0, 428, "{answer:?}");
     assert_eq!(answer.1["error"], "confirm_required");
     answer.1["ticket"].as_str().unwrap().to_owned()
@@ -132,8 +132,8 @@ fn a_ticket_names_the_computer_and_the_action_and_runs_once() {
     let text = asked.1["text"].as_str().unwrap();
     assert!(text.starts_with("On "), "{text}");
     assert!(
-        text.ends_with("Quit OFA "),
-        "control characters are replaced: {text:?}"
+        text.ends_with("Quit OFA") && !text.chars().any(char::is_control),
+        "control characters are replaced and trimmed: {text:?}"
     );
     assert_eq!(asked.1["expires_in"], 60);
     assert!(phone.ran().is_empty(), "asking runs nothing");
@@ -189,7 +189,8 @@ fn a_ticket_is_for_its_own_device_and_command() {
 fn a_changed_target_spends_the_ticket_and_runs_nothing() {
     let phone = Phone::new(settings(true, true), true);
     let id = ticket(&phone.quit(None));
-    *phone.stub.confirm_changed.lock().unwrap() = true;
+    *phone.stub.confirm_next.lock().unwrap() =
+        Some(Err(crate::remote::confirmed::Unconfirmable::Changed));
     let changed = phone.quit(Some(&id));
     assert_eq!(
         (

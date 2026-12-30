@@ -10,7 +10,7 @@
 //! the address that made them, so one host cannot lock every phone out.
 mod claude_commands;
 mod cleanup_routes;
-mod control_relay;
+pub(in crate::remote) mod control_relay;
 mod favorite;
 mod gate;
 mod host;
@@ -190,7 +190,7 @@ pub(crate) trait Backend: Send + Sync {
         &self,
         _target: super::confirmed::Confirmed,
         _device: &str,
-    ) -> Result<Result<(), super::confirmed::Unconfirmable>, Failure> {
+    ) -> Result<Result<super::confirmed::Outcome, super::confirmed::Unconfirmable>, Failure> {
         Err(Failure::Unavailable)
     }
 

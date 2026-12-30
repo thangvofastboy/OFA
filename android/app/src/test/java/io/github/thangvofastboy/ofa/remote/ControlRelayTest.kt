@@ -42,7 +42,12 @@ class ControlRelayTest {
         assertEquals(Relayed.TicketSpent("m"), refusal(409, "ticket_expired"))
         assertEquals(Relayed.TicketSpent("m"), refusal(409, "ticket_mismatch"))
         assertEquals(Relayed.TargetChanged("m"), refusal(409, "target_changed"))
+        assertEquals(Relayed.Failed("run_failed", "m"), refusal(502, "run_failed", JSONObject().put("ran", true)))
         assertEquals(Relayed.Started("ab12"), ran(JSONObject().put("started", "ab12").put("ran", true)))
+        assertEquals(
+            Relayed.Started("ab12", queued = true),
+            ran(JSONObject().put("started", "ab12").put("ran", false).put("queued", true)),
+        )
         assertEquals(JSONObject().put("tabs", 1).toString(), (ran(JSONObject().put("tabs", 1)) as Relayed.Ran).output.toString())
     }
 

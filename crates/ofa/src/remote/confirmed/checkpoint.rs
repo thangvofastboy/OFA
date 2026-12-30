@@ -51,11 +51,7 @@ fn head_sha(checkout_path: &Path) -> Option<String> {
 }
 
 fn clean_label(label: &str) -> String {
-    let cleaned: String = label
-        .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .take(80)
-        .collect();
+    let cleaned = crate::remote::display_text::printable(label, 80);
     let trimmed = cleaned.trim();
     if trimmed.is_empty() {
         "Checkpoint".to_owned()
@@ -135,8 +131,9 @@ pub(crate) fn run(target: &Target, device: &str) -> Result<(), Unconfirmable> {
     if let Err(error) =
         checkpoint::direct::restore(&target.checkout, &target.id, checkpoint::direct::here)
     {
-        tracing::warn!(%error, id = %target.id, "Confirmed checkpoint restore refused");
-        return Err(Unconfirmable::Changed);
+        tracing::warn!(%error, id = %target.id, "Confirmed checkpoint restore failed");
+        // It saves the current state before restoring, so part may be done.
+        return Err(Unconfirmable::FailedPartway);
     }
     tracing::info!(
         device,

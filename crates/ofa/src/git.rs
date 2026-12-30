@@ -610,35 +610,61 @@ pub(crate) fn push_sha(
     })
 }
 
-/// Target and metadata for [`create_pr_with_head`].
+/// Target and metadata for [`plan_pr`].
 pub(crate) struct PrCreate<'a> {
     pub(crate) checkout: &'a str,
     pub(crate) branch: &'a str,
     pub(crate) expected_sha: &'a str,
     pub(crate) title: Option<&'a str>,
-    pub(crate) body: &'a str,
 }
 
-/// Pushes `expected_sha` to `origin/<branch>` and opens a GitHub pull request
-/// with `title` (defaulting to the commit subject of `expected_sha`) and `body`.
-pub(crate) fn create_pr_with_head(
-    spec: PrCreate<'_>,
+/// What a pull request opens with, worked out before anything is pushed, so
+/// a pull request that cannot be opened pushes nothing.
+pub(crate) struct PrPlan {
+    base: String,
+    head: String,
+    owner: String,
+    repo: String,
+    repository: String,
+    title: String,
+}
+
+/// The repository's node ID and default branch from `repository`, refused
+/// when `branch` is that default branch: it has nothing to merge.
+pub(crate) fn pr_base(
+    repository: &serde_json::Value,
+    branch: &str,
+) -> crate::Result<(String, String)> {
+    let named = |value: &serde_json::Value| {
+        value
+            .as_str()
+            .filter(|text| !text.is_empty())
+            .map(str::to_owned)
+            .ok_or(Error::PrRepository)
+    };
+    let id = named(&repository["data"]["repository"]["id"])?;
+    let base = named(&repository["data"]["repository"]["defaultBranchRef"]["name"])?;
+    if base == branch {
+        return Err(Error::GitPullRequestBase);
+    }
+    Ok((id, base))
+}
+
+/// Plans a pull request of `branch` titled `title` (defaulting to the subject
+/// of `rev`, a commit or `HEAD`), asking GitHub for its base. Pushes nothing.
+fn plan(
+    checkout: &str,
+    branch: &str,
+    rev: &str,
+    title: Option<&str>,
     tokens: &Tokens,
     deadline: Instant,
     cancelled: &impl Fn() -> bool,
-) -> crate::Result<Outcome> {
-    let PrCreate {
-        checkout,
-        branch,
-        expected_sha,
-        title,
-        body,
-    } = spec;
+) -> crate::Result<PrPlan> {
     let (owner, repo) = origin_repository(checkout, deadline, cancelled)?;
-    let token: &SecretString = tokens.for_owner(&owner);
     let subject = clean(&git(
         checkout,
-        &["log", "-1", "--pretty=format:%s", expected_sha],
+        &["log", "-1", "--pretty=format:%s", rev],
         "read the commit subject",
         deadline,
         cancelled,
@@ -652,49 +678,66 @@ pub(crate) fn create_pr_with_head(
     if title.is_empty() {
         return Err(Error::GitPullRequestTitle);
     }
-    let refspec = format!("{expected_sha}:refs/heads/{branch}");
-    git(
-        checkout,
-        &["push", "--set-upstream", "origin", &refspec],
-        "push",
-        deadline,
-        cancelled,
-    )?;
-    let mut cooldown = None;
     let repository = crate::github::graphql(
         "create_pr_repository",
-        token,
+        tokens.for_owner(&owner),
         REPOSITORY_QUERY,
         serde_json::json!({"owner": owner, "repo": repo}),
         API_TIMEOUT,
         cancelled,
-        &mut cooldown,
+        &mut None,
     )?;
-    let id = repository["data"]["repository"]["id"]
-        .as_str()
-        .filter(|id| !id.is_empty())
-        .ok_or(Error::PrRepository)?
-        .to_owned();
-    let base = repository["data"]["repository"]["defaultBranchRef"]["name"]
-        .as_str()
-        .filter(|name| !name.is_empty())
-        .ok_or(Error::PrRepository)?
-        .to_owned();
-    if base == branch {
-        return Err(Error::GitPullRequestBase);
-    }
+    let (repository, base) = pr_base(&repository, branch)?;
+    Ok(PrPlan {
+        base,
+        head: branch.to_owned(),
+        owner,
+        repo,
+        repository,
+        title,
+    })
+}
+
+/// Opens the pull request `plan` names, once its branch is pushed.
+pub(crate) fn open_pr(
+    plan: &PrPlan,
+    body: &str,
+    tokens: &Tokens,
+    cancelled: &impl Fn() -> bool,
+) -> crate::Result<Outcome> {
+    let token: &SecretString = tokens.for_owner(&plan.owner);
     let created = crate::github::graphql(
         "create_pr",
         token,
         CREATE_MUTATION,
         serde_json::json!({
-            "repository": id, "base": base, "head": branch, "title": title, "body": body
+            "repository": plan.repository, "base": plan.base, "head": plan.head,
+            "title": plan.title, "body": body
         }),
         API_TIMEOUT,
         cancelled,
-        &mut cooldown,
+        &mut None,
     )?;
-    parse_created(&created, &owner, &repo)
+    parse_created(&created, &plan.owner, &plan.repo)
+}
+
+/// Plans the pull request `spec` asks for, from `expected_sha`. Pushes
+/// nothing: push that commit with [`push_sha`], then [`open_pr`].
+pub(crate) fn plan_pr(
+    spec: &PrCreate<'_>,
+    tokens: &Tokens,
+    deadline: Instant,
+    cancelled: &impl Fn() -> bool,
+) -> crate::Result<PrPlan> {
+    plan(
+        spec.checkout,
+        spec.branch,
+        spec.expected_sha,
+        spec.title,
+        tokens,
+        deadline,
+        cancelled,
+    )
 }
 
 fn push(
@@ -723,19 +766,7 @@ fn create_pull_request(
     deadline: Instant,
     cancelled: &impl Fn() -> bool,
 ) -> crate::Result<Outcome> {
-    let (owner, repo) = origin_repository(checkout, deadline, cancelled)?;
-    let token: &SecretString = tokens.for_owner(&owner);
-    let title = clean(&git(
-        checkout,
-        &["log", "-1", "--pretty=format:%s"],
-        "read the commit subject",
-        deadline,
-        cancelled,
-    )?);
-    let title: String = title.trim().chars().take(TITLE_LIMIT).collect();
-    if title.is_empty() {
-        return Err(Error::GitPullRequestTitle);
-    }
+    let plan = plan(checkout, branch, "HEAD", None, tokens, deadline, cancelled)?;
     // The head ref must exist on GitHub before a pull request can reference it.
     git(
         checkout,
@@ -744,41 +775,7 @@ fn create_pull_request(
         deadline,
         cancelled,
     )?;
-    let mut cooldown = None;
-    let repository = crate::github::graphql(
-        "create_pr_repository",
-        token,
-        REPOSITORY_QUERY,
-        serde_json::json!({"owner": owner, "repo": repo}),
-        API_TIMEOUT,
-        cancelled,
-        &mut cooldown,
-    )?;
-    let id = repository["data"]["repository"]["id"]
-        .as_str()
-        .filter(|id| !id.is_empty())
-        .ok_or(Error::PrRepository)?
-        .to_owned();
-    let base = repository["data"]["repository"]["defaultBranchRef"]["name"]
-        .as_str()
-        .filter(|name| !name.is_empty())
-        .ok_or(Error::PrRepository)?
-        .to_owned();
-    if base == branch {
-        return Err(Error::GitPullRequestBase);
-    }
-    let created = crate::github::graphql(
-        "create_pr",
-        token,
-        CREATE_MUTATION,
-        serde_json::json!({
-            "repository": id, "base": base, "head": branch, "title": title, "body": ""
-        }),
-        API_TIMEOUT,
-        cancelled,
-        &mut cooldown,
-    )?;
-    parse_created(&created, &owner, &repo)
+    open_pr(&plan, "", tokens, cancelled)
 }
 
 fn parse_created(response: &serde_json::Value, owner: &str, repo: &str) -> crate::Result<Outcome> {

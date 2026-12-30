@@ -28,7 +28,7 @@ fn code_search_scripts_and_explain_classify_correctly() {
         Class::Refused(Reason::NeedsRepo)
     );
     let read_ok = parsed(&["code", "read", "src/main.rs", "--repo", "/src/app"]);
-    assert_eq!(classify(&read_ok), Class::Read);
+    assert_eq!(classify(&read_ok), Class::Terminal);
     assert_eq!(repo_of(&read_ok), Some(Path::new("/src/app")));
 
     assert_eq!(

@@ -101,13 +101,40 @@ fn short_sha(sha: &str) -> &str {
     sha.get(..10).unwrap_or(sha)
 }
 
-fn preview(text: &str, max: usize) -> String {
-    let cleaned: String = text
-        .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .take(max)
-        .collect();
-    cleaned.trim().to_owned()
+/// The most characters of a title a confirm shows.
+const TITLE_SHOWN: usize = 80;
+/// The most characters of a comment or review body a confirm shows.
+const BODY_SHOWN: usize = 200;
+
+/// `text` as a confirm quotes it: printable, ending in `…` when cut.
+fn quoted(text: &str, max: usize) -> String {
+    crate::remote::display_text::excerpt(text, max)
+}
+
+/// The checkout's folder name, which a confirm names the repository by.
+fn checkout_name(path: &Path) -> String {
+    path.file_name()
+        .map(|name| quoted(&name.to_string_lossy(), TITLE_SHOWN))
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| quoted(&path.to_string_lossy(), TITLE_SHOWN))
+}
+
+/// `owner/repo#number`, shown as data.
+fn pr_name(target: &PrTarget) -> String {
+    quoted(
+        &format!("{}/{}#{}", target.owner, target.repo, target.number),
+        TITLE_SHOWN * 2,
+    )
+}
+
+/// `: "body"`, or nothing for an empty body.
+fn quoted_body(body: &str) -> String {
+    let shown = quoted(body, BODY_SHOWN);
+    if shown.is_empty() {
+        String::new()
+    } else {
+        format!(": \"{shown}\"")
+    }
 }
 
 fn review_event(kind: PrReviewKind) -> &'static str {
@@ -125,9 +152,10 @@ pub(crate) fn resolve_push(input: &Input) -> Result<Resolved, Unconfirmable> {
         .map_err(|_| Unconfirmable::NoCheckout)?;
     let sha = head_sha(&canonical).ok_or(Unconfirmable::NoCheckout)?;
     let text = format!(
-        "Push commit {} on branch {} to origin",
+        "Push commit {} on branch {} of {} to origin",
         short_sha(&sha),
-        input.branch
+        quoted(&input.branch, TITLE_SHOWN),
+        checkout_name(&canonical)
     );
     Ok(Resolved {
         target: Confirmed::Push(PushTarget {
@@ -151,12 +179,14 @@ pub(crate) fn resolve_pr_create(
     let sha = head_sha(&canonical).ok_or(Unconfirmable::NoCheckout)?;
     let label = title
         .as_deref()
-        .map(|t| format!(" \"{}\"", preview(t, 80)))
+        .map(|t| format!(" \"{}\"", quoted(t, TITLE_SHOWN)))
         .unwrap_or_default();
     let text = format!(
-        "Push commit {} on branch {} and create a pull request{label}",
+        "Push commit {} on branch {} of {} and create a pull request{label}{}",
         short_sha(&sha),
-        input.branch
+        quoted(&input.branch, TITLE_SHOWN),
+        checkout_name(&canonical),
+        quoted_body(&body)
     );
     Ok(Resolved {
         target: Confirmed::PrCreate(PrCreateTarget {
@@ -178,15 +208,19 @@ pub(crate) fn resolve_pr_queue(target: &PrTarget) -> Resolved {
             pr_id: target.id().to_owned(),
         }),
         text: format!(
-            "Add pull request #{} (commit {}) to the merge queue",
-            target.number,
+            "Add pull request {} (commit {}) to the merge queue",
+            pr_name(target),
             short_sha(target.head())
         ),
     }
 }
 
 pub(crate) fn resolve_pr_comment(target: &PrTarget, body: String) -> Resolved {
-    let shown = preview(&body, 100);
+    let text = format!(
+        "Post comment on pull request {}{}",
+        pr_name(target),
+        quoted_body(&body)
+    );
     Resolved {
         target: Confirmed::PrComment(PrCommentTarget {
             body,
@@ -194,10 +228,7 @@ pub(crate) fn resolve_pr_comment(target: &PrTarget, body: String) -> Resolved {
             number: target.number,
             pr_id: target.id().to_owned(),
         }),
-        text: format!(
-            "Post comment on pull request #{}: \"{shown}\"",
-            target.number
-        ),
+        text,
     }
 }
 
@@ -207,6 +238,12 @@ pub(crate) fn resolve_pr_review(target: &PrTarget, kind: PrReviewKind, body: Str
         PrReviewKind::Changes => "Request changes on",
         PrReviewKind::Comment => "Post review comment on",
     };
+    let text = format!(
+        "{verb} pull request {} at commit {}{}",
+        pr_name(target),
+        short_sha(target.head()),
+        quoted_body(&body)
+    );
     Resolved {
         target: Confirmed::PrReview(PrReviewTarget {
             body,
@@ -215,11 +252,7 @@ pub(crate) fn resolve_pr_review(target: &PrTarget, kind: PrReviewKind, body: Str
             number: target.number,
             pr_id: target.id().to_owned(),
         }),
-        text: format!(
-            "{verb} pull request #{} at commit {}",
-            target.number,
-            short_sha(target.head())
-        ),
+        text,
     }
 }
 
@@ -233,12 +266,12 @@ pub(crate) fn run_push(target: &PushTarget, device: &str) -> Result<(), Unconfir
         return Err(Unconfirmable::Changed);
     }
     let Some(path) = target.checkout_path.to_str() else {
-        return Err(Unconfirmable::Changed);
+        return Err(Unconfirmable::Failed);
     };
     let deadline = Instant::now() + OPERATION_TIMEOUT;
     if let Err(error) = git::push_sha(path, &target.branch, &target.sha, deadline, &|| false) {
         tracing::warn!(%error, branch = %target.branch, "Confirmed git push failed");
-        return Err(Unconfirmable::Changed);
+        return Err(Unconfirmable::Failed);
     }
     tracing::info!(
         device,
@@ -263,27 +296,32 @@ pub(crate) fn run_pr_create(
         return Err(Unconfirmable::Changed);
     }
     let Some(tokens) = tokens else {
-        return Err(Unconfirmable::Changed);
+        return Err(Unconfirmable::Failed);
     };
     let Some(path) = target.checkout_path.to_str() else {
-        return Err(Unconfirmable::Changed);
+        return Err(Unconfirmable::Failed);
     };
     let deadline = Instant::now() + OPERATION_TIMEOUT;
-    if let Err(error) = git::create_pr_with_head(
-        git::PrCreate {
-            checkout: path,
-            branch: &target.branch,
-            expected_sha: &target.sha,
-            title: target.title.as_deref(),
-            body: &target.body,
-        },
-        tokens,
-        deadline,
-        &|| false,
-    ) {
-        tracing::warn!(%error, branch = %target.branch, "Confirmed PR create failed");
-        return Err(Unconfirmable::Changed);
-    }
+    let failed = |error: crate::Error, partway: bool| {
+        tracing::warn!(%error, branch = %target.branch, partway, "Confirmed PR create failed");
+        if partway {
+            Unconfirmable::FailedPartway
+        } else {
+            Unconfirmable::Failed
+        }
+    };
+    // The base is known and differs before anything is pushed.
+    let spec = git::PrCreate {
+        checkout: path,
+        branch: &target.branch,
+        expected_sha: &target.sha,
+        title: target.title.as_deref(),
+    };
+    let plan =
+        git::plan_pr(&spec, tokens, deadline, &|| false).map_err(|error| failed(error, false))?;
+    git::push_sha(path, &target.branch, &target.sha, deadline, &|| false)
+        .map_err(|error| failed(error, false))?;
+    git::open_pr(&plan, &target.body, tokens, &|| false).map_err(|error| failed(error, true))?;
     tracing::info!(
         device,
         branch = %target.branch,
@@ -303,7 +341,7 @@ pub(crate) fn run_pr_queue(
     }
     if let Err(error) = pr_actions::queue_now(&source.target, source.gate.clone(), &source.token) {
         tracing::warn!(%error, number = target.number, "Confirmed PR queue failed");
-        return Err(Unconfirmable::Changed);
+        return Err(Unconfirmable::Failed);
     }
     tracing::info!(
         device,
@@ -328,7 +366,7 @@ pub(crate) fn run_pr_comment(
         &source.token,
     ) {
         tracing::warn!(%error, number = target.number, "Confirmed PR comment failed");
-        return Err(Unconfirmable::Changed);
+        return Err(Unconfirmable::Failed);
     }
     tracing::info!(
         device,
@@ -354,7 +392,7 @@ pub(crate) fn run_pr_review(
         &source.token,
     ) {
         tracing::warn!(%error, number = target.number, "Confirmed PR review failed");
-        return Err(Unconfirmable::Changed);
+        return Err(Unconfirmable::Failed);
     }
     tracing::info!(
         device,

@@ -1377,6 +1377,7 @@
     <string name="pc_cmd_run">Run</string>
     <string name="pc_cmd_invalid">Enter 1 to 64 words without control characters or unclosed quotes.</string>
     <string name="pc_cmd_started">Started on the computer.</string>
+    <string name="pc_cmd_queued">Sent to Herdr on the computer; it has not confirmed it yet.</string>
     <string name="notes_dialog_title">Notes · %1$s</string>
     <string name="notes_loading">Loading note…</string>
     <string name="notes_hint">Write a note for this checkout…</string>

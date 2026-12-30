@@ -3,6 +3,7 @@
 //! against live window/daemon state or local Git state (under a per-path or
 //! per-root lock) before running; nothing here goes through the control socket.
 use super::{Confirmed, Resolved, Unconfirmable};
+use crate::pull_request::Origin;
 use crate::tasks::{
     Env,
     tidy::{self, Tidy, Verdict},
@@ -30,6 +31,8 @@ pub(crate) struct CloseWorkspaceTarget {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct RemoveWorktreeTarget {
     pub(crate) boot_id: String,
+    /// The folder as the daemon names it, compared as text on the UI thread.
+    pub(crate) cwd: String,
     pub(crate) endpoint: usize,
     pub(crate) generation: u64,
     pub(crate) head: String,
@@ -67,11 +70,7 @@ fn tidy_lock(root: i64) -> Arc<Mutex<()>> {
 }
 
 fn clean_label(text: &str, fallback: &str) -> String {
-    let cleaned: String = text
-        .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .take(80)
-        .collect();
+    let cleaned = crate::remote::display_text::printable(text, 80);
     let trimmed = cleaned.trim();
     if trimmed.is_empty() {
         fallback.to_owned()
@@ -193,6 +192,7 @@ pub(crate) fn resolve_close_workspace(
             continue;
         };
         let label = clean_label(&ws.label, workspace_id);
+        let host = super::host_name(view.endpoint_origin(endpoint).as_ref());
         let target = CloseWorkspaceTarget {
             boot_id: snapshot.boot_id.clone(),
             endpoint,
@@ -203,7 +203,7 @@ pub(crate) fn resolve_close_workspace(
         };
         return Ok(Resolved {
             target: Confirmed::CloseWorkspace(target),
-            text: format!("Close workspace {label} ({workspace_id})"),
+            text: format!("Close workspace {label} ({workspace_id}) on {host}"),
         });
     }
     Err(Unconfirmable::MissingWorkspace)
@@ -249,7 +249,7 @@ pub(crate) fn run_close_workspace(
                     Method::WorkspaceClose,
                     json!({ "workspace_id": target.workspace_id, "close_group": false }),
                 )
-                .map_err(|_| Unconfirmable::Changed)?;
+                .map_err(|_| Unconfirmable::Failed)?;
             tracing::info!(
                 device,
                 workspace = %target.workspace_id,
@@ -288,12 +288,15 @@ pub(crate) fn lookup_remove_worktree(
             return Err(Unconfirmable::NotWorktree);
         }
         let endpoint = view.selected_endpoint;
+        // Its folder and Git are checked on this computer's disk.
+        local_only(view.endpoint_origin(endpoint).as_ref())?;
         let Some(generation) = view.endpoints.get(endpoint).map(|e| e.generation) else {
             continue;
         };
         let path = PathBuf::from(&ws.new_workspace_cwd);
         return Ok(RemoveWorktreeTarget {
             boot_id: snapshot.boot_id.clone(),
+            cwd: ws.new_workspace_cwd.clone(),
             endpoint,
             generation,
             head: String::new(),
@@ -306,12 +309,21 @@ pub(crate) fn lookup_remove_worktree(
     Err(Unconfirmable::MissingWorkspace)
 }
 
+/// Refused unless the workspace is on this computer's own Herdr: an SSH
+/// host's folder is not on this disk, and a path there could name another
+/// folder here.
+pub(crate) fn local_only(origin: Option<&Origin>) -> Result<(), Unconfirmable> {
+    match origin {
+        Some(Origin::Local) => Ok(()),
+        Some(Origin::Ssh(_)) | None => Err(Unconfirmable::NotLocal),
+    }
+}
+
 /// Off-thread Git check: verifies the worktree is clean and records its `HEAD`.
 pub(crate) fn complete_remove_worktree(
     mut target: RemoveWorktreeTarget,
 ) -> Result<Resolved, Unconfirmable> {
-    let canonical = target
-        .path
+    let canonical = Path::new(&target.cwd)
         .canonicalize()
         .map_err(|_| Unconfirmable::MissingWorkspace)?;
     if !is_clean(&canonical) {
@@ -332,10 +344,14 @@ pub(crate) fn complete_remove_worktree(
     })
 }
 
-/// Off-thread re-check of cleanliness and `HEAD` under a per-path lock.
+/// Off-thread re-check under a per-path lock: the daemon's folder still
+/// resolves to the confirmed worktree, which is clean at the same `HEAD`.
 pub(crate) fn verify_remove_worktree(target: &RemoveWorktreeTarget) -> Result<(), Unconfirmable> {
     let lock = lock_for(&target.path);
     let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+    if Path::new(&target.cwd).canonicalize().ok().as_deref() != Some(target.path.as_path()) {
+        return Err(Unconfirmable::Changed);
+    }
     if !is_clean(&target.path) {
         return Err(Unconfirmable::Changed);
     }
@@ -385,10 +401,8 @@ pub(crate) fn queue_remove_worktree(
             {
                 return Err(Unconfirmable::Changed);
             }
-            let current_path = Path::new(&ws.new_workspace_cwd)
-                .canonicalize()
-                .map_err(|_| Unconfirmable::Changed)?;
-            if current_path != target.path {
+            // Resolved off this thread in `verify_remove_worktree`.
+            if ws.new_workspace_cwd != target.cwd {
                 return Err(Unconfirmable::Changed);
             }
             endpoint
@@ -402,7 +416,7 @@ pub(crate) fn queue_remove_worktree(
                         "trust_repository": false
                     }),
                 )
-                .map_err(|_| Unconfirmable::Changed)?;
+                .map_err(|_| Unconfirmable::Failed)?;
             tracing::info!(
                 device,
                 workspace = %target.workspace_id,

@@ -540,12 +540,15 @@ pub(super) fn run_confirmed(
     app: &AppBackend,
     target: crate::remote::confirmed::Confirmed,
     device: &str,
-) -> Result<Result<(), crate::remote::confirmed::Unconfirmable>, Failure> {
+) -> Result<
+    Result<crate::remote::confirmed::Outcome, crate::remote::confirmed::Unconfirmable>,
+    Failure,
+> {
     use crate::remote::confirmed::{
         Confirmed, Unconfirmable, checkpoint, git, k8s, process, worktree,
     };
     match target {
-        Confirmed::TaskTidy(target) => Ok(worktree::run_task_tidy(&target, device)),
+        Confirmed::TaskTidy(target) => ran(worktree::run_task_tidy(&target, device)),
         Confirmed::RemoveWorktree(target) => {
             if let Err(err) = worktree::verify_remove_worktree(&target) {
                 return Ok(Err(err));
@@ -559,11 +562,11 @@ pub(super) fn run_confirmed(
                 _ => Err(Failure::Unavailable),
             }
         }
-        Confirmed::KillProcess(target) => Ok(process::run(&target, device)),
-        Confirmed::K8sScale(target) => Ok(k8s::run_k8s_scale(&target, device)),
-        Confirmed::K8sRestart(target) => Ok(k8s::run_k8s_restart(&target, device)),
-        Confirmed::ArgoSync(target) => Ok(k8s::run_argo_sync(&target, device)),
-        Confirmed::ArgoRollback(target) => Ok(k8s::run_argo_rollback(&target, device)),
+        Confirmed::KillProcess(target) => ran(process::run(&target, device)),
+        Confirmed::K8sScale(target) => ran(k8s::run_k8s_scale(&target, device)),
+        Confirmed::K8sRestart(target) => ran(k8s::run_k8s_restart(&target, device)),
+        Confirmed::ArgoSync(target) => ran(k8s::run_argo_sync(&target, device)),
+        Confirmed::ArgoRollback(target) => ran(k8s::run_argo_rollback(&target, device)),
         Confirmed::RestoreCheckpoint(target) => {
             let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
                 return Ok(Err(Unconfirmable::Changed));
@@ -578,7 +581,7 @@ pub(super) fn run_confirmed(
             if !still_same {
                 return Ok(Err(Unconfirmable::Changed));
             }
-            Ok(checkpoint::run(&target, device))
+            ran(checkpoint::run(&target, device))
         }
         Confirmed::Push(target) => {
             let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
@@ -594,7 +597,7 @@ pub(super) fn run_confirmed(
             if !still_same {
                 return Ok(Err(Unconfirmable::Changed));
             }
-            Ok(git::run_push(&target, device))
+            ran(git::run_push(&target, device))
         }
         Confirmed::PrCreate(target) => {
             let Answer::Checkout(Some(input)) = app.call(Op::Checkout)? else {
@@ -613,14 +616,14 @@ pub(super) fn run_confirmed(
             let Answer::PrTokens(tokens) = app.call(Op::PrTokens)? else {
                 return Err(Failure::Unavailable);
             };
-            Ok(git::run_pr_create(&target, tokens.as_ref(), device))
+            ran(git::run_pr_create(&target, tokens.as_ref(), device))
         }
         Confirmed::PrQueue(target) => {
             let Answer::PrConfirm(source) = app.call(Op::PrConfirmSource { queue: true })? else {
                 return Err(Failure::Unavailable);
             };
             match source {
-                Ok(source) => Ok(git::run_pr_queue(&target, &source, device)),
+                Ok(source) => ran(git::run_pr_queue(&target, &source, device)),
                 Err(_) => Ok(Err(Unconfirmable::Changed)),
             }
         }
@@ -629,7 +632,7 @@ pub(super) fn run_confirmed(
                 return Err(Failure::Unavailable);
             };
             match source {
-                Ok(source) => Ok(git::run_pr_comment(&target, &source, device)),
+                Ok(source) => ran(git::run_pr_comment(&target, &source, device)),
                 Err(_) => Ok(Err(Unconfirmable::Changed)),
             }
         }
@@ -638,7 +641,7 @@ pub(super) fn run_confirmed(
                 return Err(Failure::Unavailable);
             };
             match source {
-                Ok(source) => Ok(git::run_pr_review(&target, &source, device)),
+                Ok(source) => ran(git::run_pr_review(&target, &source, device)),
                 Err(_) => Ok(Err(Unconfirmable::Changed)),
             }
         }
@@ -653,6 +656,16 @@ pub(super) fn run_confirmed(
             }
         }
     }
+}
+
+/// A confirmed action that ran here, off the UI thread, as the answer says it.
+fn ran(
+    result: Result<(), crate::remote::confirmed::Unconfirmable>,
+) -> Result<
+    Result<crate::remote::confirmed::Outcome, crate::remote::confirmed::Unconfirmable>,
+    Failure,
+> {
+    Ok(result.map(|()| crate::remote::confirmed::Outcome::Ran))
 }
 
 /// Runs claude-swap here, off the UI thread: it starts a process and waits.

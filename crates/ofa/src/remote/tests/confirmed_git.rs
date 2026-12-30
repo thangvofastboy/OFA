@@ -1,6 +1,7 @@
 //! Outward Git and PR actions as remote confirms: `git push`, `pr create`,
 //! `pr comment`, `pr review`, and `pr queue` require a ticket and run only
-//! against the verified SHA/head; `git commit` runs directly as an `Act`.
+//! against the verified SHA/head; `git commit` runs hooks, so it passes the
+//! terminal gate.
 use super::api::{HOST, Stub, request};
 use crate::remote::{
     api::Api,
@@ -15,7 +16,7 @@ use std::{sync::Arc, time::Instant};
 const SECRET: &str = "terminal-secret-0123456789";
 
 #[test]
-fn git_commit_runs_and_outward_actions_require_remote_confirm() {
+fn git_commit_needs_the_terminal_gate_and_outward_actions_require_remote_confirm() {
     let dir = tempfile::tempdir().unwrap();
     remote_confirm_consent::set_confirmed(dir.path(), true).unwrap();
     let store = Arc::new(Store::open(Some(dir.path().to_owned())));
@@ -56,10 +57,14 @@ fn git_commit_runs_and_outward_actions_require_remote_confirm() {
         )
     };
 
-    // Commit runs directly as Class::Act.
+    // Commit runs the checkout's hooks: terminal control is off here.
     let commit = send(json!({ "args": ["git", "commit", "feat: ok"] }));
-    assert_eq!(commit.0, 200, "{commit:?}");
-    assert_eq!(stub.controls.lock().unwrap().len(), 1);
+    assert_eq!(
+        (commit.0, commit.1["error"].as_str()),
+        (403, Some("terminal_disabled")),
+        "{commit:?}"
+    );
+    assert!(stub.controls.lock().unwrap().is_empty());
 
     // Each outward action requires a single-use ticket and verifies on redeem.
     let cases: &[&[&str]] = &[

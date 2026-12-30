@@ -18,7 +18,8 @@ fn git_commit_and_push_parse_and_classify() {
             message: "fix: typo".into(),
         })
     );
-    assert_eq!(classify(&commit), Class::Act);
+    // It runs the checkout's hooks: the terminal gate.
+    assert_eq!(classify(&commit), Class::Terminal);
 
     let push = parse(&["git", "push"]).unwrap();
     assert_eq!(push, ControlCommand::Git(GitCommand::Push));

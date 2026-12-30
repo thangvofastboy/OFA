@@ -41,6 +41,7 @@ fn worktree_verification_refuses_dirty_tree_and_moved_head() {
 
     let base = worktree::RemoveWorktreeTarget {
         boot_id: "b1".into(),
+        cwd: dir.path().to_string_lossy().into_owned(),
         endpoint: 0,
         generation: 1,
         head: String::new(),
