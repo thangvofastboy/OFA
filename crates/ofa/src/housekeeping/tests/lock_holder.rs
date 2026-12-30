@@ -37,7 +37,7 @@ fn the_lock_is_kept_until_the_run_ends_then_let_go_after_the_records() {
     held.join().unwrap();
     drained.try_recv().unwrap();
     assert!(
-        try_run_lock(&path).unwrap().is_some(),
+        crate::housekeeping::lock::frees_soon(&path),
         "let go once it ended"
     );
 }
@@ -57,5 +57,5 @@ fn a_run_that_never_began_lets_the_lock_go_at_once_and_writes_nothing() {
     .unwrap();
     held.join().unwrap();
     assert!(drained.try_recv().is_err());
-    assert!(try_run_lock(&path).unwrap().is_some());
+    assert!(crate::housekeeping::lock::frees_soon(&path));
 }
