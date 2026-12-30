@@ -8,7 +8,10 @@ use super::{
         ARROW_RESERVE,
         cell::{AgentRow, RowContext, RowLayout, RowState, WorkspaceRow},
         line_height,
-        row::{RowKind, RowTree, TokenLook, left_behind, row_text, token_column},
+        row::{
+            RowKind, RowTree, TokenLook, extra_line, leading_status, left_behind, row_text,
+            token_column,
+        },
         tokens::ResolvedToken,
     },
     parts::{self, Line},
@@ -19,33 +22,46 @@ use gpui::{prelude::*, *};
 pub(in super::super) struct Minimal;
 
 /// A row laid out by the density and style like Herdr's own: one centered
-/// line, or `Some` count of configured lines whose pieces align to the first.
+/// line, or `Some` count of configured lines whose pieces align to the first,
+/// and under them an agent's `extra` line.
 fn shell(
     key: &str,
     state: RowState,
     indent: f32,
     (line, lines): (Line<'_>, Option<usize>),
+    extra: Option<Div>,
     cx: &RowContext<'_>,
 ) -> Div {
     let look = cx.look;
+    let height = line_height(cx.font);
+    let rows = lines.unwrap_or(1) + usize::from(extra.is_some());
+    let line = line
+        .into_div()
+        .when(lines.is_some(), |line| line.items_start());
     div()
         .debug_selector(|| format!("row-{key}"))
         .relative()
         .w_full()
         .flex_none()
-        .h(px(look.row_height(
-            line_height(cx.font) * lines.unwrap_or(1) as f32,
-        )))
+        .h(px(look.row_height(height * rows as f32)))
         .pl(px(look.content_x() + indent))
         .flex()
         .items_center()
         .cursor_pointer()
         .map(|row| cx.mark.apply(row, key, &look))
         .map(|row| look.mark(row, key, state, cx.theme))
-        .child(
-            line.into_div()
-                .when(lines.is_some(), |line| line.items_start()),
-        )
+        .map(|row| match extra {
+            // The native line is pinned to one line's height so the extra
+            // line adds exactly one more.
+            Some(extra) => row.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(line.when(lines.is_none(), |line| line.h(px(height))))
+                    .child(extra),
+            ),
+            None => row.child(line),
+        })
 }
 
 /// Configured lines after the row's status slot, with the status the config
@@ -139,7 +155,7 @@ impl RowLayout for Minimal {
                 )
             });
         let lines = (!row.lines.is_empty()).then_some(row.lines.len());
-        shell(row.label, state, indent, (line, lines), cx)
+        shell(row.label, state, indent, (line, lines), None, cx)
     }
 
     fn agent(&self, agent: AgentRow<'_>, state: RowState, cx: &RowContext<'_>) -> Div {
@@ -148,7 +164,19 @@ impl RowLayout for Minimal {
         let kind = RowKind::Agent(agent.icon);
         let (color, _, _) = row_text(kind, state.selected, theme);
         let icon = line_height(font).min(12.);
-        let line = Line::new(cx.look.content_width(cx.width), gap);
+        let width = cx.look.content_width(cx.width);
+        let line = Line::new(width, gap);
+        // Under the name, past the status slot (when the row draws one) and
+        // the icon; configured lines start where the name would.
+        let status = if agent.lines.is_empty() || leading_status(&agent.lines).is_some() {
+            cx.indicators.width(font) + gap
+        } else {
+            0.
+        };
+        let extra = agent
+            .extra
+            .as_deref()
+            .map(|text| extra_line(&agent.key, text, status + icon + gap, width, cx));
         if !agent.lines.is_empty() {
             let icon = parts::first_line(icon, parts::icon(agent.icon.path(), icon, color), cx);
             let lines = agent.lines.len();
@@ -168,7 +196,7 @@ impl RowLayout for Minimal {
                 |line| line.fixed(line_height(font).min(12.), icon),
                 cx,
             );
-            return shell(&agent.key, state, 0., (line, Some(lines)), cx);
+            return shell(&agent.key, state, 0., (line, Some(lines)), extra, cx);
         }
         let line = line
             .fixed(
@@ -187,6 +215,6 @@ impl RowLayout for Minimal {
                     0.5,
                 )
             });
-        shell(&agent.key, state, 0., (line, None), cx)
+        shell(&agent.key, state, 0., (line, None), extra, cx)
     }
 }

@@ -8,7 +8,7 @@ use super::{
     super::{
         cell::{AgentRow, RowContext, RowLayout, RowState, WorkspaceRow},
         line_height,
-        row::{RowKind, RowTree, TokenLook, left_behind, token_column},
+        row::{RowKind, RowTree, TokenLook, extra_line, left_behind, token_column},
         tokens::ResolvedToken,
         wash::HostMark,
     },
@@ -75,18 +75,20 @@ fn status_width(cx: &RowContext<'_>) -> f32 {
 }
 
 /// A configured card's status column, offset onto its first line, and the
-/// room its absence returns to the text.
+/// room its absence returns to the text. `first_line` keeps centered
+/// indicators on the first line, for a card an agent's extra line lengthens.
 fn configured_status(
     lines: &[Vec<ResolvedToken>],
     status: AgentStatus,
-    removing: bool,
+    (removing, first_line): (bool, bool),
     cx: &RowContext<'_>,
 ) -> (Option<Div>, f32) {
     match parts::configured_status(lines, status, removing, cx) {
         Some(mark) => (
             Some(
-                status_column(mark, cx)
-                    .when(cx.indicators.centered(), |column| column.self_center()),
+                status_column(mark, cx).when(cx.indicators.centered() && !first_line, |column| {
+                    column.self_center()
+                }),
             ),
             0.,
         ),
@@ -148,7 +150,7 @@ impl RowLayout for Orca {
                 .child(super::super::label_text(tr("primary")))
         });
         if !lines.is_empty() {
-            let (mark, room) = configured_status(&lines, status, removing, cx);
+            let (mark, room) = configured_status(&lines, status, (removing, false), cx);
             let text = Line::new(width + room, GAP)
                 .fill_with(|width| {
                     token_column(
@@ -279,8 +281,11 @@ impl RowLayout for Orca {
         } else {
             theme.subtext()
         };
+        let extra = agent.extra.as_deref();
         if !agent.lines.is_empty() {
-            let (mark, room) = configured_status(&agent.lines, agent.status, false, cx);
+            let (mark, room) =
+                configured_status(&agent.lines, agent.status, (false, extra.is_some()), cx);
+            let width = inner(cx, 0.) - icon - GAP + room;
             let column = token_column(
                 key,
                 &agent.lines,
@@ -290,9 +295,17 @@ impl RowLayout for Orca {
                     focused: state.selected,
                     teleported: false,
                 },
-                inner(cx, 0.) - icon - GAP + room,
+                width,
                 cx,
             );
+            let column = match extra {
+                Some(text) => div()
+                    .flex()
+                    .flex_col()
+                    .child(column)
+                    .child(extra_line(key, text, 0., width, cx)),
+                None => column,
+            };
             let icon = parts::first_line(icon, parts::icon(agent.icon.path(), icon, color), cx);
             return card(key, state, 0., 4., (theme, cx.mark))
                 .py(px(4.))
@@ -302,7 +315,8 @@ impl RowLayout for Orca {
                 .child(column);
         }
         // The agent leads, then where it runs, all on one line.
-        let text = Line::new(inner(cx, 0.) - icon - GAP, GAP)
+        let width = inner(cx, 0.) - icon - GAP;
+        let text = Line::new(width, GAP)
             .fill(
                 div()
                     .debug_selector(|| format!("name-{key}"))
@@ -327,11 +341,36 @@ impl RowLayout for Orca {
                     0.5,
                 )
             });
-        card(key, state, 0., 4., (theme, cx.mark))
-            .h(px(line + 8.))
-            .items_center()
-            .child(status_column(parts::status(agent.status, false, cx), cx))
-            .child(parts::icon(agent.icon.path(), icon, color))
-            .child(text.into_div())
+        let strip = card(key, state, 0., 4., (theme, cx.mark));
+        let Some(extra) = extra else {
+            return strip
+                .h(px(line + 8.))
+                .items_center()
+                .child(status_column(parts::status(agent.status, false, cx), cx))
+                .child(parts::icon(agent.icon.path(), icon, color))
+                .child(text.into_div());
+        };
+        // One line taller, the dot and icon kept on the first line: the top
+        // inset matches where centering put that line in the one-line card.
+        strip
+            .h(px(2. * line + 8.))
+            .items_start()
+            .pt(px(4. - BORDER))
+            .child(status_column(
+                parts::first_line(status_width(cx), parts::status(agent.status, false, cx), cx),
+                cx,
+            ))
+            .child(parts::first_line(
+                icon,
+                parts::icon(agent.icon.path(), icon, color),
+                cx,
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(text.into_div().h(px(line)))
+                    .child(extra_line(key, extra, 0., width, cx)),
+            )
     }
 }

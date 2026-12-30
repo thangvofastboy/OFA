@@ -3,7 +3,7 @@
 //! quarter second while an agent works.
 
 use super::*;
-use crate::state::quiet::SidebarReads;
+use crate::state::quiet::{SidebarReads, Titles};
 use herdr_client::protocol::AgentStatus;
 use std::collections::BTreeSet;
 
@@ -20,7 +20,7 @@ fn snapshot() -> ClientShellSnapshot {
 fn hidden() -> SidebarReads {
     SidebarReads::Agents {
         tokens: BTreeSet::new(),
-        titles: false,
+        titles: Titles::None,
     }
 }
 
@@ -50,12 +50,12 @@ fn what_the_sidebar_or_status_bar_shows_is_never_quiet() {
     spinner.agents[0].tokens[0].1 = "⠙".into();
     let shown = SidebarReads::Agents {
         tokens: BTreeSet::from(["hs_working".to_owned()]),
-        titles: false,
+        titles: Titles::None,
     };
     assert!(!shown.quiet(&old, &spinner), "a configured row shows it");
     let titled = SidebarReads::Agents {
         tokens: BTreeSet::new(),
-        titles: true,
+        titles: Titles::Raw,
     };
     let mut title = old.clone();
     title.agents[0].terminal_title = Some("✻ Working".into());

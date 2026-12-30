@@ -121,6 +121,10 @@ Sub-agents of every agent	Sub-agent của mọi agent
 Under every Claude Code agent, not only the focused one. Needs Show sub-agents.	Dưới mọi agent Claude Code, không chỉ agent đang chọn. Cần bật Hiện sub-agent.
 Expand sub-agents	Mở sẵn sub-agent
 Show each agent's sub-agents open. When off, a summary line opens them on click.	Hiện sẵn sub-agent của mỗi agent. Khi tắt, một dòng tóm tắt sẽ mở chúng khi bấm.
+Show session titles	Hiện tiêu đề phiên
+Under each Claude Code agent, the title Claude gave its session.	Dưới mỗi agent Claude Code: tiêu đề Claude đặt cho phiên của nó.
+Show git branches	Hiện nhánh git
+Under each agent, the git branch of its workspace.	Dưới mỗi agent: nhánh git của không gian chứa nó.
 Show repository icons	Hiện biểu tượng kho mã
 The repository owner's avatar at the start of each workspace row.	Ảnh đại diện của chủ kho mã ở đầu mỗi dòng không gian.
 Show device icons	Hiện biểu tượng thiết bị

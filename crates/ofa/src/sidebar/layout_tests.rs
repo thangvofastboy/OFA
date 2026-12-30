@@ -19,6 +19,8 @@ use herdr_client::{ConnectOptions, ConnectTarget};
 use std::sync::Arc;
 
 #[cfg(test)]
+mod agent_extra;
+#[cfg(test)]
 mod agent_menu;
 #[cfg(test)]
 mod agent_rows;

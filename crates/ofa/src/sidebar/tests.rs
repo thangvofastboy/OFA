@@ -19,6 +19,7 @@ use herdr_client::protocol::{
     AgentStatus, ClientShellAgent, ClientShellSnapshot, ClientShellWorkspace,
 };
 
+mod agent_extra;
 mod agent_order;
 mod company_budget;
 mod company_switcher;

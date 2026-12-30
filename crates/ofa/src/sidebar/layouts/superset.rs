@@ -10,8 +10,8 @@ use super::{
         cell::{AgentRow, RowContext, RowLayout, RowState, WorkspaceRow},
         line_height,
         row::{
-            RowIcon, RowKind, RowLift, RowTree, TokenLook, configured_status_style, leading_status,
-            left_behind, removing_dot, token_column,
+            RowIcon, RowKind, RowLift, RowTree, TokenLook, configured_status_style, extra_line,
+            leading_status, left_behind, removing_dot, token_column,
         },
         tokens::ResolvedToken,
     },
@@ -47,8 +47,16 @@ impl Metrics {
     }
 }
 
-/// The row: padding, the state fill, the stripe, and one measured line.
-fn shell(key: &str, state: RowState, indent: f32, line: Line<'_>, cx: &RowContext<'_>) -> Div {
+/// The row: padding, the state fill, the stripe, one measured line, and
+/// under it an agent's `extra` line.
+fn shell(
+    key: &str,
+    state: RowState,
+    indent: f32,
+    line: Line<'_>,
+    extra: Option<Div>,
+    cx: &RowContext<'_>,
+) -> Div {
     let theme = cx.theme;
     let gap = cx.look.density.gap();
     let row = div()
@@ -85,7 +93,10 @@ fn shell(key: &str, state: RowState, indent: f32, line: Line<'_>, cx: &RowContex
                 .bg(rgb(theme.foreground)),
         )
     })
-    .child(line.into_div())
+    .map(|row| match extra {
+        Some(extra) => row.child(div().flex().flex_col().child(line.into_div()).child(extra)),
+        None => row.child(line.into_div()),
+    })
 }
 
 /// The icon slot, with the status as a dot pinned to its top right corner in
@@ -316,7 +327,7 @@ impl RowLayout for Superset {
                 let width = m.icon * 0.6;
                 line.fixed(width, fold.element(theme).w(px(width)).text_size(px(14.)))
             });
-        shell(label, state, indent, line, cx)
+        shell(label, state, indent, line, None, cx)
     }
 
     fn agent(&self, agent: AgentRow<'_>, state: RowState, cx: &RowContext<'_>) -> Div {
@@ -326,8 +337,13 @@ impl RowLayout for Superset {
         let color = text_color(state, theme);
         let glyph = parts::icon(agent.icon.path(), m.icon * 0.7, color);
         let slot_dot = dot(&agent.lines, agent.status, cx);
-        let line = Line::new(cx.look.content_width(cx.width), m.gap)
-            .fixed(m.icon, slot(key, glyph, slot_dot, &m, cx));
+        let width = cx.look.content_width(cx.width);
+        // Under the name, past the icon slot.
+        let extra = agent
+            .extra
+            .as_deref()
+            .map(|text| extra_line(key, text, m.icon + m.gap, width, cx));
+        let line = Line::new(width, m.gap).fixed(m.icon, slot(key, glyph, slot_dot, &m, cx));
         if !agent.lines.is_empty() {
             let line = line.fill_with(|width| {
                 token_column(
@@ -343,7 +359,7 @@ impl RowLayout for Superset {
                     cx,
                 )
             });
-            return shell(key, state, 0., line, cx);
+            return shell(key, state, 0., line, extra, cx);
         }
         // Where the agent runs trails its name, never over half the row.
         let line = line
@@ -375,7 +391,7 @@ impl RowLayout for Superset {
                     0.5,
                 )
             });
-        shell(key, state, 0., line, cx)
+        shell(key, state, 0., line, extra, cx)
     }
 }
 

@@ -60,6 +60,8 @@ private val SAFE_TOP_LEVEL_KEYS = setOf(
     "keep_selection_after_copy",
     "language",
     "layout",
+    "show_agent_branches",
+    "show_agent_session_titles",
     "show_agents",
     "show_device_icons",
     "show_listening_ports",

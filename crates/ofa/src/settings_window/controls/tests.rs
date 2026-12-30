@@ -3,6 +3,7 @@ use crate::config::{FontFace, LayoutMode};
 use crate::settings_window::inputs::NumberField;
 use core::prelude::v1::test;
 
+mod agent_extra;
 mod backdrop;
 mod changed_settings;
 mod custom_colors;

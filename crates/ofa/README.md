@@ -699,6 +699,14 @@ only, set `show_sub_agents_all = false` or turn off **Sub-agents of every
 agent**. To start with them closed, set `show_sub_agents_expanded = false` or
 turn off **Expand sub-agents**; a summary line then opens them on click.
 
+A line under each agent's row can name what it works on. Set top-level
+`show_agent_session_titles = true`, or turn on **Show session titles** in
+**Settings > Sidebar**, to show a Claude Code agent's session title, as Claude
+sets it in its terminal title. Set `show_agent_branches = true`, or turn on
+**Show git branches**, to show the git branch of the agent's workspace. With
+both on they share one line, `branch · title`. Both are off by default, and
+`ofa config set` changes them too.
+
 In the Normal, Compact, and Comfortable layouts and in Superset, each space's
 sidebar row starts with its repository owner's avatar, or the GitHub mark;
 Orca and Minimal draw neither. Set top-level `show_repository_icons = false`,

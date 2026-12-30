@@ -2,6 +2,7 @@
 use super::*;
 use crate::cli::{LaunchMode, LaunchOptions};
 
+mod agent_extra_keys;
 mod secrets;
 
 fn class(words: &str) -> Class {

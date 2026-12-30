@@ -275,6 +275,34 @@ impl SettingsWindow {
             .child(
                 ui::row(
                     theme,
+                    "sidebar-show-agent-session-titles",
+                    tr("Show session titles"),
+                )
+                .description(tr(
+                    "Under each Claude Code agent, the title Claude gave its session.",
+                ))
+                .control(self.preference_toggle(
+                    "sidebar-show-agent-session-titles-toggle",
+                    self.config.show_agent_session_titles,
+                    Preference::ShowAgentSessionTitles(!self.config.show_agent_session_titles),
+                    cx,
+                )),
+            )
+            .child(
+                ui::row(theme, "sidebar-show-agent-branches", tr("Show git branches"))
+                    .description(tr(
+                        "Under each agent, the git branch of its workspace.",
+                    ))
+                    .control(self.preference_toggle(
+                        "sidebar-show-agent-branches-toggle",
+                        self.config.show_agent_branches,
+                        Preference::ShowAgentBranches(!self.config.show_agent_branches),
+                        cx,
+                    )),
+            )
+            .child(
+                ui::row(
+                    theme,
                     "sidebar-repository-icons",
                     tr("Show repository icons"),
                 )
