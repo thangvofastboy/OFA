@@ -192,7 +192,7 @@ fn route_answer(path: &str) -> Value {
         "/api/cleanup" => json!({
             "setting": "confirm_on_phone",
             "scan": { "id": 12, "window": "42" },
-            "state": { "report": {} },
+            "state": { "state": "scanning", "step": null },
             "lines": [
                 { "id": 0, "group": "caches", "name": "target\n", "size": { "bytes": 1024, "exact": true }, "phone": true, "ticked": true },
                 { "id": 1, "group": "system", "name": "apt", "size": { "bytes": 2048, "exact": false }, "phone": false, "ticked": false }
@@ -322,7 +322,7 @@ fn reads_sanitize_and_writes_require_secret_and_exact_routes() {
             window: "42".into(),
         })
     );
-    assert_eq!(cleanup.state, "report");
+    assert_eq!(cleanup.state, "scanning");
     assert_eq!(cleanup.items[0].name, "target ");
     assert!(cleanup.items[0].phone);
     assert!(cleanup.items[0].ticked);
