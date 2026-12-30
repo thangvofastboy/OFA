@@ -17,8 +17,10 @@ sealed interface Relayed {
     /** The command ran; [output] is its JSON object output, or [list] when it returned a top-level JSON array. */
     data class Ran(val output: JSONObject, val list: JSONArray? = null) : Relayed
 
-    /** A confirmed action ran on the computer. */
-    data class Started(val id: String) : Relayed
+    /**
+     * A confirmed action ran on the computer, or, when [queued], was handed to Herdr, which has not answered yet.
+     */
+    data class Started(val id: String, val queued: Boolean = false) : Relayed
 
     /**
      * The computer lets this phone confirm the action itself: show [text], which names the computer and the
@@ -80,6 +82,7 @@ internal fun relayed(failure: ApiError): Relayed {
             Relayed.NeedsTerminal(failure.code, message)
         "bad_command", "bad_request", "too_large" -> Relayed.BadCommand(message)
         "rejected" -> Relayed.Failed(failure.body?.optString("code")?.takeIf { it.isNotEmpty() }, message)
+        "run_failed" -> Relayed.Failed(failure.code, message)
         else -> if (failure.status == 503) Relayed.NotNow(message) else Relayed.Refused(failure.code, message)
     }
 }
@@ -95,9 +98,10 @@ private fun confirmRequired(body: JSONObject?): Relayed.ConfirmRequired? {
     return Relayed.ConfirmRequired(ticket, text, body.optString("host"), body.optInt("expires_in", 60))
 }
 
-/** What a success of `/api/control` means: a confirmed action started, or a command's output. */
+/** What a success of `/api/control` means: a confirmed action started or was queued, or a command's output. */
 internal fun ran(output: JSONObject): Relayed =
     if (output.optBoolean("ran") && output.has("started")) Relayed.Started(output.optString("started"))
+    else if (output.optBoolean("queued") && output.has("started")) Relayed.Started(output.optString("started"), queued = true)
     else Relayed.Ran(output)
 
 /** Parses the raw JSON text returned by `/api/control`, supporting both objects and top-level arrays. */

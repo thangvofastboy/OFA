@@ -9,7 +9,7 @@ use crate::{
     control::Action,
     remote::{
         confirm_ticket::{LIFETIME_SECONDS, Spent},
-        confirmed::Unconfirmable,
+        confirmed::{Outcome, Unconfirmable},
         devices::Device,
         http::{Request, Response},
     },
@@ -84,19 +84,39 @@ impl Api {
             }
         };
         match self.backend.run_confirmed(target, &device.name) {
-            Ok(Ok(())) => {
+            Ok(Ok(Outcome::Ran)) => {
                 crate::remote::notices::record_confirm(&device.name, kind, "ran", now, unix);
                 json_response(202, &json!({ "started": ticket, "ran": true }))
             }
-            Ok(Err(changed)) => {
-                crate::remote::notices::record_confirm(
-                    &device.name,
-                    kind,
-                    "target_changed",
-                    now,
-                    unix,
-                );
-                not_run("target_changed", &changed.to_string())
+            // Herdr has it but has not answered: say so rather than that it ran.
+            Ok(Ok(Outcome::Queued)) => {
+                crate::remote::notices::record_confirm(&device.name, kind, "queued", now, unix);
+                json_response(
+                    202,
+                    &json!({ "started": ticket, "ran": false, "queued": true }),
+                )
+            }
+            Ok(Err(refused)) => {
+                let (code, answer) = match refused.failed() {
+                    // It started: `ran` says whether part of it happened.
+                    Some(partly) => (
+                        "run_failed",
+                        json_response(
+                            502,
+                            &json!({
+                                "error": "run_failed",
+                                "message": refused.to_string(),
+                                "ran": partly,
+                            }),
+                        ),
+                    ),
+                    None => (
+                        "target_changed",
+                        not_run("target_changed", &refused.to_string()),
+                    ),
+                };
+                crate::remote::notices::record_confirm(&device.name, kind, code, now, unix);
+                answer
             }
             Err(failure) => super::failure_response(failure),
         }
@@ -163,18 +183,10 @@ fn not_run(code: &str, message: &str) -> Response {
     )
 }
 
-/// `text` with control characters replaced, at most [`MAX_TEXT`] characters.
+/// `text` with control and invisible formatting characters replaced, at
+/// most [`MAX_TEXT`] characters, ending in `…` when it was cut.
 fn bounded(text: &str) -> String {
-    text.chars()
-        .map(|character| {
-            if character.is_control() {
-                ' '
-            } else {
-                character
-            }
-        })
-        .take(MAX_TEXT)
-        .collect()
+    crate::remote::display_text::excerpt(text, MAX_TEXT)
 }
 
 fn unix_now() -> i64 {

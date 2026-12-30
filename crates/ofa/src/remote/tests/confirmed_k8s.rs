@@ -109,16 +109,7 @@ fn k8s_and_argocd_mutations_use_remote_confirm_and_wait_before_login() {
 }
 
 #[test]
-fn verifies_generation_and_revision_drift() {
+fn verifies_generation_drift() {
     assert_eq!(k8s::verify_generation(3, 3), Ok(()));
     assert_eq!(k8s::verify_generation(3, 4), Err(Unconfirmable::Changed));
-    assert_eq!(k8s::verify_revision(Some("rev1"), Some("rev1")), Ok(()));
-    assert_eq!(
-        k8s::verify_revision(Some("rev1"), Some("rev2")),
-        Err(Unconfirmable::Changed)
-    );
-    assert_eq!(
-        k8s::verify_revision(Some("rev1"), None),
-        Err(Unconfirmable::Changed)
-    );
 }

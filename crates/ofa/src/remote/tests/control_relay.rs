@@ -10,16 +10,16 @@ use crate::remote::{
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Instant};
 
-struct Phone {
+pub(super) struct Phone {
     api: Api,
     now: Instant,
-    stub: Arc<Stub>,
+    pub(super) stub: Arc<Stub>,
     token: String,
     _dir: tempfile::TempDir,
 }
 
 impl Phone {
-    fn new(allow_terminal: bool) -> Self {
+    pub(super) fn new(allow_terminal: bool) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let store = Arc::new(Store::open(Some(dir.path().to_owned())));
         let stub = Arc::new(Stub::default());
@@ -58,7 +58,7 @@ impl Phone {
         self.api.handle(&request, self.now, 1_700_000_000)
     }
 
-    fn run(&self, words: &[&str]) -> (u16, Value) {
+    pub(super) fn run(&self, words: &[&str]) -> (u16, Value) {
         let response = self.raw(&json!({ "args": words }).to_string());
         let body = serde_json::from_slice(&response.body).unwrap_or(Value::Null);
         (response.status, body)
@@ -69,7 +69,7 @@ impl Phone {
     }
 }
 
-fn refused(answer: &(u16, Value), code: &str) -> bool {
+pub(super) fn refused(answer: &(u16, Value), code: &str) -> bool {
     answer.0 == 403 && answer.1["error"] == code
 }
 

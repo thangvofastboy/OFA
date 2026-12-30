@@ -361,6 +361,7 @@ fun PcCommandRunnerSection(
     var confirmStep by remember { mutableStateOf<ConfirmStep>(ConfirmStep.Idle) }
     val badCommandText = stringResource(R.string.pc_cmd_invalid)
     val startedText = stringResource(R.string.pc_cmd_started)
+    val queuedText = stringResource(R.string.pc_cmd_queued)
 
     fun execute(words: List<String>, ticket: String? = null) {
         if (busy) return
@@ -374,7 +375,7 @@ fun PcCommandRunnerSection(
                     }
                     is Relayed.Started -> {
                         confirmStep = ConfirmStep.Idle
-                        output = startedText
+                        output = if (reply.queued) queuedText else startedText
                     }
                     else -> {
                         val (next, note) = nextConfirmStep(words, reply)

@@ -150,7 +150,9 @@ pub(in crate::remote) enum Answer {
     /// A remote confirm's target and text, or why there is none.
     Confirm(Result<crate::remote::confirmed::Resolved, crate::remote::confirmed::Unconfirmable>),
     /// Whether a redeemed remote confirm ran.
-    RanConfirmed(Result<(), crate::remote::confirmed::Unconfirmable>),
+    RanConfirmed(
+        Result<crate::remote::confirmed::Outcome, crate::remote::confirmed::Unconfirmable>,
+    ),
     /// Whether a phone's cancel stopped a clean up's countdown.
     Cancelled(Result<(), PhoneRefusal>),
     /// The focused workspace's checkout, when this client may run Git in it.

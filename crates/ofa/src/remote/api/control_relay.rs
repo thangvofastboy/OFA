@@ -91,7 +91,7 @@ impl Api {
         let base_dir = match repo_of(&command) {
             None => None,
             Some(repo) => match self.backend.open_folders() {
-                Ok(open) => match open_checkout(repo, &open) {
+                Ok(open) => match open_checkout(repo, &open, home().as_deref()) {
                     Some(root) => Some(root),
                     None => {
                         return error(
@@ -147,30 +147,49 @@ fn refused(reason: Reason) -> Response {
     error(403, reason.code(), message)
 }
 
-/// `repo`'s checkout, when it is one and a pane of this computer is in it.
-fn open_checkout(repo: &Path, open: &[PathBuf]) -> Option<PathBuf> {
+/// `repo`'s checkout, when it is the Git top-level of a folder a pane of this
+/// computer is in. A parent repository holding that checkout does not count,
+/// nor does `home` or a folder above it, so a home kept in Git is never
+/// opened to a device by a pane in a plain folder under it.
+pub(in crate::remote) fn open_checkout(
+    repo: &Path,
+    open: &[PathBuf],
+    home: Option<&Path>,
+) -> Option<PathBuf> {
     if !repo.is_absolute() {
         return None;
     }
     let root = repo.canonicalize().ok()?;
-    if !root.join(".git").exists() {
-        return None;
-    }
     open.iter()
         .filter_map(|folder| folder.canonicalize().ok())
-        .any(|folder| folder.starts_with(&root))
+        .any(|folder| git_top(&folder, home).as_deref() == Some(root.as_path()))
         .then_some(root)
+}
+
+/// The nearest folder at or above `folder` holding `.git`, below `home`.
+fn git_top(folder: &Path, home: Option<&Path>) -> Option<PathBuf> {
+    for dir in folder.ancestors() {
+        if home.is_some_and(|home| home.starts_with(dir)) {
+            return None;
+        }
+        if std::fs::symlink_metadata(dir.join(".git")).is_ok() {
+            return Some(dir.to_path_buf());
+        }
+    }
+    None
+}
+
+/// The canonical home folder, when there is one.
+fn home() -> Option<PathBuf> {
+    crate::config::home().ok()?.canonicalize().ok()
 }
 
 /// The device's name as the app shows who relayed: printable, at most
 /// `MAX_CLIENT_NAME` bytes.
 fn device_name(device: &Device) -> String {
     let mut name = String::new();
-    for character in device
-        .name
-        .chars()
-        .filter(|character| !character.is_control())
-    {
+    let printable = crate::remote::display_text::printable(&device.name, usize::MAX);
+    for character in printable.trim().chars() {
         if name.len() + character.len_utf8() > crate::control::MAX_CLIENT_NAME {
             break;
         }

@@ -431,7 +431,7 @@ impl Backend for AppBackend {
         &self,
         target: super::confirmed::Confirmed,
         device: &str,
-    ) -> Result<Result<(), super::confirmed::Unconfirmable>, Failure> {
+    ) -> Result<Result<super::confirmed::Outcome, super::confirmed::Unconfirmable>, Failure> {
         jobs::run_confirmed(self, target, device)
     }
 

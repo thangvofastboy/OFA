@@ -9,11 +9,13 @@
 mod cli;
 mod launch;
 mod parse;
+mod state;
 mod tab;
 
-pub(crate) use cli::{app_revision, apps, rollback_app, sync_app};
+pub(crate) use cli::{app_state, apps, current_server, rollback_app, sync_app};
 pub(crate) use launch::{Action, Launch};
 pub(crate) use parse::{App, Health, SyncState};
+pub(crate) use state::{AppState, Deployed, Server};
 
 #[cfg(test)]
 mod tests;

@@ -4,6 +4,7 @@
 //! only. The relay checks the rest (that a `--repo` names an open checkout,
 //! the device's approval, login, and the terminal gate).
 use crate::cli::control::{self as c, ControlCommand as C};
+use std::path::PathBuf;
 
 #[cfg(test)]
 mod tests;
@@ -131,6 +132,8 @@ pub(crate) enum Reason {
     OutsideRepo,
     /// The `remote` family stays on the computer itself.
     RemoteFamily,
+    /// It reads Git's own folder or a file that commonly holds a secret.
+    SecretPath,
     /// A typed route with its own confirm covers it.
     UseTypedRoute,
     /// It writes a path on this computer.
@@ -151,6 +154,7 @@ impl Reason {
             Self::NotAllowed => "not_allowed",
             Self::OutsideRepo => "outside_repo",
             Self::RemoteFamily => "remote_family",
+            Self::SecretPath => "secret_path",
             Self::UseTypedRoute => "use_typed_route",
             Self::WritesPath => "writes_path",
         }
@@ -172,6 +176,56 @@ fn inside(path: &std::path::Path) -> bool {
     use std::path::Component;
     path.components()
         .all(|part| matches!(part, Component::Normal(_) | Component::CurDir))
+}
+
+/// Folders that hold Git's own data or credentials.
+const SECRET_FOLDERS: &[&str] = &[".aws", ".git", ".gnupg", ".ssh"];
+/// File names that commonly hold a credential.
+const SECRET_NAMES: &[&str] = &[
+    ".git-credentials",
+    ".netrc",
+    ".npmrc",
+    ".pypirc",
+    "credentials",
+];
+const SECRET_PREFIXES: &[&str] = &[".env", "id_dsa", "id_ecdsa", "id_ed25519", "id_rsa"];
+const SECRET_EXTENSIONS: &[&str] = &["key", "p12", "pem", "pfx"];
+
+/// Whether `path` goes into Git's folder or names a file that commonly holds
+/// a secret. By name only: the reader still refuses symlinks out of the
+/// checkout.
+fn secret_like(path: &std::path::Path) -> bool {
+    path.iter().any(|part| {
+        let part = part.to_string_lossy().to_lowercase();
+        let file = std::path::Path::new(&part);
+        let stem = file.file_stem().and_then(|stem| stem.to_str());
+        let extension = file.extension().and_then(|extension| extension.to_str());
+        SECRET_FOLDERS.contains(&part.as_str())
+            || SECRET_NAMES.contains(&part.as_str())
+            || stem.is_some_and(|stem| stem == "credentials")
+            || SECRET_PREFIXES
+                .iter()
+                .any(|prefix| part.starts_with(prefix))
+            || extension.is_some_and(|extension| SECRET_EXTENSIONS.contains(&extension))
+    })
+}
+
+/// `class` for reading `paths` of `repo`'s checkout: refused when one leaves
+/// it or looks like a secret.
+fn reads<'a>(
+    paths: impl IntoIterator<Item = &'a std::path::Path>,
+    repo: Option<&std::path::Path>,
+    class: Class,
+) -> Class {
+    for path in paths {
+        if !inside(path) {
+            return Refused(Reason::OutsideRepo);
+        }
+        if secret_like(path) {
+            return Refused(Reason::SecretPath);
+        }
+    }
+    in_repo(repo, class)
 }
 
 /// Safe dotted keys a paired device may change with `config set`/`unset`.
@@ -316,10 +370,10 @@ pub(crate) fn classify(command: &C) -> Class {
         C::Code(command) => match command {
             c::CodeCommand::Open { .. } => Act,
             c::CodeCommand::Edit { .. } => Terminal,
-            c::CodeCommand::Read { path, repo, .. } if inside(path) => {
-                in_repo(repo.as_deref(), Read)
+            // Any file of the checkout, which an agent could also print.
+            c::CodeCommand::Read { path, repo, .. } => {
+                reads([path.as_path()], repo.as_deref(), Terminal)
             }
-            c::CodeCommand::Read { .. } => Refused(Reason::OutsideRepo),
         },
         C::Orchestrator(command) => match command {
             c::OrchestratorCommand::Open { .. } => Act,
@@ -423,7 +477,8 @@ pub(crate) fn classify(command: &C) -> Class {
             | c::NotebookCommand::Remove { .. } => Act,
         },
         C::Git(command) => match command {
-            c::GitCommand::Commit { .. } => Act,
+            // It runs the checkout's hooks and stages everything.
+            c::GitCommand::Commit { .. } => Terminal,
             c::GitCommand::Push => RemoteConfirm(Action::Push),
         },
         C::Pr(command) => match command {
@@ -565,14 +620,11 @@ pub(crate) fn classify(command: &C) -> Class {
             | c::LessonsCommand::Forget { repo, .. } => in_repo(repo.as_deref(), Act),
         },
         C::Docs(command) => match command {
-            c::DocsCommand::Outline { files, repo } if files.iter().all(|file| inside(file)) => {
-                in_repo(repo.as_deref(), Read)
+            c::DocsCommand::Outline { files, repo } => {
+                reads(files.iter().map(PathBuf::as_path), repo.as_deref(), Read)
             }
-            c::DocsCommand::Section { file, repo, .. } if inside(file) => {
-                in_repo(repo.as_deref(), Read)
-            }
-            c::DocsCommand::Outline { .. } | c::DocsCommand::Section { .. } => {
-                Refused(Reason::OutsideRepo)
+            c::DocsCommand::Section { file, repo, .. } => {
+                reads([file.as_path()], repo.as_deref(), Read)
             }
         },
         C::Message(command) => match command {

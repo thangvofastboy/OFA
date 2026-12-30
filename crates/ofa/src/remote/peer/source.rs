@@ -27,12 +27,10 @@ pub(crate) const MAX_CONFIRM: usize = 512;
 /// Maximum rows parsed from any peer list response.
 pub(crate) const MAX_ITEMS: usize = 200;
 
-/// Strips control characters and caps length for safe display as data.
+/// Strips control and invisible formatting characters and caps length for
+/// safe display as data.
 pub(crate) fn sanitize_text(raw: &str, max_chars: usize) -> String {
-    raw.chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .take(max_chars)
-        .collect()
+    crate::remote::display_text::printable(raw, max_chars)
 }
 
 /// Formats bounded, printable confirmation text naming the peer host and

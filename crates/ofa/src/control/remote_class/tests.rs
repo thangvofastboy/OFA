@@ -2,6 +2,8 @@
 use super::*;
 use crate::cli::{LaunchMode, LaunchOptions};
 
+mod secrets;
+
 fn class(words: &str) -> Class {
     let words: Vec<&str> = words.split_whitespace().collect();
     match LaunchOptions::parse(words.iter().copied()).unwrap().mode {
@@ -113,6 +115,7 @@ fn refusal_codes_are_unique() {
         Reason::NotAllowed,
         Reason::OutsideRepo,
         Reason::RemoteFamily,
+        Reason::SecretPath,
         Reason::UseTypedRoute,
         Reason::WritesPath,
     ];

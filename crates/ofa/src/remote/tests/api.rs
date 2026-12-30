@@ -3,6 +3,7 @@ use crate::remote::{
     api::{Api, Backend, Failure, Image, host_allowed},
     cleanup, cleanup_auto,
     config::Settings,
+    confirmed::{Outcome, Unconfirmable},
     devices::Store,
     http::{Method, Request},
     terminal::{Input, Screen},
@@ -26,8 +27,8 @@ pub(super) struct Stub {
     pub(super) calls: Mutex<Vec<String>>,
     /// The remote confirms run, by the device that confirmed them.
     pub(super) confirmed: Mutex<Vec<String>>,
-    /// The next confirm's fresh look finds its target changed.
-    pub(super) confirm_changed: Mutex<bool>,
+    /// What the next confirm's run answers instead of running.
+    pub(super) confirm_next: Mutex<Option<Result<Outcome, Unconfirmable>>>,
     /// What `/api/control` ran: the command, its folder and caller, and who.
     pub(super) controls: Mutex<Vec<Relayed>>,
     pub(super) failure: Mutex<Option<Failure>>,
@@ -56,15 +57,20 @@ pub(super) struct Relayed {
     pub(super) device: String,
 }
 
+fn argo_pin() -> crate::remote::confirmed::k8s::ArgoPin {
+    crate::remote::confirmed::k8s::ArgoPin {
+        latest: Some(2),
+        server: "argo (context prod)".to_owned(),
+        synced: "abc123".to_owned(),
+    }
+}
+
 impl Backend for Stub {
     fn resolve_confirm(
         &self,
         action: crate::control::Action,
-    ) -> Result<
-        Result<crate::remote::confirmed::Resolved, crate::remote::confirmed::Unconfirmable>,
-        Failure,
-    > {
-        use crate::remote::confirmed::{Confirmed, Resolved, Unconfirmable};
+    ) -> Result<Result<crate::remote::confirmed::Resolved, Unconfirmable>, Failure> {
+        use crate::remote::confirmed::{Confirmed, Resolved};
         Ok(match action {
             crate::control::Action::Quit => Ok(Resolved {
                 target: Confirmed::Quit,
@@ -157,22 +163,19 @@ impl Backend for Stub {
             crate::control::Action::ArgoSync { app } => Ok(Resolved {
                 target: Confirmed::ArgoSync(crate::remote::confirmed::k8s::ArgoSyncTarget {
                     app: app.clone(),
-                    revision: Some("main".to_owned()),
+                    pin: argo_pin(),
                 }),
-                text: format!("Sync Argo CD application {app} (revision main)"),
+                text: format!("Sync Argo CD application {app} on argo (context prod)"),
             }),
             crate::control::Action::ArgoRollback { app, revision } => Ok(Resolved {
                 target: Confirmed::ArgoRollback(
                     crate::remote::confirmed::k8s::ArgoRollbackTarget {
                         app: app.clone(),
-                        current_revision: Some("main".to_owned()),
-                        revision,
+                        pin: argo_pin(),
+                        to: revision.unwrap_or(1),
                     },
                 ),
-                text: match revision {
-                    Some(rev) => format!("Roll back Argo CD application {app} to revision {rev}"),
-                    None => format!("Roll back Argo CD application {app} to its previous revision"),
-                },
+                text: format!("Roll back Argo CD application {app} to deployment {revision:?}"),
             }),
             crate::control::Action::KillProcess { pane, pid } => Ok(Resolved {
                 target: Confirmed::KillProcess(crate::remote::confirmed::process::Target {
@@ -217,6 +220,7 @@ impl Backend for Stub {
                 target: Confirmed::RemoveWorktree(
                     crate::remote::confirmed::worktree::RemoveWorktreeTarget {
                         boot_id: "boot-1".to_owned(),
+                        cwd: "/tmp/wt".to_owned(),
                         endpoint: 0,
                         generation: 1,
                         head: "0123456789abcdef0123456789abcdef01234567".to_owned(),
@@ -243,12 +247,14 @@ impl Backend for Stub {
         &self,
         _target: crate::remote::confirmed::Confirmed,
         device: &str,
-    ) -> Result<Result<(), crate::remote::confirmed::Unconfirmable>, Failure> {
-        if std::mem::take(&mut *self.confirm_changed.lock().unwrap()) {
-            return Ok(Err(crate::remote::confirmed::Unconfirmable::Changed));
-        }
+    ) -> Result<Result<Outcome, Unconfirmable>, Failure> {
+        let outcome = match self.confirm_next.lock().unwrap().take() {
+            Some(Err(refused)) => return Ok(Err(refused)),
+            Some(Ok(outcome)) => outcome,
+            None => Outcome::Ran,
+        };
         self.confirmed.lock().unwrap().push(device.to_owned());
-        Ok(Ok(()))
+        Ok(Ok(outcome))
     }
 
     fn open_folders(&self) -> Result<Vec<std::path::PathBuf>, Failure> {

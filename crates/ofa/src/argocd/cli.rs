@@ -1,7 +1,7 @@
 //! The argocd call. The list is asked for as JSON, with the output cap
 //! reached as an error, not a partial answer.
 
-use super::{Error, Result, parse};
+use super::{Error, Result, parse, state};
 use crate::process;
 use std::time::Duration;
 
@@ -13,14 +13,12 @@ const NO_ENV: [(&str, &str); 0] = [];
 
 /// The applications the user's login can list.
 pub(crate) fn apps() -> Result<Vec<parse::App>> {
-    let output = match process::run_bounded(
-        "argocd",
-        ["app", "list", "-o", "json"],
-        NO_ENV,
-        "",
-        TIMEOUT,
-        MAX_OUTPUT,
-    ) {
+    parse::apps(&read(["app", "list", "-o", "json"])?)
+}
+
+/// What `argocd ARGS` prints, bounded; a failure or a cut answer is an error.
+fn read<'a>(args: impl IntoIterator<Item = &'a str>) -> Result<String> {
+    let output = match process::run_bounded("argocd", args, NO_ENV, "", TIMEOUT, MAX_OUTPUT) {
         Err(process::Error::Spawn(error)) if error.kind() == std::io::ErrorKind::NotFound => {
             return Err(Error::Missing);
         }
@@ -32,7 +30,7 @@ pub(crate) fn apps() -> Result<Vec<parse::App>> {
     if !output.status.success() {
         return Err(Error::Argocd(process::complaint(&output.stderr)));
     }
-    parse::apps(&String::from_utf8_lossy(&output.stdout))
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 fn run_mutation(args: impl IntoIterator<Item = String>) -> Result<()> {
@@ -48,15 +46,18 @@ fn run_mutation(args: impl IntoIterator<Item = String>) -> Result<()> {
     Ok(())
 }
 
-/// The current target revision of `app`, if `argocd` lists it.
-pub(crate) fn app_revision(app: &str) -> Result<Option<String>> {
+/// `app`'s synced revision and deployment history. An app `argocd` does not
+/// know is an error.
+pub(crate) fn app_state(app: &str) -> Result<state::AppState> {
     if !super::valid_name(app) {
         return Err(Error::Name(app.to_owned()));
     }
-    Ok(apps()?
-        .into_iter()
-        .find(|row| row.name == app)
-        .map(|row| row.revision))
+    state::app_state(&read(["app", "get", app, "-o", "json"])?)
+}
+
+/// The CLI's current context, when it has one.
+pub(crate) fn current_server() -> Result<Option<state::Server>> {
+    Ok(state::current_server(&read(["context"])?))
 }
 
 /// Syncs `app` through `argocd app sync` without a shell.
@@ -67,14 +68,15 @@ pub(crate) fn sync_app(app: &str) -> Result<()> {
     run_mutation(["app".to_owned(), "sync".to_owned(), app.to_owned()])
 }
 
-/// Rolls back `app` to `revision` (or the previous revision when `None`).
-pub(crate) fn rollback_app(app: &str, revision: Option<u64>) -> Result<()> {
+/// Rolls back `app` to the deployment with history id `id`.
+pub(crate) fn rollback_app(app: &str, id: u64) -> Result<()> {
     if !super::valid_name(app) {
         return Err(Error::Name(app.to_owned()));
     }
-    let mut args = vec!["app".to_owned(), "rollback".to_owned(), app.to_owned()];
-    if let Some(rev) = revision {
-        args.push(rev.to_string());
-    }
-    run_mutation(args)
+    run_mutation([
+        "app".to_owned(),
+        "rollback".to_owned(),
+        app.to_owned(),
+        id.to_string(),
+    ])
 }
