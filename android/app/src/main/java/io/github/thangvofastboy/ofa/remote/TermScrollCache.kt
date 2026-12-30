@@ -100,6 +100,11 @@ internal class TermScrollCache(
     fun stateOf(paneId: String?): PaneHistoryState =
         if (paneId.isNullOrEmpty()) PaneHistoryState() else panes[paneId] ?: PaneHistoryState()
 
+    /** [recordLiveFrame], with the state it replaced, read under the same lock. */
+    @Synchronized
+    fun recordLiveFrameFrom(paneId: String?, frame: Frame): Pair<PaneHistoryState, PaneHistoryState> =
+        stateOf(paneId) to recordLiveFrame(paneId, frame)
+
     @Synchronized
     fun recordLiveFrame(paneId: String?, frame: Frame): PaneHistoryState {
         if (paneId.isNullOrEmpty()) return PaneHistoryState()
