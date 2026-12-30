@@ -7,7 +7,8 @@ import org.junit.Test
 
 /**
  * A view scrolled up while output arrives keeps the same row on top. The list is history rows then
- * live rows, keyed by position, so LazyList itself never moves the view; only [historyAnchorShift] does.
+ * live rows, keyed by position below the cap, so LazyList itself never moves the view there; only
+ * [historyAnchorShift] does. At the cap rows are keyed by number and [lazyKeysFollow] trims are LazyList's.
  */
 class TermScrollAnchorTest {
     private val pane = "%1"

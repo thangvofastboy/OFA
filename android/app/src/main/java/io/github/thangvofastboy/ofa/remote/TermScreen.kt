@@ -212,10 +212,16 @@ internal fun TermCanvas(
         val totalItems = histCount + liveRows.size
 
         // Keep a scrolled-up view on the same row when older rows are prepended or the oldest trimmed at the cap.
-        // Items are keyed by position, so LazyList never moves the view itself and an append needs nothing.
+        // At the cap rows are keyed by their number, so LazyList itself follows a trim, even mid-drag.
+        // Below it they are keyed by position, and the view is moved here after a prepend.
+        val capped = historyState.historyRows.size >= MAX_CACHED_HISTORY_ROWS
         var lastHistory by remember(paneKey) { mutableStateOf(historyState) }
         // A drag or fling would cancel the jump: it waits for the gesture to end, and a cancelled one carries over.
-        LaunchedEffect(historyState.rowBase, listState.isScrollInProgress) {
+        LaunchedEffect(historyState.rowBase, capped, listState.isScrollInProgress) {
+            if (lazyKeysFollow(lastHistory, historyState)) {
+                lastHistory = historyState
+                return@LaunchedEffect
+            }
             if (listState.isScrollInProgress) return@LaunchedEffect
             val shift = historyAnchorShift(lastHistory, historyState)
             if (shift != 0 && !following) {
@@ -313,8 +319,10 @@ internal fun TermCanvas(
                         state = listState,
                         modifier = if (pans) Modifier.fillMaxHeight().width(paneContentWidth) else Modifier.fillMaxSize(),
                     ) {
+                        val rowBase = historyState.rowBase
                         itemsIndexed(
                             items = cachedRows,
+                            key = if (capped) { index, _ -> termRowKey(rowBase, index) } else null,
                             contentType = { _, _ -> "row" },
                         ) { _, row ->
                             Text(
@@ -324,8 +332,10 @@ internal fun TermCanvas(
                                 maxLines = if (wrap) Int.MAX_VALUE else 1,
                             )
                         }
+                        // Numbered on from the history, so a row keeps its key when it scrolls into it.
                         itemsIndexed(
                             items = liveRows,
+                            key = if (capped) { index, _ -> termRowKey(rowBase, histCount + index) } else null,
                             contentType = { _, _ -> "row" },
                         ) { _, (frameRowIdx, row) ->
                             TermRow(row, frameRowIdx, style, wrap, rowTap)

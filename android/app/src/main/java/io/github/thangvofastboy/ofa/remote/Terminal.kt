@@ -248,8 +248,10 @@ fun TerminalTab(
                     val pane = currentPane
                     val rendered = withContext(Dispatchers.Default) { render(nextScreen) }
                     if (pane != currentPane) return@collect
-                    val previous = scrollCache.stateOf(pane)
-                    val history = scrollCache.recordLiveFrame(pane, rendered)
+                    // Copies up to the whole scrollback, so off the UI thread too; the state it
+                    // replaces is read under the same lock, so a prefetch merged meanwhile is not lost.
+                    val (previous, history) = withContext(Dispatchers.Default) { scrollCache.recordLiveFrameFrom(pane, rendered) }
+                    if (pane != currentPane) return@collect
                     // Rows that scroll off while held are still recorded, and shown on release.
                     if (currentSelection.holds) return@collect
                     frame = rendered

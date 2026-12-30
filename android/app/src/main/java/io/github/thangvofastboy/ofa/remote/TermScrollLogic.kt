@@ -122,3 +122,15 @@ fun shouldPanHorizontally(
 /** Items to move a scrolled-up view by when the history changes from `before` to `after`. */
 internal fun historyAnchorShift(before: PaneHistoryState, after: PaneHistoryState): Int =
     (before.rowBase - after.rowBase).toInt()
+
+/** Terminal row keys once the scrollback is full: the row's number among all this pane captured. */
+internal fun termRowKey(rowBase: Long, index: Int): Long = rowBase + index
+
+/** LazyList looks for a moved key only near its old place; a trim this small is always found. */
+private const val LAZY_KEY_REACH = 100
+
+/** Whether LazyList already kept the view in place through this change, by the rows' keys. */
+internal fun lazyKeysFollow(before: PaneHistoryState, after: PaneHistoryState): Boolean =
+    before.historyRows.size >= MAX_CACHED_HISTORY_ROWS &&
+        after.historyRows.size >= MAX_CACHED_HISTORY_ROWS &&
+        historyAnchorShift(before, after) in -LAZY_KEY_REACH..-1

@@ -2,6 +2,7 @@ package io.github.thangvofastboy.ofa.remote
 
 import android.content.Context
 import androidx.core.content.edit
+import java.util.concurrent.Executors
 import org.json.JSONObject
 
 internal const val NOTICE_CONTENT_COOLDOWN_MS = 180_000L
@@ -227,9 +228,22 @@ internal object NoticeLedger {
         return NoticeDedupeState.decode(raw, nowMs).also { state = it }
     }
 
-    private fun persist(context: Context, current: NoticeDedupeState, nowMs: Long) {
-        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        prefs.edit { putString(KEY, current.encode(nowMs)) }
+    // Encodes off the caller's thread (often Main); one thread keeps the writes in order.
+    private val writer = Executors.newSingleThreadExecutor()
+    private var writePending = false
+
+    /** Called under [lock]: changes before the writer runs share one write. */
+    private fun persist(context: Context) {
+        if (writePending) return
+        writePending = true
+        val app = context.applicationContext
+        writer.execute {
+            val text = synchronized(lock) {
+                writePending = false
+                state?.encode(System.currentTimeMillis())
+            } ?: return@execute
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY, text) }
+        }
     }
 
     fun lastEventId(context: Context, origin: String): Long? = synchronized(lock) {
@@ -241,7 +255,7 @@ internal object NoticeLedger {
         synchronized(lock) {
             val current = ensureLoaded(context, nowMs)
             if (current.setLastEventId(origin, id)) {
-                persist(context, current, nowMs)
+                persist(context)
             }
         }
     }
@@ -250,7 +264,7 @@ internal object NoticeLedger {
         synchronized(lock) {
             val current = ensureLoaded(context, nowMs)
             val accepted = current.tryRecordPost(notice, nowMs)
-            if (accepted) persist(context, current, nowMs)
+            if (accepted) persist(context)
             accepted
         }
 
@@ -276,7 +290,7 @@ internal object NoticeLedger {
         synchronized(lock) {
             val current = ensureLoaded(context, nowMs)
             if (current.retainOrigins(origins, nowMs)) {
-                persist(context, current, nowMs)
+                persist(context)
             }
         }
     }

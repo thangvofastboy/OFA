@@ -22,6 +22,14 @@ fun sseReconnectDelayMs(failures: Int): Long = when {
     else -> 8_000L
 }
 
+/** A poll's wait: its usual cadence, or the longer backoff after `failures` failed tries in a row. */
+internal fun backoffDelayMs(usualMs: Long, failures: Int): Long =
+    if (failures <= 0) usualMs else maxOf(usualMs, sseReconnectDelayMs(failures))
+
+/** Whether the older-server poll fetches its lists again; `lastMs` is null until one fetch worked. */
+internal fun legacyListsDue(lastMs: Long?, nowMs: Long, everyMs: Long): Boolean =
+    lastMs == null || nowMs - lastMs >= everyMs
+
 /** The pause before reopening a feed that ended cleanly without one event, so a feed that closes at once cannot spin. */
 internal const val RECONNECT_MS = 1_000L
 

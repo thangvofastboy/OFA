@@ -1,15 +1,13 @@
 package io.github.thangvofastboy.ofa.remote
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,12 +47,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
@@ -110,6 +122,9 @@ fun ChangesScreen(
     var askScopeKind by remember { mutableStateOf<ChangesScopeKind?>(null) }
     var scopeInput by remember { mutableStateOf("") }
     var open by rememberSaveable { mutableStateOf(setOf<String>()) }
+    // Lines shown per expanded diff, and each diff's sideways scroll, shared by its rows.
+    var paging by rememberSaveable { mutableStateOf(HashMap<String, Int>()) }
+    val diffScrolls = remember { HashMap<String, ScrollState>() }
     var draftNotes by remember { mutableStateOf<List<DiffLineComment>>(emptyList()) }
     var targetLine by remember { mutableStateOf<DiffLineComment?>(null) }
     var commentText by remember { mutableStateOf("") }
@@ -159,14 +174,34 @@ fun ChangesScreen(
             onRefresh = { reloads += 1 },
             modifier = Modifier.fillMaxSize(),
         ) {
+            val padding = readablePadding(
+                horizontal = 12.dp,
+                top = 12.dp,
+                bottom = (if (draftNotes.isNotEmpty()) 88.dp else 16.dp) + bottomClearance(),
+            )
+            val direction = LocalLayoutDirection.current
+            var listWidth by remember { mutableIntStateOf(0) }
+            val viewport = with(LocalDensity.current) { listWidth.toDp() } -
+                padding.calculateLeftPadding(direction) - padding.calculateRightPadding(direction)
+            val expandedDiffs = remember(current, open) {
+                current?.files.orEmpty().mapNotNull { file ->
+                    val lines = file.lines.takeIf { file.path in open } ?: return@mapNotNull null
+                    file.path to PreparedDiff(computeLineNumbers(lines), diffCells(lines))
+                }.toMap()
+            }
+            val measurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val cells = remember(measurer, density) {
+                fun cell(size: TextUnit) = with(density) {
+                    val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = size)
+                    (measurer.measure("0".repeat(100), style).size.width / 100f).toDp()
+                }
+                cell(11.sp) to cell(10.sp)
+            }
+            // No arrangement spacing: it would part the rows of one diff, so each block spaces itself.
             LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = readablePadding(
-                    horizontal = 12.dp,
-                    top = 12.dp,
-                    bottom = (if (draftNotes.isNotEmpty()) 88.dp else 16.dp) + bottomClearance(),
-                ),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                Modifier.fillMaxSize().onSizeChanged { listWidth = it.width },
+                contentPadding = padding,
             ) {
                 item(key = "head") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -235,7 +270,7 @@ fun ChangesScreen(
                             stringResource(R.string.changes_none),
                             color = Palette.muted,
                             style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(vertical = 24.dp),
+                            modifier = Modifier.padding(top = 30.dp, bottom = 24.dp),
                         )
                     }
                 }
@@ -243,7 +278,9 @@ fun ChangesScreen(
                     val expanded = file.path in open
                     val fileNotes = draftNotes.filter { it.path == file.path }
                     item(key = "f:${file.path}") {
-                        FileRow(file, expanded, fileNotes.size) { open = if (expanded) open - file.path else open + file.path }
+                        Box(Modifier.padding(top = 6.dp)) {
+                            FileRow(file, expanded, fileNotes.size) { open = if (expanded) open - file.path else open + file.path }
+                        }
                     }
                     if (expanded) {
                         val lines = file.lines
@@ -253,17 +290,27 @@ fun ChangesScreen(
                                     stringResource(R.string.changes_not_shown),
                                     color = Palette.muted,
                                     style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(start = 12.dp, bottom = 6.dp),
+                                    modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
                                 )
                             }
                         } else {
-                            item(key = "d:${file.path}") {
-                                DiffBlock(file.path, lines, fileNotes) { lineNum, side, code ->
-                                    if (onFeedback == null) return@DiffBlock
-                                    val existing = draftNotes.firstOrNull { it.path == file.path && it.line == lineNum && it.side == side }
-                                    targetLine = DiffLineComment(file.path, lineNum, side, code, existing?.comment ?: "")
-                                    commentText = existing?.comment ?: ""
-                                }
+                            val diff = expandedDiffs[file.path] ?: return@forEach
+                            val pageKey = "${file.path}:${lines.size}"
+                            diffItems(
+                                path = file.path,
+                                lines = lines,
+                                diff = diff,
+                                fileNotes = fileNotes,
+                                shown = paging[pageKey] ?: DIFF_PAGE,
+                                showMore = { paging = HashMap(paging).apply { put(pageKey, (get(pageKey) ?: DIFF_PAGE) + DIFF_PAGE) } },
+                                scroll = diffScrolls.getOrPut(file.path) { ScrollState(0) },
+                                viewport = viewport,
+                                cells = cells,
+                            ) { lineNum, side, code ->
+                                if (onFeedback == null) return@diffItems
+                                val existing = draftNotes.firstOrNull { it.path == file.path && it.line == lineNum && it.side == side }
+                                targetLine = DiffLineComment(file.path, lineNum, side, code, existing?.comment ?: "")
+                                commentText = existing?.comment ?: ""
                             }
                         }
                     }
@@ -274,7 +321,7 @@ fun ChangesScreen(
                             pluralStringResource(R.plurals.changes_more, current.more, current.more),
                             color = Palette.muted,
                             style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(8.dp),
+                            modifier = Modifier.padding(start = 8.dp, top = 14.dp, end = 8.dp, bottom = 8.dp),
                         )
                     }
                 }
@@ -461,86 +508,136 @@ private fun FileRow(file: ChangedFile, expanded: Boolean, noteCount: Int, toggle
 }
 
 private const val DIFF_PAGE = 400
+private val DIFF_CORNER = 8.dp
 
-@Composable
-private fun DiffBlock(
+private class PreparedDiff(val numbers: List<Int?>, val cells: Int)
+
+/** Text cells in the diff's widest row: wide characters count two and a tab eight, so none is clipped. */
+internal fun diffCells(lines: List<DiffRow>): Int = lines.maxOfOrNull { row ->
+    // Two more for the sign and its space.
+    row.text.fold(2) { cells, char ->
+        cells + when {
+            char == '\t' -> 8
+            char >= '\u1100' -> 2
+            else -> 1
+        }
+    }
+} ?: 0
+
+/** The diff's card, drawn a row at a time: only its first and last rows round and close the border. */
+private fun Modifier.diffSegment(first: Boolean, last: Boolean): Modifier {
+    val top = if (first) DIFF_CORNER else 0.dp
+    val bottom = if (last) DIFF_CORNER else 0.dp
+    return this
+        .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
+        .background(Palette.surfaceContainerLow)
+        .drawWithContent {
+            drawContent()
+            val line = 1.dp.toPx()
+            val radius = DIFF_CORNER.toPx()
+            // Past the row's edge where the card goes on, so the clip cuts that side off.
+            val from = if (first) line / 2 else -2 * radius
+            val to = if (last) size.height - line / 2 else size.height + 2 * radius
+            drawRoundRect(
+                color = Palette.outlineVariant.copy(alpha = 0.4f),
+                topLeft = Offset(line / 2, from),
+                size = Size(size.width - line, to - from),
+                cornerRadius = CornerRadius(radius),
+                style = Stroke(line),
+            )
+        }
+}
+
+/** One expanded diff as items of the outer list, so only the rows on screen are composed. */
+private fun LazyListScope.diffItems(
     path: String,
     lines: List<DiffRow>,
+    diff: PreparedDiff,
     fileNotes: List<DiffLineComment>,
+    shown: Int,
+    showMore: () -> Unit,
+    scroll: ScrollState,
+    viewport: Dp,
+    cells: Pair<Dp, Dp>,
     onPickLine: (Int?, String, String) -> Unit,
 ) {
-    var shown by rememberSaveable(lines.size) { mutableIntStateOf(DIFF_PAGE) }
-    val numbers = remember(lines) { computeLineNumbers(lines) }
-    Column(Modifier.fillMaxWidth()) {
+    val count = minOf(shown, lines.size)
+    val digits = maxOf(4, diff.numbers.maxOfOrNull { it?.toString()?.length ?: 0 } ?: 0)
+    // Every row is as wide as the widest, so they share one sideways scroll and the tints line up.
+    val content = 16.dp + cells.second * digits + 6.dp + cells.first * diff.cells + 20.dp
+    val width = if (content > viewport) content else viewport
+    val notes = fileNotes.associateBy { it.line to it.side }
+    items(count = count, key = { "d:$path:$it" }, contentType = { "diff" }) { idx ->
+        val row = lines[idx]
+        val lineNum = diff.numbers.getOrNull(idx)
+        val side = when (row.kind) {
+            '+' -> "added"
+            '-' -> "removed"
+            else -> "unchanged"
+        }
+        val note = notes[lineNum to side]
+        val commentable = row.kind == '+' || row.kind == '-' || row.kind == ' '
+        val (color, tint) = when {
+            note != null -> Palette.text to Palette.accentSoft.copy(alpha = 0.45f)
+            row.kind == '+' -> Palette.good to Palette.good.copy(alpha = 0.14f)
+            row.kind == '-' -> Palette.bad to Palette.bad.copy(alpha = 0.14f)
+            row.kind == '@' -> Palette.accent to Palette.accent.copy(alpha = 0.12f)
+            else -> Palette.text to Color.Transparent
+        }
+        val first = idx == 0
+        val last = idx == count - 1
         Box(
             Modifier
+                .padding(top = if (first) 6.dp else 0.dp)
                 .fillMaxWidth()
-                .background(Palette.surfaceContainerLow, MaterialTheme.shapes.small)
-                .border(BorderStroke(1.dp, Palette.outlineVariant.copy(alpha = 0.4f)), MaterialTheme.shapes.small)
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = 4.dp),
+                .diffSegment(first, last)
+                .horizontalScroll(scroll)
+                .padding(top = if (first) 4.dp else 0.dp, bottom = if (last) 4.dp else 0.dp),
         ) {
-            Column(Modifier.width(IntrinsicSize.Max)) {
-                lines.take(shown).forEachIndexed { idx, row ->
-                    val lineNum = numbers.getOrNull(idx)
-                    val side = when (row.kind) {
-                        '+' -> "added"
-                        '-' -> "removed"
-                        else -> "unchanged"
+            Column(
+                Modifier
+                    .width(width)
+                    .background(tint)
+                    .let { if (commentable) it.clickable { onPickLine(lineNum, side, row.text) } else it }
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (lineNum != null) {
+                        Text(
+                            lineNum.toString().padStart(4),
+                            color = Palette.muted.copy(alpha = 0.65f),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            modifier = Modifier.padding(end = 6.dp),
+                        )
                     }
-                    val note = fileNotes.firstOrNull { it.line == lineNum && it.side == side }
-                    val commentable = row.kind == '+' || row.kind == '-' || row.kind == ' '
-                    val (color, tint) = when {
-                        note != null -> Palette.text to Palette.accentSoft.copy(alpha = 0.45f)
-                        row.kind == '+' -> Palette.good to Palette.good.copy(alpha = 0.14f)
-                        row.kind == '-' -> Palette.bad to Palette.bad.copy(alpha = 0.14f)
-                        row.kind == '@' -> Palette.accent to Palette.accent.copy(alpha = 0.12f)
-                        else -> Palette.text to Color.Transparent
+                    Text(
+                        (if (row.kind == '@' || row.kind == '\\') "" else "${row.kind} ") + row.text,
+                        color = if (row.kind == ' ') Palette.muted else color,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        softWrap = false,
+                    )
+                    if (note != null) {
+                        Icon(Icons.Rounded.AddComment, null, Modifier.padding(start = 6.dp).size(12.dp), tint = Palette.accent)
                     }
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .background(tint)
-                            .let { if (commentable) it.clickable { onPickLine(lineNum, side, row.text) } else it }
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (lineNum != null) {
-                                Text(
-                                    lineNum.toString().padStart(4),
-                                    color = Palette.muted.copy(alpha = 0.65f),
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 10.sp,
-                                    modifier = Modifier.padding(end = 6.dp),
-                                )
-                            }
-                            Text(
-                                (if (row.kind == '@' || row.kind == '\\') "" else "${row.kind} ") + row.text,
-                                color = if (row.kind == ' ') Palette.muted else color,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                lineHeight = 15.sp,
-                                softWrap = false,
-                            )
-                            if (note != null) {
-                                Icon(Icons.Rounded.AddComment, null, Modifier.padding(start = 6.dp).size(12.dp), tint = Palette.accent)
-                            }
-                        }
-                        if (note != null) {
-                            Text(
-                                "Note: ${note.comment}",
-                                color = Palette.accent,
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(start = 36.dp, top = 2.dp, bottom = 2.dp),
-                            )
-                        }
-                    }
+                }
+                if (note != null) {
+                    Text(
+                        "Note: ${note.comment}",
+                        color = Palette.accent,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(start = 36.dp, top = 2.dp, bottom = 2.dp),
+                    )
                 }
             }
         }
-        val rest = lines.size - shown
-        if (rest > 0) {
-            TextButton(onClick = { shown += DIFF_PAGE }) {
+    }
+    val rest = lines.size - count
+    if (rest > 0) {
+        item(key = "r:$path") {
+            TextButton(onClick = showMore) {
                 Text(pluralStringResource(R.plurals.diff_more, rest, rest))
             }
         }

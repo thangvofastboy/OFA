@@ -1089,8 +1089,11 @@ class Api(val origin: String, private val token: String?) {
         // An empty reply, or a JSON null, is an empty object; anything else must parse, or
         // a caller would fail later on a missing field with no hint why.
         if (text.isBlank() || text.trim() == "null") return JSONObject()
-        return runCatching { JSONObject(text) }.getOrElse {
-            throw ApiError(status, "bad_response", "The computer sent a reply this app cannot read")
+        // A reply can be megabytes, and the callers are on the main thread.
+        return withContext(Dispatchers.Default) {
+            runCatching { JSONObject(text) }.getOrElse {
+                throw ApiError(status, "bad_response", "The computer sent a reply this app cannot read")
+            }
         }
     }
 
