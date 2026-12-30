@@ -37,3 +37,22 @@ fn the_period_holds_now() {
         assert!(now - start < chrono::Duration::days(31));
     }
 }
+
+#[test]
+fn the_oldest_open_period_is_this_weeks_monday_when_the_week_began_last_month() {
+    // Wednesday 2027-12-01: the week began on Monday 2027-11-29.
+    let now = Utc.with_ymd_and_hms(2027, 12, 1, 12, 0, 0).unwrap();
+    assert_eq!(
+        oldest_open_period_start(&now),
+        Utc.with_ymd_and_hms(2027, 11, 29, 0, 0, 0).unwrap()
+    );
+    // Mid-month, the month began first.
+    let now = Utc.with_ymd_and_hms(2027, 12, 16, 12, 0, 0).unwrap();
+    assert_eq!(
+        oldest_open_period_start(&now),
+        Utc.with_ymd_and_hms(2027, 12, 1, 0, 0, 0).unwrap()
+    );
+    for period in BudgetPeriod::ALL {
+        assert!(oldest_open_period_start(&now) <= period_start(period, &now));
+    }
+}

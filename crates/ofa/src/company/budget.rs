@@ -73,3 +73,19 @@ pub(crate) fn period_start<Tz: TimeZone>(
 pub(crate) fn current_period_start(period: BudgetPeriod) -> DateTime<Utc> {
     period_start(period, &Local::now())
 }
+
+/// When the oldest budget period still open at `now` began, over every
+/// period a company or a member's spend cap may use. Spend from before it
+/// counts toward no open period.
+pub(crate) fn oldest_open_period_start<Tz: TimeZone>(now: &DateTime<Tz>) -> DateTime<Utc> {
+    BudgetPeriod::ALL
+        .into_iter()
+        .map(|period| period_start(period, now))
+        .min()
+        .unwrap_or_else(|| now.with_timezone(&Utc))
+}
+
+/// [`oldest_open_period_start`] in the machine's time zone, now.
+pub(crate) fn current_oldest_open_period_start() -> DateTime<Utc> {
+    oldest_open_period_start(&Local::now())
+}

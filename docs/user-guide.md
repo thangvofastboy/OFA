@@ -199,6 +199,7 @@ Nút chuyển nhanh dạng 3 biểu tượng nằm ngay cạnh thanh tìm kiếm
 - **Tạo công ty:** mở **Cài đặt › Công ty** → **+ Tạo công ty**, chọn một đội có sẵn (thẻ mẫu), "Mô tả để AI tạo" hoặc "Trống", nhập tên (hoặc mô tả) rồi bấm **Tạo**. Công ty mới được chọn ngay.
 - **Ai đang làm, ai đang rảnh:** tab **Tổng quan** mở đầu bằng sơ đồ hoạt động: sơ đồ tổ chức, mỗi người là một thẻ có chấm màu và nhãn trạng thái (Cần bạn, Đang làm việc, Cần sửa, Chờ duyệt, Chờ merge, Đang mở, Rảnh), nhánh đang làm và số lượt chạy; dòng đầu ghi "N / M người đang bận" và đếm từng trạng thái. Trạng thái đổi ngay khi agent đổi, và đọc lại ledger mỗi 30 giây.
   - Mỗi thẻ ghi lượt chạy bắt đầu bao lâu rồi, chi tiêu hôm nay và số việc đã merge tuần này.
+  - Run đã merge chỉ được giữ tới hết kỳ ngân sách đang chạy (ngày, tuần hoặc tháng): ngân sách và hạn mức chi tiêu vẫn tính đủ, nhưng sau đó OFA xoá timeline, chi phí theo run và số đã merge của nó.
   - **Bấm vào thẻ** để mở workspace thành viên đang làm (hoặc orchestrator nếu chưa có workspace nào hiện nhánh đó).
   - Thành viên Rảnh của công ty đang dùng có nút **Giao việc**: chọn một mục trong orchestrator, hộp thoại giao việc mở sẵn cấu hình của người đó; bạn xác nhận để giao.
   - Khi ai đó **Cần bạn**, nút công ty trên sidebar hiện chấm đỏ có số người đang chờ và app gửi thông báo desktop (trừ khi đã tắt thông báo); bấm thông báo để tới workspace đó.

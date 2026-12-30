@@ -3,6 +3,7 @@
 //! is dropped and counted. Reads run on the GPUI background executor, each
 //! with a connection of its own.
 use super::{CostFilter, CostTotals, Entry, NewEntry, Query, Result, RunMeta, Store, Subject};
+use chrono::{DateTime, Utc};
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -55,11 +56,20 @@ impl LedgerHandle {
     /// Starts the worker. The database is opened on the worker, so this
     /// does no disk I/O and may run on the UI thread.
     pub(crate) fn start(path: PathBuf) -> Result<Self> {
+        Self::start_with(path, crate::company::current_oldest_open_period_start)
+    }
+
+    /// [`Self::start`], with `bound` telling when the oldest budget period
+    /// still open began: merged runs wholly before it are purged.
+    pub(super) fn start_with(
+        path: PathBuf,
+        bound: impl Fn() -> DateTime<Utc> + Send + 'static,
+    ) -> Result<Self> {
         let (writes, receiver) = mpsc::sync_channel(QUEUE);
         let worker_path = path.clone();
         thread::Builder::new()
             .name("herdr-ledger".into())
-            .spawn(move || work(&worker_path, receiver))
+            .spawn(move || work(&worker_path, receiver, bound))
             .map_err(super::Error::Worker)?;
         Ok(Self {
             inner: Arc::new(Inner {
@@ -176,7 +186,7 @@ pub(crate) fn read_cost(path: &Path, filter: &CostFilter) -> Result<CostTotals> 
 pub(crate) fn read_company_cost(
     path: &Path,
     slug: &str,
-    since: chrono::DateTime<chrono::Utc>,
+    since: DateTime<Utc>,
 ) -> Result<CostTotals> {
     match Store::open_read(path)? {
         Some(store) => store.company_cost(slug, since),
@@ -189,7 +199,7 @@ pub(crate) fn read_company_cost(
 pub(crate) fn read_company_member_costs(
     path: &Path,
     slug: &str,
-    since: chrono::DateTime<chrono::Utc>,
+    since: DateTime<Utc>,
 ) -> Result<Vec<(String, i64)>> {
     match Store::open_read(path)? {
         Some(store) => store.company_member_costs(slug, since),
@@ -210,10 +220,37 @@ pub(crate) fn read_company_run_costs(
     }
 }
 
-fn work(path: &Path, writes: Receiver<Write>) {
-    let mut store: Option<Store> = None;
-    let mut warned = false;
+/// Applies writes in order. Purges merged runs once as it starts, then
+/// again on the first write after `bound` moves on, when a budget period
+/// has ended; no timer of its own.
+fn work(path: &Path, writes: Receiver<Write>, bound: impl Fn() -> DateTime<Utc>) {
+    let mut purged_before = bound();
+    let mut store = Store::open(path)
+        .inspect_err(|error| tracing::warn!(%error, "Cannot open the ledger"))
+        .ok();
+    if let Some(store) = store.as_mut() {
+        purge(store, purged_before);
+    }
+    // A failed first open already said so.
+    let mut warned = store.is_none();
     for write in writes {
+        if store.is_none() {
+            match Store::open(path) {
+                Ok(opened) => store = Some(opened),
+                Err(error) => {
+                    if !std::mem::replace(&mut warned, true) {
+                        tracing::warn!(%error, "Cannot open the ledger");
+                    }
+                }
+            }
+        }
+        if let Some(store) = store.as_mut() {
+            let before = bound();
+            if before > purged_before {
+                purge(store, before);
+                purged_before = before;
+            }
+        }
         match write {
             Write::Append(append) => {
                 let Append {
@@ -221,17 +258,6 @@ fn work(path: &Path, writes: Receiver<Write>) {
                     entry,
                     meta,
                 } = *append;
-                if store.is_none() {
-                    match Store::open(path) {
-                        Ok(opened) => store = Some(opened),
-                        Err(error) => {
-                            if !std::mem::replace(&mut warned, true) {
-                                tracing::warn!(%error, "Cannot open the ledger");
-                            }
-                            continue;
-                        }
-                    }
-                }
                 if let Some(store) = store.as_mut()
                     && let Err(error) = store.append(&subject, &entry, meta.as_ref())
                 {
@@ -243,5 +269,14 @@ fn work(path: &Path, writes: Receiver<Write>) {
                 let _ = done.send(());
             }
         }
+    }
+}
+
+/// Deletes the merged runs wholly before `before`; a failure only logs.
+fn purge(store: &mut Store, before: DateTime<Utc>) {
+    match store.purge_finished_runs(before) {
+        Ok(0) => {}
+        Ok(runs) => tracing::info!(runs, "Deleted finished runs from the ledger"),
+        Err(error) => tracing::warn!(%error, "Cannot delete finished runs from the ledger"),
     }
 }

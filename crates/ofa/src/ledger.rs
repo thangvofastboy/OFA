@@ -19,6 +19,7 @@ mod error;
 mod handle;
 mod members;
 mod migrate;
+mod purge;
 mod review;
 mod routines;
 mod store;

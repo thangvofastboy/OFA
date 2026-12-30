@@ -195,6 +195,25 @@ trạng thái; `ofa company use SLUG` ghi tệp này và app đang chạy tự t
 Trạng thái duyệt: `Running → NeedsReview → ChangesRequested ⇄ NeedsReview →
 Approved → Merged`, chuyển trạng thái bằng hàm thuần `review::transition`.
 
+**Run đã xong chỉ giữ tới hết kỳ ngân sách** (quyết định của người dùng
+2026-12-30): run có trạng thái `Merged` vẫn được giữ khi ghi merge. Ledger xoá
+dòng `run_meta`, mọi dòng `timeline` và `cost_samples` của run đó khi thời điểm
+cập nhật, lần ghi timeline mới nhất và mẫu chi phí mới nhất của nó đều trước
+lúc bắt đầu kỳ ngân sách cũ nhất còn mở (sớm nhất trong ba mốc: nửa đêm hôm nay,
+thứ Hai tuần này, ngày 1 tháng này, theo giờ máy; `company/budget.rs`). Vì mọi
+kỳ ngân sách công ty và hạn mức `spend_cap_usd` đều là ngày, tuần hoặc tháng,
+chi tiêu trong kỳ đang chạy luôn còn đủ. Worker ledger xoá một lần khi app mở và
+lại ở lần ghi đầu tiên sau khi một kỳ kết thúc; không có timer riêng. Merge
+không ai duyệt trong OFA không đổi trạng thái duyệt, nên run đó vẫn được giữ.
+Run của task (`task-<id>`) được giữ cùng task, vì ngân sách của cây task cộng chi
+phí của nó. Hệ quả: lịch sử của run đã merge (timeline, chi phí theo run, số đã
+merge theo thành viên) mất sau khi kỳ kết thúc, và `ofa cost` hay digest với
+mốc cũ hơn không còn đếm nó. Không bao giờ chạy `VACUUM`; chỉ chạy
+`PRAGMA incremental_vacuum` khi tệp đã ở chế độ `auto_vacuum = INCREMENTAL`. Cơ
+sở dữ liệu của orchestrator (dùng chung với agent-launcher) không bị xoá theo:
+run đã dừng hay lỗi vẫn cần cho Remove worktree, cho ngữ cảnh lần thử trước và
+để autopilot không giao lại issue.
+
 ## Module
 
 | Module | Vai trò |
