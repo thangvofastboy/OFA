@@ -129,6 +129,8 @@ pub(crate) struct HerdrWindow {
     pub(crate) _host_theme: Subscription,
     /// Wakes the tick on a keystroke in this window.
     pub(crate) _keystrokes: Subscription,
+    /// Hands this view's notifications to the open Remote PC drawer's view.
+    pub(crate) _peer_invalidation: Subscription,
     pub(crate) _poll: Task<()>,
     pub(crate) _prefix_interceptor: Subscription,
     pub(crate) _sidebar_invalidation: Subscription,
@@ -305,6 +307,7 @@ pub(crate) struct HerdrWindow {
     /// A pane layout is being split; another waits for it to finish.
     pub(crate) pane_layout_running: bool,
     pub(crate) peer_drawer: Option<peer_drawer::PeerDrawer>,
+    pub(crate) peer_view: Entity<peer_drawer::DrawerView>,
     pub(crate) pending_images: Vec<images::PendingImage>,
     pub(crate) pending_input: pending_input::PendingInput,
     pub(crate) pending_navigation: Option<OwnedNavigationTarget>,

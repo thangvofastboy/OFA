@@ -4,15 +4,18 @@
 //! prepared state. Destructive or outward peer actions open an in-drawer
 //! confirmation naming the peer host and the exact bounded, sanitized text;
 //! they are never confirmed through the control socket or CLI flags.
+mod cached;
 mod claude;
 mod cleanup;
+mod display;
 mod shell;
 mod status;
 mod tasks;
+mod write;
 
 use super::HerdrWindow;
 use crate::{
-    i18n::{tr, trf, trk},
+    i18n::{tr, trk},
     remote::peer::{
         self,
         secret::{Secret, Secrets},
@@ -23,6 +26,8 @@ use crate::{
         store::Peer,
     },
 };
+pub(crate) use cached::DrawerView;
+use display::error_text;
 use gpui::{prelude::*, *};
 use std::{
     collections::HashSet,
@@ -39,7 +44,7 @@ const DRAWER_WIDTH: f32 = 0.48;
 const SLIDE: Duration = Duration::from_millis(180);
 
 /// Which panel of a paired peer the drawer shows.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub(crate) enum PeerSection {
     #[default]
     Status,
@@ -93,9 +98,16 @@ pub(crate) enum ConfirmKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PendingConfirm {
     pub(crate) action: ConfirmKind,
+    /// The button that closes the prompt without acting.
+    pub(crate) cancel_label: &'static str,
+    /// The button that runs the action.
+    pub(crate) confirm_label: &'static str,
     pub(crate) detail: String,
     pub(crate) host: String,
     pub(crate) title: String,
+    /// Set for a destructive action: the prompt turns the danger colour and
+    /// shows this line.
+    pub(crate) warning: Option<String>,
 }
 
 impl PendingConfirm {
@@ -105,10 +117,30 @@ impl PendingConfirm {
         let detail = source::format_confirm(&host, action_text);
         Self {
             action,
+            cancel_label: tr("Cancel"),
+            confirm_label: tr("Confirm"),
             detail,
             host,
             title,
+            warning: None,
         }
+    }
+
+    /// Names the two buttons after what they do.
+    pub(crate) fn labels(mut self, cancel: &'static str, confirm: &'static str) -> Self {
+        self.cancel_label = cancel;
+        self.confirm_label = confirm;
+        self
+    }
+
+    /// Marks the action destructive, with the line that says why.
+    pub(crate) fn warn(mut self, warning: &str) -> Self {
+        self.warning = Some(source::sanitize_text(warning.trim(), source::MAX_LABEL));
+        self
+    }
+
+    pub(crate) fn danger(&self) -> bool {
+        self.warning.is_some()
     }
 }
 
@@ -124,22 +156,61 @@ pub(crate) struct PeerSnapshot {
     pub(crate) tasks: PeerTasksView,
 }
 
+/// A confirmed write running on a peer. Fetches, refreshes and section
+/// switches never drop it; the drawer's other actions wait while it runs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct RunningWrite {
+    pub(crate) host: String,
+    pub(crate) title: String,
+}
+
+/// How the last confirmed write ended. It stays shown until another write
+/// starts or another peer is picked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum WriteOutcome {
+    Done(String),
+    Failed(String),
+}
+
 /// Prepared state rendered by the Remote PC drawer.
 pub(crate) struct PeerDrawer {
     cancelled: Arc<AtomicBool>,
     pub(crate) error: Option<String>,
     pub(crate) focus: Option<FocusHandle>,
     generation: u64,
+    /// Sections whose data came in at least once for the selected peer.
+    pub(crate) loaded: HashSet<PeerSection>,
     pub(crate) loading: bool,
-    pub(crate) notice: Option<String>,
+    /// Peer chip labels, sanitized once when the list arrives.
+    pub(crate) peer_labels: Vec<String>,
     pub(crate) peers: Vec<Peer>,
     pub(crate) pending_confirm: Option<PendingConfirm>,
+    /// A Scan asked of the peer has not answered yet.
+    pub(crate) scanning: bool,
     pub(crate) section: PeerSection,
     pub(crate) selected_claude_pane: Option<String>,
     pub(crate) selected_cleanup_ids: HashSet<usize>,
     pub(crate) selected_host: Option<String>,
     pub(crate) snapshot: PeerSnapshot,
+    /// The last refresh failed, so the data shown is from before it.
+    pub(crate) stale: bool,
+    pub(crate) write: Option<RunningWrite>,
+    pub(crate) write_outcome: Option<WriteOutcome>,
     _task: Option<Task<()>>,
+}
+
+fn peer_labels(peers: &[Peer]) -> Vec<String> {
+    peers
+        .iter()
+        .map(|peer| {
+            let label = source::sanitize_text(&peer.name, 48);
+            if label.trim().is_empty() {
+                source::sanitize_text(&peer.host, 48)
+            } else {
+                label
+            }
+        })
+        .collect()
 }
 
 impl PeerDrawer {
@@ -147,20 +218,26 @@ impl PeerDrawer {
         let selected_host = selected_host
             .filter(|host| peers.iter().any(|peer| &peer.host == host))
             .or_else(|| peers.first().map(|peer| peer.host.clone()));
+        let peer_labels = peer_labels(&peers);
         Self {
             cancelled: Arc::new(AtomicBool::new(false)),
             error: None,
             focus: None,
             generation: 0,
+            loaded: HashSet::new(),
             loading: false,
-            notice: None,
+            peer_labels,
             peers,
             pending_confirm: None,
+            scanning: false,
             section: PeerSection::default(),
             selected_claude_pane: None,
             selected_cleanup_ids: HashSet::new(),
             selected_host,
             snapshot: PeerSnapshot::default(),
+            stale: false,
+            write: None,
+            write_outcome: None,
             _task: None,
         }
     }
@@ -168,6 +245,11 @@ impl PeerDrawer {
     pub(crate) fn selected_peer(&self) -> Option<&Peer> {
         let host = self.selected_host.as_deref()?;
         self.peers.iter().find(|peer| peer.host == host)
+    }
+
+    /// Whether a confirmed write runs; the drawer's other actions wait.
+    pub(crate) fn writing(&self) -> bool {
+        self.write.is_some()
     }
 
     /// Cancels any active fetch and returns a fresh generation + cancel flag.
@@ -181,12 +263,27 @@ impl PeerDrawer {
         (self.generation, cancel)
     }
 
-    /// Signals cancellation to the current background fetch and drops its task.
+    /// Signals cancellation to the current background fetch and drops its
+    /// task. A running write is not a fetch and keeps going.
     pub(crate) fn cancel_in_flight(&mut self) {
         self.cancelled.store(true, Ordering::Release);
         self.generation = self.generation.wrapping_add(1);
         self._task = None;
         self.loading = false;
+        self.scanning = false;
+    }
+
+    /// Forgets everything shown for the previous peer.
+    fn clear_peer_state(&mut self) {
+        self.cancel_in_flight();
+        self.snapshot = PeerSnapshot::default();
+        self.loaded.clear();
+        self.stale = false;
+        self.selected_claude_pane = None;
+        self.selected_cleanup_ids.clear();
+        self.error = None;
+        self.write_outcome = None;
+        self.pending_confirm = None;
     }
 
     /// Updates the peer list loaded off-thread, preserving selection if still
@@ -200,50 +297,71 @@ impl PeerDrawer {
             .or_else(|| peers.first().map(|peer| peer.host.as_str()))
             .map(str::to_owned);
         let changed = keep != self.selected_host;
+        self.peer_labels = peer_labels(&peers);
         self.peers = peers;
         self.selected_host = keep;
         if changed {
-            self.cancel_in_flight();
-            self.snapshot = PeerSnapshot::default();
-            self.selected_claude_pane = None;
-            self.selected_cleanup_ids.clear();
-            self.error = None;
-            self.notice = None;
-            self.pending_confirm = None;
+            self.clear_peer_state();
         }
     }
 
     /// Selects another paired peer, cancelling the prior request and clearing
-    /// stale data and confirmations from the previous peer.
+    /// stale data and confirmations from the previous peer. Refused while a
+    /// write runs.
     pub(crate) fn select_peer(&mut self, host: String) -> bool {
-        if self.selected_host.as_deref() == Some(host.as_str()) {
+        if self.writing() || self.selected_host.as_deref() == Some(host.as_str()) {
             return false;
         }
         if !self.peers.iter().any(|peer| peer.host == host) {
             return false;
         }
-        self.cancel_in_flight();
         self.selected_host = Some(host);
-        self.snapshot = PeerSnapshot::default();
-        self.selected_claude_pane = None;
-        self.selected_cleanup_ids.clear();
-        self.error = None;
-        self.notice = None;
-        self.pending_confirm = None;
+        self.clear_peer_state();
         true
     }
 
     /// Switches the active section, cancelling the prior request and clearing
-    /// any pending confirmation from the previous section.
+    /// any pending confirmation from the previous section. Refused while a
+    /// write runs.
     pub(crate) fn select_section(&mut self, section: PeerSection) -> bool {
-        if self.section == section {
+        if self.writing() || self.section == section {
             return false;
         }
         self.cancel_in_flight();
         self.section = section;
         self.error = None;
+        self.stale = false;
         self.pending_confirm = None;
         true
+    }
+
+    /// Takes a fetch's result when it is still the current one, keeping the
+    /// data shown before a failed refresh and marking it stale.
+    fn settle<T>(
+        &mut self,
+        serial: u64,
+        section: PeerSection,
+        result: peer::Result<T>,
+    ) -> Option<T> {
+        if serial != self.generation {
+            return None;
+        }
+        self.loading = false;
+        self.scanning = false;
+        match result {
+            Ok(value) => {
+                self.loaded.insert(section);
+                self.error = None;
+                self.stale = false;
+                Some(value)
+            }
+            Err(peer::Error::Cancelled) => None,
+            Err(error) => {
+                self.error = Some(error_text(&error));
+                self.stale = self.loaded.contains(&section);
+                None
+            }
+        }
     }
 
     pub(crate) fn apply_status(
@@ -251,66 +369,43 @@ impl PeerDrawer {
         serial: u64,
         result: peer::Result<(Option<PeerHealth>, PeerOverview, Option<PeerPr>)>,
     ) {
-        if serial != self.generation {
+        let Some((health, overview, pr)) = self.settle(serial, PeerSection::Status, result) else {
             return;
-        }
-        self.loading = false;
-        match result {
-            Ok((health, overview, pr)) => {
-                self.snapshot.health = health;
-                self.snapshot.overview = Some(overview);
-                self.snapshot.pr = pr;
-                self.error = None;
-            }
-            Err(peer::Error::Cancelled) => {}
-            Err(error) => self.error = Some(error_text(&error)),
-        }
+        };
+        self.snapshot.health = health;
+        self.snapshot.overview = Some(overview);
+        self.snapshot.pr = pr;
     }
 
     pub(crate) fn apply_tasks(&mut self, serial: u64, result: peer::Result<PeerTasksView>) {
-        if serial != self.generation {
-            return;
-        }
-        self.loading = false;
-        match result {
-            Ok(tasks) => {
-                self.snapshot.tasks = tasks;
-                self.error = None;
-            }
-            Err(peer::Error::Cancelled) => {}
-            Err(error) => self.error = Some(error_text(&error)),
+        if let Some(tasks) = self.settle(serial, PeerSection::Tasks, result) {
+            self.snapshot.tasks = tasks;
         }
     }
 
     pub(crate) fn apply_cleanup(&mut self, serial: u64, result: peer::Result<PeerCleanup>) {
-        if serial != self.generation {
+        let Some(cleanup) = self.settle(serial, PeerSection::Cleanup, result) else {
             return;
-        }
-        self.loading = false;
-        match result {
-            Ok(cleanup) => {
-                let prev_scan = self.snapshot.cleanup.as_ref().and_then(|c| c.scan.as_ref());
-                if prev_scan != cleanup.scan.as_ref() {
-                    self.selected_cleanup_ids = cleanup
+        };
+        let removable = cleanup.host.is_none();
+        let prev_scan = self.snapshot.cleanup.as_ref().and_then(|c| c.scan.as_ref());
+        if prev_scan != cleanup.scan.as_ref() {
+            self.selected_cleanup_ids = cleanup
+                .items
+                .iter()
+                .filter(|item| item.ticked && item.phone && removable)
+                .map(|item| item.id)
+                .collect();
+        } else {
+            self.selected_cleanup_ids.retain(|id| {
+                removable
+                    && cleanup
                         .items
                         .iter()
-                        .filter(|item| item.ticked && item.phone && cleanup.host.is_none())
-                        .map(|item| item.id)
-                        .collect();
-                } else {
-                    self.selected_cleanup_ids.retain(|id| {
-                        cleanup
-                            .items
-                            .iter()
-                            .any(|item| item.id == *id && item.phone && cleanup.host.is_none())
-                    });
-                }
-                self.snapshot.cleanup = Some(cleanup);
-                self.error = None;
-            }
-            Err(peer::Error::Cancelled) => {}
-            Err(error) => self.error = Some(error_text(&error)),
+                        .any(|item| item.id == *id && item.phone)
+            });
         }
+        self.snapshot.cleanup = Some(cleanup);
     }
 
     pub(crate) fn apply_claude(
@@ -318,30 +413,25 @@ impl PeerDrawer {
         serial: u64,
         result: peer::Result<(Vec<PeerAgentPane>, Vec<PeerClaudeCommand>)>,
     ) {
-        if serial != self.generation {
+        let Some((agents, commands)) = self.settle(serial, PeerSection::Claude, result) else {
             return;
+        };
+        let valid = self
+            .selected_claude_pane
+            .as_deref()
+            .is_some_and(|pane| agents.iter().any(|agent| agent.pane_id == pane));
+        if !valid {
+            self.selected_claude_pane = agents.first().map(|agent| agent.pane_id.clone());
         }
-        self.loading = false;
-        match result {
-            Ok((agents, commands)) => {
-                let valid = self
-                    .selected_claude_pane
-                    .as_deref()
-                    .is_some_and(|pane| agents.iter().any(|agent| agent.pane_id == pane));
-                if !valid {
-                    self.selected_claude_pane = agents.first().map(|agent| agent.pane_id.clone());
-                }
-                self.snapshot.agents = agents;
-                self.snapshot.claude_commands = commands;
-                self.error = None;
-            }
-            Err(peer::Error::Cancelled) => {}
-            Err(error) => self.error = Some(error_text(&error)),
-        }
+        self.snapshot.agents = agents;
+        self.snapshot.claude_commands = commands;
     }
 
+    /// Opens a confirmation, unless a write already runs.
     pub(crate) fn request_confirm(&mut self, confirm: PendingConfirm) {
-        self.pending_confirm = Some(confirm);
+        if !self.writing() {
+            self.pending_confirm = Some(confirm);
+        }
     }
 
     pub(crate) fn cancel_confirm(&mut self) {
@@ -351,10 +441,6 @@ impl PeerDrawer {
     pub(crate) fn take_confirm(&mut self) -> Option<PendingConfirm> {
         self.pending_confirm.take()
     }
-}
-
-fn error_text(error: &peer::Error) -> String {
-    source::sanitize_text(&error.to_string(), source::MAX_LABEL)
 }
 
 type FetchedStatus = (Option<PeerHealth>, PeerOverview, Option<PeerPr>);
@@ -515,6 +601,9 @@ impl HerdrWindow {
         let Some(drawer) = &mut self.peer_drawer else {
             return;
         };
+        if drawer.writing() {
+            return;
+        }
         let Some(peer) = drawer.selected_peer().cloned() else {
             drawer.loading = false;
             cx.notify();
@@ -544,135 +633,6 @@ impl HerdrWindow {
             drawer._task = Some(task);
         }
         cx.notify();
-    }
-
-    /// Runs a confirmed peer write off the UI thread with the session terminal
-    /// secret, updating `Secrets` acceptance/refusal counters and refreshing
-    /// the active section on success.
-    pub(super) fn run_peer_write<F>(
-        &mut self,
-        host: String,
-        notice: String,
-        cx: &mut Context<Self>,
-        op: F,
-    ) where
-        F: FnOnce(
-                &peer::link::Client,
-                &peer::store::Token,
-                &Secret,
-                &AtomicBool,
-            ) -> peer::Result<serde_json::Value>
-            + Send
-            + 'static,
-    {
-        let secret = cx
-            .try_global::<Secrets>()
-            .and_then(|secrets| secrets.get(&host))
-            .cloned();
-        let Some(drawer) = &mut self.peer_drawer else {
-            return;
-        };
-        let Some(secret) = secret else {
-            drawer.error = Some(
-                tr("Enter this peer's terminal secret in Settings before running confirmed actions.")
-                    .to_owned(),
-            );
-            cx.notify();
-            return;
-        };
-        let Some(peer) = drawer.peers.iter().find(|p| p.host == host).cloned() else {
-            return;
-        };
-        let (serial, cancel) = drawer.begin_fetch();
-        let executor = cx.background_executor().clone();
-        let task = cx.spawn(async move |this, cx| {
-            let outcome = executor
-                .spawn(async move {
-                    source::with_peer(&peer, &cancel, |client, token| {
-                        op(client, token, &secret, &cancel)
-                    })
-                })
-                .await;
-            let _ = this.update(cx, |this, cx| {
-                let Some(drawer) = &mut this.peer_drawer else {
-                    return;
-                };
-                if drawer.generation != serial {
-                    return;
-                }
-                drawer.loading = false;
-                match outcome {
-                    Ok(_) => {
-                        cx.default_global::<Secrets>().accepted(&host);
-                        drawer.notice = Some(notice);
-                        drawer.error = None;
-                        this.refresh_peer_drawer(cx);
-                    }
-                    Err(peer::Error::SecretRefused) => {
-                        let dropped = cx.default_global::<Secrets>().refused(&host);
-                        drawer.error = Some(if dropped {
-                            tr("That computer refused its terminal secret three times; type it again.")
-                                .to_owned()
-                        } else {
-                            error_text(&peer::Error::SecretRefused)
-                        });
-                    }
-                    Err(peer::Error::Cancelled) => {}
-                    Err(error) => {
-                        drawer.error = Some(error_text(&error));
-                    }
-                }
-                cx.notify();
-            });
-        });
-        if let Some(drawer) = &mut self.peer_drawer {
-            drawer._task = Some(task);
-        }
-        cx.notify();
-    }
-
-    fn confirm_peer_action(&mut self, cx: &mut Context<Self>) {
-        let Some(confirm) = self.peer_drawer.as_mut().and_then(PeerDrawer::take_confirm) else {
-            return;
-        };
-        let notice = trf("Confirmed for {}: {}", &[&confirm.host, &confirm.title]);
-        match confirm.action {
-            ConfirmKind::TaskAction(action) => {
-                self.run_peer_write(
-                    confirm.host,
-                    notice,
-                    cx,
-                    move |client, token, secret, cancel| {
-                        source::send_task_action(client, token, secret, &action, cancel)
-                    },
-                );
-            }
-            ConfirmKind::CleanupRemove { ids, scan } => {
-                self.run_peer_write(
-                    confirm.host,
-                    notice,
-                    cx,
-                    move |client, token, secret, cancel| {
-                        source::cleanup_remove(client, token, secret, &scan, &ids, cancel)
-                    },
-                );
-            }
-            ConfirmKind::ClaudeSend { confirmed, token } => {
-                self.run_peer_write(
-                    confirm.host,
-                    notice,
-                    cx,
-                    move |client, peer_token, secret, cancel| {
-                        source::claude_command_send(
-                            client, peer_token, secret, &token, confirmed, cancel,
-                        )
-                    },
-                );
-            }
-            ConfirmKind::PrMerge { head_oid, method } => {
-                self.run_peer_pr_merge(confirm.host, head_oid, method, notice, cx);
-            }
-        }
     }
 }
 
