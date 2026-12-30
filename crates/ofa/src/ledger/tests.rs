@@ -9,6 +9,7 @@ mod hosts;
 mod members;
 mod metadata_lookup;
 mod migrate;
+mod purge;
 mod query_cost;
 mod review;
 mod routine_fires;
