@@ -1,24 +1,100 @@
 //! Rendering shell for the Remote PC drawer: header, peer picker, section
 //! tabs, status banners, and confirmation modal overlay. Every element reads
 //! strictly from prepared `PeerDrawer` state with no blocking I/O.
-use super::{DRAWER_WIDTH, PeerDrawer, PeerSection, SLIDE};
+use super::{DRAWER_WIDTH, PeerDrawer, PeerSection, SLIDE, WriteOutcome};
 use crate::{
     HerdrWindow,
-    config::corners,
+    config::{Theme, corners},
     i18n::{tr, trf},
-    remote::peer::source,
 };
 use gpui::{prelude::*, *};
 
+/// A bordered drawer button. While `enabled` is false (a write runs) it dims
+/// and takes no hover; its handler refuses too.
+pub(super) fn button(
+    id: impl Into<ElementId>,
+    label: impl IntoElement,
+    theme: &Theme,
+    enabled: bool,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .px(px(8.))
+        .py(px(3.))
+        .rounded(px(corners::control()))
+        .border_1()
+        .border_color(rgb(theme.active))
+        .text_xs()
+        .map(|button| {
+            if enabled {
+                button
+                    .cursor_pointer()
+                    .hover(|style| style.bg(rgb(theme.hover())))
+            } else {
+                button.opacity(0.5)
+            }
+        })
+        .child(label)
+}
+
+/// A drawer button filled with `fill`, for the action a panel leads with.
+pub(super) fn filled_button(
+    id: impl Into<ElementId>,
+    label: impl IntoElement,
+    theme: &Theme,
+    fill: u32,
+    enabled: bool,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .px(px(8.))
+        .py(px(3.))
+        .rounded(px(corners::control()))
+        .bg(rgb(fill))
+        .text_color(rgb(theme.text_on(fill)))
+        .text_xs()
+        .font_weight(FontWeight::SEMIBOLD)
+        .map(|button| {
+            if enabled {
+                button.cursor_pointer().hover(|style| style.opacity(0.85))
+            } else {
+                button.opacity(0.5)
+            }
+        })
+        .child(label)
+}
+
+/// A selectable chip: a peer, a section or a target pane.
+pub(super) fn chip(
+    id: impl Into<ElementId>,
+    label: impl IntoElement,
+    theme: &Theme,
+    active: bool,
+    enabled: bool,
+) -> Stateful<Div> {
+    button(id, label, theme, enabled)
+        .px(px(10.))
+        .py(px(4.))
+        .border_color(rgb(if active {
+            theme.primary()
+        } else {
+            theme.active
+        }))
+        .bg(rgb(if active { theme.active } else { theme.surface }))
+}
+
+/// A muted one-line note in a panel.
+pub(super) fn note(text: impl IntoElement, theme: &Theme) -> Div {
+    div().text_xs().text_color(rgb(theme.muted)).child(text)
+}
+
 impl HerdrWindow {
     /// Renders the Remote PC drawer strictly from prepared state, or `None`
-    /// while closed.
-    pub(in crate::window) fn render_peer_drawer(
-        &self,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
+    /// while closed. Drawn inside its cached view (`cached.rs`).
+    pub(super) fn render_peer_drawer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let drawer = self.peer_drawer.as_ref()?;
         let theme = &self.theme;
+        let enabled = !drawer.writing();
         let close = div()
             .id("peer-drawer-close")
             .debug_selector(|| "peer-drawer-close".into())
@@ -39,18 +115,8 @@ impl HerdrWindow {
             .on_click(cx.listener(|this, _, _, cx| {
                 this.close_peer_drawer(cx);
             }));
-        let refresh = div()
-            .id("peer-drawer-refresh")
+        let refresh = button("peer-drawer-refresh", tr("Refresh"), theme, enabled)
             .debug_selector(|| "peer-drawer-refresh".into())
-            .px(px(8.))
-            .py(px(4.))
-            .rounded(px(corners::control()))
-            .border_1()
-            .border_color(rgb(theme.active))
-            .text_xs()
-            .cursor_pointer()
-            .hover(|style| style.bg(rgb(theme.hover())))
-            .child(tr("Refresh"))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.refresh_peer_drawer(cx);
             }));
@@ -137,11 +203,8 @@ impl HerdrWindow {
 
         Some(
             div()
-                .absolute()
-                .top_0()
-                .bottom_0()
-                .left_0()
-                .right(px(self.right_bar_width()))
+                .relative()
+                .size_full()
                 .child(
                     div()
                         .id("peer-drawer-scrim")
@@ -160,6 +223,7 @@ impl HerdrWindow {
     fn render_peer_picker(&self, drawer: &PeerDrawer, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let selected = drawer.selected_host.as_deref();
+        let enabled = !drawer.writing();
         div()
             .debug_selector(|| "peer-drawer-picker".into())
             .flex()
@@ -171,49 +235,40 @@ impl HerdrWindow {
             .border_b_1()
             .border_color(rgb(theme.active))
             .when(drawer.peers.is_empty(), |row| {
-                row.child(
-                    div()
-                        .text_xs()
-                        .text_color(rgb(theme.muted))
-                        .child(tr("No paired computers yet.")),
-                )
+                row.child(note(tr("No paired computers yet."), theme))
             })
-            .children(drawer.peers.iter().enumerate().map(|(idx, peer)| {
-                let is_selected = selected == Some(peer.host.as_str());
-                let host = peer.host.clone();
-                let label = source::sanitize_text(&peer.name, 48);
-                div()
-                    .id(("peer-chip", idx))
-                    .px(px(10.))
-                    .py(px(4.))
-                    .rounded(px(corners::control()))
-                    .border_1()
-                    .border_color(rgb(if is_selected {
-                        theme.primary()
-                    } else {
-                        theme.active
-                    }))
-                    .bg(rgb(if is_selected {
-                        theme.active
-                    } else {
-                        theme.surface
-                    }))
-                    .text_xs()
-                    .cursor_pointer()
-                    .hover(|style| style.bg(rgb(theme.hover())))
-                    .child(if label.is_empty() {
-                        source::sanitize_text(&peer.host, 48)
-                    } else {
-                        label
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.select_peer_host(host.clone(), cx);
-                    }))
-            }))
+            .children(
+                drawer
+                    .peers
+                    .iter()
+                    .zip(&drawer.peer_labels)
+                    .enumerate()
+                    .map(|(idx, (peer, label))| {
+                        let is_selected = selected == Some(peer.host.as_str());
+                        chip(
+                            ("peer-chip", idx),
+                            label.clone(),
+                            theme,
+                            is_selected,
+                            enabled,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let host = this
+                                .peer_drawer
+                                .as_ref()
+                                .and_then(|drawer| drawer.peers.get(idx))
+                                .map(|peer| peer.host.clone());
+                            if let Some(host) = host {
+                                this.select_peer_host(host, cx);
+                            }
+                        }))
+                    }),
+            )
     }
 
     fn render_peer_sections(&self, drawer: &PeerDrawer, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
+        let enabled = !drawer.writing();
         div()
             .debug_selector(|| "peer-drawer-sections".into())
             .flex()
@@ -244,8 +299,14 @@ impl HerdrWindow {
                     } else {
                         theme.subtext()
                     }))
-                    .cursor_pointer()
-                    .hover(|style| style.bg(rgb(theme.hover())))
+                    .map(|tab| {
+                        if enabled {
+                            tab.cursor_pointer()
+                                .hover(|style| style.bg(rgb(theme.hover())))
+                        } else {
+                            tab.opacity(0.5)
+                        }
+                    })
                     .child(tr(section.label()))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.select_peer_section(section, cx);
@@ -256,6 +317,33 @@ impl HerdrWindow {
     fn render_peer_body(&self, drawer: &PeerDrawer, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let mut col = div().flex().flex_col().gap(px(8.));
+        let banner = |selector: &'static str, border: u32, text: String| {
+            div()
+                .debug_selector(move || selector.into())
+                .px(px(10.))
+                .py(px(6.))
+                .rounded(px(corners::control()))
+                .border_1()
+                .border_color(rgb(border))
+                .text_xs()
+                .child(text)
+        };
+        if let Some(text) = drawer.write_text() {
+            col = col.child(banner("peer-drawer-write", theme.primary(), text));
+        }
+        match &drawer.write_outcome {
+            Some(WriteOutcome::Done(text)) => {
+                col = col.child(banner("peer-drawer-notice", theme.active, text.clone()));
+            }
+            Some(WriteOutcome::Failed(text)) => {
+                col = col.child(banner(
+                    "peer-drawer-write-failed",
+                    theme.danger(),
+                    text.clone(),
+                ));
+            }
+            None => {}
+        }
         if drawer.loading {
             col = col.child(
                 div()
@@ -266,46 +354,43 @@ impl HerdrWindow {
             );
         }
         if let Some(error) = &drawer.error {
-            col = col.child(
-                div()
-                    .debug_selector(|| "peer-drawer-error".into())
-                    .px(px(10.))
-                    .py(px(6.))
-                    .rounded(px(corners::control()))
-                    .border_1()
-                    .border_color(rgb(theme.danger()))
-                    .text_xs()
-                    .child(error.clone()),
-            );
-        }
-        if let Some(notice) = &drawer.notice {
-            col = col.child(
-                div()
-                    .debug_selector(|| "peer-drawer-notice".into())
-                    .px(px(10.))
-                    .py(px(6.))
-                    .rounded(px(corners::control()))
-                    .border_1()
-                    .border_color(rgb(theme.active))
-                    .text_xs()
-                    .child(notice.clone()),
-            );
+            col = col.child(banner("peer-drawer-error", theme.danger(), error.clone()));
         }
         if drawer.selected_peer().is_none() {
-            return col.child(div().text_xs().text_color(rgb(theme.muted)).child(tr(
-                "Pair a computer in its device menu under Remote PC… to control it here.",
-            )));
+            return col.child(note(
+                tr("Pair a computer in its device menu under Remote PC… to control it here."),
+                theme,
+            ));
         }
-        if drawer.section == PeerSection::Tasks {
-            return col.child(self.render_peer_tasks(drawer, cx));
+        // Empty states would claim there is nothing while the first fetch
+        // runs or after it failed.
+        if !drawer.loaded.contains(&drawer.section) {
+            if drawer.loading {
+                return col;
+            }
+            if drawer.error.is_some() {
+                return col.child(
+                    note(tr("Nothing loaded yet. Press Refresh to try again."), theme)
+                        .debug_selector(|| "peer-drawer-unloaded".into()),
+                );
+            }
+        } else if drawer.stale {
+            col = col.child(
+                div()
+                    .debug_selector(|| "peer-drawer-stale".into())
+                    .text_xs()
+                    .text_color(rgb(theme.warning()))
+                    .child(tr(
+                        "The last refresh failed; this is what was loaded before it.",
+                    )),
+            );
         }
-        if drawer.section == PeerSection::Cleanup {
-            return col.child(self.render_peer_cleanup(drawer, cx));
+        match drawer.section {
+            PeerSection::Status => col.child(self.render_peer_status(drawer, cx)),
+            PeerSection::Tasks => col.child(self.render_peer_tasks(drawer, cx)),
+            PeerSection::Cleanup => col.child(self.render_peer_cleanup(drawer, cx)),
+            PeerSection::Claude => col.child(self.render_peer_claude(drawer, cx)),
         }
-        if drawer.section == PeerSection::Claude {
-            return col.child(self.render_peer_claude(drawer, cx));
-        }
-        col.child(self.render_peer_status(drawer, cx))
     }
 
     fn render_peer_drawer_confirm(
@@ -315,6 +400,11 @@ impl HerdrWindow {
     ) -> Option<AnyElement> {
         let confirm = drawer.pending_confirm.as_ref()?;
         let theme = &self.theme;
+        let accent = if confirm.danger() {
+            theme.danger()
+        } else {
+            theme.primary()
+        };
         Some(
             div()
                 .id("peer-drawer-confirm")
@@ -328,7 +418,9 @@ impl HerdrWindow {
                 .occlude()
                 .child(
                     div()
-                        .w(px(360.))
+                        .w_full()
+                        .max_w(px(360.))
+                        .mx(px(12.))
                         .flex()
                         .flex_col()
                         .gap(px(10.))
@@ -336,7 +428,7 @@ impl HerdrWindow {
                         .rounded(px(corners::control()))
                         .bg(rgb(theme.surface))
                         .border_1()
-                        .border_color(rgb(theme.primary()))
+                        .border_color(rgb(accent))
                         .shadow(crate::popup_style::shadow())
                         .child(
                             div()
@@ -354,41 +446,52 @@ impl HerdrWindow {
                                 .text_xs()
                                 .child(confirm.detail.clone()),
                         )
+                        .children(confirm.warning.as_ref().map(|warning| {
+                            div()
+                                .debug_selector(|| "peer-drawer-confirm-warning".into())
+                                .text_xs()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgb(theme.danger()))
+                                .child(warning.clone())
+                        }))
                         .child(
                             div()
                                 .flex()
+                                .flex_wrap()
                                 .justify_end()
                                 .gap(px(8.))
                                 .child(
-                                    div()
-                                        .id("peer-confirm-cancel")
-                                        .px(px(10.))
-                                        .py(px(4.))
-                                        .rounded(px(corners::control()))
-                                        .border_1()
-                                        .border_color(rgb(theme.active))
-                                        .text_xs()
-                                        .cursor_pointer()
-                                        .child(tr("Cancel"))
-                                        .on_click(cx.listener(|this, _, _, cx| {
+                                    button(
+                                        "peer-confirm-cancel",
+                                        confirm.cancel_label,
+                                        theme,
+                                        true,
+                                    )
+                                    .px(px(10.))
+                                    .py(px(4.))
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
                                             if let Some(drawer) = &mut this.peer_drawer {
                                                 drawer.cancel_confirm();
                                                 cx.notify();
                                             }
-                                        })),
+                                        },
+                                    )),
                                 )
                                 .child(
+                                    // Click-only on purpose: no hover cue on the
+                                    // button that acts.
                                     div()
                                         .id("peer-confirm-ok")
                                         .px(px(10.))
                                         .py(px(4.))
                                         .rounded(px(corners::control()))
-                                        .bg(rgb(theme.primary()))
-                                        .text_color(rgb(theme.text_on(theme.primary())))
+                                        .bg(rgb(accent))
+                                        .text_color(rgb(theme.text_on(accent)))
                                         .text_xs()
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .cursor_pointer()
-                                        .child(tr("Confirm"))
+                                        .child(confirm.confirm_label)
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.confirm_peer_action(cx);
                                         })),

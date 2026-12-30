@@ -2,18 +2,22 @@
 //! metrics, usage summary, login-waiting badge, and pull request details with
 //! confirmed merge buttons (`POST /api/pr/merge`, token-authenticated; peer
 //! enforces `allow_merge`).
-use super::{ConfirmKind, PeerDrawer, PendingConfirm, error_text};
+use super::{
+    ConfirmKind, PeerDrawer, PendingConfirm,
+    display::phone_cleanup_label,
+    shell::{filled_button, note},
+};
 use crate::{
     HerdrWindow,
     config::corners,
     i18n::{tr, trf},
-    remote::peer::{
-        self,
-        source::{self, PeerPr},
-    },
+    remote::peer::source::PeerPr,
     window::bytes_text,
 };
 use gpui::{prelude::*, *};
+
+/// The merge methods the drawer offers, in the order it shows them.
+const METHODS: [&str; 3] = ["merge", "squash", "rebase"];
 
 fn method_label(method: &str) -> &'static str {
     match method {
@@ -35,12 +39,34 @@ fn format_uptime(secs: u64) -> String {
     }
 }
 
-/// Builds the confirmation prompt naming the peer host, PR number, short head
-/// SHA, and merge method.
+/// Builds the confirmation prompt naming the peer host, PR number and title,
+/// its branches, short head SHA, and merge method.
 pub(super) fn confirm_for_merge(host: &str, pr: &PeerPr, method: &str) -> PendingConfirm {
     let short_sha: String = pr.head_oid.chars().take(8).collect();
-    let title = format!("{} PR #{}", method_label(method), pr.number);
-    let detail = format!("merge PR #{} ({method}) at {short_sha}", pr.number);
+    let number = pr.number;
+    let (title, detail) = match method {
+        "squash" => (
+            trf("Squash PR #{}", &[&number]),
+            trf(
+                "Squash and merge PR #{} “{}” from {} into {} at commit {}.",
+                &[&number, &pr.title, &pr.head, &pr.base, &short_sha],
+            ),
+        ),
+        "rebase" => (
+            trf("Rebase PR #{}", &[&number]),
+            trf(
+                "Rebase and merge PR #{} “{}” from {} into {} at commit {}.",
+                &[&number, &pr.title, &pr.head, &pr.base, &short_sha],
+            ),
+        ),
+        _ => (
+            trf("Merge PR #{}", &[&number]),
+            trf(
+                "Merge PR #{} “{}” from {} into {} at commit {}.",
+                &[&number, &pr.title, &pr.head, &pr.base, &short_sha],
+            ),
+        ),
+    };
     PendingConfirm::new(
         host,
         &title,
@@ -50,58 +76,20 @@ pub(super) fn confirm_for_merge(host: &str, pr: &PeerPr, method: &str) -> Pendin
             method: method.to_owned(),
         },
     )
+    .labels(tr("Cancel"), method_label(method))
 }
 
 impl HerdrWindow {
-    /// Runs `POST /api/pr/merge` off the UI thread using token auth only (no
-    /// terminal secret required by the server route) and refreshes Status.
-    pub(super) fn run_peer_pr_merge(
-        &mut self,
-        host: String,
-        head_oid: String,
-        method: String,
-        notice: String,
-        cx: &mut Context<Self>,
-    ) {
+    /// Opens the merge confirmation for the PR as the drawer holds it now.
+    fn request_peer_merge_confirm(&mut self, method: &'static str, cx: &mut Context<Self>) {
         let Some(drawer) = &mut self.peer_drawer else {
             return;
         };
-        let Some(peer) = drawer.peers.iter().find(|p| p.host == host).cloned() else {
+        let (Some(host), Some(pr)) = (drawer.selected_host.as_deref(), &drawer.snapshot.pr) else {
             return;
         };
-        let (serial, cancel) = drawer.begin_fetch();
-        let executor = cx.background_executor().clone();
-        let task = cx.spawn(async move |this, cx| {
-            let outcome = executor
-                .spawn(async move {
-                    source::with_peer(&peer, &cancel, |client, token| {
-                        source::pr_merge(client, token, &head_oid, &method, &cancel)
-                    })
-                })
-                .await;
-            let _ = this.update(cx, |this, cx| {
-                let Some(drawer) = &mut this.peer_drawer else {
-                    return;
-                };
-                if drawer.generation != serial {
-                    return;
-                }
-                drawer.loading = false;
-                match outcome {
-                    Ok(_) => {
-                        drawer.notice = Some(notice);
-                        drawer.error = None;
-                        this.refresh_peer_drawer(cx);
-                    }
-                    Err(peer::Error::Cancelled) => {}
-                    Err(error) => drawer.error = Some(error_text(&error)),
-                }
-                cx.notify();
-            });
-        });
-        if let Some(drawer) = &mut self.peer_drawer {
-            drawer._task = Some(task);
-        }
+        let confirm = confirm_for_merge(host, pr, method);
+        drawer.request_confirm(confirm);
         cx.notify();
     }
 
@@ -175,19 +163,23 @@ impl HerdrWindow {
                     ));
             }
             if health.disk_total > 0 {
-                let pct = health
+                let free = trf(
+                    "{} free of {}",
+                    &[
+                        &bytes_text(health.disk_available),
+                        &bytes_text(health.disk_total),
+                    ],
+                );
+                let used = health
                     .disk_percent
-                    .map(|p| format!(" ({p:.1}%)"))
+                    .map(|p| format!(" ({})", trf("{}% used", &[&format!("{p:.1}")])))
                     .unwrap_or_default();
-                health_card =
-                    health_card.child(div().text_xs().text_color(rgb(theme.subtext())).child(
-                        format!(
-                            "{}: {} / {}{pct}",
-                            tr("Disk"),
-                            bytes_text(health.disk_available),
-                            bytes_text(health.disk_total)
-                        ),
-                    ));
+                health_card = health_card.child(
+                    div()
+                        .text_xs()
+                        .text_color(rgb(theme.subtext()))
+                        .child(format!("{}: {free}{used}", tr("Disk"))),
+                );
             }
             if let Some([one, five, fifteen]) = health.load {
                 health_card = health_card.child(
@@ -206,12 +198,7 @@ impl HerdrWindow {
                 );
             }
         } else {
-            health_card = health_card.child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(theme.muted))
-                    .child(tr("No data yet.")),
-            );
+            health_card = health_card.child(note(tr("This computer sent no health data."), theme));
         }
         col = col.child(health_card);
 
@@ -236,12 +223,11 @@ impl HerdrWindow {
                         .child(tr("Usage")),
                 );
             if !overview.phone_cleanup.is_empty() {
-                usage_card = usage_card.child(
-                    div()
-                        .text_xs()
-                        .text_color(rgb(theme.muted))
-                        .child(trf("Phone cleanup: {}", &[&overview.phone_cleanup])),
-                );
+                usage_card =
+                    usage_card.child(div().text_xs().text_color(rgb(theme.muted)).child(trf(
+                        "Phone cleanup: {}",
+                        &[&phone_cleanup_label(&overview.phone_cleanup)],
+                    )));
             }
             for row in &overview.usage {
                 let pct = row
@@ -267,7 +253,6 @@ impl HerdrWindow {
         }
 
         // PR card
-        let host = drawer.selected_host.clone().unwrap_or_default();
         let mut pr_card = div()
             .debug_selector(|| "peer-status-pr".into())
             .flex()
@@ -324,43 +309,31 @@ impl HerdrWindow {
                 pr_card = pr_card.child(checks);
             }
             if pr.allow_merge && pr.mergeable && !pr.head_oid.is_empty() {
+                let enabled = !drawer.writing();
                 let mut buttons = div().flex().flex_wrap().gap(px(6.)).pt(px(2.));
-                for method in ["merge", "squash", "rebase"] {
+                for method in METHODS {
                     if !pr.merge_methods.iter().any(|m| m == method) {
                         continue;
                     }
                     let id = format!("peer-pr-merge-{method}");
-                    let confirm = confirm_for_merge(&host, pr, method);
                     buttons = buttons.child(
-                        div()
-                            .id(SharedString::from(id.clone()))
-                            .debug_selector(move || id.clone())
-                            .px(px(8.))
-                            .py(px(3.))
-                            .rounded(px(corners::control()))
-                            .bg(rgb(theme.primary()))
-                            .text_color(rgb(theme.text_on(theme.primary())))
-                            .text_xs()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .cursor_pointer()
-                            .child(method_label(method))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(drawer) = &mut this.peer_drawer {
-                                    drawer.request_confirm(confirm.clone());
-                                    cx.notify();
-                                }
-                            })),
+                        filled_button(
+                            SharedString::from(id.clone()),
+                            method_label(method),
+                            theme,
+                            theme.primary(),
+                            enabled,
+                        )
+                        .debug_selector(move || id.clone())
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.request_peer_merge_confirm(method, cx);
+                        })),
                     );
                 }
                 pr_card = pr_card.child(buttons);
             }
         } else {
-            pr_card = pr_card.child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(theme.muted))
-                    .child(tr("No pull request.")),
-            );
+            pr_card = pr_card.child(note(tr("No pull request."), theme));
         }
         col.child(pr_card)
     }

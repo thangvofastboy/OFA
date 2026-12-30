@@ -156,3 +156,29 @@ fn paired_it_keeps_a_terminal_secret_in_memory_only(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("remote-pc-forget").is_some());
     assert!(cx.debug_bounds("remote-pc-pair").is_none());
 }
+
+#[gpui::test]
+fn forget_asks_for_a_second_click(cx: &mut TestAppContext) {
+    let (view, cx) = open_page(cx);
+    set_saved(
+        &view,
+        cx,
+        PeerSaved::Paired(Listed {
+            host: "penso@box".into(),
+            name: "m5max-ms".into(),
+            paired: 1_700_000_000,
+            paired_with: PairedWith::ScreenCode,
+            peer_port: NonZeroU16::new(7879).unwrap(),
+        }),
+    );
+    cx.update(|window, cx| crate::sidebar::layout_tests::full_draw(window, cx).clear(cx));
+    let forget = cx.debug_bounds("remote-pc-forget").unwrap();
+    cx.simulate_click(forget.center(), Modifiers::none());
+    // One click only arms it: nothing runs and the pairing stays.
+    assert_eq!(status(&view, cx), PeerStatus::Idle);
+    view.read_with(cx, |view, _| {
+        let page = host(view).remote_pc.as_ref().unwrap();
+        assert!(page.forget_armed);
+        assert!(matches!(page.saved, PeerSaved::Paired(_)));
+    });
+}

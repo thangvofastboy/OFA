@@ -126,6 +126,8 @@ impl HerdrWindow {
         let claude_invalidation = Self::invalidate_claude_drawer(cx);
         let cleanup_view = Self::new_cleanup_view(cx);
         let cleanup_invalidation = Self::invalidate_cleanup_drawer(cx);
+        let peer_view = Self::new_peer_view(cx);
+        let peer_invalidation = Self::invalidate_peer_drawer(cx);
         let host_theme = Self::observe_host_theme(cx);
         let browser = crate::browser::Browser::new(cx);
         // Another window, or an agent, may open or close a tab.
@@ -171,6 +173,7 @@ impl HerdrWindow {
             _dependency_check: dependency_check,
             _host_theme: host_theme,
             _keystrokes: keystrokes,
+            _peer_invalidation: peer_invalidation,
             _poll: poll,
             _prefix_interceptor: prefix_interceptor,
             _sidebar_invalidation: sidebar_invalidation,
@@ -275,6 +278,7 @@ impl HerdrWindow {
             pane_carry: None,
             pane_layout_running: false,
             peer_drawer: None,
+            peer_view,
             pending_images: Vec::new(),
             pending_input: Default::default(),
             pending_navigation: None,

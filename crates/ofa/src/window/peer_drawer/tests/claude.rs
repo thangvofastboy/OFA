@@ -2,7 +2,7 @@ use super::*;
 use crate::window::peer_drawer::claude::confirm_for_preview;
 
 #[test]
-fn claude_preview_confirm_sanitizes_host_tab_and_text() {
+fn claude_preview_confirm_names_the_peer_and_sanitizes_tab_and_text() {
     let preview = source::PeerClaudePreview {
         danger: "destructive".into(),
         host: "dev\nbox".into(),
@@ -12,8 +12,13 @@ fn claude_preview_confirm_sanitizes_host_tab_and_text() {
         text: "/mods\x07 reset".into(),
         token: "0123456789abcdef0123456789abcdef".into(),
     };
-    let confirm = confirm_for_preview(&preview, "Reset\nmods");
-    assert!(!confirm.host.chars().any(char::is_control));
+    let confirm = confirm_for_preview("peer-a", &preview, "Reset\nmods");
+    // The secret is kept under the paired peer's host, not the far
+    // computer's own endpoint label, which shows only in the detail.
+    assert_eq!(confirm.host, "peer-a");
+    assert!(confirm.detail.starts_with("peer-a: "));
+    assert!(confirm.detail.contains("dev box"));
+    assert!(confirm.danger());
     assert!(!confirm.title.chars().any(char::is_control));
     assert!(!confirm.detail.chars().any(char::is_control));
     assert!(confirm.detail.contains("Main Tab"));
