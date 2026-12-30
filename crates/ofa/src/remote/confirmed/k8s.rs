@@ -1,8 +1,9 @@
 //! Remote-confirmed Kubernetes and Argo CD mutations: snapshots the
-//! deployment `metadata.generation` or Argo CD application revision when the
-//! ticket is issued, re-checks it under `SERVICES_LOCK` before running, and
-//! fails closed with `Unconfirmable::Changed` on drift. Always runs off the
-//! UI thread; never reachable via the control socket.
+//! deployment `metadata.generation`, or the Argo CD server, synced revision
+//! and newest deployment, when the ticket is issued, re-checks it under
+//! `SERVICES_LOCK` before running, and fails closed with
+//! `Unconfirmable::Changed` on drift. Always runs off the UI thread; never
+//! reachable via the control socket.
 use super::{Confirmed, Resolved, Unconfirmable};
 use crate::{argocd, kube};
 use std::sync::{Mutex, PoisonError};
@@ -26,17 +27,28 @@ pub(crate) struct K8sRestartTarget {
     pub(crate) namespace: String,
 }
 
+/// What an Argo CD confirm pins: the server the CLI talks to, the revision
+/// the app is synced to (which a sync or rollback changes, unlike its target
+/// revision), and its newest deployment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ArgoPin {
+    pub(crate) latest: Option<u64>,
+    pub(crate) server: String,
+    pub(crate) synced: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ArgoSyncTarget {
     pub(crate) app: String,
-    pub(crate) revision: Option<String>,
+    pub(crate) pin: ArgoPin,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ArgoRollbackTarget {
     pub(crate) app: String,
-    pub(crate) current_revision: Option<String>,
-    pub(crate) revision: Option<u64>,
+    pub(crate) pin: ArgoPin,
+    /// The history id named in the confirm, run as named.
+    pub(crate) to: u64,
 }
 
 pub(crate) fn verify_generation(expected: u64, current: u64) -> Result<(), Unconfirmable> {
@@ -47,15 +59,73 @@ pub(crate) fn verify_generation(expected: u64, current: u64) -> Result<(), Uncon
     }
 }
 
-pub(crate) fn verify_revision(
-    expected: Option<&str>,
-    current: Option<&str>,
-) -> Result<(), Unconfirmable> {
+pub(crate) fn verify_pin(expected: &ArgoPin, current: &ArgoPin) -> Result<(), Unconfirmable> {
     if expected == current {
         Ok(())
     } else {
         Err(Unconfirmable::Changed)
     }
+}
+
+/// What a confirm calls the Argo CD server: `ARGOCD_SERVER` when set, as the
+/// CLI prefers it, else the current context's server and name.
+pub(crate) fn server_label(env: Option<&str>, context: Option<argocd::Server>) -> Option<String> {
+    let label = match env.map(str::trim).filter(|server| !server.is_empty()) {
+        Some(server) => format!("{server} (ARGOCD_SERVER)"),
+        None => {
+            let context = context?;
+            format!("{} (context {})", context.server, context.name)
+        }
+    };
+    Some(crate::remote::display_text::printable(&label, 160))
+}
+
+/// The Argo CD server the CLI would talk to now. Blocks on `argocd`.
+fn argo_server() -> Option<String> {
+    let env = std::env::var("ARGOCD_SERVER").ok();
+    let context = match env.as_deref().map(str::trim) {
+        Some(server) if !server.is_empty() => None,
+        _ => argocd::current_server().ok().flatten(),
+    };
+    server_label(env.as_deref(), context)
+}
+
+pub(crate) fn pin(state: &argocd::AppState, server: String) -> ArgoPin {
+    ArgoPin {
+        latest: state.latest().map(|deployed| deployed.id),
+        server,
+        synced: state.synced.clone(),
+    }
+}
+
+/// The deployment a rollback goes to: `wanted`, or the one before the newest.
+/// Refused when there is none, so the ticket names an exact id.
+pub(crate) fn rollback_to(
+    state: &argocd::AppState,
+    wanted: Option<u64>,
+) -> Result<argocd::Deployed, Unconfirmable> {
+    match wanted {
+        Some(id) => state.deployed(id),
+        None => state.previous(),
+    }
+    .cloned()
+    .ok_or(Unconfirmable::MissingResource)
+}
+
+/// A revision as a confirm shows it.
+fn revision(text: &str) -> String {
+    match crate::remote::display_text::excerpt(text, 40) {
+        shown if shown.is_empty() => "no revision".to_owned(),
+        shown => shown,
+    }
+}
+
+/// `app`'s pin now; an app `argocd` does not know is refused.
+fn pinned(app: &str, missing: Unconfirmable) -> Result<(argocd::AppState, ArgoPin), Unconfirmable> {
+    let state = argocd::app_state(app).map_err(|_| missing)?;
+    let server = argo_server().ok_or(missing)?;
+    let pin = pin(&state, server);
+    Ok((state, pin))
 }
 
 pub(crate) fn resolve_k8s_scale(
@@ -101,32 +171,36 @@ pub(crate) fn resolve_k8s_restart(
 }
 
 pub(crate) fn resolve_argo_sync(app: String) -> Result<Resolved, Unconfirmable> {
-    let revision = argocd::app_revision(&app).map_err(|_| Unconfirmable::MissingResource)?;
-    let text = match revision.as_deref() {
-        Some(rev) if !rev.is_empty() => format!("Sync Argo CD application {app} (revision {rev})"),
-        _ => format!("Sync Argo CD application {app}"),
-    };
+    let (_, pin) = pinned(&app, Unconfirmable::MissingResource)?;
+    let text = format!(
+        "Sync Argo CD application {app} on {}; it is synced to {}",
+        pin.server,
+        revision(&pin.synced)
+    );
     Ok(Resolved {
-        target: Confirmed::ArgoSync(ArgoSyncTarget { app, revision }),
+        target: Confirmed::ArgoSync(ArgoSyncTarget { app, pin }),
         text,
     })
 }
 
 pub(crate) fn resolve_argo_rollback(
     app: String,
-    revision: Option<u64>,
+    wanted: Option<u64>,
 ) -> Result<Resolved, Unconfirmable> {
-    let current_revision =
-        argocd::app_revision(&app).map_err(|_| Unconfirmable::MissingResource)?;
-    let text = match revision {
-        Some(rev) => format!("Roll back Argo CD application {app} to revision {rev}"),
-        None => format!("Roll back Argo CD application {app} to its previous revision"),
-    };
+    let (state, pin) = pinned(&app, Unconfirmable::MissingResource)?;
+    let to = rollback_to(&state, wanted)?;
+    let text = format!(
+        "Roll back Argo CD application {app} on {} to deployment {} (revision {}); it is synced to {}",
+        pin.server,
+        to.id,
+        revision(&to.revision),
+        revision(&pin.synced)
+    );
     Ok(Resolved {
         target: Confirmed::ArgoRollback(ArgoRollbackTarget {
             app,
-            current_revision,
-            revision,
+            pin,
+            to: to.id,
         }),
         text,
     })
@@ -135,7 +209,7 @@ pub(crate) fn resolve_argo_rollback(
 pub(crate) fn run_k8s_scale(target: &K8sScaleTarget, device: &str) -> Result<(), Unconfirmable> {
     let _guard = SERVICES_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let now = kube::deployment_generation(&target.context, &target.namespace, &target.deployment)
-        .map_err(|_| Unconfirmable::Changed)?;
+        .map_err(|_| Unconfirmable::Failed)?;
     verify_generation(target.generation, now)?;
     kube::scale_deployment(
         &target.context,
@@ -143,7 +217,7 @@ pub(crate) fn run_k8s_scale(target: &K8sScaleTarget, device: &str) -> Result<(),
         &target.deployment,
         target.replicas,
     )
-    .map_err(|_| Unconfirmable::Changed)?;
+    .map_err(|_| Unconfirmable::Failed)?;
     tracing::info!(
         device,
         context = %target.context,
@@ -161,10 +235,10 @@ pub(crate) fn run_k8s_restart(
 ) -> Result<(), Unconfirmable> {
     let _guard = SERVICES_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let now = kube::deployment_generation(&target.context, &target.namespace, &target.deployment)
-        .map_err(|_| Unconfirmable::Changed)?;
+        .map_err(|_| Unconfirmable::Failed)?;
     verify_generation(target.generation, now)?;
     kube::restart_deployment(&target.context, &target.namespace, &target.deployment)
-        .map_err(|_| Unconfirmable::Changed)?;
+        .map_err(|_| Unconfirmable::Failed)?;
     tracing::info!(
         device,
         context = %target.context,
@@ -177,9 +251,10 @@ pub(crate) fn run_k8s_restart(
 
 pub(crate) fn run_argo_sync(target: &ArgoSyncTarget, device: &str) -> Result<(), Unconfirmable> {
     let _guard = SERVICES_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
-    let now = argocd::app_revision(&target.app).map_err(|_| Unconfirmable::Changed)?;
-    verify_revision(target.revision.as_deref(), now.as_deref())?;
-    argocd::sync_app(&target.app).map_err(|_| Unconfirmable::Changed)?;
+    let (_, now) = pinned(&target.app, Unconfirmable::Failed)?;
+    verify_pin(&target.pin, &now)?;
+    // `argocd app sync` waits for the sync it started: a failure may come after.
+    argocd::sync_app(&target.app).map_err(|_| Unconfirmable::FailedPartway)?;
     tracing::info!(
         device,
         app = %target.app,
@@ -193,13 +268,13 @@ pub(crate) fn run_argo_rollback(
     device: &str,
 ) -> Result<(), Unconfirmable> {
     let _guard = SERVICES_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
-    let now = argocd::app_revision(&target.app).map_err(|_| Unconfirmable::Changed)?;
-    verify_revision(target.current_revision.as_deref(), now.as_deref())?;
-    argocd::rollback_app(&target.app, target.revision).map_err(|_| Unconfirmable::Changed)?;
+    let (_, now) = pinned(&target.app, Unconfirmable::Failed)?;
+    verify_pin(&target.pin, &now)?;
+    argocd::rollback_app(&target.app, target.to).map_err(|_| Unconfirmable::FailedPartway)?;
     tracing::info!(
         device,
         app = %target.app,
-        revision = ?target.revision,
+        to = target.to,
         "A paired device confirmed rolling back an Argo CD application"
     );
     Ok(())

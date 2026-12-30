@@ -1,6 +1,8 @@
 #![allow(clippy::unwrap_used)]
 use super::*;
 
+mod pr_base;
+
 #[test]
 fn close_probe_detects_untracked_staged_unstaged_and_unpublished_work() {
     let directory = tempfile::tempdir().unwrap();

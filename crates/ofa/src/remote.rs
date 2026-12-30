@@ -39,6 +39,7 @@ mod confirmed;
 mod desk;
 mod devices;
 mod devloop;
+mod display_text;
 mod files;
 #[cfg(target_os = "linux")]
 mod headless;

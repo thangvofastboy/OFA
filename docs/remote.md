@@ -290,9 +290,14 @@ lệnh phá hủy hoặc ra ngoài (`app quit`, `window detach`, `pr merge`, `po
 `403 confirm_on_computer`; lệnh đã có route riêng kèm xác nhận (`tab close`, `task cancel`) trả
 `use_typed_route`; còn lại (cả nhóm `remote`, `config set`, lệnh ghi file, lệnh theo dõi sự kiện,
 lệnh dựa vào pane của người gọi) trả `403` với mã lý do. Lệnh không dùng pane, workspace hay thư
-mục làm việc của app; lệnh làm việc trong checkout phải có `--repo` chỉ một checkout đang mở trong
-một pane của máy này, nếu không trả `not_open_checkout`. Trước khi đăng nhập, nó chỉ trả lời khi
-công tắc "Cho phép điều khiển từ xa trước khi đăng nhập" bật.
+mục làm việc của app; lệnh làm việc trong checkout phải có `--repo` chỉ đúng thư mục gốc Git
+(top-level) của một thư mục đang mở trong một pane của máy này, không phải một repo cha chứa nó và
+không bao giờ là thư mục home (hay cha của nó), nếu không trả `not_open_checkout`. `code read` và
+`git commit` (chạy hook và `git add -A`) phải qua cổng terminal. `code read` và `docs` từ chối
+(`secret_path`) đường dẫn vào `.git/`, `.ssh/`, `.gnupg/`, `.aws/` và tên hay chứa bí mật (`.env*`,
+`*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `id_dsa*`,
+`credentials*`, `.netrc`, `.git-credentials`, `.npmrc`, `.pypirc`). Trước khi đăng nhập, nó chỉ
+trả lời khi công tắc "Cho phép điều khiển từ xa trước khi đăng nhập" bật.
 
 ### Tự xác nhận trên thiết bị (ticket)
 
@@ -302,14 +307,18 @@ hộp thoại ở đó và chỉ khi đã đặt `terminal_secret`. Lời xác n
 thư mục trạng thái; sửa tệp cấu hình một mình không bật được, và tắt bằng bất cứ cách nào (hay bỏ
 `terminal_secret`) đều xóa nó. Hiện tự xác nhận được: `app quit` (dưới service thì về headless) và
 `window detach` (host đang chọn của cửa sổ trên cùng), `window close [ID]`, `workspace close ID`,
-`worktree remove ID` (kiểm tra sạch & `HEAD`), `task tidy ID` (kiểm tra lại các cặp `(task, HEAD)`
+`worktree remove ID` (chỉ worktree trên Herdr của chính máy này; kiểm tra sạch & `HEAD`), `task tidy ID` (kiểm tra lại các cặp `(task, HEAD)`
 khi đổi phiếu), `checkpoint restore ID` (kiểm tra lại
 checkout, nhánh và `HEAD` dưới khoá riêng, lưu checkpoint hiện tại trước khi khôi phục),
 `processes kill PID --pane ID` (kiểm tra lại PID + thời điểm khởi chạy và cây con của pane dưới khoá
 riêng trước khi gửi `SIGTERM`), `git push`, `pr create`, `pr comment`, `pr review`, `pr queue`
-(ràng buộc theo đúng commit SHA hoặc `head` của PR), `k8s scale`/`restart` và `argocd sync`/`rollback`
-(kiểm tra lại `metadata.generation` hoặc revision dưới khoá riêng). `git commit` chạy trực tiếp như thao tác nội
-bộ; `ports forward` và `teleport` xác nhận trên máy tính. Dọn dẹp thiết bị SSH từ điện thoại vẫn
+(ràng buộc theo đúng commit SHA hoặc `head` của PR; lời xác nhận nêu tên repo `owner/repo` hay tên
+checkout, và nội dung bình luận/review rút gọn kết thúc bằng `…` khi bị cắt; `pr create` từ chối
+khi nhánh là nhánh mặc định trước khi push), `k8s scale`/`restart` (kiểm tra lại
+`metadata.generation` dưới khoá riêng) và `argocd sync`/`rollback` (lời xác nhận nêu server và
+context của argocd; ghim `status.sync.revision` và id lịch sử triển khai mới nhất; `rollback` không
+kèm `--revision` được chốt thành id lịch sử trước đó ngay khi cấp ticket và chạy đúng id đó; ứng dụng
+không tồn tại thì không cấp ticket). `ports forward` và `teleport` xác nhận trên máy tính. Dọn dẹp thiết bị SSH từ điện thoại vẫn
 để lại trên máy tính (chưa mở rộng ngoại lệ 2026-11-29 theo Q11b).
 
 Với cấu hình (`config set`/`unset`), relay chỉ cho phép danh sách khoá giao diện an toàn (màu tuỳ
@@ -325,12 +334,17 @@ cổng terminal + secret, tự động ẩn bí mật và giới hạn 200 dòng
 1. Thiết bị gửi lệnh như thường, kèm `X-OFA-Terminal-Secret`. Máy tính kiểm tra thiết bị đã duyệt,
    đã có người đăng nhập, đúng mã bí mật, rồi trả `428 {"error": "confirm_required", "ticket",
    "text", "host", "expires_in": 60}`. `text` nêu tên máy này và đúng hành động (tối đa 512 ký tự,
-   ký tự điều khiển bị thay).
+   kết thúc bằng `…` khi bị cắt; ký tự điều khiển và ký tự định dạng vô hình như zero-width hay
+   bidi bị thay bằng dấu cách). `workspace close` nêu cả host của workspace.
 2. Thiết bị hiện `text` trong hộp xác nhận của nó. Bấm xác nhận thì gửi lại đúng các từ đó kèm
    `"ticket"` và mã bí mật. Mọi cổng được kiểm lại; ticket bị tiêu ngay, dù sau đó có chạy hay
    không.
 3. Trên UI thread, máy tính nhìn lại mục tiêu (cửa sổ, host, kết nối). Không đổi thì chạy và trả
    `202 {"started", "ran": true}`; đổi rồi thì `409 {"error": "target_changed", "ran": false}`.
+   `worktree remove` chỉ được giao cho Herdr, chưa có trả lời: `202 {"started", "ran": false,
+   "queued": true}`. Chạy mà hỏng (mạng, GitHub, argocd...) thì `502 {"error": "run_failed",
+   "ran": ...}`: `ran: false` khi chưa có gì xảy ra, `ran: true` khi một phần đã xảy ra (ví dụ nhánh
+   đã push nhưng tạo PR hỏng; argocd hỏng giữa chừng).
 
 Ticket chỉ dùng một lần, cho đúng thiết bị và đúng lệnh (lệnh khác: `ticket_mismatch`), sống 60 giây
 theo cả đồng hồ đơn điệu lẫn đồng hồ tường (máy ngủ không kéo dài nó), mỗi thiết bị giữ tối đa 4

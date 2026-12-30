@@ -173,8 +173,8 @@ fun cardHeading(pr: PullRequestView): String =
 fun openableLink(check: PullRequestCheck): String? =
     if (check.outcome == CheckOutcome.Failed) safeLogUrl(check.url) else null
 
-/** The last pull request, and whether the latest ask failed since it was taken. */
-data class PullRequestReading(val pr: PullRequestView, val stale: Boolean)
+/** The last answer ([pr] null: no pull request), and whether the latest ask failed since. */
+data class PullRequestReading(val pr: PullRequestView?, val stale: Boolean)
 
 internal sealed interface PullRequestAnswer {
     /** The pull request, or none. */
@@ -198,7 +198,7 @@ internal suspend fun askPullRequest(api: Api): PullRequestAnswer = try {
 
 /**
  * The pull request, asked every [PR_STEPS_MS] step while the caller is shown and the
- * app is in front. Null until the first answer, while there is no pull request,
+ * app is in front. Null until the first answer
  * and after a 404 from an older OFA, which stops the asking. A failed ask keeps
  * the last one but marks it stale, so it never looks current.
  */
@@ -214,7 +214,7 @@ fun rememberPullRequest(api: Api, online: Boolean = true): PullRequestReading? {
             while (!missing) {
                 when (val answer = askPullRequest(api)) {
                     is PullRequestAnswer.Found -> {
-                        reading = answer.pr?.let { PullRequestReading(it, stale = false) }
+                        reading = PullRequestReading(answer.pr, stale = false)
                         failures = 0
                     }
                     PullRequestAnswer.Missing -> {
@@ -236,8 +236,12 @@ fun rememberPullRequest(api: Api, online: Boolean = true): PullRequestReading? {
 
 @Composable
 fun PullRequestCard(reading: PullRequestReading, offline: Boolean, api: Api, secret: String?) {
-    val pr = reading.pr
     val stale = reading.stale || offline
+    val pr = reading.pr
+    if (pr == null) {
+        if (!stale) NoPullRequestCard(api, secret)
+        return
+    }
     var open by remember(pr.number) { mutableStateOf(false) }
     // The place in the list is how the computer is asked for a log.
     var logIndex by remember(pr.number) { mutableStateOf<Int?>(null) }
@@ -336,7 +340,7 @@ fun PullRequestCard(reading: PullRequestReading, offline: Boolean, api: Api, sec
                 if (mergeOffered(pr)) MergeSection(api, pr, stale)
                 if (!stale) {
                     var note by remember(pr.number) { mutableStateOf<String?>(null) }
-                    GitPrActionsSection(api, secret) { note = it }
+                    GitPrActionsSection(api, secret, hasPr = true) { note = it }
                     note?.let {
                         Text(it, Modifier.padding(horizontal = 14.dp).padding(bottom = 10.dp), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
                     }
@@ -347,6 +351,23 @@ fun PullRequestCard(reading: PullRequestReading, offline: Boolean, api: Api, sec
     logIndex?.let { index ->
         pr.checks.getOrNull(index)?.let { check ->
             CheckLogDialog(api, secret, index, check.name, safeLogUrl(check.url)) { logIndex = null }
+        }
+    }
+}
+
+/** Commit, push and create are wanted before there is a pull request. */
+@Composable
+private fun NoPullRequestCard(api: Api, secret: String?) {
+    var note by remember { mutableStateOf<String?>(null) }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Palette.surfaceContainer),
+        border = Hairline,
+    ) {
+        GitPrActionsSection(api, secret, hasPr = false) { note = it }
+        note?.let {
+            Text(it, Modifier.padding(horizontal = 14.dp).padding(bottom = 10.dp), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
         }
     }
 }

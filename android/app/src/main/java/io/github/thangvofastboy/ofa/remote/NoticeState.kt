@@ -118,8 +118,11 @@ internal fun loadNoticeState(context: Context): NoticeState {
     return decodeNoticeState(try { prefs.getString(NOTICE_KEY, null) } catch (_: ClassCastException) { null })
 }
 
-internal fun saveNoticeState(context: Context, state: NoticeState) {
-    context.getSharedPreferences(NOTICE_PREFS, Context.MODE_PRIVATE).edit { putString(NOTICE_KEY, state.encode()) }
+internal fun saveNoticeState(context: Context, state: NoticeState) = saveEncodedNoticeState(context, state.encode())
+
+/** As [saveNoticeState], for a caller that encoded off the main thread. */
+internal fun saveEncodedNoticeState(context: Context, text: String) {
+    context.getSharedPreferences(NOTICE_PREFS, Context.MODE_PRIVATE).edit { putString(NOTICE_KEY, text) }
 }
 
 private fun JSONObject?.entries(): List<Pair<String, Any?>> =

@@ -41,6 +41,26 @@ pub(crate) enum Confirmed {
     TaskTidy(worktree::TaskTidyTarget),
 }
 
+/// What a confirmed action did once its target was found unchanged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Outcome {
+    /// It was handed to Herdr, which has not answered yet.
+    Queued,
+    Ran,
+}
+
+impl Unconfirmable {
+    /// When it failed while running rather than being refused before it,
+    /// whether part of it already happened (or may have).
+    pub(crate) fn failed(self) -> Option<bool> {
+        match self {
+            Self::Failed => Some(false),
+            Self::FailedPartway => Some(true),
+            _ => None,
+        }
+    }
+}
+
 /// What a ticket confirms: the target, and the text the confirm shows.
 #[derive(Debug)]
 pub(crate) struct Resolved {
@@ -55,6 +75,14 @@ pub(crate) enum Unconfirmable {
     Changed,
     #[error("That worktree has uncommitted or untracked changes")]
     DirtyWorktree,
+    /// It was started and failed before anything changed.
+    #[error("It failed on the computer before anything changed")]
+    Failed,
+    /// It was started and failed after part of it happened, or may have.
+    #[error(
+        "It failed on the computer after part of it may already have happened; check before trying again"
+    )]
+    FailedPartway,
     #[error("That checkpoint no longer exists")]
     MissingCheckpoint,
     #[error("That process is no longer running under that pane")]
@@ -73,6 +101,8 @@ pub(crate) enum Unconfirmable {
     NoPullRequest,
     #[error("No merged, clean worktrees are ready to remove for that task tree")]
     NothingToTidy,
+    #[error("That worktree is on another host; remove it in OFA on the computer")]
+    NotLocal,
     #[error("That workspace is not a linked Git worktree")]
     NotWorktree,
     #[error("This action is confirmed on the computer for now")]
@@ -122,16 +152,26 @@ pub(crate) fn resolve(action: Action, cx: &App) -> Result<Resolved, Unconfirmabl
 }
 
 /// Runs `target` once a fresh look finds it unchanged.
-pub(crate) fn run(target: &Confirmed, device: &str, cx: &mut App) -> Result<(), Unconfirmable> {
+pub(crate) fn run(
+    target: &Confirmed,
+    device: &str,
+    cx: &mut App,
+) -> Result<Outcome, Unconfirmable> {
     match target {
         Confirmed::Quit => {
             tracing::info!(device, "A paired device confirmed quitting OFA");
             quit(cx);
-            Ok(())
+            Ok(Outcome::Ran)
         }
-        Confirmed::CloseWindow { id } => worktree::run_close_window(*id, device, cx),
-        Confirmed::CloseWorkspace(target) => worktree::run_close_workspace(target, device, cx),
-        Confirmed::RemoveWorktree(target) => worktree::queue_remove_worktree(target, device, cx),
+        Confirmed::CloseWindow { id } => {
+            worktree::run_close_window(*id, device, cx).map(|()| Outcome::Ran)
+        }
+        Confirmed::CloseWorkspace(target) => {
+            worktree::run_close_workspace(target, device, cx).map(|()| Outcome::Ran)
+        }
+        Confirmed::RemoveWorktree(target) => {
+            worktree::queue_remove_worktree(target, device, cx).map(|()| Outcome::Queued)
+        }
         Confirmed::ArgoRollback(_)
         | Confirmed::ArgoSync(_)
         | Confirmed::K8sRestart(_)
@@ -160,6 +200,7 @@ pub(crate) fn run(target: &Confirmed, device: &str, cx: &mut App) -> Result<(), 
                         crate::i18n::trf("{} confirmed detaching this window's host", &[&device]);
                     view.show_flash(crate::window::Flash::warning(text), cx);
                 })
+                .map(|()| Outcome::Ran)
                 .map_err(|_| Unconfirmable::Changed)
         }
     }
@@ -174,17 +215,23 @@ fn detachable(cx: &App) -> Option<(Confirmed, String)> {
         return None;
     }
     let generation = view.endpoints.get(index)?.generation;
-    let host = match view.endpoint_origin(index) {
-        Some(Origin::Ssh(target)) => target,
-        Some(Origin::Local) => "this computer's Herdr".to_owned(),
-        None => "its Herdr socket".to_owned(),
-    };
+    let host = host_name(view.endpoint_origin(index).as_ref());
     let target = Confirmed::Detach {
         endpoint: index,
         generation,
         window: handle.window_id(),
     };
     Some((target, host))
+}
+
+/// What a confirm calls the Herdr a window's host is: an SSH device by its
+/// target, shown as data.
+pub(crate) fn host_name(origin: Option<&Origin>) -> String {
+    match origin {
+        Some(Origin::Ssh(target)) => crate::remote::display_text::printable(target, 80),
+        Some(Origin::Local) => "this computer's Herdr".to_owned(),
+        None => "its Herdr socket".to_owned(),
+    }
 }
 
 fn quit_text(cx: &App) -> &'static str {

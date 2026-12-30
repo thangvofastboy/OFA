@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -301,6 +302,10 @@ fun DevicesScreen(
     var teleportWorktree by rememberSaveable { mutableStateOf("") }
     var confirmStep by remember { mutableStateOf<ConfirmStep>(ConfirmStep.Idle) }
     val startedText = stringResource(R.string.devices_kill_started)
+    val doneText = stringResource(R.string.relay_done)
+    val sentText = stringResource(R.string.relay_started)
+    var loading by remember { mutableStateOf(true) }
+    var loadNote by remember { mutableStateOf<String?>(null) }
 
     fun runSimple(words: List<String>, onDone: (Relayed.Ran) -> Unit = {}) {
         if (busy) return
@@ -308,7 +313,11 @@ fun DevicesScreen(
         scope.launch {
             try {
                 when (val reply = runControl(api, words, secret)) {
-                    is Relayed.Ran -> onDone(reply)
+                    is Relayed.Ran -> {
+                        say(relayedNote(reply) ?: doneText)
+                        onDone(reply)
+                    }
+                    is Relayed.Started -> say(sentText)
                     else -> relayedNote(reply)?.let(say)
                 }
             } catch (cancelled: CancellationException) {
@@ -347,30 +356,40 @@ fun DevicesScreen(
     }
 
     LaunchedEffect(section, refreshTick) {
+        loading = true
+        loadNote = null
+        suspend fun load(words: List<String>): Relayed.Ran? {
+            val reply = runControl(api, words, secret)
+            if (reply !is Relayed.Ran) relayedNote(reply)?.let { loadNote = it }
+            return reply as? Relayed.Ran
+        }
         try {
             when (section) {
                 DevicesSection.Hosts -> {
-                    val h = runControl(api, listOf("host", "list"), secret)
-                    if (h is Relayed.Ran) h.list?.let { hosts = parseHosts(it) }
-                    val s = runControl(api, listOf("system"), secret)
-                    if (s is Relayed.Ran) system = parseSystem(s.output)
+                    val h = load(listOf("host", "list"))
+                    if (h != null) h.list?.let { hosts = parseHosts(it) }
+                    val s = load(listOf("system"))
+                    if (s != null) system = parseSystem(s.output)
                 }
                 DevicesSection.Ports -> {
-                    val p = runControl(api, listOf("ports", "list"), secret)
-                    if (p is Relayed.Ran) ports = parsePorts(p.output)
+                    val p = load(listOf("ports", "list"))
+                    if (p != null) ports = parsePorts(p.output)
                 }
                 DevicesSection.Processes -> {
                     val args = processesListArgs(paneInput)
                     if (args != null) {
-                        val r = runControl(api, args, secret)
-                        if (r is Relayed.Ran) procView = parseProcesses(r.output)
+                        val r = load(args)
+                        if (r != null) procView = parseProcesses(r.output)
                     }
                 }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            loadNote = error.message
             error.message?.let(say)
+        } finally {
+            loading = false
         }
     }
 
@@ -378,6 +397,7 @@ fun DevicesScreen(
         agents.agents.map { it.paneId }.distinct().take(6)
     }
 
+    BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
@@ -410,6 +430,8 @@ fun DevicesScreen(
             }
         }
 
+        LoadStatus(loading, loadNote)
+
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
@@ -421,7 +443,7 @@ fun DevicesScreen(
                         DevicesCard(stringResource(R.string.devices_system_load)) {
                             val load = system
                             if (load == null) {
-                                Text(stringResource(R.string.devices_no_data), color = Palette.muted)
+                                Text(emptyListText(loading), color = Palette.muted)
                             } else {
                                 load.host.takeIf { it.isNotBlank() }?.let {
                                     Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
@@ -445,7 +467,7 @@ fun DevicesScreen(
                     item {
                         DevicesCard(stringResource(R.string.devices_tab_hosts)) {
                             if (hosts.isEmpty()) {
-                                Text(stringResource(R.string.devices_no_data), color = Palette.muted)
+                                Text(emptyListText(loading), color = Palette.muted)
                             } else {
                                 hosts.forEach { host ->
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -522,13 +544,13 @@ fun DevicesScreen(
                     if (view == null || (view.listening.isEmpty() && view.forwards.isEmpty())) {
                         item {
                             DevicesCard(stringResource(R.string.devices_tab_ports)) {
-                                Text(view?.note ?: stringResource(R.string.ports_none), color = Palette.muted)
+                                Text(view?.note ?: if (loading) emptyListText(true) else stringResource(R.string.ports_none), color = Palette.muted)
                             }
                         }
                     } else {
                         if (view.listening.isNotEmpty()) {
                             item { Text(stringResource(R.string.devices_listening), style = MaterialTheme.typography.labelMedium, color = Palette.muted) }
-                            items(view.listening, key = { "l_${it.port}_${it.bind}" }) { row ->
+                            items(withUniqueKeys(view.listening) { "l_${it.port}_${it.bind}" }, key = { it.first }) { (_, row) ->
                                 DevicesCard(row.bind) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Text(row.process ?: row.localUrl.orEmpty(), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -544,7 +566,7 @@ fun DevicesScreen(
                         }
                         if (view.forwards.isNotEmpty()) {
                             item { Text(stringResource(R.string.devices_forwards), style = MaterialTheme.typography.labelMedium, color = Palette.muted) }
-                            items(view.forwards, key = { "f_${it.host}_${it.port}" }) { row ->
+                            items(withUniqueKeys(view.forwards) { "f_${it.host}_${it.port}" }, key = { it.first }) { (_, row) ->
                                 DevicesCard("${row.host}:${row.port}") {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Text(listOfNotNull(row.state, row.localUrl, row.reason).joinToString(" · "), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
@@ -586,18 +608,19 @@ fun DevicesScreen(
                     if (list == null || list.processes.isEmpty()) {
                         item {
                             DevicesCard(stringResource(R.string.devices_tab_processes)) {
-                                Text(stringResource(R.string.devices_no_data), color = Palette.muted)
+                                Text(emptyListText(loading), color = Palette.muted)
                             }
                         }
                     } else {
                         item {
+                            val count = stringResource(R.string.devices_proc_count, list.processes.size + list.hidden)
                             Text(
-                                "${list.pane} · ${list.processes.size + list.hidden} proc · %.1f%% CPU · ${formatDeviceBytes(list.memory)}".format(list.cpu),
+                                "${list.pane} · $count · ${"%.1f%%".format(list.cpu)} CPU · ${formatDeviceBytes(list.memory)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Palette.muted,
                             )
                         }
-                        items(list.processes, key = { it.pid }) { row ->
+                        items(withUniqueKeys(list.processes) { "p_${it.pid}" }, key = { it.first }) { (_, row) ->
                             DevicesCard("${if (row.foreground) "*" else ""}${row.name} (${row.pid})") {
                                 val cpuText = row.cpu?.let { "%.1f%%".format(it) } ?: "–"
                                 Text("$cpuText · ${formatDeviceBytes(row.memory)}", style = MaterialTheme.typography.bodySmall, color = Palette.muted)

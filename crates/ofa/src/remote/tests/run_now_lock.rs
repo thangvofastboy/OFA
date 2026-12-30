@@ -83,7 +83,7 @@ fn a_refusal_lets_the_lock_go_and_stamps_nothing() {
     assert_eq!(answer, Ok(Err(SkipReason::DrawerOpen)));
     assert!(held.lock().unwrap().is_none());
     assert_eq!(stamps.load(Ordering::SeqCst), 0);
-    assert!(try_run_lock(&path).unwrap().is_some());
+    assert!(crate::housekeeping::lock::frees_soon(&path));
 }
 
 #[test]
@@ -98,7 +98,7 @@ fn a_job_dropped_unrun_lets_the_lock_go() {
         Err(Failure::Unavailable)
     );
     assert!(held.lock().unwrap().is_none());
-    assert!(try_run_lock(&path).unwrap().is_some());
+    assert!(crate::housekeeping::lock::frees_soon(&path));
 }
 
 #[test]

@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -108,6 +110,8 @@ fun PcBrowserTabsSection(api: Api, secret: String?, say: (String?) -> Unit) {
     val scope = rememberCoroutineScope()
     var tabs by remember { mutableStateOf<List<PcBrowserTabRow>>(emptyList()) }
     var refreshTick by remember { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
+    var loadNote by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var navigateTab by remember { mutableStateOf<PcBrowserTabRow?>(null) }
     var navigateUrl by remember { mutableStateOf("") }
@@ -116,13 +120,19 @@ fun PcBrowserTabsSection(api: Api, secret: String?, say: (String?) -> Unit) {
     val unsupportedShot = stringResource(R.string.browser_screenshot_empty)
 
     LaunchedEffect(api, refreshTick) {
+        loading = true
+        loadNote = null
         try {
             val reply = runControl(api, browserListArgs(), secret)
-            if (reply is Relayed.Ran) reply.list?.let { tabs = parseBrowserTabs(it) }
+            if (reply !is Relayed.Ran) loadNote = relayedNote(reply)
+            (reply as? Relayed.Ran)?.list?.let { tabs = parseBrowserTabs(it) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            loadNote = error.message
             say(error.message)
+        } finally {
+            loading = false
         }
     }
 
@@ -157,8 +167,9 @@ fun PcBrowserTabsSection(api: Api, secret: String?, say: (String?) -> Unit) {
                 Text(stringResource(R.string.refresh))
             }
         }
+        LoadStatus(loading, loadNote)
         if (tabs.isEmpty()) {
-            Text(stringResource(R.string.browser_pc_tabs_empty), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+            Text(stringResource(if (loading) R.string.relay_loading else R.string.browser_pc_tabs_empty), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
         } else {
             tabs.forEach { tab ->
                 Surface(
@@ -231,7 +242,7 @@ fun PcBrowserTabsSection(api: Api, secret: String?, say: (String?) -> Unit) {
             containerColor = Palette.raised,
             shape = Popup.shape,
             title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            text = { Text(text.ifBlank { "…" }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.heightIn(max = 360.dp)) },
+            text = { Text(text.ifBlank { "…" }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) },
             confirmButton = { OutlinedButton(onClick = { shownText = null }) { Text(stringResource(R.string.close)) } },
         )
     }

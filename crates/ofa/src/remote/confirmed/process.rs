@@ -73,6 +73,6 @@ pub(crate) fn run(target: &Target, device: &str) -> Result<(), Unconfirmable> {
         Outcome::Refused(Refusal::Exited | Refusal::RootExited | Refusal::Elsewhere) => {
             Err(Unconfirmable::Changed)
         }
-        Outcome::Failed => Err(Unconfirmable::Changed),
+        Outcome::Failed => Err(Unconfirmable::Failed),
     }
 }

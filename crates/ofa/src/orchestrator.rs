@@ -54,7 +54,8 @@ pub(crate) use store::{Access, SCHEMA_VERSION, Store};
 pub(crate) use tab::{LiveCache, Orchestrator};
 pub(crate) use tab::{MAX_POPUP_WIDTH, OrchestratorPopup};
 pub(crate) use view::{
-    Event, GateRefusal, LiveAgent, Look, MAX_NOTE, OrchestratorView, RetryRefusal, TaskStartPrefill,
+    Event, GateRefusal, LiveAgent, Look, MAX_NOTE, OrchestratorView, RetryRefusal,
+    TaskStartPrefill, task_state_label,
 };
 pub(crate) use window::Detached;
 

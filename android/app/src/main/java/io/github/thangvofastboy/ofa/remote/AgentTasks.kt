@@ -54,6 +54,20 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 private const val REFRESH_MS = 5_000L
+private const val IDLE_REFRESH_MS = 30_000L
+
+/** The wait before the next list poll: short only while a task is moving on its own, longer after failures. */
+internal fun agentTasksDelayMs(states: List<AgentTaskState>, failures: Int): Long {
+    val active = states.any {
+        it == AgentTaskState.QUEUED || it == AgentTaskState.STARTING || it == AgentTaskState.RUNNING
+    }
+    // A failed poll says nothing new about the tasks, so it backs off from the short cadence.
+    return when {
+        failures > 0 -> (REFRESH_MS shl minOf(failures - 1, 3)).coerceAtMost(IDLE_REFRESH_MS)
+        active -> REFRESH_MS
+        else -> IDLE_REFRESH_MS
+    }
+}
 /** The computer refuses a goal over 4096 UTF-8 bytes (`remote/tasks.rs` MAX_GOAL), not characters. */
 internal const val MAX_GOAL_BYTES = 4_096
 
@@ -148,7 +162,7 @@ fun AgentTasksPanel(
     // Null re-runs under the profile the task asked for.
     var retryAs by remember { mutableStateOf<String?>(null) }
     var cancelling by remember { mutableStateOf<AgentTask?>(null) }
-    // The limits the sheet was opened on, kept as `was` while it is open: the 5 s poll never changes them.
+    // The limits the sheet was opened on, kept as `was` while it is open: the list poll never changes them.
     var editing by remember { mutableStateOf<Pair<AgentTask, AgentTaskLimits>?>(null) }
     val scope = rememberCoroutineScope()
     val failedTemplate = stringResource(R.string.agent_tasks_failed, "%s")
@@ -172,19 +186,22 @@ fun AgentTasksPanel(
     LaunchedEffect(api, nonce) {
         // Polls only while the screen is shown, not for as long as a service keeps the process alive.
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+        var failures = 0
         while (true) {
             try {
                 list = api.agentTasks(secret)
                 error = null
+                failures = 0
             } catch (c: CancellationException) {
                 throw c
             } catch (e: Exception) {
+                failures += 1
                 error = failedTemplate.format(e.message ?: e::class.java.simpleName)
             } finally {
                 refreshing = false
                 now = System.currentTimeMillis()
             }
-            delay(REFRESH_MS)
+            delay(agentTasksDelayMs(list?.tasks.orEmpty().map { it.state }, failures))
         }
         }
     }

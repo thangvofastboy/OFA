@@ -89,20 +89,8 @@ pub(crate) fn asked(answered: &Answered) -> Option<Asked> {
     {
         return None;
     }
-    let text: String = answered
-        .body
-        .get("text")?
-        .as_str()?
-        .chars()
-        .map(|character| {
-            if character.is_control() {
-                ' '
-            } else {
-                character
-            }
-        })
-        .take(MAX_TEXT)
-        .collect();
+    let text =
+        crate::remote::display_text::printable(answered.body.get("text")?.as_str()?, MAX_TEXT);
     Some(Asked {
         text,
         ticket: ticket.to_owned(),

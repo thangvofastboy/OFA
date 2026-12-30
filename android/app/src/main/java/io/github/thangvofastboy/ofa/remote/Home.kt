@@ -527,15 +527,22 @@ fun HomeScreen(
         if (!legacy) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var known: String? = null
+            var failures = 0
+            var listsAt: Long? = null
             while (true) {
                 try {
-                    coroutineScope {
-                        val nextOverview = async { api.overview() }
-                        val nextQueue = async { api.queue() }
-                        val nextAgents = async { api.agents() }
-                        overview = nextOverview.await()
-                        queue = nextQueue.await()
-                        received(nextAgents.await())
+                    // The lists keep their own slower cadence while the screen is polled.
+                    if (legacyListsDue(listsAt, SystemClock.elapsedRealtime(), POLL_MS)) {
+                        val started = SystemClock.elapsedRealtime()
+                        coroutineScope {
+                            val nextOverview = async { api.overview() }
+                            val nextQueue = async { api.queue() }
+                            val nextAgents = async { api.agents() }
+                            overview = nextOverview.await()
+                            queue = nextQueue.await()
+                            received(nextAgents.await())
+                        }
+                        listsAt = started
                     }
                     if (wantTerminal) {
                         api.screen(known, shown.paneOnly, secret.value)?.let {
@@ -545,6 +552,7 @@ fun HomeScreen(
                         terminalRefused = null
                     }
                     offline = null
+                    failures = 0
                 } catch (failure: CancellationException) {
                     throw failure
                 } catch (failure: ApiError) {
@@ -553,12 +561,14 @@ fun HomeScreen(
                         terminalRefused = failure
                         if (failure.code == "terminal_secret") secret.value = null
                     } else {
+                        failures += 1
                         offline = messages.describe(failure)
                     }
                 } catch (failure: Exception) {
+                    failures += 1
                     offline = messages.describe(failure)
                 }
-                delay(if (wantTerminal) TERMINAL_POLL_MS else POLL_MS)
+                delay(backoffDelayMs(if (wantTerminal) TERMINAL_POLL_MS else POLL_MS, failures))
             }
         }
     }

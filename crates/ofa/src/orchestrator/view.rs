@@ -53,6 +53,7 @@ pub(crate) use quality::Refusal as GateRefusal;
 pub(crate) use retry::{MAX_NOTE, RetryRefusal};
 pub(crate) use rows::LiveAgent;
 pub(crate) use tasks::TaskStartPrefill;
+pub(crate) use tasks::tree::state_label as task_state_label;
 
 use super::{Item, Notice, Request, Service, Snapshot};
 use crate::i18n::trk;

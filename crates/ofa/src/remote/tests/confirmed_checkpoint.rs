@@ -157,7 +157,8 @@ fn checkpoint_restore_ticket_flow_over_control_api() {
     // Target changed -> 409 target_changed, ran:false.
     let ask2 = send(json!({ "args": ["checkpoint", "restore", "0001700000000000"] }));
     let ticket2 = ask2.1["ticket"].as_str().unwrap().to_owned();
-    *stub.confirm_changed.lock().unwrap() = true;
+    *stub.confirm_next.lock().unwrap() =
+        Some(Err(crate::remote::confirmed::Unconfirmable::Changed));
     let changed = send(json!({
         "args": ["checkpoint", "restore", "0001700000000000"],
         "ticket": ticket2,
