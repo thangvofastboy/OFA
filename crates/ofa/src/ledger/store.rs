@@ -5,7 +5,7 @@ use super::{
     Entry, Error, NewEntry, Query, Result, ReviewState, RunMeta, Subject,
     migrate::{self, SCHEMA_VERSION},
     review::{ReviewEvent, transition},
-    timeline::{KEEP_PER_RUN, MAX_PAYLOAD_BYTES, MAX_ROWS, TimelineKind},
+    timeline::{KEEP_PER_RUN, MAX_PAYLOAD_BYTES, MAX_ROWS, PRUNE_SLACK, TimelineKind},
 };
 use chrono::{DateTime, Utc};
 use rusqlite::{
@@ -137,8 +137,23 @@ impl Store {
             ])?;
             transaction.last_insert_rowid()
         };
-        // Bounded per run: everything older than the newest KEEP_PER_RUN.
+        // A run's start is its oldest entry, kept once known so pruning
+        // never moves it; the entries may have come before its metadata.
         {
+            let mut start = transaction.prepare_cached(
+                "UPDATE run_meta SET started_at = (SELECT MIN(at) FROM timeline \
+                 WHERE repo_uuid = ?1 AND run_id = ?2) \
+                 WHERE repo_uuid = ?1 AND run_id = ?2 AND started_at IS NULL",
+            )?;
+            start.execute(params![repo_text, run])?;
+        }
+        // Bounded per run: everything older than the newest KEEP_PER_RUN,
+        // once the run may hold more than PRUNE_SLACK past them. Its ids
+        // lie between its oldest and `seq`, so a narrower span cannot.
+        let oldest: i64 = transaction
+            .prepare_cached("SELECT MIN(id) FROM timeline WHERE repo_uuid = ?1 AND run_id = ?2")?
+            .query_row(params![repo_text, run], |row| row.get(0))?;
+        if seq.saturating_sub(oldest) >= (KEEP_PER_RUN + PRUNE_SLACK) as i64 {
             let mut prune = transaction.prepare_cached(
                 "DELETE FROM timeline WHERE repo_uuid = ?1 AND run_id = ?2 AND id <= \
                  (SELECT id FROM timeline WHERE repo_uuid = ?1 AND run_id = ?2 \
@@ -260,8 +275,9 @@ fn save_meta(
 ) -> Result<()> {
     let mut statement = connection.prepare_cached(
         "INSERT INTO run_meta (repo_uuid, run_id, branch, company, member_id, persona, \
-         routine, worktree, host, updated_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) \
+         routine, worktree, host, updated_at, started_at) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, \
+         (SELECT MIN(at) FROM timeline WHERE repo_uuid = ?1 AND run_id = ?2)) \
          ON CONFLICT(repo_uuid, run_id) DO UPDATE SET branch = excluded.branch, \
          company = excluded.company, member_id = excluded.member_id, \
          persona = excluded.persona, routine = excluded.routine, \

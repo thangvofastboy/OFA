@@ -7,6 +7,7 @@ use crate::ledger::tasks::{
 use chrono::{DateTime, Duration, Utc};
 use rusqlite::Connection;
 
+mod board;
 mod cancel_reason;
 mod controls;
 mod guards;

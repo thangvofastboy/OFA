@@ -140,7 +140,8 @@ fn each_run_keeps_only_its_newest_entries() {
         .append(&run("other"), &entry(TimelineKind::Dispatched), None)
         .unwrap();
     let mut last = 0;
-    for _ in 0..timeline::KEEP_PER_RUN + 3 {
+    // One past the slack a run may hold, so it is pruned back to the cap.
+    for _ in 0..timeline::KEEP_PER_RUN + timeline::PRUNE_SLACK + 1 {
         last = store
             .append(&run("r1"), &entry(TimelineKind::Prompted), None)
             .unwrap()

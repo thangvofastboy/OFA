@@ -197,6 +197,17 @@ ALTER TABLE task_limits ADD COLUMN allowed_profiles TEXT NOT NULL DEFAULT '[]';
 ALTER TABLE tasks ADD COLUMN profile TEXT;
 ALTER TABLE tasks ADD COLUMN launch_profile TEXT;
 "#,
+    // 9 → 10: a run's entries by time, for its start, its latest activity
+    // and its merges since a time; a run's metadata by run id alone; and
+    // when each run started, which pruning its oldest entries no longer
+    // moves. Starts are filled from the oldest entry left; NULL for none.
+    r#"
+CREATE INDEX IF NOT EXISTS timeline_run_at_idx ON timeline(repo_uuid, run_id, at);
+CREATE INDEX IF NOT EXISTS run_meta_run_idx ON run_meta(run_id, updated_at);
+ALTER TABLE run_meta ADD COLUMN started_at INTEGER;
+UPDATE run_meta SET started_at = (SELECT MIN(t.at) FROM timeline t
+    WHERE t.repo_uuid = run_meta.repo_uuid AND t.run_id = run_meta.run_id);
+"#,
 ];
 
 /// The newest schema this build reads and writes.

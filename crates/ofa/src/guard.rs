@@ -241,21 +241,21 @@ pub(crate) fn runs(path: &Path, limit: usize) -> Result<Vec<(PathBuf, RunRef)>> 
     let Some(store) = Store::open_read(path)? else {
         return Ok(Vec::new());
     };
-    let mut runs = Vec::new();
-    for worktree in store.worktrees()?.into_iter().take(limit) {
-        let meta = store.meta(Some(worktree.repo), &worktree.run)?;
-        let (company, member) = meta
-            .map(|meta| (meta.meta.company, meta.meta.member_id))
-            .unwrap_or_default();
-        runs.push((
-            PathBuf::from(&worktree.path),
-            RunRef {
-                company,
-                member,
-                repo: Some(worktree.repo),
-                run: worktree.run,
-            },
-        ));
-    }
+    let runs = store
+        .local_worktree_runs(limit)?
+        .into_iter()
+        .filter_map(|(run, stored)| {
+            let worktree = PathBuf::from(stored.meta.worktree?);
+            Some((
+                worktree,
+                RunRef {
+                    company: stored.meta.company,
+                    member: stored.meta.member_id,
+                    repo: Some(stored.repo),
+                    run,
+                },
+            ))
+        })
+        .collect();
     Ok(runs)
 }

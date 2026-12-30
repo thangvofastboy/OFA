@@ -71,7 +71,7 @@ pub(crate) use start::{StartRequest, Started, start};
 )]
 pub(crate) use switch::{Switched, switch_profile};
 #[cfg_attr(not(test), allow(unused_imports, reason = "the Tasks tab reads it"))]
-pub(crate) use usage::{TreeUsage, usage};
+pub(crate) use usage::{TreeUsage, tree_usage, usage};
 pub(crate) use worker::install;
 
 use crate::ledger::{NewEntry, Store, Subject, Task, TimelineKind};
