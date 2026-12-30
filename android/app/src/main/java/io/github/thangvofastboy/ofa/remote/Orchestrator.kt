@@ -42,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -49,9 +50,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 enum class OrchestratorSection(val titleRes: Int) {
     Overview(R.string.orch_section_overview),
@@ -105,6 +106,7 @@ fun OrchestratorScreen(
     var shownPersona by remember { mutableStateOf<PersonaDetail?>(null) }
     var messages by remember { mutableStateOf<List<AgentMessageEntry>>(emptyList()) }
     var verdictRun by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
 
     suspend fun call(words: List<String>, announceRefusal: Boolean = true): Relayed? {
         val reply = runControl(api, words, secret)
@@ -115,6 +117,8 @@ fun OrchestratorScreen(
     }
 
     fun runAction(block: suspend () -> Unit) {
+        if (busy) return
+        busy = true
         scope.launch {
             try {
                 block()
@@ -122,6 +126,8 @@ fun OrchestratorScreen(
                 throw c
             } catch (e: Exception) {
                 say(e.message)
+            } finally {
+                busy = false
             }
         }
     }
@@ -170,11 +176,17 @@ fun OrchestratorScreen(
             timeline = null
             return@LaunchedEffect
         }
-        gateStatusArgs(run)?.let { args ->
-            (call(args) as? Relayed.Ran)?.let { gates = it.output.toGateStatusData() }
-        }
-        timelineArgs(run)?.let { args ->
-            (call(args) as? Relayed.Ran)?.let { timeline = it.output.toTimelineData() }
+        try {
+            gateStatusArgs(run)?.let { args ->
+                (call(args) as? Relayed.Ran)?.let { gates = it.output.toGateStatusData() }
+            }
+            timelineArgs(run)?.let { args ->
+                (call(args) as? Relayed.Ran)?.let { timeline = it.output.toTimelineData() }
+            }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            say(e.message)
         }
     }
 
@@ -215,6 +227,7 @@ fun OrchestratorScreen(
                         repos = repos,
                         selectedRepo = selectedRepo,
                         items = items,
+                        busy = busy,
                         onSelectRepo = { selectedRepo = it },
                         onUseCompany = { slug ->
                             companyUseArgs(slug)?.let { args ->
@@ -230,6 +243,7 @@ fun OrchestratorScreen(
                     )
                     OrchestratorSection.Routines -> RoutinesSection(
                         data = routines,
+                        busy = busy,
                         onRun = { routine ->
                             routineRunArgs(routine.name, routine.company)?.let { args ->
                                 runAction {
@@ -244,6 +258,7 @@ fun OrchestratorScreen(
                         selectedRun = selectedRun,
                         gates = gates,
                         timeline = timeline,
+                        busy = busy,
                         onSelectRun = { selectedRun = if (selectedRun == it) null else it },
                         onRunGate = { kind, run ->
                             gateRunArgs(kind, run)?.let { args ->
@@ -271,6 +286,7 @@ fun OrchestratorScreen(
                         personas = personas,
                         agents = agents.agents,
                         messages = messages,
+                        busy = busy,
                         onShowPersona = { id ->
                             personaShowArgs(id)?.let { args ->
                                 runAction {
@@ -278,15 +294,16 @@ fun OrchestratorScreen(
                                 }
                             }
                         },
-                        onFanOut = { prompt, kind, count ->
+                        onFanOut = { prompt, kind, count, sent ->
                             fanOutArgs(prompt, kind, count)?.let { args ->
                                 runAction {
                                     val reply = call(args)
                                     if (reply is Relayed.Ran) relayedNote(reply)?.let(say)
+                                    if (reply is Relayed.Ran || reply is Relayed.Started) sent()
                                 }
                             }
                         },
-                        onSendMessage = { pane, text ->
+                        onSendMessage = { pane, text, sent ->
                             messageSendArgs(pane, text)?.let { args ->
                                 runAction {
                                     val reply = call(args)
@@ -294,6 +311,7 @@ fun OrchestratorScreen(
                                         relayedNote(reply)?.let(say)
                                         reloads += 1
                                     }
+                                    if (reply is Relayed.Ran || reply is Relayed.Started) sent()
                                 }
                             }
                         },
@@ -334,6 +352,7 @@ fun OrchestratorScreen(
         VerdictDialog(
             run = run,
             repos = repos,
+            busy = busy,
             dismiss = { verdictRun = null },
             submit = { verdict, repo, note ->
                 verdictRun = null
@@ -360,6 +379,7 @@ private fun OverviewSection(
     repos: List<String>,
     selectedRepo: String?,
     items: List<OrchestratorItem>,
+    busy: Boolean,
     onSelectRepo: (String) -> Unit,
     onUseCompany: (String) -> Unit,
 ) {
@@ -374,7 +394,7 @@ private fun OverviewSection(
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .clickable(enabled = !company.active) { onUseCompany(company.slug) }
+                            .clickable(enabled = !company.active && !busy) { onUseCompany(company.slug) }
                             .padding(vertical = 6.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -385,7 +405,7 @@ private fun OverviewSection(
                         if (company.active) {
                             OrchBadge(stringResource(R.string.orch_active), Palette.good)
                         } else {
-                            TextButton({ onUseCompany(company.slug) }) { Text(stringResource(R.string.orch_use)) }
+                            TextButton({ onUseCompany(company.slug) }, enabled = !busy) { Text(stringResource(R.string.orch_use)) }
                         }
                     }
                 }
@@ -398,8 +418,8 @@ private fun OverviewSection(
                     OrchBadge(data.state.replace('_', ' '), budgetColor(data.state))
                 }
                 val limits = buildList {
-                    data.softUsd?.let { add("soft ${formatUsd(it)}") }
-                    data.hardUsd?.let { add("hard ${formatUsd(it)}") }
+                    data.softUsd?.let { add(stringResource(R.string.orch_budget_soft, formatUsd(it))) }
+                    data.hardUsd?.let { add(stringResource(R.string.orch_budget_hard, formatUsd(it))) }
                 }.joinToString(" · ")
                 Text(
                     listOfNotNull(data.period.takeIf { it.isNotBlank() }, limits.takeIf { it.isNotBlank() }).joinToString(" · "),
@@ -461,7 +481,7 @@ private fun OverviewSection(
 }
 
 @Composable
-private fun RoutinesSection(data: RoutineListData?, onRun: (RoutineSummary) -> Unit) {
+private fun RoutinesSection(data: RoutineListData?, busy: Boolean, onRun: (RoutineSummary) -> Unit) {
     val list = data?.routines.orEmpty()
     if (list.isEmpty()) {
         OrchCard(stringResource(R.string.orch_section_routines)) {
@@ -483,13 +503,13 @@ private fun RoutinesSection(data: RoutineListData?, onRun: (RoutineSummary) -> U
                         }
                         Text(routine.cron, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
                     }
-                    OutlinedButton({ onRun(routine) }) { Text(stringResource(R.string.orch_run)) }
+                    OutlinedButton({ onRun(routine) }, enabled = !busy) { Text(stringResource(R.string.orch_run)) }
                 }
                 val meta = listOfNotNull(
                     routine.repo,
                     routine.member,
                     routine.agent,
-                    routine.lastOutcome?.let { "last: $it" },
+                    routine.lastOutcome?.let { stringResource(R.string.orch_routine_last, it) },
                 ).joinToString(" · ")
                 if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.labelSmall, color = Palette.muted)
             }
@@ -504,6 +524,7 @@ private fun RunsSection(
     selectedRun: String?,
     gates: GateStatusData?,
     timeline: TimelineData?,
+    busy: Boolean,
     onSelectRun: (String) -> Unit,
     onRunGate: (String, String) -> Unit,
     onRetry: (String) -> Unit,
@@ -554,13 +575,17 @@ private fun RunsSection(
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("checks", "e2e", "review").forEach { kind ->
-                        GlassChip(stringResource(R.string.orch_run_gate, kind), { onRunGate(kind, selectedRun) })
+                        GlassChip(
+                            stringResource(R.string.orch_run_gate, kind),
+                            { onRunGate(kind, selectedRun) },
+                            modifier = Modifier.alpha(if (busy) 0.5f else 1f),
+                        )
                     }
                 }
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({ onRetry(selectedRun) }) { Text(stringResource(R.string.orch_retry)) }
-                    Button({ onOpenVerdict(selectedRun) }) { Text(stringResource(R.string.orch_verdict)) }
+                    OutlinedButton({ onRetry(selectedRun) }, enabled = !busy) { Text(stringResource(R.string.orch_retry)) }
+                    Button({ onOpenVerdict(selectedRun) }, enabled = !busy) { Text(stringResource(R.string.orch_verdict)) }
                 }
             }
             OrchCard(stringResource(R.string.orch_timeline)) {
@@ -587,15 +612,17 @@ private fun TeamSection(
     personas: List<PersonaSummary>,
     agents: List<Agent>,
     messages: List<AgentMessageEntry>,
+    busy: Boolean,
     onShowPersona: (String) -> Unit,
-    onFanOut: (String, String, Int) -> Unit,
-    onSendMessage: (String, String) -> Unit,
+    onFanOut: (String, String, Int, () -> Unit) -> Unit,
+    onSendMessage: (String, String, () -> Unit) -> Unit,
     onRevokeMessages: () -> Unit,
 ) {
     var fanPrompt by remember { mutableStateOf("") }
     var fanKind by remember { mutableStateOf("claude") }
     var fanCount by remember { mutableIntStateOf(2) }
-    var targetPane by remember(agents) { mutableStateOf(agents.firstOrNull()?.paneId ?: "") }
+    var targetPane by remember { mutableStateOf(agents.firstOrNull()?.paneId.orEmpty()) }
+    LaunchedEffect(agents) { targetPane = keepPaneSelection(targetPane, agents.map { it.paneId }) }
     var msgText by remember { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -646,10 +673,10 @@ private fun TeamSection(
             }
             Button(
                 onClick = {
-                    onFanOut(fanPrompt, fanKind, fanCount)
-                    fanPrompt = ""
+                    val sent = fanPrompt
+                    onFanOut(sent, fanKind, fanCount) { if (fanPrompt == sent) fanPrompt = "" }
                 },
-                enabled = fanPrompt.isNotBlank(),
+                enabled = !busy && fanPrompt.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(stringResource(R.string.orch_fan_out_open)) }
         }
@@ -671,13 +698,13 @@ private fun TeamSection(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = {
-                        onSendMessage(targetPane, msgText)
-                        msgText = ""
+                        val sent = msgText
+                        onSendMessage(targetPane, sent) { if (msgText == sent) msgText = "" }
                     },
-                    enabled = targetPane.isNotBlank() && msgText.isNotBlank(),
+                    enabled = !busy && targetPane.isNotBlank() && msgText.isNotBlank(),
                     modifier = Modifier.weight(1f),
                 ) { Text(stringResource(R.string.orch_message_ask)) }
-                OutlinedButton(onRevokeMessages) { Text(stringResource(R.string.orch_message_revoke)) }
+                OutlinedButton(onRevokeMessages, enabled = !busy) { Text(stringResource(R.string.orch_message_revoke)) }
             }
             messages.forEach { entry ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
@@ -694,6 +721,7 @@ private fun TeamSection(
 private fun VerdictDialog(
     run: String,
     repos: List<String>,
+    busy: Boolean,
     dismiss: () -> Unit,
     submit: (String, String, String?) -> Unit,
 ) {
@@ -733,7 +761,7 @@ private fun VerdictDialog(
         confirmButton = {
             Button(
                 onClick = { submit(verdict, repo, note.takeIf { it.isNotBlank() }) },
-                enabled = repo.isNotBlank(),
+                enabled = !busy && repo.isNotBlank(),
             ) { Text(stringResource(R.string.orch_verdict_submit)) }
         },
     )

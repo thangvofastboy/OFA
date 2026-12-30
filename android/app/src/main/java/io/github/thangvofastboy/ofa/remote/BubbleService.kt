@@ -35,6 +35,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import io.github.thangvofastboy.ofa.remote.widget.FleetWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -301,12 +302,14 @@ class BubbleService : Service() {
     }
 
     /** Saves the round's state for a later owner, only when it changed since the last save. */
-    private fun saveNotices() {
-        // After Exit the saved state was cleared and must stay so.
-        if (AppExit.exited(this)) return
+    private suspend fun saveNotices() {
         val state = round.state()
         if (state == savedNotices) return
-        saveNoticeState(this, state)
+        // NonCancellable: a service stopping mid-encode still saves what it showed.
+        val text = withContext(NonCancellable + Dispatchers.Default) { state.encode() }
+        // Checked and written on Main, where Exit runs: after it the saved state was cleared and must stay so.
+        if (AppExit.exited(this)) return
+        saveEncodedNoticeState(this, text)
         savedNotices = state
     }
 

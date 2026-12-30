@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -267,6 +268,8 @@ fun PcSettingsScreen(
     var customKey by rememberSaveable { mutableStateOf("terminal.size") }
     var customValue by rememberSaveable { mutableStateOf("14") }
     var fontFilter by rememberSaveable { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var loadNote by remember { mutableStateOf<String?>(null) }
     val appliedText = stringResource(R.string.pc_settings_applied)
 
     fun send(words: List<String>, refreshAfter: Boolean = false) {
@@ -292,32 +295,43 @@ fun PcSettingsScreen(
     }
 
     LaunchedEffect(tab, refreshTick) {
+        loading = true
+        loadNote = null
+        suspend fun load(words: List<String>): Relayed.Ran? {
+            val reply = runControl(api, words, secret)
+            if (reply !is Relayed.Ran) relayedNote(reply)?.let { loadNote = it }
+            return reply as? Relayed.Ran
+        }
         try {
             when (tab) {
                 PcSettingsTab.Theme -> {
-                    val r = runControl(api, listOf("theme", "list"), secret)
-                    if (r is Relayed.Ran) themes = parseThemes(r.output)
+                    val r = load(listOf("theme", "list"))
+                    if (r != null) themes = parseThemes(r.output)
                 }
                 PcSettingsTab.Display -> {
-                    val r = runControl(api, listOf("font", "list"), secret)
-                    if (r is Relayed.Ran) r.list?.let { fonts = parseFonts(it) }
+                    val r = load(listOf("font", "list"))
+                    if (r != null) r.list?.let { fonts = parseFonts(it) }
                 }
                 PcSettingsTab.Keybinds -> {
-                    val r = runControl(api, listOf("keybinds", "list"), secret)
-                    if (r is Relayed.Ran) keybinds = parseKeybinds(r.output)
+                    val r = load(listOf("keybinds", "list"))
+                    if (r != null) keybinds = parseKeybinds(r.output)
                 }
                 PcSettingsTab.Integrations -> {
-                    val r = runControl(api, listOf("integrations", "list"), secret)
-                    if (r is Relayed.Ran) r.list?.let { integrations = parseIntegrations(it) }
+                    val r = load(listOf("integrations", "list"))
+                    if (r != null) r.list?.let { integrations = parseIntegrations(it) }
                 }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            loadNote = error.message
             error.message?.let(say)
+        } finally {
+            loading = false
         }
     }
 
+    BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
@@ -351,6 +365,8 @@ fun PcSettingsScreen(
                 GlassChip(stringResource(label), { tab = item }, selected = tab == item)
             }
         }
+
+        LoadStatus(loading, loadNote)
 
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -395,7 +411,7 @@ fun PcSettingsScreen(
                             val current = themes?.current.orEmpty()
                             val list = themes?.themes.orEmpty()
                             if (list.isEmpty()) {
-                                Text(stringResource(R.string.devices_no_data), color = Palette.muted)
+                                Text(emptyListText(loading), color = Palette.muted)
                             } else {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     list.forEach { name ->
@@ -454,7 +470,7 @@ fun PcSettingsScreen(
                             }
                             val shown = fonts.filter { fontFilter.isBlank() || it.contains(fontFilter, ignoreCase = true) }.take(40)
                             if (shown.isEmpty()) {
-                                Text(stringResource(R.string.devices_no_data), color = Palette.muted)
+                                Text(emptyListText(loading), color = Palette.muted)
                             } else {
                                 shown.forEach { family ->
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -479,11 +495,11 @@ fun PcSettingsScreen(
                     if (view == null || (view.bindings.isEmpty() && view.custom.isEmpty())) {
                         item {
                             SettingsCard(stringResource(R.string.pc_settings_tab_keybinds)) {
-                                Text(stringResource(R.string.devices_no_data), color = Palette.muted)
+                                Text(emptyListText(loading), color = Palette.muted)
                             }
                         }
                     } else {
-                        items(view.bindings, key = { "b_${it.name}" }) { row ->
+                        items(withUniqueKeys(view.bindings) { "b_${it.name}" }, key = { it.first }) { (_, row) ->
                             SettingsCard(row.label.ifBlank { row.name }) {
                                 Text(
                                     row.keys.joinToString(", "),
@@ -492,7 +508,7 @@ fun PcSettingsScreen(
                                 )
                             }
                         }
-                        items(view.custom, key = { "c_${it.label}_${it.keys}" }) { row ->
+                        items(withUniqueKeys(view.custom) { "c_${it.label}_${it.keys}" }, key = { it.first }) { (_, row) ->
                             SettingsCard(row.label) {
                                 Text("${row.keys} · ${row.reach}", style = MaterialTheme.typography.bodySmall, color = Palette.muted)
                             }
@@ -508,7 +524,7 @@ fun PcSettingsScreen(
                             }
                         }
                     }
-                    items(integrations, key = { it.id }) { row ->
+                    items(withUniqueKeys(integrations) { "i_${it.id}" }, key = { it.first }) { (_, row) ->
                         SettingsCard(row.label) {
                             Text("${row.id} · ${row.status}", style = MaterialTheme.typography.bodySmall, color = Palette.muted)
                         }

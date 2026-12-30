@@ -483,12 +483,15 @@ internal fun personaShowArgs(id: String): List<String>? =
 internal fun openRepoPaths(tabs: List<Tab>): List<String> =
     tabs.mapNotNull { it.cwd?.trim()?.takeIf(String::isNotEmpty) }.distinct().sorted()
 
+/** Set from resources when the activity starts, as [relayedNote] runs outside composition. */
+internal var needsApprovalNote = "Approve this phone in Settings on the computer first"
+
 internal fun relayedNote(relayed: Relayed): String? = when (relayed) {
     is Relayed.Ran -> relayed.output.text("message")
     is Relayed.Started -> null
     is Relayed.NeedsTerminal -> relayed.message
     is Relayed.ConfirmOnComputer -> relayed.message
-    is Relayed.NeedsApproval -> "Approve this phone in Settings on the computer first"
+    is Relayed.NeedsApproval -> needsApprovalNote
     is Relayed.NotNow -> relayed.message
     is Relayed.Failed -> relayed.message
     is Relayed.Refused -> relayed.message

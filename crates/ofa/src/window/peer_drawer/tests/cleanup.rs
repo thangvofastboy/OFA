@@ -48,7 +48,9 @@ fn cleanup_selection_and_confirm_exclude_computer_only_and_ssh_hosts() {
     )
     .unwrap();
     assert!(!confirm.detail.chars().any(char::is_control));
-    assert!(confirm.detail.contains("remove 1 items"));
+    assert!(confirm.detail.contains("Remove 1 items"));
+    assert!(confirm.detail.contains("cargo target"));
+    assert!(confirm.danger());
     assert_eq!(
         confirm.action,
         ConfirmKind::CleanupRemove {

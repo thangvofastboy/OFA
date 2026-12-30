@@ -528,6 +528,8 @@ pub(crate) fn fixture_window(window: &mut Window, cx: &mut Context<HerdrWindow>)
         orchestrator_events: Vec::new(),
         orchestrator_sampling: false,
         peer_drawer: None,
+        peer_view: HerdrWindow::new_peer_view(cx),
+        _peer_invalidation: HerdrWindow::invalidate_peer_drawer(cx),
         viewport_width: 0.,
         pr_actions: Default::default(),
         usage: Default::default(),

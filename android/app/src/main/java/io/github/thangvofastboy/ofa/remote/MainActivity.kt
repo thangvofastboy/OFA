@@ -113,6 +113,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         // Opening OFA undoes Exit.
         AppExit.resume(this)
+        needsApprovalNote = getString(R.string.relay_needs_approval)
         Palette.load(applicationContext)
         Palette.followSystem(resources.configuration)
         enableEdgeToEdge(statusBarStyle = followingBars(), navigationBarStyle = followingBars())

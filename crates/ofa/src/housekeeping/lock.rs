@@ -31,3 +31,21 @@ pub(crate) fn try_run_lock(state: &Path) -> crate::Result<Option<RunLock>> {
         Err(TryLockError::Error(error)) => Err(error.into()),
     }
 }
+
+/// Whether the run lock beside `state` can be taken within a few seconds.
+/// A released `flock` can stay held for a moment by a child that another
+/// test thread forked and has not yet exec'd, which closes the inherited
+/// descriptor, so a test asking right after a release waits for that.
+#[cfg(test)]
+pub(crate) fn frees_soon(state: &Path) -> bool {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        if matches!(try_run_lock(state), Ok(Some(_))) {
+            return true;
+        }
+        if std::time::Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}

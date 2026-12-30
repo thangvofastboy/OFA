@@ -66,6 +66,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 
 /** What the overview's actions ask of Home, which owns the API and the dialogs. */
@@ -431,10 +434,14 @@ private fun AnalyticsReportCard(
 private fun UsageCard(usage: Usage?, refreshing: Boolean, refresh: () -> Unit) {
     // Ticks once a minute so the countdowns move without asking the computer.
     var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000)
-            now = System.currentTimeMillis() / 1000
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                // Set first, so a return to the app shows the right countdown at once.
+                now = System.currentTimeMillis() / 1000
+                delay(60_000)
+            }
         }
     }
     Panel {

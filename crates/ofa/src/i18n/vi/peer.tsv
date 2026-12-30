@@ -83,7 +83,6 @@ Online	Đang trực tuyến
 {} items	{} mục
 {} commands	{} lệnh
 No data yet.	Chưa có dữ liệu.
-Enter this peer's terminal secret in Settings before running confirmed actions.	Nhập secret terminal của máy ngang hàng này trong Cài đặt trước khi chạy thao tác cần xác nhận.
 Confirmed for {}: {}	Đã xác nhận cho {}: {}
 Switch profile	Đổi profile
 No tasks.	Không có tác vụ.
@@ -107,3 +106,73 @@ No pull request.	Không có pull request.
 Disk	Ổ đĩa
 Load	Tải hệ thống
 Phone cleanup: {}	Dọn dẹp từ điện thoại: {}
+Click again to forget	Bấm lần nữa để quên
+Type into {}: {}	Gõ vào {}: {}
+Type into {} on {}: {}	Gõ vào {} trên {}: {}
+Type it	Gõ lệnh
+This command is destructive and cannot be undone.	Lệnh này có tính phá hủy và không thể hoàn tác.
+Needs arguments: type it in that computer's Claude pane.	Cần tham số: hãy gõ nó trong pane Claude của máy kia.
+Remove {} items ({}): {}	Gỡ bỏ {} mục ({}): {}
+This cannot be undone.	Không thể hoàn tác.
+Scanning…	Đang quét…
+Several paired computers are called {}; name the SSH device instead	Có nhiều máy đã ghép đôi tên {}; hãy dùng tên thiết bị SSH
+The other computer answered the pairing with something OFA does not read	Máy kia trả lời ghép đôi bằng dữ liệu OFA không đọc được
+The other computer did not prove it is the OFA paired here	Máy kia không chứng minh được nó là OFA đã ghép đôi ở đây
+The other computer's status over SSH is not one OFA reads	Trạng thái của máy kia qua SSH không phải dạng OFA đọc được
+The forward to the other computer failed	Chuyển tiếp tới máy kia thất bại
+The forward to the other computer did not start listening in time	Chuyển tiếp tới máy kia không bắt đầu lắng nghe kịp lúc
+The other computer's peer key changed since it was paired; forget it and pair again	Khóa ngang hàng của máy kia đã đổi từ khi ghép đôi; hãy quên rồi ghép đôi lại
+Too many failed attempts on the other computer; wait a minute	Quá nhiều lần thử thất bại trên máy kia; hãy chờ một phút
+The other computer has not approved this one yet; approve it in OFA's Settings there	Máy kia chưa duyệt máy này; hãy duyệt trong Settings của OFA ở máy kia
+This computer is not paired with that one	Máy này chưa ghép đôi với máy đó
+The other computer cannot be paired with now: {}	Hiện không thể ghép đôi với máy kia: {}
+Send 1 to {} words, at most {} bytes in all	Gửi từ 1 đến {} từ, tổng cộng tối đa {} byte
+{} is not a regular file owned by you with mode 0600; OFA will not read it	{} không phải file thường thuộc về bạn với quyền 0600; OFA sẽ không đọc nó
+Cannot read {}	Không đọc được {}
+{} is damaged	{} bị hỏng
+{} is larger than OFA reads	{} lớn hơn mức OFA đọc
+Cannot save {}	Không lưu được {}
+The other computer refused the request ({})	Máy kia từ chối yêu cầu ({})
+The other computer wants its terminal secret key for this	Máy kia cần secret terminal của nó cho việc này
+Running OFA on the other computer over SSH failed	Chạy OFA trên máy kia qua SSH thất bại
+At most {} computers can be paired here	Chỉ ghép đôi được tối đa {} máy ở đây
+The other computer did not accept this computer's token or code	Máy kia không chấp nhận token hoặc mã của máy này
+The other computer could not be reached through the forward	Không kết nối được tới máy kia qua chuyển tiếp
+The peer link reaches its peer through SSH, which this system cannot do here	Liên kết ngang hàng đi qua SSH, điều hệ thống này không làm được ở đây
+its peer link is off; turn it on in OFA's Settings on that computer	liên kết ngang hàng của nó đang tắt; hãy bật trong Settings của OFA trên máy đó
+its peer link has no identity yet	liên kết ngang hàng của nó chưa có định danh
+OFA is not running there	OFA không chạy ở đó
+its peer listener could not open its port	bộ lắng nghe ngang hàng của nó không mở được cổng
+its peer listener serves another port than its settings say	bộ lắng nghe ngang hàng của nó dùng cổng khác với cài đặt
+its peer link waits for its confirmation in Settings on that computer	liên kết ngang hàng của nó đang chờ xác nhận trong Settings trên máy đó
+Ask the computer	Hỏi máy tính
+Confirm on phone	Xác nhận trên điện thoại
+Starting a scan…	Đang bắt đầu quét…
+Scan finished	Đã quét xong
+The last scan failed	Lần quét gần nhất thất bại
+Not scanned yet	Chưa quét
+Nothing loaded yet. Press Refresh to try again.	Chưa tải được gì. Bấm Làm mới để thử lại.
+The last refresh failed; this is what was loaded before it.	Lần làm mới gần nhất thất bại; đây là dữ liệu đã tải trước đó.
+Squash PR #{}	Squash PR #{}
+Squash and merge PR #{} “{}” from {} into {} at commit {}.	Squash và merge PR #{} “{}” từ {} vào {} tại commit {}.
+Rebase PR #{}	Rebase PR #{}
+Rebase and merge PR #{} “{}” from {} into {} at commit {}.	Rebase và merge PR #{} “{}” từ {} vào {} tại commit {}.
+Merge PR #{}	Merge PR #{}
+Merge PR #{} “{}” from {} into {} at commit {}.	Merge PR #{} “{}” từ {} vào {} tại commit {}.
+{} free of {}	còn trống {} trên {}
+This computer sent no health data.	Máy này không gửi dữ liệu sức khỏe.
+Approve task #{}	Duyệt task #{}
+Start the agent of task #{} beyond its tree's limits: {}	Khởi chạy agent của task #{} vượt giới hạn của cây: {}
+Cancel task #{}	Hủy task #{}
+Cancel task #{}: {}	Hủy task #{}: {}
+Retry task #{}	Chạy lại task #{}
+Run task #{} again as a new task: {}	Chạy lại task #{} thành task mới: {}
+Raise limits of task #{}	Nâng giới hạn task #{}
+Raise the limits of task #{} to {} running and {} agents in all.	Nâng giới hạn task #{} lên {} agent chạy cùng lúc và {} agent tổng cộng.
+Switch profile of task #{}	Đổi profile của task #{}
+Restart task #{} under profile {}; its current step stops and its conversation resumes.	Khởi động lại task #{} với profile {}; bước hiện tại dừng và cuộc hội thoại tiếp tục.
+Keep task	Giữ task
+Its open sub-tasks end and their running agents stop. Worktrees are kept.	Các task con đang mở sẽ kết thúc và agent đang chạy của chúng sẽ dừng. Worktree được giữ lại.
+Type this computer's terminal secret in its device menu under Remote PC… before running confirmed actions.	Nhập secret terminal của máy này trong menu thiết bị của nó, mục Remote PC…, trước khi chạy thao tác cần xác nhận.
+Failed on {}: {}	Thất bại trên {}: {}
+Running on {}: {}…	Đang chạy trên {}: {}…

@@ -9,10 +9,14 @@ use crate::{
 use core::prelude::v1::test;
 use std::num::NonZeroU16;
 
+mod cached;
 mod claude;
 mod cleanup;
+mod display;
+mod states;
 mod status;
 mod tasks;
+mod write;
 
 fn peer(host: &str, name: &str) -> Peer {
     Peer {

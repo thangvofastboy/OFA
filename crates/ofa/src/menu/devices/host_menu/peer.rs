@@ -45,6 +45,8 @@ pub(crate) struct RemotePc {
     pub(crate) saved: Saved,
     pub(crate) status: Status,
     pub(crate) input: Entity<SearchInput>,
+    /// Forget was clicked once; the next click forgets the pairing.
+    pub(crate) forget_armed: bool,
     /// Set when the page closes, so a pairing still running stops.
     cancel: Arc<AtomicBool>,
 }
@@ -196,6 +198,7 @@ impl HerdrWindow {
                 saved: Saved::Reading,
                 status: Status::Idle,
                 input,
+                forget_armed: false,
                 cancel: Arc::default(),
             });
         }
@@ -222,6 +225,7 @@ impl HerdrWindow {
         if matches!(page.status, Status::Working(_)) {
             return;
         }
+        page.forget_armed = false;
         if let Some(working) = working {
             page.status = Status::Working(working);
         }
@@ -332,10 +336,19 @@ impl HerdrWindow {
         );
     }
 
+    /// The first click only arms Forget; the second forgets the pairing.
     fn forget_remote_pc(&mut self, cx: &mut Context<Self>) {
-        let Some(host) = &self.menu.host else {
+        let Some(host) = &mut self.menu.host else {
             return;
         };
+        let Some(page) = &mut host.remote_pc else {
+            return;
+        };
+        if !page.forget_armed {
+            page.forget_armed = true;
+            cx.notify();
+            return;
+        }
         let target = host.target.clone();
         cx.default_global::<Secrets>().forget(&target);
         self.run_remote_pc(Some(tr("Forgetting…")), move |_| forget(&target), cx);
@@ -462,9 +475,16 @@ impl HerdrWindow {
                         .on_click(cx.listener(|this, _, _, cx| this.check_remote_pc(cx))),
                 )
                 .child(
-                    button("remote-pc-forget", tr("Forget"))
-                        .text_color(crate::menu::danger(theme))
-                        .on_click(cx.listener(|this, _, _, cx| this.forget_remote_pc(cx))),
+                    button(
+                        "remote-pc-forget",
+                        if page.forget_armed {
+                            tr("Click again to forget")
+                        } else {
+                            tr("Forget")
+                        },
+                    )
+                    .text_color(crate::menu::danger(theme))
+                    .on_click(cx.listener(|this, _, _, cx| this.forget_remote_pc(cx))),
                 );
         } else if page.saved == Saved::None {
             buttons = buttons

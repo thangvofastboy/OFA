@@ -26,7 +26,10 @@ fn pr_merge_confirm_names_host_pr_short_sha_and_method() {
     let confirm = confirm_for_merge("dev\nbox", &pr, "squash");
     assert!(!confirm.detail.chars().any(char::is_control));
     assert!(confirm.detail.contains("#42"));
-    assert!(confirm.detail.contains("squash"));
+    assert!(confirm.detail.contains("Squash and merge"));
+    assert!(confirm.detail.contains("Remote peer"));
+    assert!(confirm.detail.contains("feat/peer"));
+    assert!(confirm.detail.contains("develop"));
     assert!(confirm.detail.contains("01234567"));
     assert_eq!(
         confirm.action,
