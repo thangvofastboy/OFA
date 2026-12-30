@@ -180,15 +180,27 @@ fun PcSessionsSection(
     var sessionName by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
     var confirmStep by remember { mutableStateOf<ConfirmStep>(ConfirmStep.Idle) }
 
     suspend fun loadWindows() {
-        when (val reply = runControl(api, listOf("window", "list"), secret)) {
-            is Relayed.Ran -> {
-                windows = parseWindowList(reply)
-                loaded = true
+        loadError = null
+        try {
+            when (val reply = runControl(api, listOf("window", "list"), secret)) {
+                is Relayed.Ran -> {
+                    windows = parseWindowList(reply)
+                    loaded = true
+                }
+                else -> relayedNote(reply)?.let {
+                    loadError = it
+                    say(it)
+                }
             }
-            else -> relayedNote(reply)?.let(say)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            loadError = error.message ?: error.javaClass.simpleName
+            error.message?.let(say)
         }
     }
 
@@ -217,7 +229,7 @@ fun PcSessionsSection(
     }
 
     LaunchedEffect(api.origin, secret) {
-        runCatching { loadWindows() }
+        loadWindows()
     }
 
     HudCard {
@@ -235,10 +247,6 @@ fun PcSessionsSection(
                         scope.launch {
                             try {
                                 loadWindows()
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (error: Exception) {
-                                error.message?.let(say)
                             } finally {
                                 busy = false
                             }
@@ -251,8 +259,11 @@ fun PcSessionsSection(
             }
         }
         Spacer(Modifier.height(6.dp))
+        loadError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.bad) }
         if (!loaded) {
-            Text(stringResource(R.string.pc_sessions_loading), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+            if (loadError == null) {
+                Text(stringResource(R.string.pc_sessions_loading), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+            }
         } else if (windows.isEmpty()) {
             Text(stringResource(R.string.pc_sessions_empty), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
         } else {

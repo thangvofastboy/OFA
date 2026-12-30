@@ -1372,4 +1372,21 @@
     <string name="notes_saved">Đã lưu ghi chú.</string>
     <string name="notes_cleared">Đã xoá ghi chú.</string>
     <string name="notes_clear">Xoá</string>
+    <string name="relay_loading">Đang tải…</string>
+    <string name="relay_done">Đã xong.</string>
+    <string name="relay_started">Đã bắt đầu trên máy tính.</string>
+    <string name="relay_needs_approval">Hãy duyệt điện thoại này trong Cài đặt trên máy tính trước</string>
+    <string name="notes_too_long">Ghi chú quá dài (tối đa 16 KB).</string>
+    <string name="notes_load_failed">Không tải được ghi chú.</string>
+    <string name="orch_budget_soft">mức cảnh báo %1$s</string>
+    <string name="orch_budget_hard">giới hạn cứng %1$s</string>
+    <string name="orch_routine_last">lần trước: %1$s</string>
+    <string name="services_pod_restarts">khởi động lại %1$d lần</string>
+    <string name="services_skill_on">bật</string>
+    <string name="services_skill_off">tắt</string>
+    <string name="devices_proc_count">%1$d tiến trình</string>
+    <string name="code_excerpt">%1$s (L%2$d, %3$d dòng)</string>
+    <string name="code_excerpt_truncated">%1$s (L%2$d, %3$d dòng, đã cắt bớt)</string>
+    <string name="code_script_setup">cài đặt: %1$s</string>
+    <string name="code_script_run">chạy: %1$s</string>
 </resources>

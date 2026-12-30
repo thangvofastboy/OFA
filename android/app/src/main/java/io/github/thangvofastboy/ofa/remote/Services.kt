@@ -1,5 +1,6 @@
 package io.github.thangvofastboy.ofa.remote
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -223,6 +224,8 @@ fun ServicesScreen(
     var dashboards by remember { mutableStateOf<List<GrafanaDashboardRow>>(emptyList()) }
     var dashQuery by rememberSaveable { mutableStateOf("") }
     var skills by remember { mutableStateOf<List<SkillRow>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var loadNote by remember { mutableStateOf<String?>(null) }
     val startedText = stringResource(R.string.services_mutation_started)
 
     fun runConfirm(words: List<String>, ticket: String? = null) {
@@ -270,43 +273,54 @@ fun ServicesScreen(
     }
 
     LaunchedEffect(tab, refreshTick) {
+        loading = true
+        loadNote = null
+        suspend fun load(words: List<String>): Relayed.Ran? {
+            val reply = runControl(api, words, secret)
+            if (reply !is Relayed.Ran) relayedNote(reply)?.let { loadNote = it }
+            return reply as? Relayed.Ran
+        }
         try {
             when (tab) {
                 ServicesTab.K8s -> {
-                    val c = runControl(api, listOf("k8s", "contexts"), secret)
-                    if (c is Relayed.Ran) {
+                    val c = load(listOf("k8s", "contexts"))
+                    if (c != null) {
                         val (current, list) = parseK8sContexts(c.output)
                         contexts = list
                         if (contextInput.isBlank() && current != null) contextInput = current
                     }
                     k8sPodsArgs(contextInput.ifBlank { null }, namespaceInput)?.let { args ->
-                        val p = runControl(api, args, secret)
-                        if (p is Relayed.Ran) pods = parseK8sPods(p.output)
+                        val p = load(args)
+                        if (p != null) pods = parseK8sPods(p.output)
                     }
                 }
                 ServicesTab.Argo -> {
-                    val a = runControl(api, listOf("argocd", "apps"), secret)
-                    if (a is Relayed.Ran) argoApps = parseArgoApps(a.output)
+                    val a = load(listOf("argocd", "apps"))
+                    if (a != null) argoApps = parseArgoApps(a.output)
                 }
                 ServicesTab.Grafana -> {
-                    val a = runControl(api, listOf("grafana", "alerts"), secret)
-                    if (a is Relayed.Ran) alerts = parseGrafanaAlerts(a.output)
+                    val a = load(listOf("grafana", "alerts"))
+                    if (a != null) alerts = parseGrafanaAlerts(a.output)
                     val dArgs = if (dashQuery.isBlank()) listOf("grafana", "dashboards") else listOf("grafana", "dashboards", dashQuery.trim())
-                    val d = runControl(api, dArgs, secret)
-                    if (d is Relayed.Ran) dashboards = parseGrafanaDashboards(d.output)
+                    val d = load(dArgs)
+                    if (d != null) dashboards = parseGrafanaDashboards(d.output)
                 }
                 ServicesTab.Skills -> {
-                    val s = runControl(api, listOf("skills", "list"), secret)
-                    if (s is Relayed.Ran) s.list?.let { skills = parseSkills(it) }
+                    val s = load(listOf("skills", "list"))
+                    if (s != null) s.list?.let { skills = parseSkills(it) }
                 }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            loadNote = error.message
             error.message?.let(say)
+        } finally {
+            loading = false
         }
     }
 
+    BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
@@ -340,6 +354,8 @@ fun ServicesScreen(
                 GlassChip(stringResource(label), { tab = item }, selected = tab == item)
             }
         }
+
+        LoadStatus(loading, loadNote)
 
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -402,12 +418,12 @@ fun ServicesScreen(
                         }
                     }
                     if (pods.isEmpty()) {
-                        item { ServicesCard(stringResource(R.string.services_k8s_pods)) { Text(stringResource(R.string.devices_no_data), color = Palette.muted) } }
+                        item { ServicesCard(stringResource(R.string.services_k8s_pods)) { Text(emptyListText(loading), color = Palette.muted) } }
                     } else {
-                        items(pods, key = { it.name }) { pod ->
+                        items(withUniqueKeys(pods) { it.name }, key = { it.first }) { (_, pod) ->
                             ServicesCard(pod.name) {
                                 Text(
-                                    "${pod.status} · ${pod.ready}/${pod.containers} · ${pod.restarts} restarts",
+                                    "${pod.status} · ${pod.ready}/${pod.containers} · ${stringResource(R.string.services_pod_restarts, pod.restarts)}",
                                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                                     color = Palette.muted,
                                 )
@@ -417,9 +433,9 @@ fun ServicesScreen(
                 }
                 ServicesTab.Argo -> {
                     if (argoApps.isEmpty()) {
-                        item { ServicesCard(stringResource(R.string.services_tab_argocd)) { Text(stringResource(R.string.devices_no_data), color = Palette.muted) } }
+                        item { ServicesCard(stringResource(R.string.services_tab_argocd)) { Text(emptyListText(loading), color = Palette.muted) } }
                     } else {
-                        items(argoApps, key = { it.name }) { app ->
+                        items(withUniqueKeys(argoApps) { it.name }, key = { it.first }) { (_, app) ->
                             ServicesCard(app.name) {
                                 Text("${app.sync} · ${app.health} · ${app.namespace} (${app.revision})", style = MaterialTheme.typography.bodySmall, color = Palette.muted)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -451,12 +467,12 @@ fun ServicesScreen(
                             }
                         }
                     }
-                    items(alerts, key = { "a_${it.name}_${it.state}" }) { alert ->
+                    items(withUniqueKeys(alerts) { "a_${it.name}_${it.state}" }, key = { it.first }) { (_, alert) ->
                         ServicesCard("[${alert.state}] ${alert.name}") {
                             if (alert.summary.isNotBlank()) Text(alert.summary, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
                         }
                     }
-                    items(dashboards, key = { "d_${it.url}" }) { dash ->
+                    items(withUniqueKeys(dashboards) { "d_${it.url}" }, key = { it.first }) { (_, dash) ->
                         ServicesCard(dash.title) {
                             Text(dash.url, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = Palette.muted)
                         }
@@ -464,12 +480,12 @@ fun ServicesScreen(
                 }
                 ServicesTab.Skills -> {
                     if (skills.isEmpty()) {
-                        item { ServicesCard(stringResource(R.string.services_tab_skills)) { Text(stringResource(R.string.devices_no_data), color = Palette.muted) } }
+                        item { ServicesCard(stringResource(R.string.services_tab_skills)) { Text(emptyListText(loading), color = Palette.muted) } }
                     } else {
-                        items(skills, key = { it.name }) { skill ->
+                        items(withUniqueKeys(skills) { it.name }, key = { it.first }) { (_, skill) ->
                             ServicesCard(skill.name) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("${skill.category} · ${if (skill.on) "on" else "off"}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                                    Text("${skill.category} · ${stringResource(if (skill.on) R.string.services_skill_on else R.string.services_skill_off)}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
                                     TextButton(
                                         onClick = {
                                             skillToggleArgs(skill.name, !skill.on)?.let { args ->

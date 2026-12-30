@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -91,6 +92,7 @@ private enum class GitActionDialog { Commit, CreatePr, Comment, Review }
 fun GitPrActionsSection(
     api: Api,
     secret: String?,
+    hasPr: Boolean,
     onNote: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -101,6 +103,22 @@ fun GitPrActionsSection(
     var secondaryText by remember { mutableStateOf("") }
     var reviewKind by remember { mutableStateOf("approve") }
     val startedText = stringResource(R.string.git_action_started)
+    val doneText = stringResource(R.string.relay_done)
+    // What was typed stays until the computer accepts it, so a failed send can be retried.
+    val drafts = remember { mutableStateMapOf<GitActionDialog, Pair<String, String>>() }
+    var sending by remember { mutableStateOf<GitActionDialog?>(null) }
+
+    fun open(kind: GitActionDialog) {
+        val (first, second) = drafts[kind] ?: ("" to "")
+        primaryText = first
+        secondaryText = second
+        dialog = kind
+    }
+
+    fun accepted() {
+        sending?.let(drafts::remove)
+        sending = null
+    }
 
     fun dispatch(words: List<String>, ticket: String? = null) {
         if (busy) return
@@ -109,8 +127,13 @@ fun GitPrActionsSection(
             try {
                 val reply = runControl(api, words, secret, ticket)
                 if (reply is Relayed.Started) {
+                    accepted()
                     confirmStep = ConfirmStep.Idle
                     onNote(startedText)
+                } else if (reply is Relayed.Ran) {
+                    accepted()
+                    confirmStep = ConfirmStep.Idle
+                    onNote(relayedNote(reply) ?: doneText)
                 } else {
                     val (next, note) = nextConfirmStep(words, reply)
                     confirmStep = next
@@ -134,12 +157,14 @@ fun GitPrActionsSection(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            GlassChip(stringResource(R.string.git_commit), { primaryText = ""; dialog = GitActionDialog.Commit })
-            GlassChip(stringResource(R.string.git_push), { dispatch(gitPushArgs()) })
-            GlassChip(stringResource(R.string.pr_create), { primaryText = ""; secondaryText = ""; dialog = GitActionDialog.CreatePr })
-            GlassChip(stringResource(R.string.pr_comment), { primaryText = ""; dialog = GitActionDialog.Comment })
-            GlassChip(stringResource(R.string.pr_review), { reviewKind = "approve"; secondaryText = ""; dialog = GitActionDialog.Review })
-            GlassChip(stringResource(R.string.pr_queue), { dispatch(prQueueArgs()) })
+            GlassChip(stringResource(R.string.git_commit), { open(GitActionDialog.Commit) })
+            GlassChip(stringResource(R.string.git_push), { sending = null; dispatch(gitPushArgs()) })
+            GlassChip(stringResource(R.string.pr_create), { open(GitActionDialog.CreatePr) })
+            if (hasPr) {
+                GlassChip(stringResource(R.string.pr_comment), { open(GitActionDialog.Comment) })
+                GlassChip(stringResource(R.string.pr_review), { reviewKind = "approve"; open(GitActionDialog.Review) })
+                GlassChip(stringResource(R.string.pr_queue), { sending = null; dispatch(prQueueArgs()) })
+            }
         }
     }
 
@@ -210,7 +235,11 @@ fun GitPrActionsSection(
                 Button(
                     onClick = {
                         dialog = null
-                        args?.let { dispatch(it) }
+                        args?.let {
+                            drafts[kind] = primaryText to secondaryText
+                            sending = kind
+                            dispatch(it)
+                        }
                     },
                     enabled = args != null && !busy,
                 ) { Text(stringResource(R.string.send)) }
